@@ -73,8 +73,7 @@ CREATE UNIQUE INDEX owner_opening_approved_contribution_once
 -- A settlement can already be using some of the carried cash. Its immutable
 -- reservation keeps the same consumer and amount. After approval, fund that
 -- reservation from the replacement opening in every availability check.
-CREATE VIEW app_private.owner_carryover_cash_reservations WITH (security_invoker=true) AS
-WITH transferred AS (
+CREATE VIEW app_private.owner_contribution_opening_transfers WITH (security_invoker=true) AS
   SELECT s.organization_id, m.id AS movement_id, e.id AS opening_id
   FROM public.owner_opening_balance_requests r
   JOIN public.owner_opening_balance_entries e ON e.organization_id=r.organization_id AND e.request_id=r.id
@@ -87,12 +86,15 @@ WITH transferred AS (
   JOIN public.owner_component_movements m ON m.organization_id=a.organization_id AND m.owner_event_owner_allocation_id=a.id
     AND m.component='ips_held_owner_cash' AND m.signed_amount>0
   WHERE r.organization_id='752a87b8-bd04-4a45-9cb8-00687af66e73' AND r.status='approved' AND r.request_kind='correction'
-    AND r.source_reference LIKE 'urn:nestory:owner-contribution:%'
-)
+    AND r.source_reference LIKE 'urn:nestory:owner-contribution:%';
+ALTER VIEW app_private.owner_contribution_opening_transfers OWNER TO postgres;
+REVOKE ALL ON app_private.owner_contribution_opening_transfers FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE VIEW app_private.owner_carryover_cash_reservations WITH (security_invoker=true) AS
 SELECT c.id,c.organization_id,CASE WHEN t.opening_id IS NULL THEN c.source_movement_id END AS source_movement_id,
   c.consumer_movement_id,c.consumed_amount,c.created_at,c.created_by,coalesce(t.opening_id,c.source_opening_entry_id) AS source_opening_entry_id
 FROM public.owner_cash_source_consumptions c
-LEFT JOIN transferred t ON t.organization_id=c.organization_id AND t.movement_id=c.source_movement_id;
+LEFT JOIN app_private.owner_contribution_opening_transfers t ON t.organization_id=c.organization_id AND t.movement_id=c.source_movement_id;
 ALTER VIEW app_private.owner_carryover_cash_reservations OWNER TO postgres;
 REVOKE ALL ON app_private.owner_carryover_cash_reservations FROM PUBLIC,anon,authenticated,service_role;
 
@@ -115,6 +117,14 @@ BEGIN
       'FROM app_private.owner_carryover_cash_reservations AS consumption'),'JOIN public.owner_cash_source_consumptions AS consumption',
       'JOIN app_private.owner_carryover_cash_reservations AS consumption');
     IF updated=definition THEN RAISE EXCEPTION 'Missing reservation lookup: %',target.id; END IF;
+    -- Approval can reconcile an old payout before the contribution reversal is
+    -- inserted. During that interval, only the replacement opening can fund it.
+    updated := replace(updated,'AND positive_movement.signed_amount > 0',
+      'AND positive_movement.signed_amount > 0 AND NOT EXISTS (SELECT 1 FROM app_private.owner_contribution_opening_transfers t
+        WHERE t.organization_id=positive_movement.organization_id AND t.movement_id=positive_movement.id)');
+    updated := replace(updated,'AND movement.signed_amount > 0',
+      'AND movement.signed_amount > 0 AND NOT EXISTS (SELECT 1 FROM app_private.owner_contribution_opening_transfers t
+        WHERE t.organization_id=movement.organization_id AND t.movement_id=movement.id)');
     EXECUTE updated;
   END LOOP;
 END; $migration$;

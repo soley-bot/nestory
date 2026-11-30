@@ -57,6 +57,16 @@ UPDATE carry SET original=(public.record_owner_contribution(org,property,owner,'
 SELECT public.record_owner_distribution(org,property,owner,'USD',230,boundary+14,'Synthetic paid settlement','carry-used') FROM carry;
 SELECT throws_like($$SELECT public.void_owner_contribution(org,original,'Ordinary cancellation','carry-ordinary-void') FROM carry$$,
   'dependent_owner_cash:%','already used cash cannot be cancelled');
+SELECT public.record_owner_contribution(org,property,owner,'USD',boundary+1,600,
+  'Separate funding after cutover','carry-later-funding',unit) FROM carry;
+RESET ROLE; RESET SESSION AUTHORIZATION;
+SET LOCAL ROLE postgres;
+-- A previously recorded payout that the canonical cash correction must reconcile.
+INSERT INTO public.property_withdrawals(organization_id,property_id,owner_person_id,withdrawal_date,amount,currency,reference,idempotency_key,created_by)
+SELECT org,property,owner,boundary+16,600,'USD','Historical payout','carry-pending-withdrawal',maker FROM carry;
+RESET ROLE;
+SET SESSION AUTHORIZATION authenticator;
+SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.submit_owner_opening_balance_correction(org,target,1230.76,'Review carried cash',
   'urn:nestory:owner-contribution:'||original,NULL,repeat('2',64),NULL,'carry-bad-amount') FROM carry$$,
   '23514','owner_carryover_source_changed','the existing cash amount cannot be counted twice');
@@ -70,7 +80,8 @@ SELECT pg_temp.sign_in(reviewer) FROM carry;
 SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
 SELECT public.review_owner_opening_balance(org,proposal,'approve','Reviewed the prior month balance','carry-final') FROM carry;
-SELECT is((SELECT sum(amount) FROM public.owner_cash_events WHERE event_type='owner_contribution'),0::numeric,'new funding nets to zero');
+SELECT is((SELECT sum(amount) FROM public.owner_cash_events WHERE id=(SELECT original FROM carry) OR reversal_of_id=(SELECT original FROM carry)),
+  0::numeric,'the reclassified contribution nets to zero');
 SELECT is((SELECT sum(amount) FROM public.pilot_owner_opening_activity WHERE unit_id=(SELECT unit FROM carry)),
   615.38::numeric,'the reviewed first-day cash belongs to the selected unit');
 SELECT is((SELECT running_balance FROM public.property_finance_positions WHERE property_id=(SELECT property FROM carry)),
@@ -110,8 +121,11 @@ SELECT is((SELECT count(*) FROM carry CROSS JOIN LATERAL public.get_owner_event_
   WHERE allocation_state='pending' AND allocation_set_id IS NULL),0::bigint,'preparation resolves the pending cash source');
 RESET ROLE; RESET SESSION AUTHORIZATION;
 SELECT is((SELECT sum(consumed_amount) FROM app_private.owner_carryover_cash_reservations WHERE source_opening_entry_id IS NOT NULL),
-  230::numeric,'the same settlement is now backed by opening cash');
-SELECT is((SELECT sum(consumed_amount) FROM public.owner_cash_source_consumptions WHERE source_movement_id IS NOT NULL),
+  615.38::numeric,'an opening can only fund its available balance while reconciling historical payouts');
+SELECT is((SELECT sum(c.consumed_amount) FROM public.owner_cash_source_consumptions c JOIN public.owner_component_movements m
+  ON m.id=c.source_movement_id AND m.organization_id=c.organization_id JOIN public.owner_event_owner_allocations a
+  ON a.id=m.owner_event_owner_allocation_id AND a.organization_id=m.organization_id JOIN public.owner_event_allocation_sets s
+  ON s.id=a.allocation_set_id AND s.organization_id=a.organization_id WHERE s.source_line_id=(SELECT original FROM carry)),
   230::numeric,'the original reservation is retained for audit');
 SELECT * FROM finish();
 ROLLBACK;
