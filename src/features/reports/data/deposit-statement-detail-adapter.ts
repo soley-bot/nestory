@@ -22,6 +22,7 @@ const packet = z.strictObject({ version: z.literal(1), purpose: z.literal("depos
 const requestSchema = packet.pick({ organizationId: true, propertyId: true, ownerPersonId: true, applicationId: true, sourceFingerprint: true });
 export async function resolveDepositStatementDetail(request: DepositStatementRequest, finance: DepositStatementFinance, reader?: DepositStatementSourceReader): Promise<{
     unit: string;
+    unitId: string | null;
     name: string;
     category: string;
 }> {
@@ -37,5 +38,5 @@ export async function resolveDepositStatementDetail(request: DepositStatementReq
     const u = p.unitId === null ? null : finance.units.find(u => u.id === p.unitId && u.property_id === p.propertyId);
     if (p.unitId !== null && (!u || !u.unit_number))
         throw Error("Deposit statement unit is unavailable in the authorized finance context.");
-    return { unit: u?.unit_number ?? "Property-level", name: "", category: p.operation === "apply" ? "Deposit Applied to Rent" : "Deposit Rent Reversal" };
+    return { unit: u?.unit_number ?? "Property-level", unitId: p.unitId, name: "", category: p.operation === "apply" ? "Deposit Applied to Rent" : "Deposit Rent Reversal" };
 }

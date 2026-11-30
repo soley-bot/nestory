@@ -1,16 +1,39 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mocks=vi.hoisted(()=>({context:vi.fn(),close:vi.fn(),client:vi.fn(),publication:vi.fn(),balance:vi.fn(),readContext:vi.fn(),getContext:vi.fn()}));
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
+const mocks=vi.hoisted(()=>({context:vi.fn(),close:vi.fn(),client:vi.fn(),publication:vi.fn(),balance:vi.fn(),unit:vi.fn(),readContext:vi.fn(),getContext:vi.fn()}));
 vi.mock("@/lib/auth/context",()=>({requireOwnerBalanceReadContext:mocks.context}));
 vi.mock("@/lib/db/server",()=>({createSupabaseServerClient:mocks.client}));
 vi.mock("@/features/owner-close/data/owner-close",()=>({getOwnerCloseData:mocks.close}));
 vi.mock("@/features/reports/data/owner-statement-report",()=>({loadOwnerStatementPublication:mocks.publication}));
 vi.mock("./data/owner-balances",()=>({getOwnerBalanceData:mocks.balance}));
+vi.mock("./data/statement-unit-cash",()=>({readStatementUnitDetails:mocks.unit}));
 vi.mock("@/lib/finance/financial-write-context.server",()=>({withFinancialReadContext:mocks.readContext,getFinancialWriteContext:mocks.getContext}));
 import { readStatementReport, readStatementReports } from "./statement-report-action";
 import { OWNER_BALANCE_COMPONENTS } from "./owner-balance.types";
 const scope={month:"2026-09",propertyId:"10000000-0000-0000-0000-000000000001",ownerPersonId:"80000000-0000-0000-0000-000000000001"};
 beforeEach(()=>{vi.resetAllMocks();mocks.getContext.mockResolvedValue({generation:0,status:"open",enforced:false});mocks.context.mockResolvedValue({organizationId:"org",organizationSlug:"pilot"});mocks.client.mockResolvedValue({});mocks.close.mockResolvedValue({publications:[],series:null});mocks.readContext.mockImplementation(async (_organizationId:string, read:()=>Promise<unknown>)=>read());});
 describe("statement report read authority",()=>{
+ it("uses the published revision cutoff for a unit and exposes saved property files only in All units", async () => {
+   const unitId = "20000000-0000-0000-0000-000000000001";
+   const preparedAt = "2026-10-01T04:00:00Z";
+   mocks.context.mockResolvedValue({ organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
+   mocks.close.mockResolvedValue({ series: null, publications: [{ id: "published", revisionId: "revision", revisionNumber: 1 }],
+     revisions: [{ id: "revision", preparedAt }] });
+   mocks.publication.mockResolvedValue({ ...scope, organizationId: PILOT_ORGANIZATION_ID, monthStart: scope.month + "-01",
+     revisionId: "revision", closedAt: "2026-10-02T00:00:00Z", presentationVersion: 2, statementNumber: "OS-1",
+     artifacts: [{ id: "property-pdf", format: "pdf" }], lines: [], components: [
+       { component: "ips_held_owner_cash", openingAmount: "90.00", closingAmount: "90.00" }] });
+   mocks.unit.mockResolvedValue({ unit: { id: unitId }, cash: { openingCents: 1000, closingCents: 1000 } });
+   const selected = await readStatementReport({ ...scope, unitId });
+   expect(selected).toMatchObject({ unit: { id: unitId }, cash: { closingCents: 1000 }, artifacts: [], published: true });
+   expect(mocks.unit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ propertyId: scope.propertyId }),
+     expect.objectContaining({ closingCents: 9000 }), unitId, preparedAt);
+   expect(await readStatementReport(scope)).toMatchObject({ cash: { closingCents: 9000 }, artifacts: [{ id: "property-pdf", format: "pdf" }] });
+ });
+ it("rejects unit input outside the Pilot organization before reading account data", async () => {
+   await expect(readStatementReport({ ...scope, unitId: scope.ownerPersonId })).rejects.toThrow("Invalid statement unit");
+   expect(mocks.close).not.toHaveBeenCalled();
+ });
  it.each([undefined, -1, 1.5, 2147483648])("rejects missing or invalid enrolled generation %s before sources", async expectedGeneration=>{
    mocks.getContext.mockResolvedValue({generation:2,status:"open",enforced:true});
    await expect(readStatementReport({...scope,expectedGeneration})).rejects.toThrow("Invalid financial session");

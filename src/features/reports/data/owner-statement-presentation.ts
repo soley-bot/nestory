@@ -1,4 +1,6 @@
 import sharp from "sharp";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import type { OwnerStatementPresentation } from "@/features/reports/data/pdf";
@@ -63,8 +65,16 @@ async function loadPdfLogo(
     throw new Error("Owner Statement company logo could not be loaded.");
   }
   const source = Buffer.from(await download.data.arrayBuffer());
-  const normalized = await sharp(source)
-    .rotate()
+  return encodePdfLogo(sharp(source).rotate());
+}
+
+export async function loadPilotStatementLogo() {
+  const source = await readFile(path.join(process.cwd(), "public/logo/ips-cambodia.png"));
+  return encodePdfLogo(sharp(source).trim());
+}
+
+async function encodePdfLogo(image: ReturnType<typeof sharp>) {
+  const normalized = await image
     .resize({
       fit: "inside",
       height: 240,

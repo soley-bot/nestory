@@ -5,17 +5,19 @@ import { createSupabaseServerClient } from "@/lib/db/server";
 import { getFinancialWriteContext, withFinancialReadContext } from "@/lib/finance/financial-write-context.server";
 import { getOwnerCloseData } from "@/features/owner-close/data/owner-close";
 import { loadOwnerStatementPublication } from "@/features/reports/data/owner-statement-report";
-import { ownerStatementCash } from "@/features/reports/data/owner-statement-cash";
+import { ownerStatementCash, type StatementCashView } from "@/features/reports/data/owner-statement-cash";
 import { loadStatementCorrectionSources } from "@/features/reports/data/owner-statement-corrections";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { getOwnerBalanceData } from "./data/owner-balances";
 import { isStatementReportEnabled } from "./statement-report-enabled";
 import { OWNER_BALANCE_COMPONENTS } from "./owner-balance.types";
 import type { OwnerStatementLine } from "@/features/reports/data/owner-statement-report";
+import { readStatementUnitDetails, type StatementUnit } from "./data/statement-unit-cash";
 
-type StatementScope = { month: string; ownerPersonId: string; propertyId: string; expectedGeneration?: number };
+type StatementScope = { month: string; ownerPersonId: string; propertyId: string; unitId?: string; expectedGeneration?: number };
 type StatementReport = {
-  cash: ReturnType<typeof ownerStatementCash>;
+  cash: StatementCashView;
+  unit?: StatementUnit;
   unitLabels?: Record<number, string | undefined>;
   statementNumber: string;
   artifacts: { id: string; format: "pdf" | "xlsx" }[];
@@ -46,6 +48,9 @@ export async function readStatementReport(input: StatementScope): Promise<Statem
   if (!isStatementReportEnabled(context)) throw new Error("Statement report is not enabled for this workspace.");
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month) || !uuid.test(input.ownerPersonId) || !uuid.test(input.propertyId)) throw new Error("Invalid statement scope.");
+  if (input.unitId !== undefined && (context.organizationId !== PILOT_ORGANIZATION_ID || !uuid.test(input.unitId))) {
+    throw new Error("Invalid statement unit.");
+  }
   return withFinancialReadContext(context.organizationId, async () => {
     const current = await getFinancialWriteContext(context.organizationId);
     if (current.enforced || input.expectedGeneration !== undefined) {
@@ -57,12 +62,20 @@ export async function readStatementReport(input: StatementScope): Promise<Statem
 }
 
 async function readStatementSnapshot(input: StatementScope, organizationId: string): Promise<StatementReport | null> {
-  async function displayCash(model: Parameters<typeof ownerStatementCash>[0], version = 2) {
-    if (organizationId !== PILOT_ORGANIZATION_ID || version !== 2) return ownerStatementCash(model);
-    const corrections = model.lines.some(line => line.sources.some(source => source.sourceType === "reversal"))
+  async function display(model: Parameters<typeof ownerStatementCash>[0], version: 1 | 2 = 2, cutoff?: string) {
+    if (organizationId !== PILOT_ORGANIZATION_ID) return { cash: ownerStatementCash(model) };
+    const corrections = version !== 2 ? undefined : model.lines.some(line => line.sources.some(source => source.sourceType === "reversal"))
       ? await loadStatementCorrectionSources(await createSupabaseServerClient(), organizationId, input.propertyId, model.lines)
       : new Map();
-    return ownerStatementCash(model, corrections);
+    const cash = ownerStatementCash(model, corrections);
+    const scope = { ...input, organizationId, currency: "USD" as const, monthStart: input.month + "-01",
+      presentationVersion: version, lines: model.lines };
+    if (input.unitId) return readStatementUnitDetails(await createSupabaseServerClient(), scope, cash, input.unitId, cutoff);
+    if (!cash.transactions.length) return { cash };
+    // Older statements may lack descriptive metadata. Keep their verified
+    // property totals and saved files available in the all-units view.
+    try { return await readStatementUnitDetails(await createSupabaseServerClient(), scope, cash); }
+    catch { return { cash }; }
   }
   const data = await getOwnerCloseData({ currency: "USD", monthStart: `${input.month}-01`, ownerPersonId: input.ownerPersonId, propertyId: input.propertyId });
   const publication = data.publications.filter(item => !item.supersededByPublicationId).sort((a, b) => b.revisionNumber - a.revisionNumber)[0];
@@ -77,19 +90,24 @@ async function readStatementSnapshot(input: StatementScope, organizationId: stri
         if (opening.length !== 1 || closing.length !== 1) throw new Error("Closed statement balances are incomplete.");
         return { component, openingAmount: opening[0].signedAmount, closingAmount: closing[0].signedAmount };
       });
-      return { cash: await displayCash({ components, lines: revision.lines }), statementNumber: `Closed revision ${revision.revisionNumber}`, artifacts: [], stale: false, published: false, frozen: true };
+      return { ...await display({ components, lines: revision.lines }, 2, revision.preparedAt), statementNumber: `Closed revision ${revision.revisionNumber}`, artifacts: [], stale: false, published: false, frozen: true };
     }
-    const balance = await getOwnerBalanceData({ currency: "USD", periodStart: `${input.month}-01`, periodEnd: `${input.month}-01`, ownerPersonId: input.ownerPersonId, propertyId: input.propertyId });
+    const balance = await getOwnerBalanceData({
+      currency: "USD", periodStart: `${input.month}-01`, periodEnd: `${input.month}-01`,
+      ownerPersonId: input.ownerPersonId, propertyId: input.propertyId,
+      ...(organizationId === PILOT_ORGANIZATION_ID ? { completeStatementSources: true } : {}),
+    });
     const period = balance.periods.find(item => item.monthStart === `${input.month}-01` && (item.status === "ready" || item.status === "closed"));
     if (!period) return null;
     const lines: OwnerStatementLine[] = balance.sources.flatMap(source => source.movements.map(movement => ({ id: movement.id, lineNumber: 0, businessDate: source.eventDate, component: movement.component, description: source.sourceType.replaceAll("_", " "), lineKind: "movement" as const, signedAmount: movement.signedAmount, sourceCount: 1, sources: [{ id: source.allocationSetId, sourceFingerprint: source.sourceFingerprint, sourceId: source.sourceId, sourceLineId: source.sourceLineId, sourceType: source.sourceType }] }))).map((line, index) => ({ ...line, lineNumber: index + 1 }));
     const unitLabels = Object.fromEntries(balance.sources.flatMap(source => source.movements.map(() => source.unitLabel)).map((label, index) => [index + 1, label]));
-    return { cash: await displayCash({ components: period.components, lines }), unitLabels, statementNumber: "Draft", artifacts: [], stale: false, published: false };
+    return { unitLabels, ...await display({ components: period.components, lines }), statementNumber: "Draft", artifacts: [], stale: false, published: false };
   }
   const client = await createSupabaseServerClient();
   const model = await loadOwnerStatementPublication(client, organizationId, publication.id);
   if (model.organizationId !== organizationId || model.ownerPersonId !== input.ownerPersonId || model.propertyId !== input.propertyId || model.monthStart !== `${input.month}-01`) throw new Error("Statement scope mismatch.");
-  // The frozen publication contract has no unit label. Do not backfill current
-  // roster data into a historical statement; the UI explicitly says Not recorded.
-  return { cash: await displayCash(model, model.presentationVersion ?? 1), statementNumber: model.statementNumber, artifacts: model.artifacts.map(item => ({ id: item.id, format: item.format })), stale: Boolean(data.series && (data.series.state !== "closed" || data.series.currentClosedRevisionId !== publication.revisionId)), published: true };
+  const preparedAt = data.revisions?.find(item => item.id === model.revisionId)?.preparedAt ?? model.closedAt;
+  return { ...await display(model, model.presentationVersion ?? 1, preparedAt), statementNumber: model.statementNumber,
+    artifacts: input.unitId ? [] : model.artifacts.map(item => ({ id: item.id, format: item.format })),
+    stale: Boolean(data.series && (data.series.state !== "closed" || data.series.currentClosedRevisionId !== publication.revisionId)), published: true };
 }

@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { ownerStatementCash } from "@/features/reports/data/owner-statement-cash";
+import { ownerStatementCash, type StatementCashView } from "@/features/reports/data/owner-statement-cash";
 import { needsUnicodeFont, unicodeFontObjects, unicodeTextCommands, unicodeTextWidth, UnsupportedReportTextError } from "./pdf-unicode-font";
 import { profitLossSummaryRows, profitLossBasisNote, formatProfitLossAmount, type ProfitLossFunding } from "./profit-loss-funding";
 import {
@@ -289,6 +289,8 @@ export function buildTrustedReportPdf({
 }
 
 export type OwnerStatementPresentation = {
+  unitLabel?: string;
+  unitSourceLabel?: string;
   transactionDetails?: Record<number, import("./owner-statement-transaction-details").StatementTransactionDetail>;
   correctionSources?: import("./owner-statement-corrections").StatementCorrectionSources;
   logo?: Omit<PdfImageAsset, "name">;
@@ -341,7 +343,13 @@ export function buildOwnerStatementPdf(
   model: OwnerStatementPublicationModel,
   presentation: OwnerStatementPresentation,
 ) {
-  const cash = ownerStatementCash(model, presentation.correctionSources);
+  return buildOwnerCashStatementPdf(model, presentation, ownerStatementCash(model, presentation.correctionSources));
+}
+
+type StatementPeriod = Pick<OwnerStatementPublicationModel, "monthStart" | "currency">;
+export function buildOwnerCashStatementPdf(
+  model: StatementPeriod, presentation: OwnerStatementPresentation, cash: StatementCashView,
+) {
   const pages: OwnerStatementTransaction[][] = [[]];
   let used = ownerStatementRowHeight;
   for (const transaction of cash.transactions.filter(row => row.cashInCents !== 0 || row.cashOutCents !== 0)) {
@@ -389,8 +397,8 @@ function renderOwnerStatementPage({
   totalPages,
   transactions,
 }: {
-  cash: ReturnType<typeof ownerStatementCash>;
-  model: OwnerStatementPublicationModel;
+  cash: StatementCashView;
+  model: StatementPeriod;
   pageNumber: number;
   pageOffset: number;
   presentation: OwnerStatementPresentation;
@@ -428,29 +436,37 @@ function renderOwnerStatementPage({
     }, y, transactions.length + 1, false, true);
   }
 
-  drawText(commands, `Tenant deposits (held separately): ${formatOwnerStatementMoney(cash.depositCents)}`, ownerStatementMargin, 42, { fontSize: 7 });
+  if (cash.depositCents !== null) drawText(commands, `Tenant deposits (held separately): ${formatOwnerStatementMoney(cash.depositCents)}`, ownerStatementMargin, 42, { fontSize: 7 });
   drawOwnerStatementFooter(commands, model, presentation, pageNumber + pageOffset, totalPages);
   return commands.join("\n");
 }
 
 function drawOwnerStatementHeader(
   commands: string[],
-  model: OwnerStatementPublicationModel,
+  model: StatementPeriod,
   presentation: OwnerStatementPresentation,
 ) {
-  drawText(commands, "Owner Statement", ownerStatementMargin + 6, 551, { fontSize: 24, width: 500 });
-  drawText(commands, `Currency: ${model.currency}`, ownerStatementMargin + 6, 530, { fontSize: 9, width: 400 });
+  if (presentation.unitLabel) {
+    drawText(commands, "OWNER STATEMENT", ownerStatementRight - 375, 548, { align: "right", bold: true, fontSize: 19, width: 375 });
+    const caption = [presentation.unitSourceLabel, `Amounts in ${model.currency}`].filter(Boolean).join(" | ");
+    drawText(commands, caption, ownerStatementRight - 375, 530, { align: "right", fontSize: 9, width: 375 });
+  } else {
+    drawText(commands, "Owner Statement", ownerStatementMargin + 6, 551, { fontSize: 24, width: 500 });
+    drawText(commands, `Currency: ${model.currency}`, ownerStatementMargin + 6, 530, { fontSize: 9, width: 400 });
+  }
   if (presentation.logo) {
     const fitted = fitImage(presentation.logo, 150, 49);
-    drawImage(commands, "Logo", ownerStatementRight - fitted.width, 523, fitted.width, fitted.height);
+    const x = presentation.unitLabel ? ownerStatementMargin : ownerStatementRight - fitted.width;
+    drawImage(commands, "Logo", x, 523, fitted.width, fitted.height);
   }
-  drawLine(commands, ownerStatementMargin, 515, ownerStatementRight, 515, colors.border, 0.4);
+  drawLine(commands, ownerStatementMargin, 515, ownerStatementRight, 515, presentation.unitLabel ? colors.accent : colors.border, 0.4);
 
   const identityWidth = ownerStatementTableWidth / 3;
   const identityLeft = ownerStatementMargin + ownerStatementCellPadding;
   const identityContentWidth = identityWidth - ownerStatementCellPadding * 2;
   drawStatementIdentity(commands, "Owner", presentation.ownerName, identityLeft, 497, identityContentWidth);
-  drawStatementIdentity(commands, "Property", presentation.propertyLabel, identityLeft + identityWidth, 497, identityContentWidth);
+  drawStatementIdentity(commands, presentation.unitLabel ? "Property / unit" : "Property",
+    [presentation.propertyLabel, presentation.unitLabel].filter(Boolean).join(" / "), identityLeft + identityWidth, 497, identityContentWidth);
   drawStatementIdentity(commands, "Period", ownerStatementPeriod(model.monthStart), identityLeft + identityWidth * 2, 497, identityContentWidth, "right");
 
 }
@@ -546,7 +562,7 @@ function drawOwnerStatementRow(
 
 function drawOwnerStatementFooter(
   commands: string[],
-  model: OwnerStatementPublicationModel,
+  model: StatementPeriod,
   presentation: OwnerStatementPresentation,
   pageNumber: number,
   totalPages: number,

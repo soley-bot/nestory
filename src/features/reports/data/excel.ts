@@ -1,4 +1,4 @@
-import { ownerStatementCash } from "@/features/reports/data/owner-statement-cash";
+import { ownerStatementCash, type StatementCashView } from "@/features/reports/data/owner-statement-cash";
 import { profitLossSummaryRows, profitLossFundingHeading, profitLossBasisNote } from "./profit-loss-funding";
 import type { OwnerStatementPresentation } from "@/features/reports/data/pdf";
 import { formatCalendarDate } from "@/lib/dates/format";
@@ -81,6 +81,14 @@ export function buildOwnerStatementXlsx(
   presentation?: OwnerStatementPresentation,
   options: { includeDepositSummary?: boolean } = {},
 ) {
+  return buildOwnerCashStatementXlsx(model, presentation, ownerStatementCash(model, presentation?.correctionSources), options);
+}
+
+type StatementFilePeriod = Pick<OwnerStatementPublicationModel, "monthStart" | "currency" | "generatedAt">;
+export function buildOwnerCashStatementXlsx(
+  model: StatementFilePeriod, presentation: OwnerStatementPresentation | undefined, cash: StatementCashView,
+  options: { includeDepositSummary?: boolean } = {},
+) {
   const files = {
     "[Content_Types].xml": strToU8(contentTypesXml()),
     "_rels/.rels": strToU8(rootRelationshipsXml()),
@@ -89,7 +97,7 @@ export function buildOwnerStatementXlsx(
     "xl/_rels/workbook.xml.rels": strToU8(workbookRelationshipsXml()),
     "xl/styles.xml": strToU8(profitLossStylesXml()),
     "xl/workbook.xml": strToU8(ownerStatementWorkbookXml()),
-    "xl/worksheets/sheet1.xml": strToU8(ownerStatementSheetXml(model, presentation, options)),
+    "xl/worksheets/sheet1.xml": strToU8(ownerStatementSheetXml(model, presentation, cash, options)),
   };
   if (presentation?.logo) addCompanyLogo(files, presentation.logo);
   // ZIP stores local DOS date fields. A fixed local calendar value keeps the
@@ -105,23 +113,23 @@ type OwnerWorkbookCell = {
 };
 
 function ownerStatementSheetXml(
-  model: OwnerStatementPublicationModel,
+  model: StatementFilePeriod,
   presentation: OwnerStatementPresentation | undefined,
+  cash: StatementCashView,
   options: { includeDepositSummary?: boolean },
 ) {
-  const cash = ownerStatementCash(model, presentation?.correctionSources);
   const money = (cents: number): OwnerWorkbookCell => ({ style: 3, type: "number", value: centsDecimal(BigInt(cents)) });
   const balance = (label: string, cents: number): OwnerWorkbookCell[] => [{ style: 2, span: 8, value: label }, { ...money(cents), style: 8 }];
   const rows: OwnerWorkbookCell[][] = [
-    [], [{ style: 1, span: 5, value: "Owner Statement" }], [],
+    [], [{ style: 1, span: 5, value: presentation?.unitLabel ? "Owner Statement - Unit View" : "Owner Statement" }], [],
     [{ style: 9, span: 5, value: ownerStatementPeriod(model.monthStart) }], [],
-    [{ style: 4, span: 9, value: `Owner: ${presentation?.ownerName ?? "Not provided"} | Property: ${presentation?.propertyLabel ?? "Not provided"}` }],
+    [{ style: 4, span: 9, value: `Owner: ${presentation?.ownerName ?? "Not provided"} | Property: ${presentation?.propertyLabel ?? "Not provided"}${presentation?.unitLabel ? " | Unit: " + presentation.unitLabel : ""}` }],
     [{
       style: 4,
       span: 9,
-      value: options.includeDepositSummary
+      value: options.includeDepositSummary && cash.depositCents !== null
         ? `Currency: ${model.currency} | Tenant deposits held separately: ${centsDecimal(BigInt(cash.depositCents))}`
-        : `Currency: ${model.currency}`,
+        : [`Currency: ${model.currency}`, presentation?.unitSourceLabel].filter(Boolean).join(" | "),
     }], [],
     ["Date", "Type", "Property", "Unit", "Name", "Category", "Cash Out", "Cash In", "Balance"].map(value => ({ style: 2, value })),
     balance("Opening balance", cash.openingCents),
@@ -274,7 +282,7 @@ function ownerStatementWorkbookXml() {
 }
 
 
-function ownerStatementCorePropertiesXml(model: OwnerStatementPublicationModel) {
+function ownerStatementCorePropertiesXml(model: Pick<StatementFilePeriod, "generatedAt">) {
   const generatedAt = escapeXml(model.generatedAt);
   return xml(
     `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Owner Statement</dc:title><dc:creator>Nestory</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${generatedAt}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${generatedAt}</dcterms:modified></cp:coreProperties>`,

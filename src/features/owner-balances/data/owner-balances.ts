@@ -1,6 +1,7 @@
 import { requireOwnerBalanceReadContext } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { readAllRowsByIds } from "@/lib/db/read-all-rows";
+import { readReportSource } from "@/features/reports/data/report-source-completeness";
 import { withFinancialReadContext } from "@/lib/finance/financial-write-context.server";
 import { formatPropertyOptionLabel } from "@/lib/entity-option-labels";
 import { canonicalizeSignedOwnerOpeningAmount } from "@/features/owner-balances/owner-balance.money";
@@ -58,6 +59,8 @@ type OwnerBalanceScope = {
   propertyId?: string;
   ownerPersonId?: string;
   registerPage?: number;
+  includeArchivedUnits?: boolean;
+  completeStatementSources?: boolean;
 };
 
 const OWNER_ACCOUNT_REGISTER_PAGE_SIZE = 12;
@@ -105,7 +108,7 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
     throw new Error("Unable to load authoritative owner balance scope: Invalid account projection.");
   }
 
-  const unitOptions = (readContext.units ?? []).filter(unit => !unit.archived_at).map(unit => ({ id: unit.id, propertyId: unit.property_id, label: unit.unit_number }));
+  const unitOptions = (readContext.units ?? []).filter(unit => scope.includeArchivedUnits || !unit.archived_at).map(unit => ({ id: unit.id, propertyId: unit.property_id, label: unit.unit_number }));
   const propertyOptions = readContext.properties.map((property) => ({
     id: property.id,
     label: formatPropertyOptionLabel(property),
@@ -214,6 +217,14 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
   }
 
   const asOfDate = endOfMonth(scope.periodEnd);
+  const sourceScope = {
+    p_currency: scope.currency,
+    p_organization_id: organizationId,
+    p_owner_person_id: ownerPersonId,
+    p_period_end: scope.periodEnd,
+    p_period_start: scope.periodStart,
+    p_property_id: propertyId,
+  };
   const [ledgerResult, queueResult, sourcesResult, capacityResult] = await Promise.all([
     supabase.rpc("get_owner_balance_ledger", {
       p_currency: scope.currency,
@@ -230,14 +241,13 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
       p_period_start: scope.periodStart,
       p_property_id: propertyId,
     }),
-    supabase.rpc("get_owner_balance_source_ledger", {
-      p_currency: scope.currency,
-      p_organization_id: context.organizationId,
-      p_owner_person_id: ownerPersonId,
-      p_period_end: scope.periodEnd,
-      p_period_start: scope.periodStart,
-      p_property_id: propertyId,
-    }),
+    scope.completeStatementSources
+      ? readReportSource("owner statement source ledger", (from, to) =>
+          supabase.rpc("get_owner_balance_source_ledger", sourceScope, { count: "exact" })
+            .order("event_date").order("allocation_set_id").order("movement_id").range(from, to),
+          row => JSON.stringify([row.allocation_set_id, row.movement_id]))
+          .then(data => ({ data, error: null }))
+      : supabase.rpc("get_owner_balance_source_ledger", sourceScope),
     supabase.rpc("get_owner_available_withdrawal", {
       p_as_of_date: asOfDate,
       p_currency: scope.currency,
