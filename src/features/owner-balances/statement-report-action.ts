@@ -75,8 +75,8 @@ async function readStatementSnapshot(input: StatementScope, organizationId: stri
     // Older statements may lack descriptive metadata. Keep their verified
     // property totals and saved files available in the all-units view.
     try {
-      const { property, unitLabels } = await readStatementUnitDetails(await createSupabaseServerClient(), scope, cash);
-      return { cash, property, unitLabels };
+      const details = await readStatementUnitDetails(await createSupabaseServerClient(), scope, cash);
+      return "property" in details ? { cash, property: details.property, unitLabels: details.unitLabels } : { cash };
     }
     catch { return { cash }; }
   }
