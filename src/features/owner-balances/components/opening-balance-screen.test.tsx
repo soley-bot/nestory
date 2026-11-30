@@ -617,10 +617,10 @@ describe("OpeningBalanceScreen", () => {
     const user = userEvent.setup();
     const data = authorityData();
     const cash = data.groups[0]!.components[0]!;
+    data.readiness = [];
     cash.requests[0] = { ...cash.requests[0]!, status: "approved", reviewedBy: otherUserId };
     renderScreen({ ...superAdminProps(), data, carryovers: [{ id: documentId, label: "Unit E1", amount: "615.38", fingerprint }] });
-    const details = await openOpeningDetails(user, "IPS-held owner cash");
-    await user.click(within(details).getByRole("button", { name: "Request correction" }));
+    await user.click(screen.getByRole("button", { name: "Move a contribution to the opening balance" }));
     const dialog = within(screen.getByRole("dialog"));
     await user.selectOptions(dialog.getByLabelText("Move a contribution to the opening balance"), documentId);
     const amount = dialog.getByLabelText("Replacement amount") as HTMLInputElement;

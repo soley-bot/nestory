@@ -87,6 +87,12 @@ type SetupIntent = {
 
 const actionInitialState: OwnerBalanceActionState | Record<string, never> = {};
 
+function hasCorrectableOpening(group: OwnerOpeningAuthorityGroup, component: OwnerOpeningComponentRecord) {
+  const status = component.requests[0]?.status;
+  return group.rosterState === "ready" && component.authority.state === "known" &&
+    Boolean(component.currentAuthorityEntryId) && status !== "submitted" && status !== "rejected";
+}
+
 export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
   const [detailsIntent, setDetailsIntent] = useState<DetailsIntent | null>(
     null,
@@ -118,6 +124,9 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
     (row) =>
       !props.selectedPropertyId || row.propertyId === props.selectedPropertyId,
   );
+  const carryoverGroup = props.carryovers?.length && groups.length === 1 ? groups[0] : undefined;
+  const cashOpening = carryoverGroup?.components.find(component =>
+    component.component === "ips_held_owner_cash" && hasCorrectableOpening(carryoverGroup, component));
   const handleSuccess = useCallback((message: string) => {
     setOpeningIntent(null);
     setReviewIntent(null);
@@ -210,6 +219,13 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
         />
       ))}
 
+      {carryoverGroup && cashOpening && props.canSubmitCorrection && blockers.length === 0 ? (
+        <div className="border-b px-4 py-3 sm:px-6">
+          <Button variant="outline" size="sm" onClick={() => setOpeningIntent({
+            group: carryoverGroup, component: cashOpening, mode: "correction", predecessor: null,
+          })}>Move a contribution to the opening balance</Button>
+        </div>
+      ) : null}
       {groups.flatMap(group => group.components.filter(component => component.requests[0]?.status === "submitted").map(component => (
         <div key={`${group.propertyId}:${group.ownerPersonId}:${component.component}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm sm:px-6">
           <div><p className="font-medium [overflow-wrap:anywhere]">{OWNER_BALANCE_COMPONENT_LABELS[component.component]}</p><p className="text-muted-foreground">Opening balance review pending</p></div>
@@ -796,12 +812,7 @@ function OpeningDetailsModal({
                 Submit opening balance
               </Button>
             ) : null}
-            {group.rosterState === "ready" &&
-            component.authority.state === "known" &&
-            component.currentAuthorityEntryId &&
-            currentRequest?.status !== "submitted" &&
-            currentRequest?.status !== "rejected" &&
-            canSubmitCorrection ? (
+            {canSubmitCorrection && hasCorrectableOpening(group, component) ? (
               <Button
                 onClick={() =>
                   onOpen({

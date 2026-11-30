@@ -30,7 +30,8 @@ export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, sele
   const [propertyId, setPropertyId] = useState(selectedPropertyId ?? "");
   const [ownerId, setOwnerId] = useState(selectedOwnerPersonId ?? "");
   const [view, setView] = useState(reportType);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState(() => new Set<string>(
+    selectedOwnerPersonId && selectedPropertyId ? [`${selectedOwnerPersonId}:${selectedPropertyId}`] : []));
   const [statements, setStatements] = useState<Record<string, Statement>>(initialStatements);
   const [loading, setLoading] = useState<Set<string>>(new Set());
   const [errors, setErrors] = useState<Set<string>>(new Set());
@@ -76,6 +77,10 @@ export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, sele
     setErrors(new Set());
     void loadMany(accounts.filter(account => expanded.has(keyOf(account))), true);
   });
+  const loadSelectedAccount = useEffectEvent(() => {
+    void loadMany(accounts.filter(account => expanded.has(keyOf(account))));
+  });
+  useEffect(() => { loadSelectedAccount(); }, []);
   useEffect(() => {
     const previous = source.current;
     source.current = { data, month, invalidationKey, sessionBlocked };

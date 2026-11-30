@@ -25,8 +25,7 @@ describe("owner statement report",()=>{
     read.mockImplementation(async (scopes: unknown[]) => scopes.map(scope => ({ scope, statement: null, failed: false })));
     prepareDraft.mockResolvedValue({ status: "success" });
     const user = userEvent.setup();
-    render(<OwnerStatementsReport data={data} month="2026-10" canPrepareDraft />);
-    await user.click(screen.getByRole("button", { name: /Property One \| Owner One/ }));
+    render(<OwnerStatementsReport data={data} month="2026-10" selectedPropertyId="property" selectedOwnerPersonId="owner" canPrepareDraft />);
     await user.click(await screen.findByRole("button", { name: "Prepare draft" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     const fields = Object.fromEntries(prepareDraft.mock.calls[0][0] as FormData);
