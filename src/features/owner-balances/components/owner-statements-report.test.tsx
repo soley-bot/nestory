@@ -6,17 +6,32 @@ import { OwnerStatementsReport, StatementTables } from "./owner-statements-repor
 import { FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
 import type { OwnerBalanceData } from "../owner-balance.types";
 const read = vi.hoisted(() => vi.fn());
+const prepareDraft = vi.hoisted(() => vi.fn());
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/features/reports/remediation-actions", () => ({ prepareReportDraftAction: prepareDraft }));
+vi.mock("@/features/ledger/actions", () => ({ setLedgerPeriodLockAction: vi.fn() }));
 const financialSession = vi.hoisted(() => vi.fn((): { context: { generation: number; status: string }; invalid: boolean } | null => null));
 vi.mock("@/lib/finance/financial-write-provider", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/finance/financial-write-provider")>(),
   useFinancialWriteContext: financialSession,
 }));
 vi.mock("../statement-report-action", () => ({ readStatementReports: read }));
-vi.mock("@/features/reports/components/report-remediation-controls", () => ({RecheckReport:()=> <button>Recheck</button>}));
 afterEach(()=>{cleanup();vi.resetAllMocks();vi.restoreAllMocks();financialSession.mockReturnValue(null);});
 const statement = { unitLabels:{1:"Unit 101"}, published:true, statementNumber:"OS-202609-123456789ABC",stale:false,artifacts:[{id:"pdf-one",format:"pdf" as const}],cash:{openingCents:10000,closingCents:12500,cashInCents:5000,cashOutCents:2500,depositCents:0,transactions:[{lineNumber:1,date:"2026-09-02",type:"Rent received",details:"September rent",cashInCents:5000,cashOutCents:0,balanceCents:15000},{lineNumber:2,date:"2026-09-03",type:"Property expense paid",details:"Repair",cashInCents:0,cashOutCents:2500,balanceCents:12500}]}};
 const data = {accountTotal:1,accountPage:1,accountPageCount:1,accountPageSize:12,accounts:[{ownerPersonId:"owner",propertyId:"property",ownerLabel:"Owner One",propertyLabel:"Property One"}],ownerOptions:[{id:"owner",label:"Owner One",propertyIds:["property"]}],propertyOptions:[{id:"property",label:"Property One"}],periods:[],sources:[],queue:[],withdrawalCapacity:null} as unknown as OwnerBalanceData;
 describe("owner statement report",()=>{
+  it("prepares the selected owner, property and month from the empty report", async () => {
+    read.mockImplementation(async (scopes: unknown[]) => scopes.map(scope => ({ scope, statement: null, failed: false })));
+    prepareDraft.mockResolvedValue({ status: "success" });
+    const user = userEvent.setup();
+    render(<OwnerStatementsReport data={data} month="2026-10" canPrepareDraft />);
+    await user.click(screen.getByRole("button", { name: /Property One \| Owner One/ }));
+    await user.click(await screen.findByRole("button", { name: "Prepare draft" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    const fields = Object.fromEntries(prepareDraft.mock.calls[0][0] as FormData);
+    expect(fields).toMatchObject({ propertyId: "property", ownerPersonId: "owner", monthStart: "2026-10-01", currency: "USD" });
+  });
   it("captures the original generation during a focus check and hides totals and files after invalidation", async () => {
     financialSession.mockReturnValue({ context: { generation: 4, status: "open" }, invalid: false });
     const context = { generation: 4, status: "open" as const, financial_start_date: "2026-09-01", enforced: true };

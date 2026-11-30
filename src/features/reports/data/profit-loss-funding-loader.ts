@@ -102,12 +102,23 @@ export async function loadProfitLossFunding({ supabase, organizationId, financeC
   const closingActivity: FundingActivityRow[] = [];
   for (let offset = 0; offset < ids.length; offset += 4) {
     const results = await Promise.all(ids.slice(offset, offset + 4).map(async propertyId => {
-      const [contributions, opening, closing] = await Promise.all([
+      const [contributions, prior, boundary, closing] = await Promise.all([
         loadMonthlyContributions(supabase, organizationId, propertyId, period),
         loadPropertyBalanceBefore(supabase, organizationId, propertyId, period.start),
+        organizationId === PILOT_ORGANIZATION_ID ? readReportSource("opening balance on the first day", (from, to) =>
+          supabase.from("property_account_entries")
+            .select("property_id, unit_id, event_date, category, balance_effect, source_type, source_id", { count: "exact" })
+            .eq("organization_id", organizationId).eq("property_id", propertyId).eq("event_date", period.start)
+            .eq("source_type", "owner_opening_balance").order("source_id").range(from, to),
+          row => {
+            if (row.property_id !== propertyId || row.event_date !== period.start || row.source_type !== "owner_opening_balance" || !row.source_id) {
+              throw new Error("Opening balance escaped its report scope.");
+            }
+            return row.source_id;
+          }, (a, b) => compareReportKeys(a.source_id ?? "", b.source_id ?? "")) : [],
         closingCutoff ? loadPropertyBalanceBefore(supabase, organizationId, propertyId, closingCutoff) : [],
       ]);
-      return { contributions, opening, closing };
+      return { contributions, opening: [...prior, ...(boundary as FundingActivityRow[])], closing };
     }));
     for (const result of results) {
       assertReportSourceWithinLimit("P&L owner contributions", cash.length + result.contributions.length);

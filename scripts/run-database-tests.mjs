@@ -26,6 +26,7 @@ export const SESSION_TESTS = Object.freeze([
   'financial_reset_reviewed_dispositions_test.sql',
   'financial_reset_scoped_session_commands_test.sql',
   'financial_reset_single_admin_test.sql',
+  'pilot_owner_contribution_carryover_test.sql',
   'pilot_rent_auto_posting_test.sql',
 ]);
 
@@ -33,6 +34,7 @@ const SCHEMA_ONLY_TESTS = new Set([
   'financial_reset_single_admin_test.sql',
   'financial_reset_execute_resume_test.sql',
   'financial_reset_manual_restart_test.sql',
+  'pilot_owner_contribution_carryover_test.sql',
   'pilot_rent_auto_posting_test.sql',
 ]);
 

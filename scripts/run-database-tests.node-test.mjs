@@ -7,7 +7,7 @@ test('privileged tests stay classified and every other SQL test remains ordinary
   const root = new URL('../supabase/tests/', import.meta.url);
   const files = readdirSync(root).filter(name => name.endsWith('.sql')).map(name => ({ name, source: readFileSync(new URL(name, root), 'utf8') }));
   const plan = databaseTestPlan(files);
-  assert.equal(plan.session.length, 15);
+  assert.equal(plan.session.length, 16);
   assert.ok(plan.session.some(file => file.name === 'financial_reset_empty_books_test.sql'));
   assert.equal(plan.ordinary.length + plan.session.length, files.length);
   assert.throws(() => databaseTestPlan(files.filter(file => file.name !== SESSION_TESTS[0])), /exactly once/);

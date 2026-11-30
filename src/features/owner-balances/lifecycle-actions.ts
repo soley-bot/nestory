@@ -128,6 +128,23 @@ export async function generateOwnerBalancePeriodAction(formData: FormData): Prom
   finish(result.error);
 }
 
+export async function prepareOwnerStatementDraftAction(formData: FormData): Promise<void> {
+  const input = parse(periodSchema, formData);
+  const context = await requireOwnerCloseContext();
+  const supabase = await createSupabaseServerClient(formData);
+  const { data, error } = await supabase.rpc("prepare_pilot_owner_statement_draft", {
+    p_organization_id: context.organizationId,
+    p_property_id: input.propertyId,
+    p_owner_person_id: input.ownerPersonId,
+    p_month_start: input.monthStart,
+    p_idempotency_key: input.idempotencyKey,
+  });
+  finish(error);
+  if (!data || typeof data !== "object" || Array.isArray(data) || data.status !== "ready") {
+    throw new Error("owner_statement_draft_source_unresolved");
+  }
+}
+
 export async function recordOwnerCashEventAction(formData: FormData): Promise<void> {
   const input = parse(cashEventSchema, formData);
   const amount = positiveExactAmount(input.amount);

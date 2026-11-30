@@ -317,7 +317,8 @@ function summarizeOwnerActivity(entries: AccountEntry[]): AccountEntry[] {
 }
 
 function balanceEffectTotal(entries: AccountEntry[]) {
-  return entries.reduce((total, entry) => total + parseExactMoneyToCents(entry.balance_effect ?? 0), BigInt(0));
+  return entries.reduce((total, entry) => entry.category === "owner_opening_balance"
+    ? total : total + parseExactMoneyToCents(entry.balance_effect ?? 0), BigInt(0));
 }
 
 function categoryTotal(
@@ -358,7 +359,7 @@ function metric(
 
 function activityFilter(category: string | null) {
   if (category === "rent_income") return "rent";
-  if (category === "withdrawal" || category === "owner_contribution") return "owner_cash";
+  if (category === "withdrawal" || category === "owner_contribution" || category === "owner_opening_balance") return "owner_cash";
   if (category === "owner_expense_reversal") return "corrections";
   return "costs";
 }
@@ -386,6 +387,7 @@ function categoryLabel(category: string | null) {
   if (category === "owner_expense_reversal") return "Expense reversal";
   if (category === "withdrawal") return "Owner distribution";
   if (category === "owner_contribution") return "Owner funding";
+  if (category === "owner_opening_balance") return "Opening balance";
   return "Owner account entry";
 }
 

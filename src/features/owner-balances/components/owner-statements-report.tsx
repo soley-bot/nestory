@@ -15,13 +15,15 @@ import { formatCalendarDate } from "@/lib/dates/format";
 import { useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 import type { OwnerBalanceData } from "../owner-balance.types";
 import { readStatementReport, readStatementReports } from "../statement-report-action";
+import { ReportActionForm } from "@/features/reports/components/report-remediation-controls";
+import { prepareReportDraftAction } from "@/features/reports/remediation-actions";
 
 type Statement = Awaited<ReturnType<typeof readStatementReport>>;
 type Account = { ownerPersonId: string; propertyId: string; ownerLabel: string; propertyLabel: string };
 const keyOf = (account: Account) => `${account.ownerPersonId}:${account.propertyId}`;
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 
-export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, selectedPropertyId, initialStatements = {}, reportType = "all", invalidationKey }: { reportType?: string; initialStatements?: Record<string, Statement>; data: OwnerBalanceData; month: string; selectedOwnerPersonId?: string; selectedPropertyId?: string; invalidationKey?: string }) {
+export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, selectedPropertyId, initialStatements = {}, reportType = "all", invalidationKey, canPrepareDraft = false }: { reportType?: string; initialStatements?: Record<string, Statement>; data: OwnerBalanceData; month: string; selectedOwnerPersonId?: string; selectedPropertyId?: string; invalidationKey?: string; canPrepareDraft?: boolean }) {
   const financialSession = useFinancialWriteContext();
   const [expectedGeneration] = useState(financialSession?.context.generation);
   const sessionBlocked = Boolean(financialSession?.invalid || financialSession?.context.status === "frozen" || financialSession?.context.generation !== expectedGeneration);
@@ -128,7 +130,16 @@ export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, sele
               <div className="flex flex-wrap items-center gap-3 text-xs"><span className="text-muted-foreground">{statement.published ? "Published" : "Draft preview"} · {statement.statementNumber}{statement.stale?" · Account has newer activity":""}</span><div className="ml-auto flex gap-3">{statement.artifacts.map(artifact=><FinancialReportLink className="font-medium underline underline-offset-4" key={artifact.id} href={`/api/reports/${artifact.format==="pdf"?"pdf":"excel"}?artifactId=${artifact.id}`}>{artifact.format==="pdf"?"PDF":"Excel"}</FinancialReportLink>)}</div></div>
               {statement.published && statement.stale ? <p role="status" className="text-sm text-muted-foreground">This published statement and its saved files show an earlier account state. Open Manage statement to prepare an updated statement.</p> : null}
               <StatementTables statement={statement} property={account.propertyLabel} view={view} month={month}/>
-            </>:<p className="py-3 text-sm text-muted-foreground">No statement is ready for this month. Open Manage statement to review the required checks.</p>}
+            </>:canPrepareDraft ? (
+              <ReportActionForm action={prepareReportDraftAction} successMessage="Draft prepared. Loading the statement.">
+                <input type="hidden" name="propertyId" value={account.propertyId} />
+                <input type="hidden" name="ownerPersonId" value={account.ownerPersonId} />
+                <input type="hidden" name="monthStart" value={`${month}-01`} />
+                <input type="hidden" name="currency" value="USD" />
+                <input type="hidden" name="idempotencyKey" value="prepare-owner-draft" />
+                <Button type="submit" size="sm">Prepare draft</Button>
+              </ReportActionForm>
+            ):<p className="py-3 text-sm text-muted-foreground">No statement is ready for this month. Open Manage statement to review the required checks.</p>}
             <div className="flex justify-end"><Link href={manageHref} className="text-xs text-muted-foreground underline underline-offset-4">Manage statement</Link></div>
           </div>
         </section>;

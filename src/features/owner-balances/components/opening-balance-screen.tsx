@@ -40,14 +40,18 @@ import {
 } from "@/features/owner-balances/owner-balance.types";
 import { cn } from "@/lib/utils";
 import { withReportReturn } from "@/features/reports/report-return";
+import { formatExactCents, parseExactMoneyToCents } from "@/features/finance/data/property-cash-events.money";
 
 type Option = { id: string; label: string };
+type Carryover = { id: string; label: string; amount: string; fingerprint: string };
+const contributionPrefix = "urn:nestory:owner-contribution:";
 
 type OpeningBalanceScreenProps = {
   actorUserId: string;
   canReview: boolean;
   canSubmitCorrection: boolean;
   canSubmitInitial: boolean;
+  carryovers?: Carryover[];
   data: OpeningBalanceAuthorityData;
   isSuperAdmin: boolean;
   ownerOptions: Option[];
@@ -290,6 +294,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
 
       {openingIntent ? (
         <OpeningFormModal
+          carryovers={openingIntent.mode === "correction" && openingIntent.component.component === "ips_held_owner_cash" ? props.carryovers ?? [] : []}
           eligibleEvidence={eligibleEvidence.filter(
             (evidence) =>
               evidence.propertyId === openingIntent.group.propertyId,
@@ -871,12 +876,14 @@ function OpeningDetailsModal({
 }
 
 function OpeningFormModal({
+  carryovers,
   eligibleEvidence,
   intent,
   isSuperAdmin,
   onClose,
   onSuccess,
 }: {
+  carryovers: Carryover[];
   eligibleEvidence: Array<OwnerOpeningEvidence & { propertyId: string }>;
   intent: OpeningIntent;
   isSuperAdmin: boolean;
@@ -921,7 +928,9 @@ function OpeningFormModal({
     }
   }, [onSuccess, router, state]);
 
-  const evidenceHash = evidence?.contentSha256 ?? localHash;
+  const carryover = carryovers.find(item => contributionPrefix + item.id === sourceReference);
+  const openingAmount = intent.component.authority.state === "known" ? intent.component.authority.amount : "0.00";
+  const evidenceHash = evidence?.contentSha256 ?? (localHash || carryover?.fingerprint);
   return (
     <Modal
       description={`${OWNER_BALANCE_COMPONENT_LABELS[intent.component.component]} · ${intent.group.effectiveDate}`}
@@ -971,6 +980,23 @@ function OpeningFormModal({
           />
           <Hidden name="supportingDocumentId" value={evidence?.id ?? ""} />
 
+          {carryovers.length > 0 ? (
+            <Field label="Move a contribution to the opening balance">
+              <select className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                value={carryover?.id ?? ""}
+                onChange={event => {
+                  const selected = carryovers.find(item => item.id === event.target.value);
+                  setSourceReference(selected ? contributionPrefix + selected.id : "");
+                  setAmount(selected ? formatExactCents(parseExactMoneyToCents(openingAmount) + parseExactMoneyToCents(selected.amount)) : openingAmount);
+                  setEvidence(null);
+                  setEvidenceFile(null);
+                  setLocalHash("");
+                }}>
+                <option value="">Enter a correction manually</option>
+                {carryovers.map(item => <option key={item.id} value={item.id}>{item.label} · USD {item.amount}</option>)}
+              </select>
+            </Field>
+          ) : null}
           <Field
             label={
               intent.mode === "initial"
@@ -982,6 +1008,7 @@ function OpeningFormModal({
               inputMode="decimal"
               name={intent.mode === "initial" ? "amount" : "replacementAmount"}
               onChange={(event) => setAmount(event.target.value)}
+              readOnly={Boolean(carryover)}
               required
               type="text"
               value={amount}
@@ -997,7 +1024,7 @@ function OpeningFormModal({
               value={reasonValue}
             />
           </Field>
-          <Field label="Existing eligible evidence">
+          {!carryover && <><Field label="Existing eligible evidence">
             <select
               aria-label="Existing eligible evidence"
               className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
@@ -1069,7 +1096,9 @@ function OpeningFormModal({
               fingerprint.
             </p>
           )}
-          <Field label="Source reference">
+          </>}
+          {carryover ? <><Hidden name="sourceReference" value={sourceReference} />
+            <p className="text-sm text-muted-foreground">A second Super Admin will review the selected contribution and your reason. Approval moves USD {carryover.amount} to the opening balance.</p></> : <Field label="Source reference">
             <Input
               maxLength={240}
               minLength={3}
@@ -1077,7 +1106,7 @@ function OpeningFormModal({
               onChange={(event) => setSourceReference(event.target.value)}
               value={sourceReference}
             />
-          </Field>
+          </Field>}
 
           {state.status === "error" ? (
             <p className="text-sm text-destructive" role="alert">
@@ -1143,6 +1172,7 @@ function ReviewFormModal({
           {formatUsd(intent.request.proposedAmount)} ·{" "}
           {capitalize(intent.request.requestKind)} request
         </p>
+        {intent.request.sourceReference?.startsWith(contributionPrefix) ? <p className="text-sm">Approval moves the linked contribution to opening cash and counts it once.</p> : null}
         <Field label="Review reason">
           <Input
             maxLength={500}
