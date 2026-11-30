@@ -120,6 +120,9 @@ export async function readStatementUnitDetails(client: Client, model: SourceMode
     unitLabels[row.lineNumber] = label;
     selectedDetails[row.lineNumber] = { unit: label, name, category };
   }
-  return { cash: scopedCash, unitLabels, ...(unit ? { unit: { id: unit.id, label: unit.unit_number,
-    ownerName: owner.display_name, propertyLabel: [property.code, property.name].filter(Boolean).join(" / "), details: selectedDetails } } : {}) };
+  const identity = { ownerName: owner.display_name, propertyLabel: [property.code, property.name].filter(Boolean).join(" / "),
+    details: selectedDetails };
+  return { cash: scopedCash, unitLabels, ...(unit
+    ? { unit: { ...identity, id: unit.id, label: unit.unit_number } }
+    : { property: { ...identity, id: property.id } }) };
 }

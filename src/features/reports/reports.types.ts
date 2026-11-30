@@ -149,6 +149,8 @@ export type TrustedReportRow = {
 };
 
 export type UnitProfitLossLine = {
+  recognitionBasis?: string;
+  sourceType?: string;
   sourceHref?: string;
   propertyId?: string;
   unitId?: string | null;

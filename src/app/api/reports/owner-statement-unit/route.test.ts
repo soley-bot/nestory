@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { GET } from "./route";
+import { GET as getProperty } from "../owner-statement-property/route";
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), member: vi.fn(), download: vi.fn(), read: vi.fn(), logo: vi.fn(), pdf: vi.fn(), xlsx: vi.fn() }));
 vi.mock("@/lib/auth/context", () => ({ getCurrentUser: mocks.user, getOwnerStatementMembershipForUser: mocks.member }));
@@ -25,6 +26,24 @@ beforeEach(() => {
   mocks.xlsx.mockReturnValue(new Uint8Array([2]));
 });
 describe("unit statement export", () => {
+  it.each(["pdf", "xlsx"])("uses verified property cash for the all-units %s only", async format => {
+    const property = { id: scope.propertyId, ownerName: "Owner", propertyLabel: "House", details: {} };
+    const cash = { closingCents: 124500 };
+    const url = new URL(request({ format }).url);
+    expect((await getProperty(new Request(url))).status).toBe(400);
+    url.searchParams.delete("unitId");
+    expect((await GET(new Request(url))).status).toBe(400);
+    mocks.read.mockResolvedValueOnce({ property: { ...property, id: scope.unitId }, cash });
+    expect((await getProperty(new Request(url))).status).toBe(409);
+    mocks.read.mockResolvedValueOnce({ property, cash, published: true, artifacts: [] });
+    expect((await getProperty(new Request(url))).status).toBe(409);
+    mocks.read.mockResolvedValueOnce({ property, cash, statementNumber: "Draft", published: false });
+    const response = await getProperty(new Request(url));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Disposition")).toContain(`2026-10-House.${format}`);
+    expect(format === "pdf" ? mocks.pdf : mocks.xlsx).toHaveBeenCalledWith(expect.anything(),
+      expect.objectContaining({ ipsBranded: true, organizationName: "IPS Cambodia", unitSourceLabel: "Draft" }), cash);
+  });
   it.each(["pdf", "xlsx"])("exports only the scoped cash and labels a draft (%s)", async format => {
     const cash = { closingCents: 110038 };
     const unit = { id: scope.unitId, label: "E1", ownerName: "Owner", propertyLabel: "Property", details: {} };

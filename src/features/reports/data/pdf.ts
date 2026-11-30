@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
+import { ipsRuleColor, ownerFacingProfitLossLine, type ReportLogo } from "./owner-report-brand";
 import { ownerStatementCash, type StatementCashView } from "@/features/reports/data/owner-statement-cash";
 import { needsUnicodeFont, unicodeFontObjects, unicodeTextCommands, unicodeTextWidth, UnsupportedReportTextError } from "./pdf-unicode-font";
 import { profitLossSummaryRows, profitLossBasisNote, formatProfitLossAmount, type ProfitLossFunding } from "./profit-loss-funding";
@@ -211,8 +213,10 @@ export async function getReportPdf(
     return { validation: readinessReport.exportValidation };
   }
   try {
+    const ownerReportLogo = organizationId === PILOT_ORGANIZATION_ID && readinessReport.unitProfitLossLines
+      ? await (await import("./owner-statement-presentation")).loadPilotStatementLogo() : undefined;
     return {
-      body: buildTrustedReportPdf({ organizationName, report: readinessReport }),
+      body: buildTrustedReportPdf({ organizationName, report: readinessReport, ownerReportLogo }),
       filename: getReportExportFilename(readinessReport, viewQuery, "pdf"),
     };
   } catch (error) {
@@ -226,15 +230,17 @@ export async function getReportPdf(
 export function buildTrustedReportPdf({
   organizationName,
   report,
+  ownerReportLogo,
 }: {
   organizationName: string;
   report: TrustedReport;
+  ownerReportLogo?: ReportLogo;
 }) {
   if (
     report.kind === "unit-profit-loss" &&
     report.unitProfitLossLines !== undefined
   ) {
-    return buildUnitProfitLossStatementPdf({ organizationName, report });
+    return buildUnitProfitLossStatementPdf({ organizationName, report, ownerReportLogo });
   }
   if (report.kind === "income-expense") {
     return buildIncomeExpenseStatementPdf({ organizationName, report });
@@ -289,6 +295,7 @@ export function buildTrustedReportPdf({
 }
 
 export type OwnerStatementPresentation = {
+  ipsBranded?: boolean;
   unitLabel?: string;
   unitSourceLabel?: string;
   transactionDetails?: Record<number, import("./owner-statement-transaction-details").StatementTransactionDetail>;
@@ -351,17 +358,18 @@ export function buildOwnerCashStatementPdf(
   model: StatementPeriod, presentation: OwnerStatementPresentation, cash: StatementCashView,
 ) {
   const pages: OwnerStatementTransaction[][] = [[]];
+  const fontSize = presentation.ipsBranded ? 8.2 : 6.8;
   let used = ownerStatementRowHeight;
   for (const transaction of cash.transactions.filter(row => row.cashInCents !== 0 || row.cashOutCents !== 0)) {
     const detail = presentation.transactionDetails?.[transaction.lineNumber];
     if (!detail?.unit) throw new Error("Statement transaction unit attribution is required before export.");
     const fields = { details: [detail.category, 110], property: [presentation.propertyLabel, 110], unit: [detail.unit, 80], name: [detail.name, 130] } as const;
-    const wrapped = Object.fromEntries(Object.entries(fields).map(([key, [text, width]]) => [key, chunk(wrapText(text, width - ownerStatementCellPadding * 2, 6.8, Number.MAX_SAFE_INTEGER), 24)]));
+    const wrapped = Object.fromEntries(Object.entries(fields).map(([key, [text, width]]) => [key, chunk(wrapText(text, width - ownerStatementCellPadding * 2, fontSize, Number.MAX_SAFE_INTEGER), 24)]));
     const count = Math.max(1, ...Object.values(wrapped).map(parts => parts.length));
     for (let index = 0; index < count; index++) {
       const segment = (key: string) => wrapped[key]?.[index]?.join(" ") ?? "";
       const row = { ...transaction, property: segment("property"), unit: segment("unit"), name: segment("name"), type: transaction.type === "Deposit reclassification" ? transaction.type : transaction.cashInCents > 0 ? "Payment" : "Expense", details: segment("details"), continued: index > 0 };
-      const height = ownerStatementTransactionHeight(row);
+      const height = ownerStatementTransactionHeight(row, fontSize);
       if (used + height > ownerStatementTableTop - headerRowHeight - ownerStatementTableBottom - ownerStatementRowHeight) {
         pages.push([]);
         used = ownerStatementRowHeight;
@@ -407,7 +415,7 @@ function renderOwnerStatementPage({
 }) {
   const commands: string[] = [];
   drawOwnerStatementHeader(commands, model, presentation);
-  drawOwnerStatementTableHeader(commands);
+  drawOwnerStatementTableHeader(commands, presentation.ipsBranded);
 
   let y = ownerStatementTableTop - headerRowHeight;
   {
@@ -419,12 +427,12 @@ function renderOwnerStatementPage({
       date: "",
       details: pageNumber === 1 ? "Opening balance" : "Balance brought forward",
       type: "",
-    }, y, 0, true);
+    }, y, 0, true, false, presentation.ipsBranded);
   }
   if (transactions.length > 0) {
     transactions.forEach((transaction, index) => {
-      y -= ownerStatementTransactionHeight(transaction);
-      drawOwnerStatementRow(commands, transaction, y, index + (pageNumber === 1 ? 1 : 0));
+      y -= ownerStatementTransactionHeight(transaction, presentation.ipsBranded ? 8.2 : 6.8);
+      drawOwnerStatementRow(commands, transaction, y, index + (pageNumber === 1 ? 1 : 0), false, false, presentation.ipsBranded);
     });
   }
 
@@ -433,10 +441,17 @@ function renderOwnerStatementPage({
     drawOwnerStatementRow(commands, {
       balanceCents: cash.closingCents, cashInCents: cash.cashInCents,
       cashOutCents: cash.cashOutCents, date: "", type: "", details: "Closing balance",
-    }, y, transactions.length + 1, false, true);
+    }, y, transactions.length + 1, false, true, presentation.ipsBranded);
   }
 
-  if (cash.depositCents !== null) drawText(commands, `Tenant deposits (held separately): ${formatOwnerStatementMoney(cash.depositCents)}`, ownerStatementMargin, 42, { fontSize: 7 });
+  if (cash.depositCents !== null) {
+    if (!presentation.ipsBranded) {
+      drawText(commands, `Tenant deposits (held separately): ${formatOwnerStatementMoney(cash.depositCents)}`, ownerStatementMargin, 42, { fontSize: 7 });
+    } else if (pageNumber + pageOffset === totalPages) {
+      drawText(commands, `Tenant deposits held separately     ${formatOwnerStatementMoney(cash.depositCents, true)}`,
+        ownerStatementMargin, y - 18, { fontSize: 8, color: colors.muted });
+    }
+  }
   drawOwnerStatementFooter(commands, model, presentation, pageNumber + pageOffset, totalPages);
   return commands.join("\n");
 }
@@ -446,8 +461,9 @@ function drawOwnerStatementHeader(
   model: StatementPeriod,
   presentation: OwnerStatementPresentation,
 ) {
-  if (presentation.unitLabel) {
-    drawText(commands, "OWNER STATEMENT", ownerStatementRight - 375, 548, { align: "right", bold: true, fontSize: 19, width: 375 });
+  const branded = presentation.ipsBranded || Boolean(presentation.unitLabel);
+  if (branded) {
+    drawText(commands, "OWNER STATEMENT", ownerStatementRight - 375, 548, { align: "right", bold: true, fontSize: 19, width: 358 });
     const caption = [presentation.unitSourceLabel, `Amounts in ${model.currency}`].filter(Boolean).join(" | ");
     drawText(commands, caption, ownerStatementRight - 375, 530, { align: "right", fontSize: 9, width: 375 });
   } else {
@@ -456,10 +472,10 @@ function drawOwnerStatementHeader(
   }
   if (presentation.logo) {
     const fitted = fitImage(presentation.logo, 150, 49);
-    const x = presentation.unitLabel ? ownerStatementMargin : ownerStatementRight - fitted.width;
+    const x = branded ? ownerStatementMargin : ownerStatementRight - fitted.width;
     drawImage(commands, "Logo", x, 523, fitted.width, fitted.height);
   }
-  drawLine(commands, ownerStatementMargin, 515, ownerStatementRight, 515, presentation.unitLabel ? colors.accent : colors.border, 0.4);
+  drawLine(commands, ownerStatementMargin, 515, ownerStatementRight, 515, branded ? ipsRuleColor : colors.border, branded ? 0.7 : 0.4);
 
   const identityWidth = ownerStatementTableWidth / 3;
   const identityLeft = ownerStatementMargin + ownerStatementCellPadding;
@@ -497,14 +513,14 @@ function drawStatementIdentity(
   }));
 }
 
-function drawOwnerStatementTableHeader(commands: string[]) {
+function drawOwnerStatementTableHeader(commands: string[], branded = false) {
   drawRect(
     commands,
     ownerStatementMargin,
     ownerStatementTableTop - headerRowHeight,
     ownerStatementTableWidth,
     headerRowHeight,
-    { fill: "#e7eef5" },
+    { fill: branded ? "#eaf1f2" : "#e7eef5" },
   );
   let x = ownerStatementMargin;
   for (const column of ownerStatementColumns) {
@@ -519,22 +535,24 @@ function drawOwnerStatementTableHeader(commands: string[]) {
   }
 }
 
-function ownerStatementTransactionHeight(transaction: OwnerStatementTransaction) {
-  return Math.max(ownerStatementRowHeight, ...[[transaction.details, ownerStatementDetailsWidth], [transaction.property ?? "", 110], [transaction.unit ?? "", 80], [transaction.name ?? "", 130], [transaction.type, 52]].map(([text, width]) => wrapText(String(text), Number(width) - ownerStatementCellPadding * 2, 6.8, Number.MAX_SAFE_INTEGER).length * 9 + 12));
+function ownerStatementTransactionHeight(transaction: OwnerStatementTransaction, fontSize = 6.8) {
+  return Math.max(ownerStatementRowHeight, ...[[transaction.details, ownerStatementDetailsWidth], [transaction.property ?? "", 110], [transaction.unit ?? "", 80], [transaction.name ?? "", 130], [transaction.type, 52]].map(([text, width]) => wrapText(String(text), Number(width) - ownerStatementCellPadding * 2, fontSize, Number.MAX_SAFE_INTEGER).length * 9 + 12));
 }
 
 function drawOwnerStatementRow(
   commands: string[],
   transaction: OwnerStatementTransaction,
   y: number,
-  _index: number,
+  index: number,
   opening = false,
   totals = false,
+  ipsBranded = false,
 ) {
-  const height = opening ? ownerStatementRowHeight : ownerStatementTransactionHeight(transaction);
-  if (opening || totals) {
+  const fontSize = ipsBranded ? 8.2 : 6.8;
+  const height = opening ? ownerStatementRowHeight : ownerStatementTransactionHeight(transaction, fontSize);
+  if (ipsBranded ? totals || index % 2 === 1 : opening || totals) {
     drawRect(commands, ownerStatementMargin, y, ownerStatementTableWidth, height, {
-      fill: colors.soft,
+      fill: ipsBranded ? totals ? "#eaf1f2" : "#f6f9f9" : colors.soft,
     });
   }
   drawLine(commands, ownerStatementMargin, y, ownerStatementRight, y, colors.border, 0.35);
@@ -543,17 +561,18 @@ function drawOwnerStatementRow(
     opening ? "" : transaction.continued ? "Continued" : transaction.type,
     transaction.property ?? "", transaction.unit ?? "", transaction.name ?? "",
     transaction.details,
-    opening || transaction.continued || transaction.cashOutCents === 0 ? "-" : formatOwnerStatementMoney(transaction.cashOutCents),
-    opening || transaction.continued || transaction.cashInCents === 0 ? "-" : formatOwnerStatementMoney(transaction.cashInCents),
-    transaction.continued ? "" : formatOwnerStatementMoney(transaction.balanceCents),
+    opening || transaction.continued || transaction.cashOutCents === 0 ? (ipsBranded ? "" : "-") : formatOwnerStatementMoney(transaction.cashOutCents, ipsBranded),
+    opening || transaction.continued || transaction.cashInCents === 0 ? (ipsBranded ? "" : "-") : formatOwnerStatementMoney(transaction.cashInCents, ipsBranded),
+    transaction.continued ? "" : formatOwnerStatementMoney(transaction.balanceCents, ipsBranded),
   ];  let x = ownerStatementMargin;
   ownerStatementColumns.forEach((column, cellIndex) => {
-    const lines = wrapText(values[cellIndex] ?? "", column.width - ownerStatementCellPadding * 2, 6.8, Number.MAX_SAFE_INTEGER);
+    const value = values[cellIndex] ?? "";
+    const lines = ipsBranded && !value ? [] : wrapText(value, column.width - ownerStatementCellPadding * 2, fontSize, Number.MAX_SAFE_INTEGER);
     lines.forEach((line, lineIndex) => drawText(commands, line, x + ownerStatementCellPadding, y + (height + lines.length * 9) / 2 - 8 - lineIndex * 9, {
       align: totals && cellIndex === 5 ? "right" : column.align,
       bold: totals || cellIndex === values.length - 1,
       color: opening ? colors.muted : colors.ink,
-      fontSize: 6.8,
+      fontSize,
       width: column.width - ownerStatementCellPadding * 2,
     }));
     x += column.width;
@@ -568,12 +587,12 @@ function drawOwnerStatementFooter(
   totalPages: number,
 ) {
   drawLine(commands, ownerStatementMargin, 28, ownerStatementRight, 28, colors.border, 0.6);
-  drawText(commands, presentation.organizationName, ownerStatementMargin, 14, {
+  if (!presentation.ipsBranded) drawText(commands, presentation.organizationName, ownerStatementMargin, 14, {
     color: colors.muted,
     fontSize: 6.5,
     width: 230,
   });
-  drawText(commands, ownerStatementPeriod(model.monthStart), 260, 14, {
+  if (!presentation.ipsBranded) drawText(commands, ownerStatementPeriod(model.monthStart), 260, 14, {
     align: "center",
     color: colors.muted,
     fontSize: 6.5,
@@ -587,11 +606,11 @@ function drawOwnerStatementFooter(
   });
 }
 
-function formatOwnerStatementMoney(value: number) {
+function formatOwnerStatementMoney(value: number, showCurrencyCode = false) {
   const sign = value < 0 ? "-" : "";
   const absolute = Math.abs(value);
   const dollars = Math.trunc(absolute / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `${sign}$${dollars}.${(absolute % 100).toString().padStart(2, "0")}`;
+  return `${sign}${showCurrencyCode ? "USD " : "$"}${dollars}.${(absolute % 100).toString().padStart(2, "0")}`;
 }
 
 function ownerStatementPeriod(monthStart: string) {
@@ -942,11 +961,14 @@ function renderTrustedReportPage({
 function buildUnitProfitLossStatementPdf({
   organizationName,
   report,
+  ownerReportLogo,
 }: {
   organizationName: string;
   report: TrustedReport;
+  ownerReportLogo?: ReportLogo;
 }) {
-  const lines = report.unitProfitLossLines ?? [];
+  const sourceLines = report.unitProfitLossLines ?? [];
+  const lines = ownerReportLogo ? sourceLines.map(ownerFacingProfitLossLine) : sourceLines;
   const incomeLines = lines.filter(({ direction }) => direction === "income");
   const expenseLines = lines.filter(({ direction }) => direction === "expense");
   const incomeTotal =
@@ -972,6 +994,7 @@ function buildUnitProfitLossStatementPdf({
   const pageCommands = pages.map((page, pageIndex) =>
     renderUnitProfitLossPage({
       organizationName,
+      ownerReportLogo,
       page,
       pageIndex,
       renderedSections,
@@ -980,7 +1003,7 @@ function buildUnitProfitLossStatementPdf({
     }),
   );
 
-  return createPdfDocument(pageCommands, landscapePageSize);
+  return createPdfDocument(pageCommands, landscapePageSize, ownerReportLogo ? [{ ...ownerReportLogo, name: "Logo" }] : []);
 }
 
 function buildUnitStatementFlowRows({
@@ -1167,6 +1190,7 @@ function paginateUnitStatementRows(
 
 function renderUnitProfitLossPage({
   organizationName,
+  ownerReportLogo,
   page,
   pageIndex,
   renderedSections,
@@ -1174,6 +1198,7 @@ function renderUnitProfitLossPage({
   totalPages,
 }: {
   organizationName: string;
+  ownerReportLogo?: ReportLogo;
   page: UnitStatementPage;
   pageIndex: number;
   renderedSections: Set<"EXPENSES" | "INCOME">;
@@ -1190,6 +1215,7 @@ function renderUnitProfitLossPage({
     organizationName,
     report,
     page.firstPage,
+    ownerReportLogo,
   );
   drawUnitProfitLossTableHeader(commands, contentTop + headerRowHeight, report.unitProfitLossDetailScope === "single-unit");
 
@@ -1221,11 +1247,22 @@ function renderUnitProfitLossPage({
     }
   }
 
-  drawUnitProfitLossFooter(commands, pageIndex + 1, totalPages);
+  drawUnitProfitLossFooter(commands, pageIndex + 1, totalPages, Boolean(ownerReportLogo));
   return commands.join("\n");
 }
 
-function drawUnitProfitLossHeader(commands: string[], organizationName: string, report: TrustedReport, firstPage: boolean) {
+function drawUnitProfitLossHeader(commands: string[], organizationName: string, report: TrustedReport, firstPage: boolean, logo?: ReportLogo) {
+  if (logo) {
+    const fitted = fitImage(logo, 100, 49);
+    drawImage(commands, "Logo", marginX, 536, fitted.width, fitted.height);
+    drawText(commands, "PROFIT & LOSS", marginX, 551, { bold: true, fontSize: 19, align: "right", width: unitStatementContentWidth });
+    drawLine(commands, marginX, 529, marginX + unitStatementContentWidth, 529, ipsRuleColor, 0.7);
+    const scope = wrapText(report.scopeLabel, unitStatementContentWidth, 10, 3);
+    scope.forEach((line, index) => drawText(commands, line, marginX, 514 - index * 12, { bold: true, fontSize: 10, width: unitStatementContentWidth }));
+    drawText(commands, report.periodLabel, marginX, 475, { fontSize: 9, color: colors.muted, width: 500 });
+    drawText(commands, "Amounts in USD", marginX + 620, 475, { fontSize: 9, align: "right", width: 150 });
+    return;
+  }
   drawText(commands, organizationName, marginX, 563, { bold: true, fontSize: 11, width: 450 });
   drawText(commands, firstPage ? "PROFIT & LOSS" : "PROFIT & LOSS (continued)", marginX + 470, 560, { bold: true, fontSize: 17, align: "right", width: 300 });
   drawLine(commands, marginX, 546, marginX + unitStatementContentWidth, 546, colors.accent, 1);
@@ -1434,6 +1471,7 @@ function drawUnitProfitLossFooter(
   commands: string[],
   pageNumber: number,
   totalPages: number,
+  ipsBranded = false,
 ) {
   drawLine(
     commands,
@@ -1444,7 +1482,7 @@ function drawUnitProfitLossFooter(
     colors.border,
     0.6,
   );
-  drawText(commands, "Nestory profit and loss report", marginX, 18, {
+  if (!ipsBranded) drawText(commands, "Nestory profit and loss report", marginX, 18, {
     color: colors.muted,
     fontSize: 8,
   });

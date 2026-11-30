@@ -31,10 +31,11 @@ type ReportProps = {
 
 function statementDownloads(statement: Statement | undefined, account: Account, month: string, unitId?: string) {
   if (!statement || statement.unit?.id !== unitId) return [];
-  if (statement.unit) {
-    const scope = { month, ownerPersonId: account.ownerPersonId, propertyId: account.propertyId, unitId: statement.unit.id };
+  if (statement.unit || (!statement.published && statement.property?.id === account.propertyId)) {
+    const scope = { month, ownerPersonId: account.ownerPersonId, propertyId: account.propertyId };
+    const path = statement.unit ? "owner-statement-unit" : "owner-statement-property";
     return ["pdf", "xlsx"].map(format => ({ label: format === "pdf" ? "PDF" : "Excel",
-      href: `/api/reports/owner-statement-unit?${new URLSearchParams({ ...scope, format })}` }));
+      href: `/api/reports/${path}?${new URLSearchParams({ ...scope, ...(statement.unit ? { unitId: statement.unit.id } : {}), format })}` }));
   }
   return statement.artifacts.map(file => ({ label: file.format === "pdf" ? "PDF" : "Excel",
     href: `/api/reports/${file.format === "pdf" ? "pdf" : "excel"}?artifactId=${file.id}` }));

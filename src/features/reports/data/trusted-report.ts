@@ -944,6 +944,8 @@ function buildUnitProfitLossReport(context: ReportContext): TrustedReport {
               : undefined;
             return {
               sourceHref: ownerProfitLossEventHref(event),
+              recognitionBasis: event.recognitionBasis,
+              sourceType: event.sourceType,
               name: event.partyName ?? "",
               type: event.isReversal ? (context.pilotMonthlyProfitLoss ? "Credit" : "Correction") : event.economicClass === "owner_income" ? "Invoice" : "Expense",
               amountCents: event.signedAmountCents,

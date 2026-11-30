@@ -9,10 +9,12 @@ import { loadScopedFinanceContext } from "@/features/finance-operations/data/sco
 import { loadStatementTransactionDetails } from "./owner-statement-transaction-details";
 import { loadStatementCorrectionSources } from "./owner-statement-corrections";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
+import { ipsCompanyName } from "./owner-report-brand";
 
 export async function loadOwnerStatementPresentation(
   client: SupabaseClient<Database>,
   model: OwnerStatementPublicationModel,
+  design: "current" | "original" = "current",
 ): Promise<OwnerStatementPresentation> {
   // Finance readers may not open property records. Reuse the checked finance
   // context, then select exact frozen identities from its authorized choices.
@@ -30,11 +32,13 @@ export async function loadOwnerStatementPresentation(
     throw new Error("Owner Statement company identity could not be loaded.");
   }
 
-  const logo = organization.data.logo_storage_path
+  const ipsBranded = model.organizationId === PILOT_ORGANIZATION_ID && design === "current";
+  const organizationName = ipsBranded ? ipsCompanyName : organization.data.name;
+  const logo = ipsBranded ? await loadPilotStatementLogo() : organization.data.logo_storage_path
     ? await loadPdfLogo(client, organization.data.logo_storage_path)
     : undefined;
   const [transactionDetails, correctionSources] = await Promise.all([
-    loadStatementTransactionDetails(client, model, { ownerName: owner.display_name, organizationName: organization.data.name }, finance),
+    loadStatementTransactionDetails(client, model, { ownerName: owner.display_name, organizationName }, finance),
     model.organizationId === PILOT_ORGANIZATION_ID && model.presentationVersion === 2
       ? loadStatementCorrectionSources(client, model.organizationId, model.propertyId, model.lines) : undefined,
   ]);
@@ -42,7 +46,8 @@ export async function loadOwnerStatementPresentation(
     logo,
     transactionDetails,
     correctionSources,
-    organizationName: organization.data.name,
+    organizationName,
+    ...(ipsBranded ? { ipsBranded, unitSourceLabel: model.statementNumber } : {}),
     ownerName: owner.display_name,
     propertyLabel: [property.code, property.name].filter(Boolean).join(" / "),
   };

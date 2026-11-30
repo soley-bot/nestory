@@ -18,6 +18,7 @@ type StatementScope = { month: string; ownerPersonId: string; propertyId: string
 type StatementReport = {
   cash: StatementCashView;
   unit?: StatementUnit;
+  property?: Omit<StatementUnit, "label">;
   unitLabels?: Record<number, string | undefined>;
   statementNumber: string;
   artifacts: { id: string; format: "pdf" | "xlsx" }[];
@@ -71,10 +72,12 @@ async function readStatementSnapshot(input: StatementScope, organizationId: stri
     const scope = { ...input, organizationId, currency: "USD" as const, monthStart: input.month + "-01",
       presentationVersion: version, lines: model.lines };
     if (input.unitId) return readStatementUnitDetails(await createSupabaseServerClient(), scope, cash, input.unitId, cutoff);
-    if (!cash.transactions.length) return { cash };
     // Older statements may lack descriptive metadata. Keep their verified
     // property totals and saved files available in the all-units view.
-    try { return await readStatementUnitDetails(await createSupabaseServerClient(), scope, cash); }
+    try {
+      const { property, unitLabels } = await readStatementUnitDetails(await createSupabaseServerClient(), scope, cash);
+      return { cash, property, unitLabels };
+    }
     catch { return { cash }; }
   }
   const data = await getOwnerCloseData({ currency: "USD", monthStart: `${input.month}-01`, ownerPersonId: input.ownerPersonId, propertyId: input.propertyId });
