@@ -2,6 +2,7 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 
 afterEach(cleanup);
 
@@ -10,11 +11,13 @@ const mocks = vi.hoisted(() => ({
   closeData: vi.fn(),
   openingData: vi.fn(),
   requireFinanceContext: vi.fn(),
+  financialContext: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/context", () => ({
   requireFinanceContext: mocks.requireFinanceContext,
 }));
+vi.mock("@/lib/finance/financial-write-context.server", () => ({ getFinancialWriteContext: mocks.financialContext }));
 vi.mock("@/features/owner-balances/data/owner-balances", () => ({
   getOwnerBalanceData: mocks.balanceData,
 }));
@@ -39,7 +42,7 @@ vi.mock("@/features/owner-close/components/owner-close-screen", () => ({
 }));
 vi.mock("@/features/owner-balances/components/opening-balance-screen", () => ({
   OpeningBalanceScreen: (props: Record<string, unknown>) => (
-    <div data-can-review={String(props.canReview)} data-testid="opening-authority">
+    <div data-can-review={String(props.canReview)} data-carryovers={JSON.stringify(props.carryovers)} data-testid="opening-authority">
       Opening balance
     </div>
   ),
@@ -87,6 +90,22 @@ const propertyId = "00000000-0000-4000-8000-000000000002";
 const ownerId = "00000000-0000-4000-8000-000000000003";
 
 describe("BalancesPage opening balance integration", () => {
+  it("offers the exact unreversed unit contribution at the Pilot financial start", async () => {
+    const context = await mocks.requireFinanceContext();
+    mocks.requireFinanceContext.mockResolvedValue({ ...context, organizationId: PILOT_ORGANIZATION_ID });
+    mocks.financialContext.mockResolvedValue({ financial_start_date: "2026-10-01" });
+    const source = { sourceType: "owner_contribution", sourceLineId: "fund", eventDate: "2026-10-01", unitId: "unit",
+      unitLabel: "Unit E1", allocationSetId: "fund-set", allocatedGrossSignedAmount: "615.38",
+      grossSignedAmount: "615.38", sourceFingerprint: "a".repeat(64) };
+    const data = await mocks.balanceData();
+    mocks.balanceData.mockResolvedValue({ ...data, sources: [source, { ...source, allocationSetId: "voided" },
+      { ...source, sourceType: "reversal", reversalOfAllocationSetId: "voided" }, { ...source, allocatedGrossSignedAmount: "307.69" },
+      { ...source, eventDate: "2026-10-14" }] });
+    render(await BalancesPage({ searchParams: Promise.resolve({ view: "summary", action: "opening-balance", propertyId, ownerPersonId: ownerId, month: "2026-10" }) }));
+    expect(JSON.parse(screen.getByTestId("opening-authority").getAttribute("data-carryovers")!)).toEqual([
+      { id: "fund", label: "Unit E1", amount: "615.38", fingerprint: source.sourceFingerprint },
+    ]);
+  });
   it.each([
     [propertyId, ownerId, "2026-10", true],
     [propertyId, undefined, "2026-10", false],
@@ -145,6 +164,7 @@ describe("BalancesPage opening balance integration", () => {
       userId: "00000000-0000-4000-8000-000000000004",
     });
     mocks.balanceData.mockResolvedValue({
+      sources: [],
       ownerOptions: [{ id: ownerId, label: "Nora Owner", propertyIds: [propertyId] }],
       periods: [],
       propertyOptions: [{ id: propertyId, label: "Riverside / RS-01" }],

@@ -89,13 +89,15 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
       propertyId: selectedPropertyId,
     }),
   ]);
-  const carryoverMonth = context.organizationId === PILOT_ORGANIZATION_ID && selectedOwnerPersonId && selectedPropertyId &&
+  const carryoverMonth = context.organizationId === PILOT_ORGANIZATION_ID && context.capabilities.canRequestOwnerOpeningBalanceCorrection &&
+    selectedOwnerPersonId && selectedPropertyId &&
     (await getFinancialWriteContext(context.organizationId)).financial_start_date === periodStart;
-  const reversed = new Set(data.sources.map(source => source.reversalOfAllocationSetId).filter(Boolean));
-  const carryovers = carryoverMonth ? data.sources.filter(source => source.sourceType === "owner_contribution" &&
+  const candidates = carryoverMonth ? data.sources : [];
+  const reversed = new Set(candidates.map(source => source.reversalOfAllocationSetId).filter(Boolean));
+  const carryovers = candidates.filter(source => source.sourceType === "owner_contribution" &&
     source.eventDate === periodStart && source.unitId && !reversed.has(source.allocationSetId) &&
     source.grossSignedAmount === source.allocatedGrossSignedAmount && !source.grossSignedAmount.startsWith("-"))
-    .map(source => ({ id: source.sourceLineId, label: source.unitLabel ?? "Unit", amount: source.grossSignedAmount, fingerprint: source.sourceFingerprint })) : [];
+    .map(source => ({ id: source.sourceLineId, label: source.unitLabel ?? "Unit", amount: source.grossSignedAmount, fingerprint: source.sourceFingerprint }));
   const openingAuthority = (
         <OpeningBalanceScreen
           key={`${selectedPropertyId}:${selectedOwnerPersonId}:${selectedMonth}`}
