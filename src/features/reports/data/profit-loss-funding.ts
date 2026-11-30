@@ -77,7 +77,9 @@ export function buildProfitLossFunding({ propertyIds, unitId, units, monthStart,
     return hasUnresolvedRows(unassigned) ? null : balance;
   }
   const unresolvedCash = hasUnresolvedRows(unassignedCash);
-  const remainingBalanceCents = !closing && unresolvedCash ? null : accountBalance(activity.filter(row => row.event_date < monthStart));
+  const opening = activity.filter(row => row.event_date < monthStart ||
+    (row.event_date === monthStart && row.source_type === "owner_opening_balance"));
+  const remainingBalanceCents = !closing && unresolvedCash ? null : accountBalance(opening);
   const result: ProfitLossFunding = { contributionCents, remainingBalanceCents };
   if (closing) {
     result.accountPeriod = { start: monthStart, end: closing.end,

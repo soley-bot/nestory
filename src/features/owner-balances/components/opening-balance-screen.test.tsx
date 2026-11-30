@@ -613,6 +613,29 @@ describe("OpeningBalanceScreen", () => {
     });
   });
 
+  it("uses the selected contribution and its evidence in a single correction", async () => {
+    const user = userEvent.setup();
+    const data = authorityData();
+    const cash = data.groups[0]!.components[0]!;
+    data.readiness = [];
+    cash.requests[0] = { ...cash.requests[0]!, status: "approved", reviewedBy: otherUserId };
+    renderScreen({ ...superAdminProps(), data, carryovers: [{ id: documentId, label: "Unit E1", amount: "615.38", fingerprint }] });
+    await user.click(screen.getByRole("button", { name: "Move a contribution to the opening balance" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await user.selectOptions(dialog.getByLabelText("Move a contribution to the opening balance"), documentId);
+    const amount = dialog.getByLabelText("Replacement amount") as HTMLInputElement;
+    expect(amount.readOnly).toBe(true);
+    expect(amount.value).toBe("615.38");
+    expect(dialog.queryByLabelText("Evidence file")).toBeNull();
+    await user.type(dialog.getByLabelText("Reason"), "Prior month balance per owner worksheet");
+    await user.click(dialog.getByRole("button", { name: "Submit for review" }));
+    await waitFor(() => expect(mocks.correction).toHaveBeenCalledOnce());
+    expect(Object.fromEntries(mocks.correction.mock.calls[0][1])).toMatchObject({
+      entryId: openingEntryId, replacementAmount: "615.38", evidenceSha256: fingerprint,
+      sourceReference: `urn:nestory:owner-contribution:${documentId}`, supportingDocumentId: "",
+    });
+  });
+
   it("puts the pending replacement amount ahead of approved history", async () => {
     const user = userEvent.setup();
     const data = authorityData();

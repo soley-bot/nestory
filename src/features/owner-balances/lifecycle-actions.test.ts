@@ -23,6 +23,7 @@ vi.mock("@/lib/db/server", () => ({
 import {
   allocateOwnerEventAction,
   generateOwnerBalancePeriodAction,
+  prepareOwnerStatementDraftAction,
   recordOwnerCashEventAction,
   recordOwnerDistributionAction,
   reverseOwnerInvoicePaymentAction,
@@ -46,6 +47,18 @@ describe("owner balance lifecycle actions", () => {
     mocks.requireCorrection.mockResolvedValue({ organizationId });
     mocks.requireSuperAdmin.mockResolvedValue({ organizationId });
     mocks.rpc.mockResolvedValue({ data: { status: "completed" }, error: null });
+  });
+
+  it("only returns a prepared statement when the checked monthly balance is ready", async () => {
+    const fields = { currency: "USD", idempotencyKey: "prepare-period-0001", monthStart: "2026-10-01", ownerPersonId: ownerId, propertyId };
+    mocks.rpc.mockResolvedValueOnce({ data: { status: "blocked" }, error: null });
+    await expect(prepareOwnerStatementDraftAction(form(fields))).rejects.toThrow("owner_statement_draft_source_unresolved");
+    mocks.rpc.mockResolvedValueOnce({ data: { status: "ready" }, error: null });
+    await prepareOwnerStatementDraftAction(form(fields));
+    expect(mocks.rpc).toHaveBeenLastCalledWith("prepare_pilot_owner_statement_draft", {
+      p_organization_id: organizationId, p_property_id: propertyId, p_owner_person_id: ownerId,
+      p_month_start: fields.monthStart, p_idempotency_key: fields.idempotencyKey,
+    });
   });
 
   it("separates source allocation from close-period generation authority", async () => {

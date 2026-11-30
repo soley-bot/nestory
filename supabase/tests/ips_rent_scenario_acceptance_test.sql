@@ -732,6 +732,27 @@ SELECT pg_catalog.set_config(
 -- A payment recorded on the final day of a month settles on the following day.
 -- Close its predecessor month first so the following owner period remains a
 -- valid, sequential close rather than making this acceptance test calendar-bound.
+-- When settlement crosses month-end the same property also needs that month's
+-- scheduled invoices and fees before its statement can close.
+RESET ROLE;
+WITH settlement AS (
+  SELECT central_property_id AS property_id, date_trunc('month',pg_temp.late_payment_date())::date AS month_start
+  FROM ips_rent_runtime WHERE pg_temp.late_payment_date() >= pg_temp.next_period_start()
+)
+SELECT app_private.generate_lease_rent_invoice(
+  '00000000-0000-0000-0000-000000000001',(gap->>'lease_id')::uuid,s.month_start,s.month_start,'scheduled',
+  '00000000-0000-0000-0000-000000000101'
+) FROM settlement s CROSS JOIN LATERAL jsonb_array_elements(
+  app_private.owner_month_rent_completeness('00000000-0000-0000-0000-000000000001',s.property_id,'USD',s.month_start)->'gaps'
+) gap WHERE gap->>'code'='monthly_rent_invoice_missing';
+SET LOCAL ROLE authenticated;
+SELECT public.allocate_owner_event('00000000-0000-0000-0000-000000000001',q.source_type,q.source_line_id,
+  'track-5-settlement-month-fee-'||q.source_line_id::text)
+FROM ips_rent_runtime r CROSS JOIN LATERAL public.get_owner_event_allocation_queue(
+  '00000000-0000-0000-0000-000000000001',r.central_property_id,'USD',pg_temp.next_period_start(),pg_temp.following_period_start()-1
+) q WHERE pg_temp.late_payment_date() >= pg_temp.next_period_start()
+  AND q.source_type='management_fee_occurrence' AND q.allocation_state='pending';
+
 SELECT public.generate_owner_balance_period(
   '00000000-0000-0000-0000-000000000001',
   (SELECT central_property_id FROM ips_rent_runtime),

@@ -8,6 +8,8 @@ import { getOpeningBalanceAuthorityData } from "@/features/owner-balances/data/o
 import { OwnerCloseScreen } from "@/features/owner-close/components/owner-close-screen";
 import { getOwnerCloseData } from "@/features/owner-close/data/owner-close";
 import { requireFinanceContext } from "@/lib/auth/context";
+import { getFinancialWriteContext } from "@/lib/finance/financial-write-context.server";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { getBusinessMonthValue } from "@/lib/dates/business-date";
 import { parseOwnerAccountView } from "@/features/owner-balances/owner-account-view";
 import { ReportReturnNavigation } from "@/features/reports/components/report-return-navigation";
@@ -68,7 +70,10 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
     : requestedData;
   const accountReturnHref = withReportReturn(`/balances?${new URLSearchParams({ month: selectedMonth, view: selectedView, ...(first(query.manage) === "1" ? { manage: "1" } : {}), propertyId: selectedPropertyId ?? "", ownerPersonId: selectedOwnerPersonId ?? "" })}`, originReportHref);
   if (!originReportHref && isStatementReportEnabled(context) && selectedView === "statements" && first(query.manage) !== "1") {
-    return <OwnerStatementsReport key={`${selectedMonth}:${selectedPropertyId}:${selectedOwnerPersonId}:${registerPage}:${first(query.reportType)}`} data={data} month={selectedMonth} reportType={["summary", "detail"].includes(first(query.reportType) ?? "") ? first(query.reportType) : "all"} selectedOwnerPersonId={selectedOwnerPersonId} selectedPropertyId={selectedPropertyId} />;
+    return <OwnerStatementsReport key={`${selectedMonth}:${selectedPropertyId}:${selectedOwnerPersonId}:${registerPage}:${first(query.reportType)}`}
+      canPrepareDraft={context.organizationId === PILOT_ORGANIZATION_ID && context.capabilities.canOperateFinance && context.capabilities.canCloseOwnerMonth}
+      data={data} month={selectedMonth} reportType={["summary", "detail"].includes(first(query.reportType) ?? "") ? first(query.reportType) : "all"}
+      selectedOwnerPersonId={selectedOwnerPersonId} selectedPropertyId={selectedPropertyId} />;
   }
   const [openingData, closeData] = await Promise.all([
     getOpeningBalanceAuthorityData({
@@ -84,6 +89,15 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
       propertyId: selectedPropertyId,
     }),
   ]);
+  const carryoverMonth = context.organizationId === PILOT_ORGANIZATION_ID && context.capabilities.canRequestOwnerOpeningBalanceCorrection &&
+    selectedOwnerPersonId && selectedPropertyId &&
+    (await getFinancialWriteContext(context.organizationId)).financial_start_date === periodStart;
+  const candidates = carryoverMonth ? data.sources : [];
+  const reversed = new Set(candidates.map(source => source.reversalOfAllocationSetId).filter(Boolean));
+  const carryovers = candidates.filter(source => source.sourceType === "owner_contribution" &&
+    source.eventDate === periodStart && source.unitId && !reversed.has(source.allocationSetId) &&
+    source.grossSignedAmount === source.allocatedGrossSignedAmount && !source.grossSignedAmount.startsWith("-"))
+    .map(source => ({ id: source.sourceLineId, label: source.unitLabel ?? "Unit", amount: source.grossSignedAmount, fingerprint: source.sourceFingerprint }));
   const openingAuthority = (
         <OpeningBalanceScreen
           key={`${selectedPropertyId}:${selectedOwnerPersonId}:${selectedMonth}`}
@@ -92,6 +106,7 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
           canReview={context.capabilities.canReviewOwnerOpeningBalance}
           canSubmitCorrection={context.capabilities.canRequestOwnerOpeningBalanceCorrection}
           canSubmitInitial={context.capabilities.canSubmitOwnerOpeningBalance}
+          carryovers={carryovers}
           data={openingData}
           isSuperAdmin={context.role === "super_admin"}
           ownerOptions={data.ownerOptions}

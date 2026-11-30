@@ -6191,6 +6191,13 @@ export type Database = {
             referencedColumns: ["organization_id", "id"]
           },
           {
+            foreignKeyName: "owner_cash_source_consumptions_opening_fk"
+            columns: ["organization_id", "source_opening_entry_id"]
+            isOneToOne: false
+            referencedRelation: "pilot_owner_opening_activity"
+            referencedColumns: ["organization_id", "entry_id"]
+          },
+          {
             foreignKeyName: "owner_cash_source_consumptions_source_fk"
             columns: ["organization_id", "source_movement_id"]
             isOneToOne: false
@@ -6450,6 +6457,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "owner_opening_balance_entries"
             referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "owner_close_line_sources_opening_entry_fk"
+            columns: ["organization_id", "owner_opening_balance_entry_id"]
+            isOneToOne: false
+            referencedRelation: "pilot_owner_opening_activity"
+            referencedColumns: ["organization_id", "entry_id"]
           },
           {
             foreignKeyName: "owner_close_line_sources_revision_fk"
@@ -11060,6 +11074,40 @@ export type Database = {
           },
         ]
       }
+      pilot_owner_opening_activity: {
+        Row: {
+          amount: number | null
+          created_at: string | null
+          effective_date: string | null
+          entry_id: string | null
+          organization_id: string | null
+          property_id: string | null
+          unit_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_opening_balance_entries_organization_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "owner_opening_balance_entries_property_fkey"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "owner_opening_balance_entries_property_fkey"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "property_finance_positions"
+            referencedColumns: ["organization_id", "property_id"]
+          },
+        ]
+      }
       property_account_entries: {
         Row: {
           amount: number | null
@@ -13146,6 +13194,16 @@ export type Database = {
           p_lease: string
           p_org: string
           p_payload: Json
+        }
+        Returns: Json
+      }
+      prepare_pilot_owner_statement_draft: {
+        Args: {
+          p_idempotency_key: string
+          p_month_start: string
+          p_organization_id: string
+          p_owner_person_id: string
+          p_property_id: string
         }
         Returns: Json
       }

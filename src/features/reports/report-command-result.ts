@@ -29,6 +29,10 @@ export class ReportCommandValidationError extends Error {
 }
 
 const knownErrors: Record<string, string> = {
+  owner_statement_draft_source_unresolved: "Open Manage statement to review the remaining checks for this owner and month.",
+  owner_statement_draft_scope_invalid: "Select a month when this owner held the property.",
+  owner_statement_draft_month_invalid: "Select a month between the first financial month and the current month.",
+  owner_balance_period_closed: "This owner month is already closed. Refresh to view its statement.",
   owner_close_blocked: "The month cannot close yet. Recheck and resolve the remaining preparation checks.",
   owner_close_input_changed_concurrently: "Activity changed during close. Recheck and recalculate this month before closing again.",
   owner_close_reopen_required: "This month is already closed. Recheck its saved statement; use a corrected statement only if a correction is needed.",

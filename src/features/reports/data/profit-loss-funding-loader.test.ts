@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { loadProfitLossFunding } from "./profit-loss-funding-loader";
+import { profitLossSummaryRows } from "./profit-loss-funding";
 import { createCappedReadHarness } from "@/lib/db/complete-read.test-fixture";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 
@@ -32,13 +33,17 @@ const options = {
   viewQuery: { unitId: "u1" } as never,
 };
 describe("P&L funding source loader", () => {
-  it("carries the selected Pilot unit's closing balance into the next opening, including collections once", async () => {
+  it.each([false, true])("carries the selected Pilot unit's closing balance into the next opening (reviewed carryover: %s)", async reviewed => {
     const property = { organization_id: PILOT_ORGANIZATION_ID, property_id: "p1" };
     const entry = (source_type: string, source_id: string, event_date: string, balance_effect: string, unit_id: string | null = "u1") =>
       ({ ...property, source_type, source_id, category: source_type, event_date, balance_effect, unit_id });
     const h = createCappedReadHarness({
       property_account_entries: [
         entry("owner_contribution", "fund", "2026-10-01", "615.38", null),
+        ...(reviewed ? [
+          entry("owner_contribution", "contra", "2026-10-01", "-615.38", null),
+          entry("owner_opening_balance", "opening", "2026-10-01", "615.38"),
+        ] : []),
         entry("tenant_invoice_payment", "received", "2026-10-14", "600.00"),
         entry("management_fee_occurrence", "oct-fee", "2026-10-01", "-60.00"),
         entry("ips_expense_responsibility", "cleaning", "2026-10-31", "-55.00"),
@@ -46,15 +51,19 @@ describe("P&L funding source loader", () => {
         entry("management_fee_occurrence", "nov-fee", "2026-11-01", "-60.00"),
         entry("tenant_invoice_payment", "later-collection", "2026-12-01", "600.00"),
       ],
-      owner_cash_events: [{ ...property, id: "fund", unit_id: "u1", currency: "USD", event_type: "owner_contribution", reversal_of_id: null }],
+      owner_cash_events: [
+        { ...property, id: "fund", unit_id: "u1", amount: "615.38", event_date: "2026-10-01", currency: "USD", event_type: "owner_contribution", reversal_of_id: null },
+        ...(reviewed ? [{ ...property, id: "contra", unit_id: "u1", amount: "-615.38", event_date: "2026-10-01", currency: "USD", event_type: "owner_contribution", reversal_of_id: "fund" }] : []),
+      ],
     }, { apiRowCap: 2 });
     const load = (start: string, end: string) => loadProfitLossFunding({ ...options, organizationId: PILOT_ORGANIZATION_ID,
       financeContext: { units: [{ id: "u1", property_id: "p1" }, { id: "u2", property_id: "p1" }] } as never,
       supabase: h.client as never, period: { start, end } });
     const october = await load("2026-10-01", "2026-10-31");
     const november = await load("2026-11-01", "2026-11-30");
-    expect(october).toMatchObject({ remainingBalanceCents: BigInt(0), contributionCents: BigInt(61538),
+    expect(october).toMatchObject({ remainingBalanceCents: BigInt(reviewed ? 61538 : 0), contributionCents: BigInt(reviewed ? 0 : 61538),
       accountPeriod: { start: "2026-10-01", end: "2026-10-31", closingBalanceCents: BigInt(110038) } });
+    expect(profitLossSummaryRows([], october)).toContainEqual({ label: "Collections, costs and payouts", amountCents: BigInt(48500) });
     expect(november.remainingBalanceCents).toBe(october.accountPeriod?.closingBalanceCents);
     expect(november).toMatchObject({ contributionCents: BigInt(0), accountPeriod: { closingBalanceCents: BigInt(104038) } });
   });
