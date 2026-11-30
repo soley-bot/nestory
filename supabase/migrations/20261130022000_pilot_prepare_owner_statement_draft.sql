@@ -6,7 +6,6 @@ CREATE FUNCTION public.prepare_pilot_owner_statement_draft(
 DECLARE
   month_end date := (p_month_start + interval '1 month' - interval '1 day')::date;
   source record;
-  assigned integer;
 BEGIN
   IF p_organization_id IS DISTINCT FROM '752a87b8-bd04-4a45-9cb8-00687af66e73'::uuid OR auth.uid() IS NULL
     OR app_private.can_access_property(p_organization_id,p_property_id,'finance.close_periods') IS NOT TRUE
@@ -34,23 +33,25 @@ BEGIN
     RAISE EXCEPTION 'owner_balance_period_closed' USING ERRCODE='55000';
   END IF;
   LOOP
-    assigned := 0;
-    -- Resolve original costs and receipts before payments, then their reversals.
-    -- The next pass can pick up rows whose prerequisites just became available.
-    FOR source IN SELECT q.source_type,q.source_line_id
-      FROM public.get_owner_event_allocation_queue(p_organization_id,p_property_id,'USD',p_month_start,month_end) q
-      WHERE q.allocation_state='pending' AND q.allocation_set_id IS NULL
-      ORDER BY q.event_date, CASE q.source_type WHEN 'owner_invoice_payment' THEN 1 WHEN 'reversal' THEN 2 ELSE 0 END,
-        q.source_type,q.source_line_id LOOP
-      PERFORM public.allocate_owner_event(p_organization_id,source.source_type,source.source_line_id,
-        'owner-draft:' || auth.uid()::text || ':' || source.source_type || ':' || source.source_line_id::text);
-      IF NOT EXISTS (SELECT 1 FROM public.owner_event_allocation_sets s WHERE s.organization_id=p_organization_id
-          AND s.property_id=p_property_id AND s.source_type=source.source_type AND s.source_line_id=source.source_line_id) THEN
-        RAISE EXCEPTION 'owner_statement_draft_source_unresolved' USING ERRCODE='23514';
-      END IF;
-      assigned := assigned+1;
-    END LOOP;
-    EXIT WHEN assigned=0;
+    -- Match the funding order in prepare_owner_distribution_sources. Reread the
+    -- queue after each allocation so newly eligible reversals keep their date.
+    SELECT q.source_type,q.source_line_id INTO source
+    FROM public.get_owner_event_allocation_queue(p_organization_id,p_property_id,'USD',p_month_start,month_end) q
+    WHERE q.allocation_state='pending' AND q.allocation_set_id IS NULL
+    ORDER BY q.event_date, CASE
+      WHEN q.source_type IN ('management_fee_occurrence','owner_paid_cost') THEN 0
+      WHEN q.source_type IN ('tenant_rent_receipt','owner_contribution','owner_direct_rent_receipt','security_deposit_receipt') THEN 1
+      WHEN q.source_type='reversal' THEN 2
+      WHEN q.source_type='owner_invoice_payment' THEN 3
+      ELSE 4 END, q.source_type,q.source_line_id
+    LIMIT 1;
+    EXIT WHEN NOT FOUND;
+    PERFORM public.allocate_owner_event(p_organization_id,source.source_type,source.source_line_id,
+      'owner-draft:' || auth.uid()::text || ':' || source.source_type || ':' || source.source_line_id::text);
+    IF NOT EXISTS (SELECT 1 FROM public.owner_event_allocation_sets s WHERE s.organization_id=p_organization_id
+        AND s.property_id=p_property_id AND s.source_type=source.source_type AND s.source_line_id=source.source_line_id) THEN
+      RAISE EXCEPTION 'owner_statement_draft_source_unresolved' USING ERRCODE='23514';
+    END IF;
   END LOOP;
   RETURN public.generate_owner_balance_period(p_organization_id,p_property_id,p_owner_person_id,'USD',p_month_start,p_idempotency_key);
 END; $$;

@@ -120,12 +120,54 @@ SELECT is((SELECT count(*) FROM public.financial_month_locks WHERE organization_
 SELECT is((SELECT count(*) FROM carry CROSS JOIN LATERAL public.get_owner_event_allocation_queue(org,property,'USD',boundary,boundary+27)
   WHERE allocation_state='pending' AND allocation_set_id IS NULL),0::bigint,'preparation resolves the pending cash source');
 RESET ROLE; RESET SESSION AUTHORIZATION;
-SELECT is((SELECT sum(consumed_amount) FROM app_private.owner_carryover_cash_reservations WHERE source_opening_entry_id IS NOT NULL),
+SELECT is((SELECT sum(r.consumed_amount) FROM app_private.owner_carryover_cash_reservations r
+  JOIN public.owner_opening_balance_entries e ON e.id=r.source_opening_entry_id JOIN carry ON e.request_id=carry.proposal),
   615.38::numeric,'an opening can only fund its available balance while reconciling historical payouts');
 SELECT is((SELECT sum(c.consumed_amount) FROM public.owner_cash_source_consumptions c JOIN public.owner_component_movements m
   ON m.id=c.source_movement_id AND m.organization_id=c.organization_id JOIN public.owner_event_owner_allocations a
   ON a.id=m.owner_event_owner_allocation_id AND a.organization_id=m.organization_id JOIN public.owner_event_allocation_sets s
   ON s.id=a.allocation_set_id AND s.organization_id=a.organization_id WHERE s.source_line_id=(SELECT original FROM carry)),
   230::numeric,'the original reservation is retained for audit');
+
+-- A historical rent receipt and a payout can both be waiting for allocation
+-- on the same date. The previously allocated cash alone cannot fund the payout.
+DO $$
+DECLARE
+  c carry%ROWTYPE; lease_id uuid := gen_random_uuid(); term_id uuid := gen_random_uuid();
+  invoice_id uuid := gen_random_uuid(); income_id uuid := gen_random_uuid(); line_id uuid := gen_random_uuid();
+  bank_id uuid := gen_random_uuid(); payment_day date;
+BEGIN
+  SELECT * INTO STRICT c FROM carry;
+  payment_day := c.boundary+20;
+  INSERT INTO public.person_roles(organization_id,person_id,role,status) VALUES(c.org,c.owner,'tenant','active');
+  INSERT INTO public.leases(id,organization_id,property_id,primary_tenant_person_id) VALUES(lease_id,c.org,c.property,c.owner);
+  INSERT INTO public.lease_billing_terms(id,organization_id,lease_id,property_id,effective_from,effective_to,confirmed_by)
+    VALUES(term_id,c.org,lease_id,c.property,c.boundary,c.boundary+365,c.maker);
+  INSERT INTO public.tenant_invoices(id,organization_id,invoice_number,property_id,lease_id,billing_term_id,billing_period_start,
+      billing_period_end,issue_date,due_date,collection_route,recipient_kind,recipient_person_id,recipient_label,total_amount,created_by)
+    VALUES(invoice_id,c.org,'CARRY-SAME-DAY',c.property,lease_id,term_id,c.boundary,(c.boundary+interval '1 month - 1 day')::date,
+      c.boundary,payment_day,'through_ips','individual',c.owner,'Synthetic tenant',500,c.maker);
+  PERFORM set_config('app.rent_generation_context','lease-derived-v1',true);
+  INSERT INTO public.finance_income_items(id,organization_id,property_id,payer_label,due_date,amount_due,income_type,lease_id)
+    VALUES(income_id,c.org,c.property,'Synthetic tenant',payment_day,500,'rent',lease_id);
+  INSERT INTO public.tenant_invoice_lines(id,organization_id,invoice_id,income_item_id,line_type,customer_label,amount,sort_order,property_id,currency,recognized_on,created_by)
+    VALUES(line_id,c.org,invoice_id,income_id,'rent','Rent',500,1,c.property,'USD',c.boundary,c.maker);
+  PERFORM set_config('app.financial_reconciliation_source_context','on',true);
+  INSERT INTO public.financial_reconciliation_sources(id,organization_id,currency,code,display_name,source_kind,scope_kind)
+    VALUES(bank_id,c.org,'USD','CARRY_BANK','Synthetic bank','bank','organization_pooled');
+  PERFORM public.record_tenant_invoice_payment(c.org,invoice_id,500,payment_day,bank_id,'Same day receipt',
+    jsonb_build_array(jsonb_build_object('lineId',line_id,'amount',500)),'carry-same-day-receipt');
+  INSERT INTO public.property_withdrawals(organization_id,property_id,owner_person_id,withdrawal_date,amount,currency,reference,idempotency_key,created_by)
+    VALUES(c.org,c.property,c.owner,payment_day,500,'USD','Same day payout','carry-same-day-payout',c.maker);
+END; $$;
+SET SESSION AUTHORIZATION authenticator;
+SET LOCAL ROLE authenticated;
+SELECT results_eq($$SELECT q.source_type::text FROM carry CROSS JOIN LATERAL public.get_owner_event_allocation_queue(org,property,'USD',boundary+20,boundary+20) q
+  WHERE q.allocation_state='pending' ORDER BY 1$$,$$VALUES ('owner_distribution'),('tenant_rent_receipt')$$,'the unallocated receipt and payout share one date');
+SELECT lives_ok($$SELECT public.prepare_pilot_owner_statement_draft(org,property,owner,boundary,'carry-same-day-draft') FROM carry$$,
+  'a same-day receipt can fund an already recorded owner payout');
+SELECT is((SELECT count(*) FROM carry CROSS JOIN LATERAL public.get_owner_event_allocation_queue(org,property,'USD',boundary+20,boundary+20) q
+  WHERE q.allocation_state='allocated'),2::bigint,'preparing the draft allocates both records');
+RESET ROLE; RESET SESSION AUTHORIZATION;
 SELECT * FROM finish();
 ROLLBACK;
