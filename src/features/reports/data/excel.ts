@@ -1,9 +1,11 @@
-import { ownerStatementCash } from "@/features/reports/data/owner-statement-cash";
+import { ownerStatementCash, type StatementCashView } from "@/features/reports/data/owner-statement-cash";
 import { profitLossSummaryRows, profitLossFundingHeading, profitLossBasisNote } from "./profit-loss-funding";
 import type { OwnerStatementPresentation } from "@/features/reports/data/pdf";
 import { formatCalendarDate } from "@/lib/dates/format";
 import { strToU8, zipSync } from "fflate";
 import { addCompanyLogo } from "./excel-logo";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
+import { ownerFacingProfitLossLine, type ReportLogo } from "./owner-report-brand";
 
 import { getReportExportFilename } from "@/features/reports/data/report-format";
 import type { OwnerStatementPublicationModel } from "@/features/reports/data/owner-statement-report";
@@ -20,7 +22,7 @@ type WorkbookRow = {
   values: string[];
 };
 
-type ReportExcelPresentation = { organizationName: string; logo?: { bytes: Uint8Array; width: number; height: number } };
+type ReportExcelPresentation = { organizationName: string; logo?: ReportLogo; ipsBranded?: boolean };
 
 export async function getReportExcel(
   organizationId: string,
@@ -40,12 +42,14 @@ export async function getReportExcel(
   }
 
   return {
-    body: buildTrustedReportXlsx(report, { organizationName, logo: report.unitProfitLossLines ? await loadCompanyLogo(organizationId) : undefined }),
+    body: buildTrustedReportXlsx(report, { organizationName, ipsBranded: organizationId === PILOT_ORGANIZATION_ID,
+      logo: report.unitProfitLossLines ? await loadCompanyLogo(organizationId) : undefined }),
     filename: getReportExportFilename(report, viewQuery, "xlsx"),
   };
 }
 
 async function loadCompanyLogo(organizationId: string) {
+  if (organizationId === PILOT_ORGANIZATION_ID) return (await import("./owner-statement-presentation")).loadPilotStatementLogo();
   const [{ createSupabaseServerClient }, { loadReportCompanyLogo }] = await Promise.all([
     import("@/lib/db/server"), import("./owner-statement-presentation"),
   ]);
@@ -68,7 +72,7 @@ export function buildTrustedReportXlsx(report: TrustedReport, presentation?: Rep
     "xl/styles.xml": strToU8(report.unitProfitLossLines ? profitLossStylesXml() : stylesXml(report.preserveRowDetails)),
     "xl/workbook.xml": strToU8(workbookXml()),
     "xl/worksheets/sheet1.xml": strToU8(
-      report.unitProfitLossLines ? profitLossSheetXml(report, Boolean(logo)) : worksheetXml(rows, headerRow, lastDataRow, report.preserveRowDetails),
+      report.unitProfitLossLines ? profitLossSheetXml(report, Boolean(logo), presentation?.ipsBranded) : worksheetXml(rows, headerRow, lastDataRow, report.preserveRowDetails),
     ),
   };
 
@@ -81,6 +85,14 @@ export function buildOwnerStatementXlsx(
   presentation?: OwnerStatementPresentation,
   options: { includeDepositSummary?: boolean } = {},
 ) {
+  return buildOwnerCashStatementXlsx(model, presentation, ownerStatementCash(model, presentation?.correctionSources), options);
+}
+
+type StatementFilePeriod = Pick<OwnerStatementPublicationModel, "monthStart" | "currency" | "generatedAt">;
+export function buildOwnerCashStatementXlsx(
+  model: StatementFilePeriod, presentation: OwnerStatementPresentation | undefined, cash: StatementCashView,
+  options: { includeDepositSummary?: boolean } = {},
+) {
   const files = {
     "[Content_Types].xml": strToU8(contentTypesXml()),
     "_rels/.rels": strToU8(rootRelationshipsXml()),
@@ -89,7 +101,7 @@ export function buildOwnerStatementXlsx(
     "xl/_rels/workbook.xml.rels": strToU8(workbookRelationshipsXml()),
     "xl/styles.xml": strToU8(profitLossStylesXml()),
     "xl/workbook.xml": strToU8(ownerStatementWorkbookXml()),
-    "xl/worksheets/sheet1.xml": strToU8(ownerStatementSheetXml(model, presentation, options)),
+    "xl/worksheets/sheet1.xml": strToU8(ownerStatementSheetXml(model, presentation, cash, options)),
   };
   if (presentation?.logo) addCompanyLogo(files, presentation.logo);
   // ZIP stores local DOS date fields. A fixed local calendar value keeps the
@@ -105,23 +117,23 @@ type OwnerWorkbookCell = {
 };
 
 function ownerStatementSheetXml(
-  model: OwnerStatementPublicationModel,
+  model: StatementFilePeriod,
   presentation: OwnerStatementPresentation | undefined,
+  cash: StatementCashView,
   options: { includeDepositSummary?: boolean },
 ) {
-  const cash = ownerStatementCash(model, presentation?.correctionSources);
   const money = (cents: number): OwnerWorkbookCell => ({ style: 3, type: "number", value: centsDecimal(BigInt(cents)) });
   const balance = (label: string, cents: number): OwnerWorkbookCell[] => [{ style: 2, span: 8, value: label }, { ...money(cents), style: 8 }];
   const rows: OwnerWorkbookCell[][] = [
-    [], [{ style: 1, span: 5, value: "Owner Statement" }], [],
+    [], [{ style: 1, span: 5, value: presentation?.unitLabel ? "Owner Statement - Unit View" : "Owner Statement" }], [],
     [{ style: 9, span: 5, value: ownerStatementPeriod(model.monthStart) }], [],
-    [{ style: 4, span: 9, value: `Owner: ${presentation?.ownerName ?? "Not provided"} | Property: ${presentation?.propertyLabel ?? "Not provided"}` }],
+    [{ style: 4, span: 9, value: `Owner: ${presentation?.ownerName ?? "Not provided"} | Property: ${presentation?.propertyLabel ?? "Not provided"}${presentation?.unitLabel ? " | Unit: " + presentation.unitLabel : ""}` }],
     [{
       style: 4,
       span: 9,
-      value: options.includeDepositSummary
+      value: options.includeDepositSummary && cash.depositCents !== null
         ? `Currency: ${model.currency} | Tenant deposits held separately: ${centsDecimal(BigInt(cash.depositCents))}`
-        : `Currency: ${model.currency}`,
+        : [presentation?.ipsBranded ? `Amounts in ${model.currency}` : `Currency: ${model.currency}`, presentation?.unitSourceLabel].filter(Boolean).join(" | "),
     }], [],
     ["Date", "Type", "Property", "Unit", "Name", "Category", "Cash Out", "Cash In", "Balance"].map(value => ({ style: 2, value })),
     balance("Opening balance", cash.openingCents),
@@ -135,6 +147,9 @@ function ownerStatementSheetXml(
     }),
     [{ style: 2, span: 6, value: "Total" }, { ...money(cash.cashOutCents), style: 8 }, { ...money(cash.cashInCents), style: 8 }, { ...money(cash.closingCents), style: 8 }],
     balance("Closing balance", cash.closingCents),
+    ...(presentation?.ipsBranded && cash.depositCents !== null ? [
+      [{ style: 4, span: 8, value: "Tenant deposits held separately" }, money(cash.depositCents)],
+    ] : []),
   ];
   const sheet = ownerWorkbookSheetXml(rows, 9, [16, 14, 30, 24, 38, 32, 18, 18, 18]);
   return presentation?.logo ? sheet.replace("</worksheet>", '<drawing xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></worksheet>') : sheet;
@@ -157,8 +172,9 @@ function centsDecimal(cents: bigint) {
   return `${cents < BigInt(0) ? "-" : ""}${magnitude / BigInt(100)}.${String(magnitude % BigInt(100)).padStart(2, "0")}`;
 }
 
-function profitLossSheetXml(report: TrustedReport, hasLogo: boolean) {
-  const lines = report.unitProfitLossLines ?? [];
+function profitLossSheetXml(report: TrustedReport, hasLogo: boolean, ipsBranded = false) {
+  const sourceLines = report.unitProfitLossLines ?? [];
+  const lines = ipsBranded ? sourceLines.map(ownerFacingProfitLossLine) : sourceLines;
   const money = (cents: bigint): OwnerWorkbookCell => ({ style: 3, type: "number", value: centsDecimal(cents) });
   const heading = (...values: string[]) => values.map((value) => ({ style: 2, value }));
   const income = lines.filter((line) => line.direction === "income").reduce((sum, line) => sum + line.amountCents, BigInt(0));
@@ -187,14 +203,14 @@ function profitLossSheetXml(report: TrustedReport, hasLogo: boolean) {
   ];
   const rows: OwnerWorkbookCell[][] = [
     [],
-    [{ style: 1, span: hasLogo ? 5 : 7, value: "Profit and loss details" }],
+    [{ style: 1, span: hasLogo ? 5 : 7, value: ipsBranded ? "PROFIT & LOSS" : "Profit and loss details" }],
     [],
     [{ style: 9, span: hasLogo ? 5 : 7, value: report.periodLabel }],
     report.unitProfitLossDetailScope === "single-unit" ? [{ style: 4, span: 7, value: report.scopeLabel }] : [],
     [{ style: 4, span: 7, value: report.unitProfitLossOwnerProperties?.length
       ? report.unitProfitLossOwnerProperties.map(({ ownerName, propertyName }) => `Owner: ${ownerName} | Property: ${propertyName}`).join("\n")
       : `Owner: Not provided | Property: ${report.scopeLabel}` }],
-    [{ style: 4, span: 7, value: report.unitProfitLossBasisNote ?? profitLossBasisNote }],
+    [{ style: 4, span: 7, value: ipsBranded ? "Amounts in USD" : report.unitProfitLossBasisNote ?? profitLossBasisNote }],
     heading("Account", "Date", "Type", "Name", "Unit", "Description", "Amount"),
     [{ style: 10, span: 7, value: "Income" }],
     ...detail("income"), total("Total Income", income),
@@ -274,7 +290,7 @@ function ownerStatementWorkbookXml() {
 }
 
 
-function ownerStatementCorePropertiesXml(model: OwnerStatementPublicationModel) {
+function ownerStatementCorePropertiesXml(model: Pick<StatementFilePeriod, "generatedAt">) {
   const generatedAt = escapeXml(model.generatedAt);
   return xml(
     `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Owner Statement</dc:title><dc:creator>Nestory</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${generatedAt}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${generatedAt}</dcterms:modified></cp:coreProperties>`,

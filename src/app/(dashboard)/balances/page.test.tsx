@@ -82,7 +82,9 @@ vi.mock("@/features/owner-balances/components/owner-balance-ledger", () => ({
 import BalancesPage from "./page";
 
 vi.mock("@/features/owner-balances/components/owner-statements-report", () => ({
-  OwnerStatementsReport: () => <div data-testid="statement-report">Owner statement report</div>,
+  OwnerStatementsReport: (props: { selectedUnitId?: string; selectedPropertyId?: string; enableUnitFilter?: boolean }) =>
+    <div data-testid="statement-report" data-unit={props.selectedUnitId} data-property={props.selectedPropertyId}
+      data-unit-filter={String(props.enableUnitFilter)}>Owner statement report</div>,
 }));
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
@@ -122,6 +124,28 @@ describe("BalancesPage opening balance integration", () => {
     expect(screen.getByTestId("statement-report")).toBeTruthy();
     expect(mocks.closeData).not.toHaveBeenCalled();
     expect(mocks.openingData).not.toHaveBeenCalled();
+  });
+
+  it("uses a historical unit's property from the authorized catalog", async () => {
+    const context = await mocks.requireFinanceContext();
+    mocks.requireFinanceContext.mockResolvedValue({ ...context, organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
+    const data = await mocks.balanceData();
+    const unit = { id: "00000000-0000-4000-8000-000000000009", propertyId, label: "E1" };
+    mocks.balanceData.mockResolvedValue({ ...data, unitOptions: [unit] });
+    render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements", month: "2026-10", unitId: unit.id }) }));
+    const report = screen.getByTestId("statement-report");
+    expect(report.dataset.unit).toBe(unit.id);
+    expect(report.dataset.property).toBe(propertyId);
+    expect(mocks.balanceData).toHaveBeenLastCalledWith(expect.objectContaining({ propertyId, includeArchivedUnits: true }));
+  });
+
+  it("keeps an unavailable unit from falling back to a property statement", async () => {
+    const context = await mocks.requireFinanceContext();
+    mocks.requireFinanceContext.mockResolvedValue({ ...context, organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
+    render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements", month: "2026-10", propertyId, unitId: ownerId }) }));
+    expect(screen.getByRole("status").textContent).toContain("unit is unavailable");
+    expect(screen.queryByTestId("statement-report")).toBeNull();
+    expect(screen.getByRole("link", { name: "Choose another unit" }).getAttribute("href")).toContain(propertyId);
   });
 
   it("preserves the existing statement screen outside Pilot", async () => {

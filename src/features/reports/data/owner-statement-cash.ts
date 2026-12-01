@@ -1,6 +1,8 @@
 import type { OwnerStatementPublicationModel } from "@/features/reports/data/owner-statement-report";
 import { statementSourceKey, type StatementCorrectionSources } from "./owner-statement-corrections";
 
+export type StatementCashView = Omit<ReturnType<typeof ownerStatementCash>, "depositCents"> & { depositCents: number | null };
+
 export function ownerStatementCash(model: {
   components: Pick<OwnerStatementPublicationModel["components"][number], "component" | "openingAmount" | "closingAmount">[];
   lines: OwnerStatementPublicationModel["lines"];
@@ -154,7 +156,7 @@ function ownerStatementTransactionLabel(sourceType: string | undefined, fallback
 
 }
 
-function ownerStatementCents(value: string) {
+export function ownerStatementCents(value: string) {
 
   const match = /^(-?)(\d+)\.(\d{2})$/.exec(value);
 

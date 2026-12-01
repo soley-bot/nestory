@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { OwnerBalanceLedger, OwnerSourceResolution } from "@/features/owner-balances/components/owner-balance-ledger";
 import { OwnerStatementsReport } from "@/features/owner-balances/components/owner-statements-report";
 import { isStatementReportEnabled } from "@/features/owner-balances/statement-report-enabled";
@@ -30,6 +31,9 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
   const selectedSourceLineId = validUuid(first(query.sourceLineId));
   const selectedView = parseOwnerAccountView(first(query.view));
   const originReportHref = reportReturnHref(first(query.returnTo));
+  const showStatementUnits = context.organizationId === PILOT_ORGANIZATION_ID && !originReportHref
+    && selectedView === "statements" && first(query.manage) !== "1";
+  const requestedUnitId = showStatementUnits ? first(query.unitId) : undefined;
   const registerPage = positiveInteger(first(query.page)) ?? 1;
   const periodStart = `${selectedMonth}-01`;
   const requestedData = await getOwnerBalanceData({
@@ -39,12 +43,23 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
     periodStart,
     propertyId: requestedPropertyId,
     registerPage,
+    ...(showStatementUnits ? { includeArchivedUnits: true } : {}),
   });
+  const selectedUnit = requestedUnitId ? requestedData.unitOptions?.find(unit => unit.id === requestedUnitId
+    && (!requestedPropertyId || unit.propertyId === requestedPropertyId)) : undefined;
+  if (requestedUnitId && !selectedUnit) {
+    const reset = new URLSearchParams({ view: "statements", month: selectedMonth });
+    if (requestedPropertyId) reset.set("propertyId", requestedPropertyId);
+    if (requestedOwnerPersonId) reset.set("ownerPersonId", requestedOwnerPersonId);
+    return <section className="workspace-gutter-x py-6"><h1 className="font-semibold">Owner statement</h1>
+      <p className="my-3 text-sm" role="status">This unit is unavailable for the selected property.</p>
+      <Link className="text-sm underline" href={`/balances?${reset}`}>Choose another unit</Link></section>;
+  }
   const selectedPropertyId =
     requestedPropertyId &&
     requestedData.propertyOptions.some((option) => option.id === requestedPropertyId)
       ? requestedPropertyId
-      : undefined;
+      : selectedUnit?.propertyId;
   const selectedOwnerPersonId =
     requestedOwnerPersonId &&
     (!requestedPropertyId || Boolean(selectedPropertyId)) &&
@@ -66,11 +81,13 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
         periodStart,
         propertyId: selectedPropertyId,
         registerPage,
+        ...(showStatementUnits ? { includeArchivedUnits: true } : {}),
       })
     : requestedData;
   const accountReturnHref = withReportReturn(`/balances?${new URLSearchParams({ month: selectedMonth, view: selectedView, ...(first(query.manage) === "1" ? { manage: "1" } : {}), propertyId: selectedPropertyId ?? "", ownerPersonId: selectedOwnerPersonId ?? "" })}`, originReportHref);
   if (!originReportHref && isStatementReportEnabled(context) && selectedView === "statements" && first(query.manage) !== "1") {
-    return <OwnerStatementsReport key={`${selectedMonth}:${selectedPropertyId}:${selectedOwnerPersonId}:${registerPage}:${first(query.reportType)}`}
+    return <OwnerStatementsReport key={`${selectedMonth}:${selectedPropertyId}:${selectedOwnerPersonId}:${selectedUnit?.id}:${registerPage}:${first(query.reportType)}`}
+      enableUnitFilter={showStatementUnits} selectedUnitId={selectedUnit?.id}
       canPrepareDraft={context.organizationId === PILOT_ORGANIZATION_ID && context.capabilities.canOperateFinance && context.capabilities.canCloseOwnerMonth}
       data={data} month={selectedMonth} reportType={["summary", "detail"].includes(first(query.reportType) ?? "") ? first(query.reportType) : "all"}
       selectedOwnerPersonId={selectedOwnerPersonId} selectedPropertyId={selectedPropertyId} />;

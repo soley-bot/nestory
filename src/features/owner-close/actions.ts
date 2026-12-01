@@ -189,6 +189,12 @@ async function completeOwnerStatementPublication(
     throw new Error("Owner Statement publication identity changed during rendering.");
   }
   const presentation = await loadOwnerStatementPresentation(supabase, model);
+  // An interrupted publication may already have uploaded its original bytes.
+  // Use the previous layouts only when comparing a retained object.
+  let originalPresentation: ReturnType<typeof loadOwnerStatementPresentation> | undefined;
+  const original = () => presentation.ipsBranded
+    ? (originalPresentation ??= loadOwnerStatementPresentation(supabase, model, "original"))
+    : Promise.resolve(presentation);
 
   const artifacts = [
     {
@@ -196,7 +202,10 @@ async function completeOwnerStatementPublication(
       format: "pdf" as const,
       render: () => ({
         bytes: buildOwnerStatementPdf(model, presentation),
-        compatibleExistingBytes: () => buildLegacyOwnerStatementPdf(model, presentation),
+        compatibleExistingBytes: [
+          ...(presentation.ipsBranded ? [async () => buildOwnerStatementPdf(model, await original())] : []),
+          async () => buildLegacyOwnerStatementPdf(model, await original()),
+        ],
       }),
     },
     {
@@ -204,9 +213,10 @@ async function completeOwnerStatementPublication(
       format: "xlsx" as const,
       render: () => ({
         bytes: buildOwnerStatementXlsx(model, presentation),
-        compatibleExistingBytes: buildOwnerStatementXlsx(model, presentation, {
-          includeDepositSummary: true,
-        }),
+        compatibleExistingBytes: [
+          ...(presentation.ipsBranded ? [async () => buildOwnerStatementXlsx(model, await original())] : []),
+          async () => buildOwnerStatementXlsx(model, await original(), { includeDepositSummary: true }),
+        ],
       }),
     },
   ];
@@ -331,7 +341,7 @@ async function uploadOrVerifyArtifact(
   path: string,
   bytes: Uint8Array,
   contentType: string,
-  compatibleExistingBytes?: Uint8Array | (() => Uint8Array),
+  compatibleExistingBytes: (() => Promise<Uint8Array>)[],
 ) {
   const expectedHash = sha256Hex(bytes);
   const upload = await bucket.upload(path, bytes, { contentType, upsert: false });
@@ -349,13 +359,12 @@ async function uploadOrVerifyArtifact(
   if (existingBytes.byteLength === bytes.byteLength && existingHash === expectedHash) {
     return { bytes: existingBytes, hash: existingHash };
   }
-  const compatibleBytes = typeof compatibleExistingBytes === "function" ? compatibleExistingBytes() : compatibleExistingBytes;
-  const compatibleHash = compatibleBytes && sha256Hex(compatibleBytes);
-  if (
-    compatibleBytes &&
-    existingBytes.byteLength === compatibleBytes.byteLength &&
-    existingHash === compatibleHash
-  ) return { bytes: existingBytes, hash: existingHash };
+  for (const render of compatibleExistingBytes) {
+    const compatible = await render();
+    if (existingBytes.byteLength === compatible.byteLength && existingHash === sha256Hex(compatible)) {
+      return { bytes: existingBytes, hash: existingHash };
+    }
+  }
   throw new Error("Existing Owner Statement artifact bytes do not match this publication.");
 }
 

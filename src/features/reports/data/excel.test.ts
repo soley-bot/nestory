@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
+import { buildTrustedReportPdf } from "./pdf";
 
 import {
   buildOwnerStatementXlsx,
@@ -11,6 +12,34 @@ import { ownerStatementPublicationPayload } from "@/features/reports/data/owner-
 import type { TrustedReport } from "@/features/reports/reports.types";
 
 describe("trusted report Excel export", () => {
+  it("uses the same owner-visible P&L entries in both branded files and preserves staff and vendor memos", async () => {
+    const report = reportFixture();
+    report.kind = "unit-profit-loss";
+    const line = { id: "rent", amountCents: BigInt(48333), category: "Rent", categoryCode: "rent", categoryId: null,
+      currency: "USD" as const, date: "2026-09-01", direction: "income" as const, property: "House", reportingGroup: "rent", unit: "A1" };
+    report.unitProfitLossLines = [
+      { ...line, name: "Tenant", description: "September rent (posted 2026-10-02)", recognitionBasis: "rent_billing_month" },
+      { ...line, id: "fee", direction: "expense", name: "Pilot", sourceType: "management_fee_occurrence",
+        category: "Management fee", description: "Management fee" },
+      { ...line, id: "vendor", direction: "expense", name: "Vendor", description: "Vendor memo (posted 2026-10-03)" },
+    ];
+    const logo = { bytes: await sharp({ create: { width: 40, height: 20, channels: 3, background: "white" } }).jpeg().toBuffer(), width: 40, height: 20 };
+    const workbook = unzipSync(buildTrustedReportXlsx(report, { organizationName: "Pilot", logo, ipsBranded: true }));
+    const pdf = Buffer.from(buildTrustedReportPdf({ organizationName: "Pilot", report, ownerReportLogo: logo })).toString("latin1");
+    expect(pdf).toContain("/Logo Do");
+    expect(workbook["xl/media/company-logo.jpg"]).toEqual(new Uint8Array(logo.bytes));
+    for (const output of [pdf, strFromU8(workbook["xl/worksheets/sheet1.xml"])]) {
+      expect(output).toContain("IPS Cambodia");
+      expect(output).toContain("September rent");
+      expect(output).toContain("483.33");
+      expect(output).toContain("2026-10-03");
+      expect(output).not.toContain("2026-10-02");
+      expect(output).not.toContain("Pilot");
+      expect(output).not.toContain("Nestory profit and loss report");
+    }
+    expect(report.unitProfitLossLines[0].description).toBe("September rent (posted 2026-10-02)");
+    expect(Buffer.from(buildTrustedReportPdf({ organizationName: "Other company", report })).toString("latin1")).toContain("2026-10-02");
+  });
   it("embeds the company logo at the top right and uses light transaction dividers", async () => {
     const bytes = await sharp({ create: { width: 200, height: 100, channels: 3, background: "white" } }).jpeg().toBuffer();
     const report = reportFixture();

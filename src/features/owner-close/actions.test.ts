@@ -521,7 +521,8 @@ describe("owner close checked actions", () => {
     );
   });
 
-  it("resumes an XLSX uploaded by the prior compatible renderer", async () => {
+  it.each([false, true])("resumes a previously uploaded workbook across a design change (branded %s)", async branded => {
+    if (branded) mocks.loadPresentation.mockResolvedValueOnce({ ipsBranded: true, organizationName: "IPS Cambodia" });
     mocks.rpc.mockResolvedValueOnce({
       data: { publication_id: publicationId, statement_number: "OS-202608-000000000000" },
       error: null,
@@ -548,6 +549,7 @@ describe("owner close checked actions", () => {
       idempotencyKey: "owner-statement-compatible-xlsx-r1",
       revisionId,
     }));
+    if (branded) expect(mocks.loadPresentation).toHaveBeenCalledWith(expect.anything(), expect.anything(), "original");
 
     expect(mocks.adminRpc).toHaveBeenLastCalledWith(
       "register_owner_statement_artifact_verified",

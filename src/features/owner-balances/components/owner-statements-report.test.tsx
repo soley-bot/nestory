@@ -21,6 +21,50 @@ afterEach(()=>{cleanup();vi.resetAllMocks();vi.restoreAllMocks();financialSessio
 const statement = { unitLabels:{1:"Unit 101"}, published:true, statementNumber:"OS-202609-123456789ABC",stale:false,artifacts:[{id:"pdf-one",format:"pdf" as const}],cash:{openingCents:10000,closingCents:12500,cashInCents:5000,cashOutCents:2500,depositCents:0,transactions:[{lineNumber:1,date:"2026-09-02",type:"Rent received",details:"September rent",cashInCents:5000,cashOutCents:0,balanceCents:15000},{lineNumber:2,date:"2026-09-03",type:"Property expense paid",details:"Repair",cashInCents:0,cashOutCents:2500,balanceCents:12500}]}};
 const data = {accountTotal:1,accountPage:1,accountPageCount:1,accountPageSize:12,accounts:[{ownerPersonId:"owner",propertyId:"property",ownerLabel:"Owner One",propertyLabel:"Property One"}],ownerOptions:[{id:"owner",label:"Owner One",propertyIds:["property"]}],propertyOptions:[{id:"property",label:"Property One"}],periods:[],sources:[],queue:[],withdrawalCapacity:null} as unknown as OwnerBalanceData;
 describe("owner statement report",()=>{
+  it("searches units across properties and clears a previous unit on a property change", async () => {
+    const user = userEvent.setup();
+    const choices = { ...data, propertyOptions: [...data.propertyOptions, { id: "second", label: "Other property" }],
+      unitOptions: [{ id: "unit-a", label: "E1 Sothearos", propertyId: "property" }, { id: "unit-b", label: "E1 Sothearos", propertyId: "second" }] };
+    const { container } = render(<OwnerStatementsReport data={choices} month="2026-10" enableUnitFilter />);
+    const field = (name: string) => container.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value;
+    expect(screen.getByRole("button", { name: "Statement unit" }).textContent).toContain("All units");
+    await user.click(screen.getByRole("button", { name: "Statement unit" }));
+    await user.type(screen.getByRole("combobox", { name: /Search Statement unit/ }), "sothearos");
+    await user.click(screen.getByRole("option", { name: /E1 Sothearos.*Property One/i }));
+    expect(field("unitId")).toBe("unit-a");
+    expect(field("propertyId")).toBe("property");
+    await user.click(screen.getByRole("button", { name: "Statement property" }));
+    await user.click(screen.getByRole("option", { name: "Other property" }));
+    expect(field("unitId")).toBe("");
+    expect(field("propertyId")).toBe("second");
+  });
+  it("loads and exports the selected unit and hides both downloads after changing the selection", async () => {
+    const user = userEvent.setup();
+    const choices = { ...data, unitOptions: [{ id: "unit-a", label: "E1", propertyId: "property" }] };
+    const unit = { id: "unit-a", label: "E1", ownerName: "Owner One", propertyLabel: "Property One",
+      details: { 1: { unit: "E1", name: "Tenant A", category: "Rent" } } };
+    read.mockImplementation(async (scopes: unknown[]) => scopes.map(scope => ({ scope, statement: { ...statement, unit }, failed: false })));
+    render(<OwnerStatementsReport data={choices} month="2026-10" selectedPropertyId="property" selectedUnitId="unit-a" enableUnitFilter />);
+    await screen.findByText(/Unit view · E1/);
+    expect(read.mock.calls[0][0][0]).toMatchObject({ propertyId: "property", unitId: "unit-a", month: "2026-10" });
+    for (const [label, format] of [["PDF", "pdf"], ["Excel", "xlsx"]]) {
+      const url = new URL(screen.getByRole("link", { name: label }).getAttribute("href")!, "http://localhost");
+      expect(url.pathname).toBe("/api/reports/owner-statement-unit");
+      expect(Object.fromEntries(url.searchParams)).toMatchObject({ month: "2026-10", ownerPersonId: "owner", propertyId: "property", unitId: "unit-a", format });
+    }
+    expect(screen.getByText("Tenant A")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Statement unit" }));
+    await user.click(screen.getByRole("option", { name: "All units" }));
+    expect(screen.queryByRole("link", { name: "PDF" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Excel" })).toBeNull();
+  });
+  it("withholds a property-wide response when a unit was requested", async () => {
+    read.mockImplementation(async (scopes: unknown[]) => scopes.map(scope => ({ scope, statement, failed: false })));
+    render(<OwnerStatementsReport data={data} month="2026-10" selectedPropertyId="property" selectedUnitId="unit-a" enableUnitFilter />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Statement summary" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "PDF" })).toBeNull();
+  });
   it("prepares the selected owner, property and month from the empty report", async () => {
     read.mockImplementation(async (scopes: unknown[]) => scopes.map(scope => ({ scope, statement: null, failed: false })));
     prepareDraft.mockResolvedValue({ status: "success" });

@@ -6,7 +6,8 @@ import { buildTrustedReportPdf } from "./pdf";
 import { UnsupportedReportTextError } from "./pdf-unicode-font";
 import { buildTrustedReportXlsx } from "./excel";
 import { getReportExportFilename } from "./report-format";
-import { loadReportCompanyLogo } from "./owner-statement-presentation";
+import { loadPilotStatementLogo, loadReportCompanyLogo } from "./owner-statement-presentation";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { parseReportSearchParams } from "../reports.filters";
 import type { ReportExportValidation } from "../reports.types";
 import type { UnitProfitLossExportSelection } from "../unit-profit-loss-export";
@@ -27,7 +28,9 @@ export async function getUnitProfitLossBundle(
   if (selection.unitIds.some(id => !unitsById.has(id))) {
     return { validation: { code: "invalid_report_scope", status: 400, message: "Choose available units belonging to the selected property." } };
   }
-  const logo = selection.format === "xlsx" ? await loadReportCompanyLogo(supabase, organizationId) : undefined;
+  const ipsBranded = organizationId === PILOT_ORGANIZATION_ID;
+  const logo = ipsBranded ? await loadPilotStatementLogo()
+    : selection.format === "xlsx" ? await loadReportCompanyLogo(supabase, organizationId) : undefined;
   const files: Record<string, Uint8Array> = {};
   // Sequential, bounded exports avoid multiplying report source queries without
   // limits. A blocked unit aborts the whole download, never a partial ZIP.
@@ -44,8 +47,8 @@ export async function getUnitProfitLossBundle(
     const filename = `${String(index + 1).padStart(2, "0")}-${getReportExportFilename(report, viewQuery, selection.format)}`;
     try {
       files[filename] = selection.format === "pdf"
-        ? buildTrustedReportPdf({ organizationName, report })
-        : buildTrustedReportXlsx(report, { organizationName, logo });
+        ? buildTrustedReportPdf({ organizationName, report, ownerReportLogo: ipsBranded ? logo : undefined })
+        : buildTrustedReportXlsx(report, { organizationName, logo, ipsBranded });
     } catch (error) {
       if (error instanceof UnsupportedReportTextError) {
         return { validation: { code: "unsupported_report_text", status: 400, message: error.message } };
