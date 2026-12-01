@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 async function openReview() {
-  render(<BusinessDateProvider businessDate="2026-11-26" timeZone="UTC"><BulkRentControl property={null} /></BusinessDateProvider>);
+  render(<BusinessDateProvider businessDate="2026-11-26" serverTime="2026-11-26T12:00:00Z" timeZone="UTC"><BulkRentControl property={null} /></BusinessDateProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Generate past rent" }));
   await screen.findByText("12 ready to invoice · 0 already invoiced · 0 to review");
 }
@@ -51,7 +51,7 @@ it("opens past rent for the selected lease even when two leases share the same d
   vi.mocked(previewBulkRentAction).mockResolvedValue({ data: [
     { ...ready[0], unit: "A-01" }, { ...ready[1], unit: "A-01" },
   ] });
-  render(<BusinessDateProvider businessDate="2026-11-26" timeZone="UTC">
+  render(<BusinessDateProvider businessDate="2026-11-26" serverTime="2026-11-26T12:00:00Z" timeZone="UTC">
     <BulkRentControl property="property-1" initialMonth="2026-10" leaseId={ready[1].leaseId} />
   </BusinessDateProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Generate past rent" }));
