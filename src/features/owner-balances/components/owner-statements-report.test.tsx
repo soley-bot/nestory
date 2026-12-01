@@ -47,15 +47,19 @@ describe("owner statement report",()=>{
     render(<OwnerStatementsReport data={choices} month="2026-10" selectedPropertyId="property" selectedUnitId="unit-a" enableUnitFilter />);
     await screen.findByText(/Unit view · E1/);
     expect(read.mock.calls[0][0][0]).toMatchObject({ propertyId: "property", unitId: "unit-a", month: "2026-10" });
+    const exportName = "Export " + statement.statementNumber;
+    await user.click(screen.getByRole("button", { name: exportName }));
     for (const [label, format] of [["PDF", "pdf"], ["Excel", "xlsx"]]) {
-      const url = new URL(screen.getByRole("link", { name: label }).getAttribute("href")!, "http://localhost");
+      const url = new URL(screen.getByRole("menuitem", { name: label }).getAttribute("href")!, "http://localhost");
       expect(url.pathname).toBe("/api/reports/owner-statement-unit");
       expect(Object.fromEntries(url.searchParams)).toMatchObject({ month: "2026-10", ownerPersonId: "owner", propertyId: "property", unitId: "unit-a", format });
     }
+    await user.keyboard("{Escape}");
     expect(screen.getByText("Tenant A")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Statement unit" }));
     await user.click(screen.getByRole("option", { name: "All units" }));
     expect(screen.queryByRole("link", { name: "PDF" })).toBeNull();
+    expect(screen.queryByRole("button", { name: exportName })).toBeNull();
     expect(screen.queryByRole("link", { name: "Excel" })).toBeNull();
   });
   it("withholds a property-wide response when a unit was requested", async () => {
@@ -134,7 +138,11 @@ describe("owner statement report",()=>{
     expect(screen.getByText("Unit 101")).toBeTruthy();
     expect(screen.getByRole("link",{name:"PDF"}).getAttribute("href")).toBe("/api/reports/pdf?artifactId=pdf-one");
     expect(within(screen.getByRole("region",{name:"Transaction detail"})).getAllByText("$125.00")).toHaveLength(2);
-    await user.click(screen.getByRole("button",{name:"Collapse all"}));
+    const summary = screen.getByRole("region", { name: "Statement summary" });
+    expect(within(summary).getAllByRole("columnheader").map(cell => cell.textContent)).toEqual(["Account", "Amount"]);
+    expect(within(summary).getAllByText("$125.00")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Collapse all" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Property One \| Owner One/ }));
     expect(screen.queryByRole("region",{name:"Transaction detail"})).toBeNull();
   });
   it("shows only the requested report section",()=>{

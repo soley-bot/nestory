@@ -231,6 +231,19 @@ describe("FinanceOperationsScreen", () => {
     expect(new URL(link.getAttribute("href")!, "https://nestory.invalid").searchParams.get("returnTo")).toBe("/finance?page=2");
   });
 
+  it("distinguishes cancelled costs from rejected costs in the shared tab", async () => {
+    const user = userEvent.setup();
+    const input = data();
+    input.expenseSubmissions = [expenseSubmission("rejected"), {
+      ...expenseSubmission("rejected"), id: "cancelled-cost", cancelledAt: "2026-08-09T12:00:00Z",
+    }];
+    render(<FinanceOperationsScreen {...input} {...financeCapabilities()} organizationName="IPS" view="expenses" />);
+    await user.click(screen.getByRole("tab", { name: /Cancelled \/ rejected/ }));
+    expect(screen.getByRole("columnheader", { name: "Status" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Cancelled" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Rejected" })).toBeTruthy();
+  });
+
   it("filters expense status tabs by month and clears the filter", async () => {
     const user = userEvent.setup(); const input = data();
     input.expenseSubmissions = [expenseSubmission("submitted"), { ...expenseSubmission("submitted"), id: "september", date: "2026-09-01", vendorLabel: "September vendor" }];
@@ -249,6 +262,7 @@ describe("FinanceOperationsScreen", () => {
     navigation.searchParams = new URLSearchParams("expenseMonth=2026-08");
     const input = data(); input.expenseSubmissions = [];
     render(<FinanceOperationsScreen {...input} {...financeCapabilities()} expenseMonth="2026-08" organizationName="IPS" view="expenses" />);
+    expect(screen.getByText("No matching expenses")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Expense month" }));
     await user.click(screen.getByRole("button", { name: /^Sep / }));
     expect(navigation.replace).toHaveBeenCalledWith("/bills-expenses?expenseMonth=2026-09", { scroll: false });
@@ -1154,9 +1168,9 @@ describe("FinanceOperationsScreen", () => {
     const rentSurface = container.querySelector<HTMLElement>(
       '[data-slot="rent-invoices-surface"]',
     );
-    expect(rentSurface?.parentElement?.className).toContain("px-4");
-    expect(rentSurface?.parentElement?.className).toContain("sm:px-6");
-    expect(rentSurface?.parentElement?.className).toContain("2xl:px-8");
+    expect(rentSurface?.closest(".workspace-gutter-x")?.className).toContain("px-4");
+    expect(rentSurface?.closest(".workspace-gutter-x")?.className).toContain("sm:px-6");
+    expect(rentSurface?.closest(".workspace-gutter-x")?.className).toContain("2xl:px-8");
     const rentSummary = screen.getByRole("region", {
       name: "Finance summary",
     });
@@ -1661,9 +1675,7 @@ describe("FinanceOperationsScreen", () => {
     expect(
       screen.queryByRole("button", { name: "Bill tenant" }),
     ).toBeNull();
-    expect(
-      screen.getAllByText("1 invoice", { exact: true }).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getByText("INV-FOCUSED").closest("tbody")?.rows).toHaveLength(1);
 
     await user.click(
       screen.getByRole("button", { name: "Record tenant payment" }),
@@ -1811,13 +1823,14 @@ describe("FinanceOperationsScreen", () => {
       <FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordPayments: true, canRetryCurrentRent: true })}
         financialGeneration={1} organizationName="Pilot" view="rent" />
     </FinancialWriteProvider>);
+    await user.click(screen.getByRole("tab", { name: "Units for rent" }));
     const list = screen.getByRole("region", { name: "Units for rent" });
     expect(within(list).getByText("HOME — Unit 03")).not.toBeNull();
     expect(within(list).getByText(/No current lease/)).not.toBeNull();
     expect(within(list).getByText(/Dara Tenant: Rent posted/)).not.toBeNull();
     expect(within(list).queryByRole("button", { name: "Generate rent invoice for HOME — Unit 01" })).toBeNull();
     expect(within(list).getByRole("link", { name: "View Dara Tenant's invoice" }).getAttribute("href"))
-      .toBe("/rent-income?invoiceId=00000000-0000-4000-8000-000000000099");
+      .toBe("/rent-income?unitRentStatus=all&invoiceId=00000000-0000-4000-8000-000000000099");
     const status = within(list).getByRole("combobox", { name: "Unit rent status" });
     await user.selectOptions(status, "missing");
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
@@ -1850,6 +1863,7 @@ describe("FinanceOperationsScreen", () => {
       <FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordPayments: true, canRetryCurrentRent: true })}
         financialGeneration={1} organizationName="Pilot" selectedPropertyId="property-1" view="rent" />
     </FinancialWriteProvider>);
+    await user.click(screen.getByRole("tab", { name: "Units for rent" }));
     const list = screen.getByRole("region", { name: "Units for rent" });
     expect(within(list).getByText("HOME — Unit 01")).not.toBeNull();
     expect(within(list).queryByText("Other Unit")).toBeNull();
@@ -1875,6 +1889,7 @@ describe("FinanceOperationsScreen", () => {
       <FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordPayments: true, canRetryCurrentRent: true })}
         financialGeneration={1} organizationName="Pilot" view="rent" />
     </FinancialWriteProvider>);
+    await user.click(screen.getByRole("tab", { name: "Units for rent" }));
     const list = screen.getByRole("region", { name: "Units for rent" });
     expect(within(list).getByText("Whole property")).not.toBeNull();
     await user.click(within(list).getByRole("button", { name: "Generate rent invoice for HOME — Unit 01" }));
@@ -1895,11 +1910,15 @@ describe("FinanceOperationsScreen", () => {
     input.tenantInvoices = [];
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordPayments: true })}
       organizationName="Pilot" view="rent" />);
+    await user.click(screen.getByRole("tab", { name: "Units for rent" }));
     const list = screen.getByRole("region", { name: "Units for rent" });
+    expect(within(list).getByText(/Showing 40 of 50/)).toBeTruthy();
     expect(within(list).getAllByRole("listitem")).toHaveLength(40);
     await user.type(within(list).getByRole("searchbox", { name: "Search units for rent" }), "unit 50");
     expect(within(list).getByText("HOME — Unit 50")).not.toBeNull();
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText(/Showing 1 of 1/)).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Invoices" }));
     expect(screen.getByText("No rent invoices")).not.toBeNull();
   });
 
@@ -1907,6 +1926,7 @@ describe("FinanceOperationsScreen", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(() => {}));
     const user = userEvent.setup();
     navigation.pathname = "/rent-income";
+    navigation.searchParams = new URLSearchParams("unitRentStatus=all");
     const input = data();
     input.unitOptions.push(
       { id: "unit-2", label: "HOME — Unit 02", propertyId: "property-1" },
@@ -1930,6 +1950,7 @@ describe("FinanceOperationsScreen", () => {
       <FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordPayments: true, canRetryCurrentRent: true })} canViewLeases={canViewLeases}
         financialGeneration={1} organizationName="Pilot" view="rent" />
     </FinancialWriteProvider>);
+    expect(screen.getByRole("tab", { name: "Units for rent" }).getAttribute("aria-selected")).toBe("true");
     const list = screen.getByRole("region", { name: "Units for rent" });
     expect(within(list).getByText(/Dara Tenant: Voided · review invoice/)).not.toBeNull();
     expect(within(list).getByText(/Second Tenant: Billing setup needed/)).not.toBeNull();
@@ -3253,7 +3274,7 @@ describe("FinanceOperationsScreen", () => {
     expect(
       screen.getByRole("button", { name: "Record property expense" }),
     ).not.toBeNull();
-    expect(screen.getByText("Awaiting approval")).not.toBeNull();
+    expect(screen.getByRole("tab", { name: /Awaiting approval/ }).getAttribute("aria-selected")).toBe("true");
     expect(
       screen.getByRole("button", { name: "View Sokha Repairs" }),
     ).not.toBeNull();
@@ -3299,7 +3320,6 @@ describe("FinanceOperationsScreen", () => {
       "Paid cost",
       "Property / charged to",
       "Amount",
-      "Status",
       "Action",
     ]);
     expect(screen.queryByRole("link", { name: "receipt.pdf" })).toBeNull();

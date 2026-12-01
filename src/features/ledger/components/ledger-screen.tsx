@@ -169,11 +169,6 @@ export function LedgerScreen({
               </Link>
             ) : undefined
           }
-          body={
-            hasFilters
-              ? "The current filters return no financial ledger records."
-              : "No financial transactions have been recorded yet."
-          }
           className="h-full"
           kind={hasFilters ? "filtered" : "empty"}
           title={
@@ -231,7 +226,7 @@ export function LedgerScreen({
         </FinancialReportBoundary>
       }
       breadcrumbItems={[{ href: "/finance", label: "Finance" }]}
-      context={`${reviewPropertyLabel ?? "All properties"} · ${pagination.totalCount} ${pagination.totalCount === 1 ? "record" : "records"}`}
+      context={reviewPropertyLabel ?? "All properties"}
       contextHref="/ledger"
       localNav={(
         <FinanceWorkspaceNavigation
@@ -268,11 +263,7 @@ export function LedgerScreen({
         />
 
         {reviewContext ? (
-          <LedgerReviewStrip
-            context={reviewContext}
-            count={pagination.totalCount}
-            propertyLabel={reviewPropertyLabel}
-          />
+          <LedgerReviewStrip context={reviewContext} />
         ) : null}
 
         <div className="min-h-0 min-w-0 flex-1">
@@ -354,7 +345,6 @@ function getLedgerDrawerDescription(drawer: DrawerState) {
 }
 
 type LedgerReviewContext = {
-  countLabel: string;
   description: string;
   nextStep: string;
 };
@@ -364,27 +354,11 @@ type FocusedLedgerState = {
   hasFocusedEntryIntent: boolean;
 };
 
-function LedgerReviewStrip({
-  context,
-  count,
-  propertyLabel,
-}: {
-  context: LedgerReviewContext;
-  count: number;
-  propertyLabel?: string;
-}) {
+function LedgerReviewStrip({ context }: { context: LedgerReviewContext }) {
   return (
-    <div className="border-b border-border bg-muted/35 px-4 py-2 sm:px-6 lg:px-6">
-      <div className="flex min-w-0 flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <p className="min-w-0 truncate font-medium text-foreground">
-          {count} {count === 1 ? "entry" : "entries"} {context.countLabel}
-          {propertyLabel ? ` in ${propertyLabel}` : ""}
-        </p>
-        <p className="text-muted-foreground">{context.nextStep}</p>
-      </div>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {context.description}
-      </p>
+    <div className="border-b border-border bg-muted/35 px-4 py-2 sm:px-6">
+      <p className="text-sm font-medium">{context.description}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{context.nextStep}</p>
     </div>
   );
 }
@@ -395,7 +369,6 @@ export function getLedgerReviewContext(
 ): LedgerReviewContext | null {
   if (focusedState.hasFocusedEntry) {
     return {
-      countLabel: "in this activity view",
       description:
         "Opened from recent activity with archived records included.",
       nextStep:
@@ -405,7 +378,6 @@ export function getLedgerReviewContext(
 
   if (focusedState.hasFocusedEntryIntent) {
     return {
-      countLabel: "in this activity view",
       description:
         "Opened from recent activity with archived records included, but this page did not include the focused entry.",
       nextStep: "Review visible matches or broaden the current filters.",
@@ -414,7 +386,6 @@ export function getLedgerReviewContext(
 
   if (viewQuery.period === "current_month") {
     return {
-      countLabel: "in the current month",
       description: "Dashboard ledger net opens this month-to-date view.",
       nextStep:
         "Select an entry to inspect its details and open its source record.",
@@ -430,7 +401,6 @@ export function getLedgerReviewContext(
       : "";
 
     return {
-      countLabel: `from recent expenses${threshold}`,
       description: `Dashboard expense review shows expenses from the last 30 days${threshold}.`,
       nextStep:
         "Check the largest entries first, then open their source records for details.",
@@ -439,7 +409,6 @@ export function getLedgerReviewContext(
 
   if (viewQuery.period === "last_30_days") {
     return {
-      countLabel: "from the last 30 days",
       description:
         "Showing the rolling 30-day ledger window from Dashboard context.",
       nextStep:
@@ -449,7 +418,6 @@ export function getLedgerReviewContext(
 
   if (viewQuery.dateFrom || viewQuery.dateTo) {
     return {
-      countLabel: "in the selected date range",
       description: `Showing ${formatLedgerDateRange(
         viewQuery.dateFrom,
         viewQuery.dateTo,
@@ -460,7 +428,6 @@ export function getLedgerReviewContext(
 
   if (viewQuery.direction !== "all") {
     return {
-      countLabel: `from ${viewQuery.direction} records`,
       description: `Showing ${viewQuery.direction} entries only.`,
       nextStep: "Clear filters to return to the full ledger.",
     };

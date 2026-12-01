@@ -17,7 +17,7 @@ const advancedTools = [
     label: "Ledger",
   },
   {
-    description: "Continue existing cash-float workflows without placing them in daily Finance.",
+    description: "Record cash expenses and top-ups.",
     href: "/petty-cash",
     label: "Petty cash",
   },

@@ -19,6 +19,6 @@ export function UnitProfitLossWorkspace({ report, returnTo }: { report: TrustedR
       {report.unitProfitLossBasisNote ? <p className="mt-1 text-sm text-muted-foreground">{report.unitProfitLossBasisNote}</p> : null}
       {report.unitProfitLossScopeNote ? <p className="mt-2 text-sm text-muted-foreground">{report.unitProfitLossScopeNote}</p> : null}
     </div>
-    <ProfitLossDetail unitScope returnTo={returnTo} lines={report.unitProfitLossLines ?? []} funding={report.unitProfitLossFunding} />
+    <ProfitLossDetail unitScope scopeLabel={report.scopeLabel} returnTo={returnTo} lines={report.unitProfitLossLines ?? []} funding={report.unitProfitLossFunding} />
   </>;
 }

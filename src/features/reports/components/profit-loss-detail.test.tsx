@@ -7,6 +7,16 @@ import type { UnitProfitLossLine } from "../reports.types";
 afterEach(cleanup);
 const line: UnitProfitLossLine = { amountCents: BigInt(6500), category: "Repairs", categoryCode: "repairs", categoryId: null, currency: "USD", date: "2026-09-09", description: "Roof repair", direction: "expense", id: "repair", property: "Property One", reportingGroup: "expenses", unit: "Property-level" };
 describe("Reference P&L account table", () => {
+  it("omits the unit only when every line matches the displayed scope", () => {
+    const entry = { ...line, unitId: "u", unit: "Unit 1" };
+    const props = { unitScope: true, scopeLabel: "Property One / Unit 1" };
+    const { rerender } = render(<ProfitLossDetail {...props} lines={[entry]} />);
+    expect(screen.queryByRole("columnheader", { name: "Unit" })).toBeNull();
+    rerender(<ProfitLossDetail {...props} lines={[{ ...entry, unit: "Earlier label" }]} />);
+    expect(screen.getByRole("columnheader", { name: "Unit" })).toBeTruthy();
+    rerender(<ProfitLossDetail {...props} lines={[entry, line]} />);
+    expect(screen.getByRole("columnheader", { name: "Unit" })).toBeTruthy();
+  });
   it("shows the opening, signed activity and closing balance even when accrual profit differs", () => {
     render(<ProfitLossDetail lines={[line]} funding={{
       remainingBalanceCents: BigInt(0), contributionCents: BigInt(61538),

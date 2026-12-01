@@ -136,7 +136,7 @@ export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, sele
   const units = (data.unitOptions ?? []).filter(unit => !propertyId || unit.propertyId === propertyId);
   const pendingFilters = filterMonth !== month || unitId !== (selectedUnitId ?? "") ||
     propertyId !== (selectedPropertyId ?? "") || ownerId !== (selectedOwnerPersonId ?? "");
-  const downloads = pendingFilters ? [] : accounts.filter(account => expanded.has(keyOf(account))).flatMap(account =>
+  const downloads = accounts.length < 2 || pendingFilters ? [] : accounts.filter(account => expanded.has(keyOf(account))).flatMap(account =>
     statementDownloads(statements[keyOf(account)], account, month, selectedUnitId).map(file => ({ ...file,
       name: [account.ownerLabel, statements[keyOf(account)]?.unit?.label ?? account.propertyLabel, file.label].join(" · ") })));
   if (sessionBlocked) return <section aria-label="Owner statements report" className="workspace-gutter-x py-6"><p role="alert">Reload the page to verify the current financial session before viewing statements or saved files.</p><Button variant="outline" onClick={() => window.location.reload()}>Reload page</Button></section>;
@@ -144,12 +144,12 @@ export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, sele
     <header className="workspace-gutter-x flex min-h-12 items-center gap-3 border-b py-2">
       <Link href="/reports" className="flex items-center gap-1 text-xs text-muted-foreground"><ArrowLeft className="size-4" />All reports</Link>
       <h1 className="text-sm font-semibold">Owner statement</h1>
-      <div className="ml-auto flex items-center gap-2"><DropdownMenu>
+      <div className="ml-auto flex items-center gap-2">{accounts.length > 1 && <DropdownMenu>
         <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><Download className="size-4" />Export</Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="max-w-[440px]">{downloads.length ? downloads.map(file =>
           <DropdownMenuItem asChild key={file.href}><FinancialReportLink href={file.href}>{file.name}</FinancialReportLink></DropdownMenuItem>)
           : <DropdownMenuItem disabled>{pendingFilters ? "Apply your filters to export" : selectedUnitId ? "Open the unit statement to export" : "Expand a published statement to export its saved files"}</DropdownMenuItem>}
-        </DropdownMenuContent></DropdownMenu><Button size="sm" variant="outline" onClick={()=>window.location.reload()}>Refresh</Button></div>
+        </DropdownMenuContent></DropdownMenu>}<Button size="sm" variant="outline" onClick={()=>window.location.reload()}>Refresh</Button></div>
     </header>
     <form method="get" className={`workspace-gutter-x flex flex-wrap items-center gap-2 border-b bg-blue-50/20 py-2 ${enableUnitFilter
       ? "lg:grid lg:grid-cols-[minmax(116px,.9fr)_minmax(100px,1.2fr)_minmax(90px,1.2fr)_minmax(90px,1fr)_minmax(66px,.6fr)_auto_auto] lg:[&>button[aria-label]]:w-full" : ""}`}>
@@ -170,17 +170,31 @@ export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, sele
       <Button type="submit" size="sm" className="h-8 rounded-full">Apply</Button><span className="ml-auto rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs text-blue-700">Cash</span>
     </form>
     <div className="workspace-gutter-x">
-      <div className="flex items-center gap-3 py-3 text-xs text-muted-foreground"><span>{data.accountTotal} owner {data.accountTotal === 1 ? "account" : "accounts"}</span><div className="ml-auto flex gap-2"><Button variant="ghost" size="sm" className="h-7 text-xs" onClick={async()=>{setExpanded(new Set(accounts.map(keyOf))); await loadMany(accounts);}}>Expand all</Button><Button variant="ghost" size="sm" className="h-7 text-xs" onClick={()=>setExpanded(new Set())}>Collapse all</Button></div></div>
+      <div className="flex items-center gap-3 py-3 text-xs text-muted-foreground"><span>{data.accountTotal} owner {data.accountTotal === 1 ? "account" : "accounts"}</span>{accounts.length > 1 && <div className="ml-auto flex gap-2"><Button variant="ghost" size="sm" className="h-7 text-xs" onClick={async()=>{setExpanded(new Set(accounts.map(keyOf))); await loadMany(accounts);}}>Expand all</Button><Button variant="ghost" size="sm" className="h-7 text-xs" onClick={()=>setExpanded(new Set())}>Collapse all</Button></div>}</div>
       <div className="space-y-3">{accounts.map(account=>{
         const key=keyOf(account); const statement=statements[key]; const open=expanded.has(key);
+        const files = pendingFilters ? [] : statementDownloads(statement, account, month, selectedUnitId);
         const manageHref=`/balances?${new URLSearchParams({view:"statements",manage:"1",month,ownerPersonId:account.ownerPersonId,propertyId:account.propertyId})}`;
         return <section key={key} className="overflow-hidden rounded-md border border-border" aria-label={`${account.ownerLabel} statement`}>
           <button type="button" aria-expanded={open} aria-controls={`statement-${key}`} onClick={()=>toggle(account)} className="flex w-full items-center gap-2 bg-muted/40 px-3 py-3 text-left text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{open?<ChevronDown className="size-3"/>:<ChevronRight className="size-3"/>}<span>{account.propertyLabel} | {account.ownerLabel}</span><span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground">{month}</span></button>
           <div id={`statement-${key}`} hidden={!open} className="space-y-3 p-3">
             {(loading.has(key) || (!(key in statements) && !errors.has(key)))?<p role="status" className="text-sm text-muted-foreground">Loading statement…</p>:errors.has(key)?<div role="alert" className="text-sm">{selectedUnitId ? "The unit statement could not be verified." : "Unable to load this statement."} <Button variant="link" onClick={()=>void load(account)}>Retry</Button></div>:statement?<>
               <div className="flex flex-wrap items-center gap-3 text-xs"><span className="text-muted-foreground">{statement.unit ? `Unit view · ${statement.unit.label}` : statement.published ? "Published" : "Draft preview"} · {statement.statementNumber}{statement.stale?" · Account has newer activity":""}</span>
-                <div className="ml-auto flex gap-3">{!pendingFilters && statementDownloads(statement, account, month, selectedUnitId).map(file =>
-                  <FinancialReportLink className="font-medium underline underline-offset-4" key={file.href} href={file.href}>{file.label}</FinancialReportLink>)}</div></div>
+                {files.length === 1 ? (
+                  <FinancialReportLink className="ml-auto font-medium underline underline-offset-4" href={files[0].href} title={statement.statementNumber}>
+                    {files[0].label}
+                  </FinancialReportLink>
+                ) : files.length > 1 ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button className="ml-auto" size="sm" variant="outline" aria-label={`Export ${statement.statementNumber}`}>Export</Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">{files.map(file =>
+                      <DropdownMenuItem asChild key={file.href}><FinancialReportLink href={file.href}>{file.label}</FinancialReportLink></DropdownMenuItem>
+                    )}</DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
+              </div>
               {statement.published && statement.stale ? <p role="status" className="text-sm text-muted-foreground">This published statement and its saved files show an earlier account state. Open Manage statement to prepare an updated statement.</p> : null}
               <StatementTables statement={statement} property={account.propertyLabel} view={view} month={month}/>
             </>:canPrepareDraft ? (
@@ -217,8 +231,74 @@ export function StatementTables({statement,property,view,month}:{statement:NonNu
   });
   const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).toISOString().slice(0,10);
   const amount=(value:number)=> <span className={value<0?"text-danger":""}>{money(value)}</span>;
+  const scope = statement.unit?.label ?? property;
+  const showUnit = !statement.unit || cash.transactions.some(row =>
+    statement.unitLabels?.[row.lineNumber] !== statement.unit?.label
+  );
+  const detailColumns = ["Date", ...(showUnit ? ["Unit"] : []), "Category", "Description", "Cash in", "Cash out", "Balance"];
+
   return <>
-    {view!=="detail"?<section className="overflow-hidden rounded-md border" aria-label="Statement summary"><h2 className="bg-muted/30 px-3 py-2 text-xs font-semibold">Statement summary</h2><div className="overflow-x-auto"><table className="w-full min-w-[520px] text-xs [&_td]:px-3 [&_td]:py-2"><thead className="bg-[var(--table-header-bg)]"><tr><th className="px-3 py-2 text-left font-medium">Account</th><th className="px-3 text-right font-medium">{statement.unit?.label ?? property}</th><th className="px-3 text-right font-medium">Total</th></tr></thead><tbody><tr className="border-b"><td>Cash at beginning of period</td><td className="text-right">{amount(cash.openingCents)}</td><td className="text-right">{amount(cash.openingCents)}</td></tr>{groups.map(group=><Fragment key={group.label}><tr className="border-b bg-muted/30 font-semibold"><td><button type="button" aria-expanded={!closed.has(group.label)} className="flex items-center gap-1" onClick={()=>setClosed(current=>{const next=new Set(current);if(next.has(group.label))next.delete(group.label);else next.add(group.label);return next;})}>{closed.has(group.label)?<ChevronRight className="size-3"/>:<ChevronDown className="size-3"/>}{group.label}</button></td><td className="text-right">{amount(group.total)}</td><td className="text-right">{amount(group.total)}</td></tr>{!closed.has(group.label)?[...group.categories].map(([name,value])=><tr className="border-b border-border/50" key={name}><td className="!pl-8">{name}</td><td className="text-right tabular-nums">{amount(value)}</td><td className="text-right tabular-nums">{amount(value)}</td></tr>):null}</Fragment>)}<tr className="border-t font-semibold"><td>Net cash movement</td><td className="text-right">{amount(cash.cashInCents-cash.cashOutCents)}</td><td className="text-right">{amount(cash.cashInCents-cash.cashOutCents)}</td></tr><tr className="border-t border-blue-400 bg-blue-50 font-semibold dark:bg-blue-950/30"><td>Cash at end of period</td><td className="text-right">{amount(cash.closingCents)}</td><td className="text-right">{amount(cash.closingCents)}</td></tr></tbody></table></div></section>:null}
-    {view!=="summary"?<section className="overflow-hidden rounded-md border" aria-label="Transaction detail"><h2 className="bg-muted/30 px-3 py-2 text-xs font-semibold">Transaction detail</h2><div className="flex justify-between border-y border-blue-300 bg-blue-50 px-3 py-2 text-xs font-semibold dark:bg-blue-950/30"><span>Beginning balance as of {formatCalendarDate(`${month}-01`)}</span>{amount(cash.openingCents)}</div><div className="overflow-x-auto"><table className="w-full min-w-[800px] text-xs [&_td]:px-3 [&_td]:py-2"><thead className="bg-[var(--table-header-bg)]"><tr>{["Date","Property","Unit","Category","Description","Cash in","Cash out","Balance"].map((name,i)=><th key={name} className={`px-3 py-2 font-medium ${i>4?"text-right":"text-left"}`}>{name}</th>)}</tr></thead><tbody>{statement.unit && cash.transactions.length === 0 && <tr><td colSpan={8} className="text-muted-foreground">No cash transactions for this unit this month.</td></tr>}{cash.transactions.map(row=><tr key={row.lineNumber} className="border-b border-border/50"><td className="whitespace-nowrap">{formatCalendarDate(row.date)}</td><td>{property}</td><td>{statement.unitLabels?.[row.lineNumber] ?? ((statement.published || statement.frozen) ? "Not recorded" : "—")}</td><td>{statement.unit?.details[row.lineNumber]?.category || row.type}</td><td className="min-w-48">{statement.unit?.details[row.lineNumber]?.name || row.details}</td><td className="text-right tabular-nums">{money(row.cashInCents)}</td><td className="text-right tabular-nums">{money(row.cashOutCents)}</td><td className="text-right tabular-nums">{amount(row.balanceCents)}</td></tr>)}</tbody></table></div><div className="flex justify-between border-t border-blue-400 bg-blue-50 px-3 py-2 text-xs font-semibold dark:bg-blue-950/30"><span>Ending balance as of {formatCalendarDate(end)}</span>{amount(cash.closingCents)}</div></section>:null}
+    {view !== "detail" && (
+      <section className="overflow-hidden rounded-md border" aria-label="Statement summary">
+        <h2 className="bg-muted/30 px-3 py-2 text-xs font-semibold">Statement summary</h2>
+        <table className="w-full text-xs [&_td]:px-3 [&_td]:py-2">
+          <caption className="sr-only">Cash summary for {scope}</caption>
+          <thead className="bg-[var(--table-header-bg)]"><tr>
+            <th scope="col" className="px-3 py-2 text-left font-medium">Account</th>
+            <th scope="col" className="px-3 text-right font-medium">Amount</th>
+          </tr></thead>
+          <tbody>
+            <tr className="border-b"><td>Cash at beginning of period</td><td className="text-right">{amount(cash.openingCents)}</td></tr>
+            {groups.map(group => <Fragment key={group.label}>
+              <tr className="border-b bg-muted/30 font-semibold">
+                <td><button type="button" aria-expanded={!closed.has(group.label)} className="flex items-center gap-1" onClick={() => setClosed(current => {
+                  const next = new Set(current);
+                  if (next.has(group.label)) next.delete(group.label);
+                  else next.add(group.label);
+                  return next;
+                })}>
+                  {closed.has(group.label) ? <ChevronRight className="size-3"/> : <ChevronDown className="size-3"/>}{group.label}
+                </button></td>
+                <td className="text-right">{amount(group.total)}</td>
+              </tr>
+              {!closed.has(group.label) && [...group.categories].map(([name,value]) => (
+                <tr className="border-b border-border/50" key={name}><td className="!pl-8">{name}</td><td className="text-right tabular-nums">{amount(value)}</td></tr>
+              ))}
+            </Fragment>)}
+            <tr className="border-t font-semibold"><td>Net cash movement</td><td className="text-right">{amount(cash.cashInCents-cash.cashOutCents)}</td></tr>
+            <tr className="border-t border-blue-400 bg-blue-50 font-semibold dark:bg-blue-950/30"><td>Cash at end of period</td><td className="text-right">{amount(cash.closingCents)}</td></tr>
+          </tbody>
+        </table>
+      </section>
+    )}
+    {view !== "summary" && (
+      <section className="overflow-hidden rounded-md border" aria-label="Transaction detail">
+        <h2 className="bg-muted/30 px-3 py-2 text-xs font-semibold">Transaction detail</h2>
+        <div className="flex justify-between border-y border-blue-300 bg-blue-50 px-3 py-2 text-xs font-semibold dark:bg-blue-950/30">
+          <span>Beginning balance as of {formatCalendarDate(`${month}-01`)}</span>{amount(cash.openingCents)}
+        </div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-xs [&_td]:px-3 [&_td]:py-2">
+          <caption className="sr-only">Cash transactions for {scope}</caption>
+          <thead className="bg-[var(--table-header-bg)]"><tr>{detailColumns.map((name, index) =>
+            <th scope="col" key={name} className={`px-3 py-2 font-medium ${index >= detailColumns.length - 3 ? "text-right" : "text-left"}`}>{name}</th>
+          )}</tr></thead>
+          <tbody>
+            {statement.unit && cash.transactions.length === 0 && <tr><td colSpan={detailColumns.length} className="text-muted-foreground">No cash transactions for this unit this month.</td></tr>}
+            {cash.transactions.map(row => <tr key={row.lineNumber} className="border-b border-border/50">
+              <td className="whitespace-nowrap">{formatCalendarDate(row.date)}</td>
+              {showUnit && <td>{statement.unitLabels?.[row.lineNumber] ?? ((statement.published || statement.frozen) ? "Not recorded" : "—")}</td>}
+              <td>{statement.unit?.details[row.lineNumber]?.category || row.type}</td>
+              <td className="min-w-48">{statement.unit?.details[row.lineNumber]?.name || row.details}</td>
+              <td className="text-right tabular-nums">{money(row.cashInCents)}</td>
+              <td className="text-right tabular-nums">{money(row.cashOutCents)}</td>
+              <td className="text-right tabular-nums">{amount(row.balanceCents)}</td>
+            </tr>)}
+          </tbody>
+        </table></div>
+        <div className="flex justify-between border-t border-blue-400 bg-blue-50 px-3 py-2 text-xs font-semibold dark:bg-blue-950/30">
+          <span>Ending balance as of {formatCalendarDate(end)}</span>{amount(cash.closingCents)}
+        </div>
+      </section>
+    )}
   </>;
 }
