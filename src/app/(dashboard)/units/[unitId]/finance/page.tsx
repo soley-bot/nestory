@@ -39,10 +39,18 @@ export default async function UnitFinancePage({
   const unit = await getUnitDetail(context.organizationId, unitId, { operationalTimezone: context.operationalTimezone });
   if (!unit) notFound();
   const expenseMonth = typeof query.expenseMonth === "string" && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(query.expenseMonth) ? query.expenseMonth : "";
+  const view = unitFinanceView(query.view);
   const allData = await getFinanceOperationsData(
     context.organizationId,
     unit.propertyId,
-    { expenseMonth, includeExpenses: query.view !== "rent", completeTransactionHistory: !["rent", "expenses"].includes(query.view ?? ""), includeAccountSources: !["rent", "expenses"].includes(query.view ?? ""), ...(query.view === "rent" ? { rentInvoiceQuery: { ...parseRentInvoiceQuery({ ...query, property: unit.propertyId }), unitId } } : {}) },
+    {
+      expenseMonth,
+      listView: view === "expenses" ? "expenses" : undefined,
+      includeExpenses: view !== "rent",
+      completeTransactionHistory: view === "transactions",
+      includeAccountSources: view === "transactions",
+      ...(view === "rent" ? { rentInvoiceQuery: { ...parseRentInvoiceQuery({ ...query, property: unit.propertyId }), unitId } } : {}),
+    },
   );
   const data = scopeFinanceOperationsData(allData, {
     propertyId: unit.propertyId,
@@ -81,7 +89,7 @@ export default async function UnitFinancePage({
         propertyLabel: unit.propertyName,
       }}
       selectedPropertyId={unit.propertyId}
-      view={unitFinanceView(query.view)}
+      view={view}
     />
   );
 }

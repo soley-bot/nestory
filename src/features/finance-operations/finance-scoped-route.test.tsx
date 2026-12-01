@@ -37,7 +37,7 @@ describe("scoped expense period navigation", () => {
       : await UnitFinancePage({ params: Promise.resolve({ unitId: "unit-1" }), searchParams });
     renderToStaticMarkup(page);
     expect(mocks.context).toHaveBeenCalledOnce();
-    expect(mocks.data).toHaveBeenCalledWith("organization-1", "property-1", expect.objectContaining({ expenseMonth: "2026-09" }));
+    expect(mocks.data).toHaveBeenCalledWith("organization-1", "property-1", expect.objectContaining({ listView: "expenses", expenseMonth: "2026-09" }));
     expect(mocks.scope).toHaveBeenCalledWith(expect.anything(), kind === "property" ? { propertyId: "property-1" } : { propertyId: "property-1", unitId: "unit-1" });
     expect(mocks.screen.mock.calls[0][0]).toMatchObject({ expenseMonth: "2026-09", view: "expenses", scope: { id: `${kind}-1`, kind, propertyId: "property-1" }, canViewLeases: false });
   });

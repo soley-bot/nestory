@@ -104,11 +104,11 @@ describe("finance operations initial reads", () => {
     expect(result.tenantInvoicePage?.pagination.totalCount).toBe(1251);
     expect(harness.rpcCalls).toContainEqual(["get_finance_read_context", { p_organization_id: "organization-1", p_requested_property_id: propertyId }]);
     expect(harness.rpcCalls.filter(([name]) => name === "get_finance_read_context")).toHaveLength(1);
-    expect(harness.queries.some(query => ["tenant_invoice_balances", "owner_invoice_balances", "property_account_entries"].includes(query.table))).toBe(false);
+    expect(harness.queries.some(query => ["tenant_invoice_balances", "owner_invoice_balances", "property_account_entries", "property_finance_positions"].includes(query.table))).toBe(false);
     const lineQueries = harness.queries.filter(query => query.table === "tenant_invoice_line_balances");
     expect(lineQueries).toHaveLength(1);
     expect(lineQueries[0].filters).toContainEqual(["in:invoice_id", invoices.map(invoice => invoice.id)]);
-    expect(harness.queries.filter(query => ["property_finance_positions", "rent_generation_exceptions"].includes(query.table)).every(query => query.filters.some(([column, value]) => column === "property_id" && value === propertyId))).toBe(true);
+    expect(harness.queries.filter(query => query.table === "rent_generation_exceptions").every(query => query.filters.some(([column, value]) => column === "property_id" && value === propertyId))).toBe(true);
   });
   it("reads current rent status for every scoped current lease independently of the invoice page", async () => {
     const propertyId = "00000000-0000-4000-8000-000000000030";
@@ -370,6 +370,38 @@ describe("finance operations initial reads", () => {
       vi.useRealTimers();
     }
   });
+  it.each(["work", "expenses"] as const)("reads invoice summaries without payment history for the %s list", async (listView) => {
+    const harness = createFinanceReadHarness(portfolioReviewFixture());
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(harness.client as never);
+    const result = await getFinanceOperationsData("organization-1", undefined, { listView });
+    const tables = harness.queries.map(query => query.table);
+    expect(result.tenantInvoices).toContainEqual(expect.objectContaining({
+      id: "invoice-1", leaseId: "lease-1", unitId: "unit-1", balanceDue: 640, recipientLabel: "Dara Tenant",
+    }));
+    for (const unused of ["property_account_entries", "tenant_invoice_line_balances", "tenant_invoices",
+      "tenant_invoice_payments", "owner_collection_confirmations", "tenant_commercial_document_artifacts"]) {
+      expect(tables).not.toContain(unused);
+    }
+    if (listView === "work") {
+      expect(tables).not.toContain("property_finance_positions");
+      expect(tables).not.toContain("expense_submissions");
+      expect(getFinanceAccountsData).not.toHaveBeenCalled();
+      expect(result.ownerInvoices[0]).toMatchObject({ balanceDue: 200, propertyId: "property-1" });
+      expect(result.rentGenerationExceptions[0].id).toBe("exception-1");
+      expect(result.leases[0].billing).toBeTruthy();
+      expect(result.peopleOptions.some(person => person.id === "tenant-1")).toBe(true);
+    } else {
+      expect(tables).not.toContain("owner_invoice_balances");
+      expect(tables).not.toContain("rent_generation_exceptions");
+      const invoiceReads = harness.queries.filter(query => query.table === "tenant_invoice_balances");
+      expect(invoiceReads.length).toBeGreaterThan(0);
+      for (const read of invoiceReads) expect(read.filters).toContainEqual(["gt:balance_due", 0]);
+      expect(result.positions[0].cashHeldByIps).toBe(140);
+      expect(result.expenseSubmissions[0]).toMatchObject({ id: "transaction-1", internalCost: 200 });
+      expect(getFinanceAccountsData).toHaveBeenCalledWith("organization-1");
+    }
+  });
+
   it("retains archived lease context without offering it for new charges", async () => {
     const harness=createFinanceReadHarness({properties:{data:[{id:"property-1",code:"P",name:"Property",archived_at:null}]},units:{data:[{id:"unit-1",property_id:"property-1",unit_number:"101",archived_at:null}]},current_leases:{data:[{id:"old-lease",property_id:"property-1",unit_id:"unit-1",primary_tenant_person_id:"tenant",tenant_name:"Former tenant",status:"ended",lease_start_date:"2025-01-01",lease_end_date:"2025-12-31",monthly_rent_amount:500,archived_at:"2026-01-01"}]}});
     vi.mocked(createSupabaseServerClient).mockResolvedValue(harness.client as never);
@@ -694,7 +726,8 @@ function createFinanceReadHarness(
     gte(column: string, value: unknown) { this.filters.push([`gte:${column}`, value]); return this; }
     lt(column: string, value: unknown) { this.filters.push([`lt:${column}`, value]); return this; }
 
-    gt() {
+    gt(column: string, value: unknown) {
+      this.filters.push([`gt:${column}`, value]);
       return this;
     }
 

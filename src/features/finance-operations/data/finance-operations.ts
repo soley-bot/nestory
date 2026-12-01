@@ -311,7 +311,19 @@ export function toExpenseSubmissionSummary(
   };
 }
 
-type FinanceOperationsReadOptions = { includeAccountSources?: boolean; completeTransactionHistory?: boolean; expenseMonth?: string; includeExpenses?: boolean; accountActivityOnly?: boolean; rentInvoiceQuery?: RentInvoiceQuery };
+type FinanceOperationsReadOptions = {
+  listView?: "work" | "expenses";
+  includeAccountSources?: boolean;
+  completeTransactionHistory?: boolean;
+  expenseMonth?: string;
+  includeExpenses?: boolean;
+  accountActivityOnly?: boolean;
+  rentInvoiceQuery?: RentInvoiceQuery;
+};
+
+async function emptyRows<T = never>(): Promise<DataPageResult<T>> {
+  return { data: [], error: null };
+}
 
 export async function getFinanceOperationsData(
   organizationId: string,
@@ -333,6 +345,10 @@ async function loadFinanceOperationsData(
   organizationId: string, propertyId: string | null | undefined, options: FinanceOperationsReadOptions,
 ): Promise<FinanceOperationsData> {
   const supabase = await createSupabaseServerClient();
+  const workList = options.listView === "work";
+  const expenseList = options.listView === "expenses";
+  const includeExpenses = !workList && options.includeExpenses !== false;
+  const pagedRentOnly = Boolean(options.rentInvoiceQuery && !includeExpenses);
   let rentInvoiceResult: Awaited<ReturnType<typeof loadRentInvoicePage>> | undefined;
   // Resolve the selected property through the checked finance reader before any
   // dependent reads. Reuse its result below; never retry an unavailable scope as
@@ -382,27 +398,34 @@ async function loadFinanceOperationsData(
       .order("person_id").order("role").range(from, to)),
     async () => {
       if (options.accountActivityOnly) return { data: [] as TenantInvoiceBalanceRow[], error: null };
-      if (!options.rentInvoiceQuery) return getTenantInvoiceBalanceRows(supabase, organizationId, propertyId, options.completeTransactionHistory);
+      if (!options.rentInvoiceQuery) return getTenantInvoiceBalanceRows(
+        supabase, organizationId, propertyId,
+        options.completeTransactionHistory ? "complete" : expenseList ? "open" : "recent",
+      );
       rentInvoiceResult = await loadRentInvoicePage(supabase, organizationId, propertyId, options.rentInvoiceQuery);
       return { data: mergeRowsById(rentInvoiceResult.invoices, rentInvoiceResult.selectedInvoice ? [rentInvoiceResult.selectedInvoice] : []), error: null };
     },
-    () => getUnresolvedRentGenerationExceptions(supabase, organizationId, propertyId),
-    () => options.rentInvoiceQuery ? Promise.resolve<DataPageResult<OwnerInvoiceBalanceRow>>({ data: [], error: null }) : getOwnerInvoiceBalanceRows(supabase, organizationId, propertyId),
-    () => options.includeExpenses === false || options.accountActivityOnly ? Promise.resolve<DataPageResult<ExpenseSubmissionRow>>({ data: [], error: null }) : getExpenseSubmissionRows(supabase, organizationId, propertyId, options.expenseMonth),
-    () => fetchAllActionableRows(async (from, to) => {
+    () => expenseList ? emptyRows<RentGenerationExceptionRow>() : getUnresolvedRentGenerationExceptions(supabase, organizationId, propertyId),
+    () => options.rentInvoiceQuery || expenseList ? emptyRows<OwnerInvoiceBalanceRow>() : getOwnerInvoiceBalanceRows(supabase, organizationId, propertyId),
+    () => !includeExpenses || options.accountActivityOnly ? emptyRows<ExpenseSubmissionRow>() : getExpenseSubmissionRows(supabase, organizationId, propertyId, options.expenseMonth),
+    () => workList || pagedRentOnly ? emptyRows<PositionRow>() : fetchAllActionableRows(async (from, to) => {
       let query = supabase.from("property_finance_positions").select("*").eq("organization_id", organizationId);
       // Multi-property expense lines retain their authorized held-cash hints.
-      // Rent and account views only need the selected property's position.
-      if (propertyId && (options.includeExpenses === false || options.accountActivityOnly || options.rentInvoiceQuery)) query = query.eq("property_id", propertyId);
+      if (propertyId && (!includeExpenses || options.accountActivityOnly || options.rentInvoiceQuery)) query = query.eq("property_id", propertyId);
       return query.order("property_code").order("property_id").range(from, to);
     }),
-    () => options.rentInvoiceQuery ? Promise.resolve<DataPageResult<AccountEntryRow>>({ data: [], error: null }) : options.completeTransactionHistory ? fetchAllActionableRows(async (from, to) => buildAccountEntryQuery(supabase, organizationId, propertyId, {from, to})) : buildAccountEntryQuery(supabase, organizationId, propertyId),
-    () => fetchAllActionableRows(async (from, to) => supabase
+    () => {
+      if (options.rentInvoiceQuery || options.listView) return emptyRows<AccountEntryRow>();
+      if (options.completeTransactionHistory) return fetchAllActionableRows(async (from, to) =>
+        buildAccountEntryQuery(supabase, organizationId, propertyId, { from, to }));
+      return buildAccountEntryQuery(supabase, organizationId, propertyId);
+    },
+    () => workList || pagedRentOnly ? emptyRows() : fetchAllActionableRows(async (from, to) => supabase
       .from("financial_reconciliation_sources")
       .select("id, property_id, code, display_name, archived_at")
       .eq("organization_id", organizationId)
       .order("code").order("id").range(from, to)),
-    () => fetchAllActionableRows(async (from, to) => supabase
+    () => workList || pagedRentOnly ? emptyRows() : fetchAllActionableRows(async (from, to) => supabase
       .from("finance_categories")
       .select(
         "id, namespace, code, display_label, reporting_group, sort_order, is_default, is_active, archived_at",
@@ -457,7 +480,7 @@ async function loadFinanceOperationsData(
     tenantInvoicesResult.data = invoices.data ?? [];
   }
 
-  const expenseTransactions = options.includeExpenses === false ? { submissions: [], childLinks: [], transactions: [], lines: [] } : await loadExpenseTransactions(
+  const expenseTransactions = !includeExpenses ? { submissions: [], childLinks: [], transactions: [], lines: [] } : await loadExpenseTransactions(
     supabase, organizationId, expenseSubmissionsResult.data ?? [], Boolean(propertyId || options.expenseMonth),
   );
   expenseSubmissionsResult.data = expenseTransactions.submissions;
@@ -487,12 +510,13 @@ async function loadFinanceOperationsData(
   const leaseTermsResult = { data: readContext.terms };
   const billingResult = { data: readContext.billing_terms };
 
-  const financeAccountsData = await getFinanceAccountsData(organizationId);
-  const financeAccounts = financeAccountsData.groups.flatMap(
+  const financeAccounts = workList ? [] : (await getFinanceAccountsData(organizationId)).groups.flatMap(
     (group) => group.accounts,
   );
 
-  const tenantInvoiceIds = (tenantInvoicesResult.data ?? []).flatMap(
+  // Work links to payment details on a separate route. Expenses only uses
+  // invoices as recharge choices. Neither screen displays invoice history.
+  const tenantInvoiceIds = options.listView ? [] : (tenantInvoicesResult.data ?? []).flatMap(
     (invoice) => (invoice.id ? [invoice.id] : []),
   );
   // These reads depend only on the selected invoices. Settlements use two
@@ -1537,10 +1561,10 @@ async function getTenantInvoiceLineRows(
 async function getTenantInvoiceBalanceRows(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   organizationId: string,
-  propertyId?: string | null,
-  completeHistory = false,
+  propertyId: string | null | undefined,
+  history: "open" | "recent" | "complete",
 ): Promise<DataPageResult<TenantInvoiceBalanceRow>> {
-  if (completeHistory) return fetchAllActionableRows(async (from, to) => {
+  if (history === "complete") return fetchAllActionableRows(async (from, to) => {
     let query = supabase.from("tenant_invoice_balances").select("*").eq("organization_id", organizationId).order("due_date", {ascending:false}).order("id").range(from,to);
     if (propertyId) query = query.eq("property_id", propertyId);
     return query;
@@ -1560,7 +1584,7 @@ async function getTenantInvoiceBalanceRows(
       return query;
     });
 
-  if (actionableResult.error) return actionableResult;
+  if (actionableResult.error || history === "open") return actionableResult;
 
   let historyQuery = supabase
     .from("tenant_invoice_balances")

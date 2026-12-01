@@ -109,7 +109,7 @@ describe("finance routes", () => {
       }) }));
 
       expect(requireFinanceContext).toHaveBeenCalledOnce();
-      expect(getFinanceOperationsData).toHaveBeenCalledExactlyOnceWith("assigned-organization", undefined, { includeExpenses: false });
+      expect(getFinanceOperationsData).toHaveBeenCalledExactlyOnceWith("assigned-organization", undefined, { listView: "work" });
       expect(screenSpy).toHaveBeenCalledWith(expect.objectContaining({
         canApproveOwnExpense: false,
         canConfigureRent: false,
@@ -246,7 +246,7 @@ describe("finance routes", () => {
       expect(html).toContain("Finance route");
       expect(requireFinanceContext).toHaveBeenCalledOnce();
       if (view === "expenses") {
-        expect(getFinanceOperationsData).toHaveBeenCalledWith("organization-1", undefined, { expenseMonth: "2026-08" });
+        expect(getFinanceOperationsData).toHaveBeenCalledWith("organization-1", undefined, { listView: "expenses", expenseMonth: "2026-08" });
         expect(screenSpy).toHaveBeenCalledWith(expect.objectContaining({ expenseMonth: "2026-08" }));
       } else if (view === "rent") {
         expect(getFinanceOperationsData).toHaveBeenCalledWith("organization-1", undefined, expect.objectContaining({ includeExpenses: false, rentInvoiceQuery: expect.objectContaining({ page: 1 }) }));
