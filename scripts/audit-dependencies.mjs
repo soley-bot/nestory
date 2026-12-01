@@ -44,13 +44,6 @@ try {
       console.log(
         `${policy.label}: ${blocking} ${policy.message} (${counts.total} total).`,
       );
-      if (blocking) {
-        for (const [name, finding] of Object.entries(report.vulnerabilities ?? {})) {
-          if (severityOrder.indexOf(finding.severity) < severityOrder.indexOf(policy.threshold)) continue;
-          const ranges = finding.via.filter(item => typeof item === "object").map(item => item.range);
-          console.log("Affected package", JSON.stringify({ name, severity: finding.severity, ranges, fix: finding.fixAvailable }));
-        }
-      }
       failed ||= blocking > 0;
     }
 
