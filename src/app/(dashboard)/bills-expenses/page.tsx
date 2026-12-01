@@ -24,7 +24,7 @@ export default async function BillsExpensesPage({
   const source = await resolveExpenseReportSource(context.organizationId, params.sourceType, params.sourceId);
   const returnTo = reportReturnHref(params.returnTo);
   const expenseMonth = source?.expense_date.slice(0, 7) ?? (typeof params.expenseMonth === "string" && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(params.expenseMonth) ? params.expenseMonth : "");
-  const data = await getFinanceOperationsData(context.organizationId, undefined, { expenseMonth });
+  const data = await getFinanceOperationsData(context.organizationId, undefined, { listView: "expenses", expenseMonth });
   return (
     <>
     <ReportReturnNavigation returnTo={returnTo} />

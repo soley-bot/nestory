@@ -25,11 +25,19 @@ export default async function PropertyFinancePage({
     requireFinanceContext(),
   ]);
   const expenseMonth = typeof query.expenseMonth === "string" && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(query.expenseMonth) ? query.expenseMonth : "";
-  const allData = await getFinanceOperationsData(context.organizationId, propertyId, { expenseMonth, includeExpenses: query.view !== "rent", accountActivityOnly: query.view === "owner", completeTransactionHistory: !["rent", "expenses", "owner"].includes(query.view ?? ""), includeAccountSources: !["rent", "expenses", "owner"].includes(query.view ?? "") || query.view === "owner", ...(query.view === "rent" ? { rentInvoiceQuery: parseRentInvoiceQuery({ ...query, property: propertyId }) } : {}) });
+  const view = propertyFinanceView(query.view);
+  const allData = await getFinanceOperationsData(context.organizationId, propertyId, {
+    expenseMonth,
+    listView: view === "expenses" ? "expenses" : undefined,
+    includeExpenses: view !== "rent",
+    accountActivityOnly: view === "account",
+    completeTransactionHistory: view === "transactions",
+    includeAccountSources: view === "transactions" || view === "account",
+    ...(view === "rent" ? { rentInvoiceQuery: parseRentInvoiceQuery({ ...query, property: propertyId }) } : {}),
+  });
   const property = allData.propertyOptions.find((option) => option.id === propertyId);
   if (!property) notFound();
   const data = scopeFinanceOperationsData(allData, { propertyId });
-  const view = propertyFinanceView(query.view);
 
   return (
     <FinanceOperationsScreen
