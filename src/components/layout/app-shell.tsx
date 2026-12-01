@@ -410,32 +410,45 @@ function DomainDestinationMenuItem({
   return (
     <Collapsible asChild onOpenChange={setExpanded} open={expanded}>
       <SidebarMenuItem>
-        <SidebarMenuButton
-          asChild
-          isActive={active && !hasActiveChild}
-          tooltip={destination.label}
-        >
-          <Link
-            aria-current={active && !hasActiveChild ? "page" : undefined}
-            href={destination.href}
-            prefetch={false}
-          >
-            <Icon />
-            <span>{destination.label}</span>
-          </Link>
-        </SidebarMenuButton>
-        <CollapsibleTrigger asChild>
-          <SidebarMenuAction
-            aria-label={`${expanded ? "Collapse" : "Expand"} ${destination.label} navigation`}
-            type="button"
-          >
-            <ChevronRight
-              aria-hidden="true"
-              className="transition-transform duration-200 data-open:rotate-90"
-              data-open={expanded ? "" : undefined}
-            />
-          </SidebarMenuAction>
-        </CollapsibleTrigger>
+        {destination.id === "finance" ? (
+          <CollapsibleTrigger asChild>
+            <SidebarMenuButton isActive={active} tooltip={destination.label}
+              aria-label={`${expanded ? "Collapse" : "Expand"} Finance navigation`}>
+              <Icon />
+              <span>{destination.label}</span>
+              <ChevronRight aria-hidden="true" className={expanded ? "ml-auto rotate-90" : "ml-auto"} />
+            </SidebarMenuButton>
+          </CollapsibleTrigger>
+        ) : (
+          <>
+            <SidebarMenuButton
+              asChild
+              isActive={active && !hasActiveChild}
+              tooltip={destination.label}
+            >
+              <Link
+                aria-current={active && !hasActiveChild ? "page" : undefined}
+                href={destination.href}
+                prefetch={false}
+              >
+                <Icon />
+                <span>{destination.label}</span>
+              </Link>
+            </SidebarMenuButton>
+            <CollapsibleTrigger asChild>
+              <SidebarMenuAction
+                aria-label={`${expanded ? "Collapse" : "Expand"} ${destination.label} navigation`}
+                type="button"
+              >
+                <ChevronRight
+                  aria-hidden="true"
+                  className="transition-transform duration-200 data-open:rotate-90"
+                  data-open={expanded ? "" : undefined}
+                />
+              </SidebarMenuAction>
+            </CollapsibleTrigger>
+          </>
+        )}
         <CollapsibleContent className="data-closed:animate-out data-closed:fade-out-0 data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-1">
           <SidebarMenuSub aria-label={`${destination.label} pages`}>
             {destination.children?.map((child) => {

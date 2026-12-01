@@ -901,7 +901,7 @@ function getScreen(
           scoped={props.scope !== undefined}
         />
       ),
-      context: `${props.tenantInvoicePage?.pagination.totalCount ?? invoices.length} ${(props.tenantInvoicePage?.pagination.totalCount ?? invoices.length) === 1 ? "invoice" : "invoices"}`,
+      context: undefined,
       contextHref: "/rent-income",
       title: focusedLease
         ? `Rent and charges · ${focusedLease.tenantLabel}`
@@ -1083,9 +1083,9 @@ function getScreen(
         tenantInvoices={props.tenantInvoices.filter(isVisibleTenantInvoice)}
       />
     ),
-    context: "Portfolio review",
+    context: undefined,
     contextHref: "/finance",
-    title: "Finance",
+    title: "Portfolio review",
     toolbar: undefined,
   };
 }
@@ -1263,7 +1263,7 @@ function FinanceWorkView({
         data-slot="finance-work-surface"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
-          <h2 className="text-sm font-semibold">Finance work</h2>
+          <h2 className="text-sm font-semibold">Open items</h2>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <SelectControl
               ariaLabel="Filter work queue"
@@ -1921,35 +1921,8 @@ function RentView({
   const listTargets = unitListPropertyId ? rentUnitTargets?.filter(target => target.propertyId === unitListPropertyId) : rentUnitTargets;
   const listUnits = unitListPropertyId ? units.filter(unit => unit.propertyId === unitListPropertyId) : units;
   const listProperties = unitListPropertyId ? properties.filter(property => property.id === unitListPropertyId) : properties;
-  return (
-    <div className="workspace-gutter-x mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-4 py-4 sm:px-6 2xl:px-8">
-      <CompactTotals
-        items={[
-          { label: "Collected", value: <Money amount={collected} /> },
-          { label: "Outstanding", value: <Money amount={unpaid} /> },
-          { label: "Invoices", value: page?.pagination.totalCount ?? filteredInvoices.length },
-        ]}
-      />
-      {!hideUnitList ? <RentUnitList
-        canGenerateRent={canGenerateRent}
-        canViewLeases={canViewLeases}
-        currentRentStatuses={currentRentStatuses}
-        rentUnitTargets={listTargets}
-        leases={listLeases}
-        manualRent={manualRent}
-        onChooseLease={(eligibleLeases) => openModal({
-          mode: "rent-recovery",
-          ...(eligibleLeases.length === 1 ? { lease: eligibleLeases[0] } : { eligibleLeaseIds: eligibleLeases.map(lease => lease.id) }),
-        })}
-        onViewInvoice={(id) => {
-          const invoice = selectedInvoice?.id === id ? selectedInvoice : invoices.find(item => item.id === id);
-          if (!invoice) return false;
-          openModal({ invoice, mode: "invoice-details" });
-          return true;
-        }}
-        properties={listProperties}
-        units={listUnits}
-      /> : null}
+  const register = (
+    <>
       <RentInvoiceFilterBar
         invoices={invoices}
         resultCount={page?.pagination.totalCount ?? filteredInvoices.length}
@@ -2080,6 +2053,59 @@ function RentView({
         )}
         {page ? <PaginationControls pagination={page.pagination} /> : null}
       </section>
+    </>
+  );
+  const unitSearch = searchParams.get("unitSearch");
+  const unitStatus = searchParams.get("unitRentStatus");
+  const initialTab = unitSearch || unitStatus ? "units" : "invoices";
+  return (
+    <div className="workspace-gutter-x mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-4 py-4 sm:px-6 2xl:px-8">
+      <CompactTotals
+        items={[
+          { label: "Collected", value: <Money amount={collected} /> },
+          { label: "Outstanding", value: <Money amount={unpaid} /> },
+        ]}
+      />
+      {hideUnitList ? register : (
+        <Tabs defaultValue={initialTab} key={JSON.stringify([unitSearch, unitStatus])} onValueChange={value => {
+          const url = new URL(window.location.href);
+          if (value === "units") {
+            if (!url.searchParams.has("unitRentStatus")) url.searchParams.set("unitRentStatus", "all");
+          } else {
+            url.searchParams.delete("unitSearch");
+            url.searchParams.delete("unitRentStatus");
+          }
+          window.history.replaceState(null, "", url);
+        }}>
+          <TabsList aria-label="Rent workspace">
+            <TabsTrigger value="invoices">Invoices</TabsTrigger>
+            <TabsTrigger value="units">Units for rent</TabsTrigger>
+          </TabsList>
+          <TabsContent value="invoices" className="space-y-3">{register}</TabsContent>
+          <TabsContent value="units">
+            <RentUnitList
+              canGenerateRent={canGenerateRent}
+              canViewLeases={canViewLeases}
+              currentRentStatuses={currentRentStatuses}
+              rentUnitTargets={listTargets}
+              leases={listLeases}
+              manualRent={manualRent}
+              onChooseLease={(eligibleLeases) => openModal({
+                mode: "rent-recovery",
+                ...(eligibleLeases.length === 1 ? { lease: eligibleLeases[0] } : { eligibleLeaseIds: eligibleLeases.map(lease => lease.id) }),
+              })}
+              onViewInvoice={(id) => {
+                const invoice = selectedInvoice?.id === id ? selectedInvoice : invoices.find(item => item.id === id);
+                if (!invoice) return false;
+                openModal({ invoice, mode: "invoice-details" });
+                return true;
+              }}
+              properties={listProperties}
+              units={listUnits}
+            />
+          </TabsContent>
+        </Tabs>
+      )}
     </div>
   );
 }
@@ -2152,6 +2178,7 @@ function ExpensesView({
             <TabsContent key={value} value={value}>
               <ExpenseSubmissionTable
                 canReview={canReview}
+                filtered={Boolean(month || search.trim())}
                 openModal={openModal}
                 status={value}
                 submissions={filtered.filter(
@@ -2168,11 +2195,13 @@ function ExpensesView({
 
 function ExpenseSubmissionTable({
   canReview,
+  filtered,
   openModal,
   status,
   submissions,
 }: {
   canReview: boolean;
+  filtered: boolean;
   openModal: (modal: ModalState) => void;
   status: ExpenseSubmissionSummary["status"];
   submissions: ExpenseSubmissionSummary[];
@@ -2180,10 +2209,14 @@ function ExpenseSubmissionTable({
   if (submissions.length === 0) {
     return (
       <EmptyState
-        body="There are no paid costs in this status."
         className="min-h-56 rounded-xl border border-border/80 bg-card shadow-sm"
-        kind="empty"
-        title={`No ${expenseStatusLabel(status).toLowerCase()} paid costs`}
+        kind={filtered ? "filtered" : "empty"}
+        title={filtered ? "No matching expenses" : {
+          submitted: "No expenses awaiting approval",
+          approved: "No approved expenses",
+          rejected: "No cancelled or rejected expenses",
+          reversed: "No reversed expenses",
+        }[status]}
       />
     );
   }
@@ -2196,7 +2229,7 @@ function ExpenseSubmissionTable({
           <col className="w-[24%]" />
           <col className="w-[25%]" />
           <col className="w-[13%]" />
-          <col className="w-[17%]" />
+          {status === "rejected" ? <col className="w-[17%]" /> : null}
           <col className="w-[8%]" />
         </colgroup>
         <thead className="bg-[var(--table-header-bg)]">
@@ -2205,7 +2238,7 @@ function ExpenseSubmissionTable({
             <Th>Paid cost</Th>
             <Th>Property / charged to</Th>
             <Th align="right">Amount</Th>
-            <Th>Status</Th>
+            {status === "rejected" ? <Th>Status</Th> : null}
             <Th align="right">Action</Th>
           </tr>
         </thead>
@@ -2232,11 +2265,11 @@ function ExpenseSubmissionTable({
               <Td align="right">
                 <Money amount={submission.internalCost} />
               </Td>
-              <Td>
+              {status === "rejected" ? <Td>
                   <Badge tone={expenseStatusTone(submission.status)}>
                     {submission.cancelledAt ? "Cancelled" : expenseStatusLabel(submission.status)}
                   </Badge>
-              </Td>
+              </Td> : null}
               <Td align="right">
                   <Button
                     aria-label={`${submission.status === "submitted" && canReview && !submission.transactionReviewBlocked && !submission.reviewRequiresAnotherUser ? "Review" : "View"} ${submission.vendorLabel}`}

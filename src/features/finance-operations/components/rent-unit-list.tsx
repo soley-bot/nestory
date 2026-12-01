@@ -84,8 +84,7 @@ export function RentUnitList({
     params.delete("invoiceId");
     if (query.trim()) params.set("unitSearch", query.trim());
     else params.delete("unitSearch");
-    if (filter !== "all") params.set("unitRentStatus", filter);
-    else params.delete("unitRentStatus");
+    params.set("unitRentStatus", filter);
     return params;
   }
   function invoiceHref(id: string, propertyId: string) {
@@ -98,12 +97,11 @@ export function RentUnitList({
   return <section aria-label="Units for rent" className="rounded-xl border border-border/80 bg-card p-4 shadow-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h2 className="font-medium">Units for rent</h2>
         <p className="text-xs text-muted-foreground">{filter === "setup_needed"
           ? "Review the lease terms and billing rule for each unit."
           : manualRent && canGenerateRent ? "Choose a unit with rent to generate." : "Browse units and current rent status."}</p>
       </div>
-      <span aria-live="polite" className="text-xs text-muted-foreground">{filtered.length} of {rows.length} units and whole-property leases</span>
+      <span aria-live="polite" className="text-xs text-muted-foreground">Showing {Math.min(visibleCount, filtered.length)} of {filtered.length} units and whole-property leases</span>
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-3">
       <Input

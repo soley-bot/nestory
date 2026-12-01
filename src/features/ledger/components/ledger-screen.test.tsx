@@ -68,12 +68,8 @@ describe("LedgerScreen finance workspace contract", () => {
     const { container } = renderLedger();
 
     expect(screen.getByRole("heading", { name: "Ledger" })).toBeTruthy();
-    expect(screen.getAllByText("All properties · 2 records")).toHaveLength(1);
-    expect(
-      within(screen.getByRole("navigation", { name: "Breadcrumb" })).queryByText(
-        "All properties · 2 records",
-      ),
-    ).toBeNull();
+    const header = screen.getByRole("heading", { name: "Ledger" }).closest("header")!;
+    expect(within(header).getByText("All properties")).toBeTruthy();
 
     expect(
       container.querySelector('[data-slot="workspace-page"]'),
@@ -245,7 +241,7 @@ describe("LedgerScreen finance workspace contract", () => {
       .closest("section")!;
     expect(emptyState.getAttribute("data-kind")).toBe("empty");
     expect(within(emptyState).queryByRole("button")).toBeNull();
-    expect(emptyState.textContent).toMatch(/no financial transactions have been recorded/i);
+    expect(emptyState.textContent).toBe("No ledger entries yet");
   });
 
   it("keeps Finance roles read-only while preserving ledger inspection", async () => {

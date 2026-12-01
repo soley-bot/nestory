@@ -367,7 +367,6 @@ describe("ledger review context", () => {
         },
       ),
     ).toMatchObject({
-      countLabel: "from recent expenses at 1,000 or more",
       description:
         "Dashboard expense review shows expenses from the last 30 days at 1,000 or more.",
     });

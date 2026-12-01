@@ -87,7 +87,7 @@ describe("permission-first AppShell navigation", () => {
       </AppShell>,
     );
 
-    expect(screen.getByRole("link", { name: /Finance/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Finance navigation/ })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Properties/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /People/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Settings/ })).toBeNull();
@@ -153,7 +153,7 @@ describe("permission-first AppShell navigation", () => {
     expect(
       screen.getByRole("link", { name: /Nestory/ }).getAttribute("href"),
     ).toBe("/no-access");
-    expect(screen.queryByRole("link", { name: /Finance/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Finance navigation/ })).toBeNull();
   });
 
   it("fails closed when no resolved database-backed role reaches the shell", () => {

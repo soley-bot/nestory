@@ -43,7 +43,8 @@ describe("AppShell Shadcn dashboard block", () => {
 
   it("renders the eight admin destinations in the official sidebar menu", () => {
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
-    for (const label of ["Dashboard", "Properties", "People", "Finance", "Maintenance", "Records", "Reports", "Settings"]) {
+    expect(screen.getByRole("button", { name: "Expand Finance navigation" })).toBeTruthy();
+    for (const label of ["Dashboard", "Properties", "People", "Maintenance", "Records", "Reports", "Settings"]) {
       expect(screen.getByRole("link", { name: new RegExp(label) })).toBeTruthy();
     }
   });
@@ -306,7 +307,8 @@ describe("AppShell Shadcn dashboard block", () => {
     (roleName) => {
       render(<AppShell permissionKeys={["finance.view"]} roleKind="custom" roleName={roleName}><div>Workspace content</div></AppShell>);
 
-      expect(screen.getByRole("link", { name: /Finance/ }).getAttribute("href")).toBe(
+      fireEvent.click(screen.getByRole("button", { name: "Expand Finance navigation" }));
+      expect(screen.getByRole("link", { name: "Portfolio review" }).getAttribute("href")).toBe(
         "/finance",
       );
       expect(screen.queryByRole("link", { name: /Maintenance/ })).toBeNull();
