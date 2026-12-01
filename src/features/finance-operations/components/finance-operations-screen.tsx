@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import { useStableActionId, useSuccess, Field, FormFooter, SubmitButton, ActionMessage, DefinitionRows } from "./finance-form-primitives";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useActionState, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useActionState, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useOverlayDraftGuard, type OverlayDraftGuard } from "@/components/ui/overlay-dismissal-context";
 import { ChevronRight, Plus, WalletCards } from "lucide-react";
@@ -38,7 +38,7 @@ import { FinanceWorkspaceNavigation } from "@/features/finance/components/financ
 import { findConfiguredAccountId } from "@/features/finance-accounts/finance-account-selection";
 
 import { getCalendarDateInTimeZone } from "@/features/leases/lease-billing-rule-state";
-import { buildIssuedChargeEditHref, buildLeaseCurrentRentEditHref, buildLeasePaymentResolutionHref } from "@/features/leases/lease-detail-route";
+import { buildIssuedChargeEditHref, buildLeaseCurrentRentEditHref, buildLeasePaymentResolutionHref, buildLeaseRecordHref } from "@/features/leases/lease-detail-route";
 import { financeReturnHref, financeTabHref, propertyFinanceReturnLinks } from "@/features/finance-operations/finance-tab-route";
 import { workflowReturnHref } from "@/features/leases/workflow-return";
 import { ReportReturnNavigation } from "@/features/reports/components/report-return-navigation";
@@ -48,6 +48,7 @@ import { FinanceCategorySetupEntry } from "@/features/finance-operations/compone
 import { TenantInvoiceVoidControl } from "@/features/finance-operations/components/tenant-invoice-void-control";
 import type { TenantPaymentReceiptResult } from "@/features/finance-operations/components/tenant-invoice-payment-form";
 import { getRentInvoiceView, isVisibleTenantInvoice, RentInvoiceFilterBar } from "@/features/finance-operations/components/rent-invoice-filters";
+import { groupPortfolioProperties, isoDayDifference, isFinanceWorkOverdue, matchesReview, PortfolioLink, portfolioHref, PortfolioProperties, workPropertyId, type FinanceWorkItem, type ReviewFilter } from "./portfolio-property-review";
 import { RentUnitList } from "@/features/finance-operations/components/rent-unit-list";
 import { BulkRentControl } from "./bulk-rent-control";
 import { PaidLeaseRentControl } from "./paid-lease-rent-control";
@@ -510,6 +511,7 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
             />
           ) : visibleDetailDrawer.mode === "expense-details" ? (
             <ExpenseDetails
+              key={visibleDetailDrawer.submission.id}
               payFromAccounts={props.payFromAccounts}
               reportReturnHref={props.reportReturnHref}
               originalExpense={visibleDetailDrawer.submission.replacesSubmissionId ? props.expenseSubmissions.find((item) => item.id === visibleDetailDrawer.submission.replacesSubmissionId) : visibleDetailDrawer.submission.replacesTransactionId ? props.expenseSubmissions.find((item) => item.transactionId === visibleDetailDrawer.submission.replacesTransactionId) : undefined}
@@ -1080,7 +1082,7 @@ function getScreen(
         ownerInvoices={props.ownerInvoices}
         propertyOptions={props.propertyOptions}
         rentGenerationExceptions={props.rentGenerationExceptions}
-        tenantInvoices={props.tenantInvoices.filter(isVisibleTenantInvoice)}
+        tenantInvoices={props.tenantInvoices}
       />
     ),
     context: undefined,
@@ -1095,25 +1097,6 @@ const FINANCE_WORK_PAGE_SIZE = 25;
 type FinanceWorkFilter = "all" | "setup" | "tenant" | "owner";
 type FinanceWorkGroup = "urgency" | "type" | "none";
 type FinanceWorkSort = "priority" | "due" | "amount";
-type FinanceWorkItem =
-  | { key: string; kind: "setup"; lease: FinanceLease }
-  | {
-      exception: RentGenerationException;
-      key: string;
-      kind: "exception";
-      lease: FinanceLease | null;
-    }
-  | {
-      invoice: TenantInvoiceSummary;
-      key: string;
-      kind: "tenant";
-    }
-  | {
-      invoice: OwnerInvoiceSummary;
-      key: string;
-      kind: "owner";
-    };
-
 function FinanceWorkView({
   canConfigureRent,
   canRetryCurrentRent,
@@ -1143,54 +1126,88 @@ function FinanceWorkView({
   const router = useRouter();
   const searchParams = useSearchParams();
   const businessDate = getBusinessDateValue();
-  const currentExpiredLeaseIds = new Set(rentGenerationExceptions
-    .filter(exception => exception.expiredTermEndDate
-      && exception.billingPeriodStart.slice(0, 7) === businessDate.slice(0, 7))
-    .map(exception => exception.leaseId));
-  const leasesNeedingSetup = leases.filter(
-    (lease) =>
-      (lease.status === "active" || lease.status === "notice_given") &&
-      !isLeaseBillingRuleComplete(lease.billing) &&
-      !currentExpiredLeaseIds.has(lease.id),
-  );
-  const leaseById = new Map(leases.map((lease) => [lease.id, lease]));
-  const propertyLabels = new Map(propertyOptions.map(({ id, label }) => [id, label]));
-  const tenantDue = tenantInvoices.filter((invoice) => invoice.balanceDue > 0);
-  const ownerDue = ownerInvoices.filter((invoice) => invoice.balanceDue > 0);
-  const workCount =
-    leasesNeedingSetup.length +
-    rentGenerationExceptions.length +
-    tenantDue.length +
-    ownerDue.length;
-  const hasBillingRecords =
-    leases.length > 0 || tenantInvoices.length > 0 || ownerInvoices.length > 0;
-  const workItems: FinanceWorkItem[] = [
-    ...leasesNeedingSetup.map((lease) => ({
-      key: `setup-${lease.id}`,
-      kind: "setup" as const,
-      lease,
-    })),
-    ...rentGenerationExceptions.map((exception) => ({
-      exception,
-      key: `rent-exception-${exception.id}`,
-      kind: "exception" as const,
-      lease: leaseById.get(exception.leaseId) ?? null,
-    })),
-    ...tenantDue.map((invoice) => ({
-      invoice,
-      key: `tenant-${invoice.id}`,
-      kind: "tenant" as const,
-    })),
-    ...ownerDue.map((invoice) => ({
-      invoice,
-      key: `owner-${invoice.id}`,
-      kind: "owner" as const,
-    })),
-  ];
+  const view = searchParams.get("view");
+  const propertyId = view === "property" ? searchParams.get("propertyId") : null;
+  const overview = !propertyId && view !== "items" && view !== "transactions" && !searchParams.has("page");
+  const reviewStatus = searchParams.get("status");
+  const reviewFilter: ReviewFilter = reviewStatus === "billing" || reviewStatus === "overdue" ? reviewStatus : "all";
+  const search = searchParams.toString();
+  const returnHref = portfolioHref(pathname, search, { view: null, propertyId: null, page: null });
+  const savedPlace = useRef<{ id: string; scrollTop: number } | null>(null);
+  useEffect(() => {
+    if (!savedPlace.current) return;
+    const scroller = document.querySelector<HTMLElement>('[data-scroll-owner="application"]');
+    if (!overview) {
+      if (scroller) scroller.scrollTop = 0;
+      document.getElementById("finance-open-items-heading")?.focus({ preventScroll: true });
+      return;
+    }
+    const { id, scrollTop } = savedPlace.current;
+    savedPlace.current = null;
+    document.getElementById(id ? `portfolio-property-${id}` : "portfolio-all-items")?.focus({ preventScroll: true });
+    if (scroller) scroller.scrollTop = scrollTop;
+  }, [overview]);
+  const propertyLabels = useMemo(() => new Map(propertyOptions.map(({ id, label }) => [id, label])), [propertyOptions]);
+  const { workItems, tenantCount, ownerCount } = useMemo(() => {
+    const currentExpiredLeaseIds = new Set(rentGenerationExceptions
+      .filter(exception => exception.expiredTermEndDate
+        && exception.billingPeriodStart.slice(0, 7) === businessDate.slice(0, 7))
+      .map(exception => exception.leaseId));
+    const leasesNeedingSetup = leases.filter(
+      (lease) =>
+        (lease.status === "active" || lease.status === "notice_given") &&
+        !isLeaseBillingRuleComplete(lease.billing) &&
+        !currentExpiredLeaseIds.has(lease.id),
+    );
+    const leaseById = new Map(leases.map((lease) => [lease.id, lease]));
+    const tenantDue = tenantInvoices.filter((invoice) => invoice.balanceDue > 0 && isVisibleTenantInvoice(invoice));
+    const ownerDue = ownerInvoices.filter((invoice) => invoice.balanceDue > 0 && invoice.paymentStatus !== "voided");
+    const workItems: FinanceWorkItem[] = [
+      ...leasesNeedingSetup.map((lease) => ({
+        key: `setup-${lease.id}`,
+        kind: "setup" as const,
+        lease,
+      })),
+      ...rentGenerationExceptions.map((exception) => ({
+        exception,
+        key: `rent-exception-${exception.id}`,
+        kind: "exception" as const,
+        lease: leaseById.get(exception.leaseId) ?? null,
+      })),
+      ...tenantDue.map((invoice) => ({
+        invoice,
+        key: `tenant-${invoice.id}`,
+        kind: "tenant" as const,
+      })),
+      ...ownerDue.map((invoice) => ({
+        invoice,
+        key: `owner-${invoice.id}`,
+        kind: "owner" as const,
+      })),
+    ];
+    return { workItems, tenantCount: tenantDue.length, ownerCount: ownerDue.length };
+  }, [leases, rentGenerationExceptions, tenantInvoices, ownerInvoices, businessDate]);
+  const portfolio = useMemo(() => groupPortfolioProperties(workItems, propertyOptions, businessDate), [workItems, propertyOptions, businessDate]);
+  const workCount = workItems.length;
+  const hasBillingRecords = leases.length > 0 || tenantInvoices.length > 0 || ownerInvoices.length > 0;
+  if (overview) {
+    return <div className="workspace-gutter-x mx-auto flex w-full min-w-0 flex-col gap-3 px-4 py-4 sm:px-6 2xl:px-8">
+      <PortfolioProperties portfolio={portfolio} pathname={pathname} search={search} query={searchParams.get("q") ?? ""}
+        filter={reviewFilter} hasWork={workCount > 0} hasBillingRecords={hasBillingRecords}
+        onOpen={id => {
+          const scroller = document.querySelector<HTMLElement>('[data-scroll-owner="application"]');
+          savedPlace.current = { id, scrollTop: scroller?.scrollTop ?? 0 };
+        }}/>
+      <FinanceCategorySetupEntry />
+    </div>;
+  }
+  const property = propertyId ? portfolio.rows.find(p => p.id === propertyId) : null;
   const visibleWork = workItems
-    .filter((item) => financeWorkMatchesFilter(item, workFilter))
+    .filter(item => propertyId
+      ? workPropertyId(item) === propertyId && matchesReview(item, reviewFilter, businessDate)
+      : financeWorkMatchesFilter(item, workFilter))
     .sort((left, right) =>
-      compareFinanceWork(left, right, workGroup, workSort, businessDate),
+      compareFinanceWork(left, right, propertyId ? "urgency" : workGroup, propertyId ? "priority" : workSort, businessDate),
     );
   const visibleWorkCount = visibleWork.length;
   const requestedPage = Number.parseInt(searchParams.get("page") ?? "1", 10);
@@ -1206,7 +1223,7 @@ function FinanceWorkView({
   const pageItems = visibleWork.slice(pageStart, pageEnd);
   const groupCounts = new Map<string, number>();
   for (const item of visibleWork) {
-    const label = getFinanceWorkGroupLabel(item, workGroup, businessDate);
+    const label = getFinanceWorkGroupLabel(item, propertyId ? "urgency" : workGroup, businessDate);
     if (label) groupCounts.set(label, (groupCounts.get(label) ?? 0) + 1);
   }
   const pagination = {
@@ -1221,6 +1238,7 @@ function FinanceWorkView({
   function resetWorkPage() {
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.delete("page");
+    nextParams.set("view", "items");
     const query = nextParams.toString();
 
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
@@ -1244,7 +1262,8 @@ function FinanceWorkView({
   return (
     <div className="workspace-gutter-x mx-auto flex w-full min-w-0 flex-col gap-3 px-4 py-4 sm:px-6 2xl:px-8">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <p
+      <PortfolioLink href={returnHref}>Back to properties</PortfolioLink>
+      {!propertyId && <p
         aria-label="Finance work summary"
         className="text-sm text-muted-foreground"
       >
@@ -1252,19 +1271,22 @@ function FinanceWorkView({
           {formatCount(workCount, "open item")}
         </span>
         {" · "}
-        {formatCount(tenantDue.length, "tenant payment")}
+        {formatCount(tenantCount, "tenant payment")}
         {" · "}
-        {formatCount(ownerDue.length, "owner invoice payment")}
-      </p>
-      <FinanceCategorySetupEntry />
+        {formatCount(ownerCount, "owner invoice payment")}
+      </p>}
+      {!propertyId && <FinanceCategorySetupEntry />}
       </div>
       <section
         className="min-h-0 flex-1 border-t border-border"
         data-slot="finance-work-surface"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
-          <h2 className="text-sm font-semibold">Open items</h2>
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <h2 id="finance-open-items-heading" tabIndex={-1} className="text-sm font-semibold">{propertyId ? property?.label ?? "Property unavailable" : "All open items"}</h2>
+          {propertyId && reviewFilter !== "all" && (
+            <span className="text-sm text-muted-foreground">{reviewFilter === "billing" ? "Billing issues" : "Overdue invoices"}</span>
+          )}
+          {!propertyId && <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <SelectControl
               ariaLabel="Filter work queue"
               className="h-8 w-40"
@@ -1299,12 +1321,12 @@ function FinanceWorkView({
               ]}
               value={workSort}
             />
-          </div>
+          </div>}
         </div>
         {visibleWorkCount === 0 ? (
           <EmptyState
             body={
-              workCount === 0
+              propertyId ? undefined : workCount === 0
                 ? hasBillingRecords
                   ? "No billing setup issues or unpaid invoices need review."
                   : "Lease billing setup and unpaid invoices will appear here when there is work to review."
@@ -1312,7 +1334,7 @@ function FinanceWorkView({
             }
             className="flex-1"
             kind={workCount === 0 ? "empty" : "filtered"}
-            title={workCount === 0 ? "No finance work" : "No matching work"}
+            title={propertyId ? "No matching open items for this property" : workCount === 0 ? "No finance work" : "No matching work"}
           />
         ) : (
           <>
@@ -1324,7 +1346,7 @@ function FinanceWorkView({
               <thead className="bg-[var(--table-header-bg)]">
                 <tr>
                   <Th>Work</Th>
-                  <Th>Property / unit</Th>
+                  <Th>{propertyId ? "Unit" : "Property / unit"}</Th>
                   <Th align="right">Amount</Th>
                   <Th>Date</Th>
                   <Th align="right">Action</Th>
@@ -1334,13 +1356,13 @@ function FinanceWorkView({
                 {pageItems.map((item, index) => {
                   const groupLabel = getFinanceWorkGroupLabel(
                     item,
-                    workGroup,
+                    propertyId ? "urgency" : workGroup,
                     businessDate,
                   );
                   const previousGroupLabel = pageItems[index - 1]
                     ? getFinanceWorkGroupLabel(
                         pageItems[index - 1]!,
-                        workGroup,
+                        propertyId ? "urgency" : workGroup,
                         businessDate,
                       )
                     : null;
@@ -1376,7 +1398,7 @@ function FinanceWorkView({
                               {item.lease.tenantLabel}
                             </p>
                           </Td>
-                          <Td>{item.lease.propertyLabel}<span className="block text-xs text-muted-foreground">{item.lease.unitLabel}</span></Td>
+                          <Td>{propertyId ? item.lease.unitLabel : <>{item.lease.propertyLabel}<span className="block text-xs text-muted-foreground">{item.lease.unitLabel}</span></>}</Td>
                           <Td>—</Td>
                           <Td>Before invoicing</Td>
                           <Td align="right">
@@ -1404,6 +1426,7 @@ function FinanceWorkView({
                           exception={item.exception}
                           lease={item.lease}
                           propertyLabel={item.lease?.propertyLabel ?? propertyLabels.get(item.exception.propertyId)}
+                          propertyReviewHref={propertyId ? workflowReturnHref(`${pathname}?${search}`) : undefined}
                           primaryAction
                         />
                       ) : item.kind === "tenant" ? (
@@ -1418,7 +1441,7 @@ function FinanceWorkView({
                           {item.invoice.recipientLabel} · {item.invoice.invoiceNumber}
                         </p>
                       </Td>
-                      <Td>{item.invoice.propertyLabel}<span className="block text-xs text-muted-foreground">{item.invoice.unitLabel}</span></Td>
+                      <Td>{propertyId ? item.invoice.unitLabel : <>{item.invoice.propertyLabel}<span className="block text-xs text-muted-foreground">{item.invoice.unitLabel}</span></>}</Td>
                       <Td align="right">
                         <Money amount={item.invoice.balanceDue} />
                       </Td>
@@ -1457,7 +1480,7 @@ function FinanceWorkView({
                           {item.invoice.ownerLabel} · {item.invoice.invoiceNumber}
                         </p>
                       </Td>
-                      <Td>{item.invoice.propertyLabel}</Td>
+                      <Td>{propertyId ? "Property-wide" : item.invoice.propertyLabel}</Td>
                       <Td align="right">
                         <Money amount={item.invoice.balanceDue} />
                       </Td>
@@ -1486,7 +1509,10 @@ function FinanceWorkView({
               </tbody>
               </Table>
             </TableFrame>
-            <PaginationControls pagination={pagination} />
+            <PaginationControls
+              firstPageHref={!view ? portfolioHref(pathname, search, { view: "items", page: null }) : undefined}
+              pagination={pagination}
+            />
           </>
         )}
       </section>
@@ -1576,13 +1602,6 @@ function financeWorkAmount(item: FinanceWorkItem) {
   return -1;
 }
 
-function isFinanceWorkOverdue(item: FinanceWorkItem, businessDate: string) {
-  return (
-    (item.kind === "tenant" || item.kind === "owner") &&
-    item.invoice.dueDate < businessDate
-  );
-}
-
 function getFinanceWorkGroupLabel(
   item: FinanceWorkItem,
   group: FinanceWorkGroup,
@@ -1637,16 +1656,6 @@ function FinanceWorkDue({
   );
 }
 
-function isoDayDifference(from: string, to: string) {
-  const [fromYear, fromMonth, fromDay] = from.split("-").map(Number);
-  const [toYear, toMonth, toDay] = to.split("-").map(Number);
-  return Math.round(
-    (Date.UTC(toYear!, toMonth! - 1, toDay!) -
-      Date.UTC(fromYear!, fromMonth! - 1, fromDay!)) /
-      86_400_000,
-  );
-}
-
 function formatCount(count: number, singular: string) {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;
 }
@@ -1657,6 +1666,7 @@ function RentGenerationExceptionRow({
   exception,
   lease,
   propertyLabel,
+  propertyReviewHref,
   primaryAction = false,
 }: {
   canRecover: boolean;
@@ -1664,6 +1674,7 @@ function RentGenerationExceptionRow({
   exception: RentGenerationException;
   lease: FinanceLease | null;
   propertyLabel?: string;
+  propertyReviewHref?: string;
   primaryAction?: boolean;
 }) {
   const monthLabel = formatLeaseMonth(exception.billingPeriodStart);
@@ -1685,24 +1696,23 @@ function RentGenerationExceptionRow({
           </summary>
           <p className="mt-1">{exception.expiredTermEndDate ? `Confirm renewal or move-out before billing ${monthLabel}.` : guidance}</p>
           {retiredPolicyException ? <p className="mt-1">{exception.message}</p> : null}
-          <p className="mt-1">{formatCount(exception.attemptCount, "attempt")}</p>
         </details>
       </Td>
-      <Td>{propertyLabel ?? "Property unavailable"}{lease ? <span className="block text-xs text-muted-foreground">{lease.unitLabel}</span> : null}</Td>
+      <Td>{propertyReviewHref ? lease?.unitLabel ?? "Unit unavailable" : <>{propertyLabel ?? "Property unavailable"}{lease ? <span className="block text-xs text-muted-foreground">{lease.unitLabel}</span> : null}</>}</Td>
       <Td>{lease && !exception.expiredTermEndDate ? <Money amount={lease.monthlyRent} /> : "—"}</Td>
       <Td>{monthLabel}</Td>
       <Td align="right">
         {exception.expiredTermEndDate ? (
           canViewLeases ? (
             <Button asChild size="sm" variant="outline">
-              <Link href={`/leases/${exception.leaseId}`}>Review lease</Link>
+              <Link href={buildLeaseRecordHref({ leaseId: exception.leaseId, returnTo: propertyReviewHref })}>Review lease</Link>
             </Button>
           ) : <span className="text-xs text-muted-foreground">Ask a lease administrator to review</span>
         ) : retiredPolicyException || (exception.code === "billing_setup_missing" && !billingReady) ? (
           <div className="flex flex-wrap justify-end gap-2">
             {canViewLeases ? (
               <Button asChild size="sm" variant="outline">
-                <Link href={`/leases/${exception.leaseId}?section=rent`}>Review lease billing</Link>
+                <Link href={buildLeaseRecordHref({ leaseId: exception.leaseId, section: "rent", returnTo: propertyReviewHref })}>Review lease billing</Link>
               </Button>
             ) : <span className="text-xs text-muted-foreground">Ask a lease administrator to review billing</span>}
             {canRecover && billingReady ? <RentGenerationRetry exceptionId={exception.id} monthLabel={monthLabel} primaryAction={primaryAction} recheck /> : null}
@@ -2928,7 +2938,12 @@ function ExpenseDetails({
   onReverse: () => void;
   submission: ExpenseSubmissionSummary;
 }) {
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyPanelId = useId();
   const historyHeadingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (historyOpen) historyHeadingRef.current?.focus();
+  }, [historyOpen]);
 
   return (
     <div className="space-y-4 p-4">
@@ -2949,14 +2964,13 @@ function ExpenseDetails({
         <div className="flex shrink-0 items-center gap-2">
           {submission.transactionId || submission.replacementTransactionId ? (
             <Button
-              onClick={() => {
-                historyHeadingRef.current?.focus();
-                historyHeadingRef.current?.scrollIntoView({ block: "nearest" });
-              }}
+              aria-expanded={historyOpen}
+              aria-controls={historyPanelId}
+              onClick={() => setHistoryOpen(!historyOpen)}
               size="sm"
               variant="outline"
             >
-              History
+              {historyOpen ? "Hide history" : "View history"}
             </Button>
           ) : null}
           <Badge tone={expenseStatusTone(submission.status)}>
@@ -3001,7 +3015,16 @@ function ExpenseDetails({
         </p>
       ) : null}
       <ExpenseLines submission={submission} />
-      {submission.transactionId || submission.replacementTransactionId ? <ExpenseChangeHistory headingRef={historyHeadingRef} key={submission.transactionId ?? submission.id} payFromAccounts={payFromAccounts} transactionId={submission.transactionId ?? submission.replacementTransactionId!} legacySubmissionId={submission.replacesSubmissionId ?? (!submission.transactionId ? submission.id : undefined)} /> : null}
+      <div id={historyPanelId} hidden={!historyOpen}>
+        {historyOpen && (submission.transactionId || submission.replacementTransactionId) && (
+          <ExpenseChangeHistory
+            headingRef={historyHeadingRef}
+            payFromAccounts={payFromAccounts}
+            transactionId={(submission.transactionId ?? submission.replacementTransactionId)!}
+            legacySubmissionId={submission.replacesSubmissionId ?? (!submission.transactionId ? submission.id : undefined)}
+          />
+        )}
+      </div>
       {submission.replacesTransactionId ? <p className="text-sm text-muted-foreground">Replacement for a previous expense. The original remains in history.</p> : null}
       {originalExpense ? <Button variant="outline" onClick={() => onViewRelated(originalExpense)}>View original expense</Button> : null}
       {replacementExpense ? <Button variant="outline" onClick={() => onViewRelated(replacementExpense)}>View replacement expense</Button> : null}
@@ -3518,43 +3541,22 @@ function ExpenseReviewForm({
           [
             "Evidence",
             submission.evidence ? (
-              submission.evidence.href ? (
-                <a
-                  className="text-primary underline-offset-2 hover:underline"
-                  href={submission.evidence.href}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  {submission.evidence.fileName}
-                </a>
-              ) : (
-                `${submission.evidence.fileName} (file unavailable)`
-              )
-            ) : (
-              "No document attached"
-            ),
+              <div>
+                {submission.evidence.href ? (
+                  <a className="text-primary underline-offset-2 hover:underline" href={submission.evidence.href} rel="noreferrer" target="_blank">
+                    {submission.evidence.fileName}
+                  </a>
+                ) : `${submission.evidence.fileName} (file unavailable)`}
+                <AuditDetails label="Attachment details" entries={[
+                  { label: "File size", value: formatEvidenceSize(submission.evidence.sizeBytes) },
+                  { label: "Evidence fingerprint", value: submission.evidence.sha256 },
+                ]} />
+              </div>
+            ) : "No document attached",
           ],
-          ...(submission.evidence
-            ? ([
-                [
-                  "Evidence size",
-                  formatEvidenceSize(submission.evidence.sizeBytes),
-                ],
-              ] satisfies [string, ReactNode][])
-            : []),
           ["Paid from", expensePaymentSourceLabel(submission.fundingSourceLabel)],
         ]}
       />
-      {submission.evidence ? (
-        <AuditDetails
-          entries={[
-            {
-              label: "Evidence fingerprint",
-              value: submission.evidence.sha256,
-            },
-          ]}
-        />
-      ) : null}
       {needsFundingSource ? (
         <Field label="Paid from">
           <SelectControl

@@ -16,10 +16,11 @@ type PaginationState = {
 };
 
 type PaginationControlsProps = {
+  firstPageHref?: string;
   pagination: PaginationState;
 };
 
-export function PaginationControls({ pagination }: PaginationControlsProps) {
+export function PaginationControls({ pagination, firstPageHref }: PaginationControlsProps) {
   const previousDisabled = pagination.page <= 1;
   const nextDisabled = pagination.page >= pagination.totalPages;
   const pathname = usePathname();
@@ -48,6 +49,7 @@ export function PaginationControls({ pagination }: PaginationControlsProps) {
           </p>
           <div className="flex shrink-0 items-center gap-1">
             <PaginationLink
+              href={pagination.page === 2 ? firstPageHref : undefined}
               disabled={previousDisabled}
               page={pagination.page - 1}
               pathname={pathname}
@@ -73,12 +75,14 @@ export function PaginationControls({ pagination }: PaginationControlsProps) {
 }
 
 function PaginationLink({
+  href,
   children,
   disabled,
   page,
   pathname,
   searchParams,
 }: {
+  href?: string;
   children: ReactNode;
   disabled: boolean;
   page: number;
@@ -102,7 +106,7 @@ function PaginationLink({
         "inline-flex h-8 items-center justify-center gap-1 rounded-md border border-border px-2.5 text-xs font-medium text-foreground transition-colors",
         "hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
       )}
-      href={buildPageHref({ page, pathname, searchParams })}
+      href={href ?? buildPageHref({ page, pathname, searchParams })}
       scroll={false}
     >
       {children}
