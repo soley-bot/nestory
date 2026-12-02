@@ -102,6 +102,9 @@ async function readStatementSnapshot(input: StatementScope, organizationId: stri
     });
     const period = balance.periods.find(item => item.monthStart === `${input.month}-01` && (item.status === "ready" || item.status === "closed"));
     if (!period) return null;
+    // A previously calculated period can still have unassigned transactions.
+    // Show preparation instead of presenting an incomplete (often zero) draft.
+    if (balance.queue?.some(source => source.allocationState !== "allocated")) return null;
     const lines: OwnerStatementLine[] = balance.sources.flatMap(source => source.movements.map(movement => ({ id: movement.id, lineNumber: 0, businessDate: source.eventDate, component: movement.component, description: source.sourceType.replaceAll("_", " "), lineKind: "movement" as const, signedAmount: movement.signedAmount, sourceCount: 1, sources: [{ id: source.allocationSetId, sourceFingerprint: source.sourceFingerprint, sourceId: source.sourceId, sourceLineId: source.sourceLineId, sourceType: source.sourceType }] }))).map((line, index) => ({ ...line, lineNumber: index + 1 }));
     const unitLabels = Object.fromEntries(balance.sources.flatMap(source => source.movements.map(() => source.unitLabel)).map((label, index) => [index + 1, label]));
     return { unitLabels, ...await display({ components: period.components, lines }), statementNumber: "Draft", artifacts: [], stale: false, published: false };

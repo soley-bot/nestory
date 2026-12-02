@@ -180,18 +180,8 @@ function profitLossSheetXml(report: TrustedReport, hasLogo: boolean, ipsBranded 
   const income = lines.filter((line) => line.direction === "income").reduce((sum, line) => sum + line.amountCents, BigInt(0));
   const expenses = lines.filter((line) => line.direction === "expense").reduce((sum, line) => sum + line.amountCents, BigInt(0));
   const detail = (direction: "income" | "expense"): OwnerWorkbookCell[][] => {
-    const categories = direction === "income"
-      ? ["Rent", "Utilities", "Other income"]
-      : ["Cleaning", "Management fee", "Repairs and Maintenance", "Utilities", "Commission", "Other expense"];
-    const categoryKey = (label: string) => {
-      const key = label.trim().toLowerCase();
-      return ({ "management fees": "management fee", repairs: "repairs and maintenance", "other expenses": "other expense" } as Record<string, string>)[key] ?? key;
-    };
     const entries = lines.filter(line => line.direction === direction && line.amountCents !== BigInt(0));
-    const ordered = categories.flatMap(category =>
-      entries.filter(line => categoryKey(line.category) === categoryKey(category)));
-    ordered.push(...entries.filter(line => !categories.some(category => categoryKey(line.category) === categoryKey(category))));
-    return ordered.map(line => [
+    return entries.map(line => [
     { style: 4, value: line.category }, excelDateCell(line.date), { style: 4, value: line.type ?? (direction === "income" ? "Invoice" : "Expense") },
     { style: 4, value: line.name ?? "" }, { style: 4, value: line.unit },
     { style: 4, value: line.description }, money(line.amountCents),
@@ -212,10 +202,10 @@ function profitLossSheetXml(report: TrustedReport, hasLogo: boolean, ipsBranded 
       : `Owner: Not provided | Property: ${report.scopeLabel}` }],
     [{ style: 4, span: 7, value: ipsBranded ? "Amounts in USD" : report.unitProfitLossBasisNote ?? profitLossBasisNote }],
     heading("Account", "Date", "Type", "Name", "Unit", "Description", "Amount"),
-    [{ style: 10, span: 7, value: "Income" }],
-    ...detail("income"), total("Total Income", income),
-    [{ style: 10, span: 7, value: "Expenses" }],
-    ...detail("expense"), total("Total Expenses", expenses),
+    total("Income", income),
+    ...detail("income"),
+    total("Operating expenses", expenses),
+    ...detail("expense"),
     ...profitLossSummaryRows(lines, report.unitProfitLossFunding).slice(2).flatMap((row, index) => [
       ...(index === 1 ? [[{ style: 10, span: 7, value: profitLossFundingHeading }]] : []),
       row.label === "Net operating income" || row.isClosingBalance

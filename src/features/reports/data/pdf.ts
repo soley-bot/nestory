@@ -93,7 +93,7 @@ type IncomeExpenseStatementEntry = {
 };
 
 type UnitStatementFlowRow =
-  | { height: number; kind: "section"; label: "EXPENSES" | "INCOME" }
+  | { height: number; kind: "section"; label: "EXPENSES" | "INCOME"; value?: string }
   | {
       continued?: boolean;
       height: number;
@@ -104,16 +104,7 @@ type UnitStatementFlowRow =
   | { height: number; kind: "empty"; label: string }
   | {
       height: number;
-      kind: "subtotal";
-      label: "Expenses subtotal" | "Income subtotal";
-      value: string;
-    }
-  | {
-      expenseTotal: string;
-      height: number;
-      incomeTotal: string;
       kind: "totals";
-      netIncome: string;
       funding?: ProfitLossFunding;
       summaryRows: ReturnType<typeof profitLossSummaryRows>;
     };
@@ -147,8 +138,6 @@ const unitStatementContentBottom = 58;
 const unitStatementSectionHeight = 22;
 const unitStatementCategoryTextWidth = 310;
 const unitStatementEmptyHeight = 30;
-const unitStatementSubtotalHeight = 24;
-const unitStatementTotalsHeight = 76;
 
 const colors = {
   accent: "#2f5f7f",
@@ -971,20 +960,9 @@ function buildUnitProfitLossStatementPdf({
   const lines = ownerReportLogo ? sourceLines.map(ownerFacingProfitLossLine) : sourceLines;
   const incomeLines = lines.filter(({ direction }) => direction === "income");
   const expenseLines = lines.filter(({ direction }) => direction === "expense");
-  const incomeTotal =
-    report.summary.find(({ label }) => label === "Income")?.value ?? "USD 0.00";
-  const expenseTotal =
-    report.summary.find(({ label }) => label === "Expenses")?.value ??
-    "USD 0.00";
-  const netIncome =
-    report.summary.find(({ label }) => label === "Net income")?.value ??
-    "USD 0.00";
   const rows = buildUnitStatementFlowRows({
     expenseLines,
-    incomeTotal,
-    expenseTotal,
     incomeLines,
-    netIncome,
     funding: report.unitProfitLossFunding,
     unitScope: report.unitProfitLossDetailScope === "single-unit",
   });
@@ -1008,18 +986,12 @@ function buildUnitProfitLossStatementPdf({
 
 function buildUnitStatementFlowRows({
   expenseLines,
-  expenseTotal,
   incomeLines,
-  incomeTotal,
-  netIncome,
   funding,
   unitScope,
 }: {
   expenseLines: UnitProfitLossLine[];
-  expenseTotal: string;
   incomeLines: UnitProfitLossLine[];
-  incomeTotal: string;
-  netIncome: string;
   funding?: ProfitLossFunding;
   unitScope?: boolean;
 }): UnitStatementFlowRow[] {
@@ -1041,6 +1013,7 @@ function buildUnitStatementFlowRows({
       height: unitStatementSectionHeight,
       kind: "section",
       label: "INCOME",
+      value: formatProfitLossAmount(summaryRows[0].amountCents),
     },
     ...(incomeLines.length > 0
       ? buildCategoryRows(incomeLines)
@@ -1052,15 +1025,10 @@ function buildUnitStatementFlowRows({
           },
         ]),
     {
-      height: unitStatementSubtotalHeight,
-      kind: "subtotal",
-      label: "Income subtotal",
-      value: incomeTotal,
-    },
-    {
       height: unitStatementSectionHeight,
       kind: "section",
       label: "EXPENSES",
+      value: formatProfitLossAmount(summaryRows[1].amountCents),
     },
     ...(expenseLines.length > 0
       ? buildCategoryRows(expenseLines)
@@ -1072,19 +1040,10 @@ function buildUnitStatementFlowRows({
           },
         ]),
     {
-      height: unitStatementSubtotalHeight,
-      kind: "subtotal",
-      label: "Expenses subtotal",
-      value: expenseTotal,
-    },
-    {
-      expenseTotal,
-      height: funding ? summaryRows.length * 18 + 18 : unitStatementTotalsHeight,
-      incomeTotal,
+      height: (summaryRows.length - 2) * (funding ? 18 : 22) + 18,
       kind: "totals",
-      netIncome,
       funding,
-      summaryRows,
+      summaryRows: summaryRows.slice(2),
     },
   ];
 }
@@ -1173,13 +1132,13 @@ function paginateUnitStatementRows(
     }
 
     if (row.height > remainingHeight) {
-      startPage(activeSection, row.kind === "entry" ? activeCategory : undefined);
+      startPage(row.kind === "totals" ? undefined : activeSection, row.kind === "entry" ? activeCategory : undefined);
     }
 
     page.rows.push(row);
     remainingHeight -= row.height;
 
-    if (row.kind === "subtotal") {
+    if (row.kind === "totals") {
       activeSection = undefined;
       activeCategory = undefined;
     }
@@ -1236,8 +1195,6 @@ function renderUnitProfitLossPage({
       entryIndex += 1;
     } else if (row.kind === "empty") {
       drawUnitProfitLossEmptyRow(commands, row, y);
-    } else if (row.kind === "subtotal") {
-      drawUnitProfitLossSubtotalRow(commands, row, y);
     } else {
       drawUnitProfitLossTotals(
         commands,
@@ -1279,15 +1236,18 @@ function drawUnitProfitLossSectionRow(
   y: number,
   continued: boolean,
 ) {
-  const label = continued
-    ? `${row.label[0]}${row.label.slice(1).toLowerCase()} (continued)`
-    : row.label;
+  const sectionLabel = row.label === "INCOME" ? "Income" : "Operating expenses";
+  const label = continued ? `${sectionLabel} (continued)` : sectionLabel;
 
-  drawText(commands, label, marginX, y + 9, {
+  drawRect(commands, marginX, y, unitStatementContentWidth, row.height, { fill: colors.headerFill });
+  drawText(commands, label, marginX + cellPaddingX, y + 9, {
     bold: true,
     color: colors.ink,
     fontSize: 9,
-    width: unitStatementContentWidth,
+    width: unitStatementContentWidth - 100,
+  });
+  if (row.value && !continued) drawText(commands, row.value, marginX + 685, y + 9, {
+    align: "right", bold: true, color: colors.ink, fontSize: 8.5, width: 85,
   });
 }
 
@@ -1380,36 +1340,6 @@ function drawUnitProfitLossEmptyRow(
   });
 }
 
-function drawUnitProfitLossSubtotalRow(
-  commands: string[],
-  row: Extract<UnitStatementFlowRow, { kind: "subtotal" }>,
-  y: number,
-) {
-  drawLine(
-    commands,
-    marginX,
-    y + row.height,
-    marginX + unitStatementContentWidth,
-    y + row.height,
-    colors.border,
-    0.7,
-  );
-  drawText(commands, row.label, marginX + 470, y + 10, {
-    align: "right",
-    bold: true,
-    color: colors.ink,
-    fontSize: 8.5,
-    width: 205,
-  });
-  drawText(commands, row.value, marginX + 685, y + 10, {
-    align: "right",
-    bold: true,
-    color: colors.ink,
-    fontSize: 8.5,
-    width: 85,
-  });
-}
-
 function drawUnitProfitLossTableHeader(commands: string[], yTop: number, unitScope = false) {
   drawRect(
     commands,
@@ -1449,7 +1379,7 @@ function drawUnitProfitLossTotals(
   row.summaryRows.forEach(({ label, amountCents, isClosingBalance }, index) => {
     const value = formatProfitLossAmount(amountCents);
     const y = yTop - index * (row.funding ? 18 : 22);
-    const emphasize = index === 2 || isClosingBalance === true;
+    const emphasize = index === 0 || isClosingBalance === true;
     drawText(commands, label, labelX, y, {
       align: "right",
       bold: emphasize,

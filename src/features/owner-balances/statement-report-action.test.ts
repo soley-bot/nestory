@@ -74,6 +74,13 @@ describe("statement report read authority",()=>{
  it("keeps the report disabled outside Pilot",async()=>{mocks.context.mockResolvedValue({organizationId:"org",organizationSlug:"live"});await expect(readStatementReport(scope)).rejects.toThrow("not enabled");expect(mocks.close).not.toHaveBeenCalled();});
  it("rejects malformed scopes before reading statement data",async()=>{await expect(readStatementReport({...scope,month:"2026-19"})).rejects.toThrow();expect(mocks.close).not.toHaveBeenCalled();});
  it("does not render blocked balances as draft statements",async()=>{mocks.balance.mockResolvedValue({periods:[{monthStart:"2026-09-01",status:"blocked"}]});expect(await readStatementReport(scope)).toBeNull();});
+ it.each(["pending", "blocked"])("requires preparation when a ready period still has %s sources", async allocationState => {
+   mocks.balance.mockResolvedValue({
+     periods: [{ monthStart: "2026-09-01", status: "ready", components: [{ component: "ips_held_owner_cash", openingAmount: "0.00", closingAmount: "0.00" }] }],
+     sources: [], queue: [{ allocationState, allocationSetId: null }],
+   });
+   expect(await readStatementReport(scope)).toBeNull();
+ });
  it("rejects a publication returned for another owner",async()=>{mocks.close.mockResolvedValue({publications:[{id:"published",revisionNumber:1,supersededByPublicationId:null}],series:null});mocks.publication.mockResolvedValue({organizationId:"org",ownerPersonId:"other",propertyId:scope.propertyId,monthStart:"2026-09-01"});await expect(readStatementReport(scope)).rejects.toThrow("Statement scope mismatch");expect(mocks.balance).not.toHaveBeenCalled();});
  it("fails closed when draft cash does not reconcile",async()=>{mocks.balance.mockResolvedValue({periods:[{monthStart:"2026-09-01",status:"ready",components:[{component:"ips_held_owner_cash",openingAmount:"100.00",closingAmount:"200.00"}]}],sources:[]});await expect(readStatementReport(scope)).rejects.toThrow("do not reconcile");});
  it("does not read financial sources when the read context is frozen or outside the reporting period",async()=>{

@@ -21,7 +21,7 @@ describe("trusted report Excel export", () => {
       { ...line, name: "Tenant", description: "September rent (posted 2026-10-02)", recognitionBasis: "rent_billing_month" },
       { ...line, id: "fee", direction: "expense", name: "Pilot", sourceType: "management_fee_occurrence",
         category: "Management fee", description: "Management fee" },
-      { ...line, id: "vendor", direction: "expense", name: "Vendor", description: "Vendor memo (posted 2026-10-03)" },
+      { ...line, id: "vendor", direction: "expense", category: "Cleaning", name: "Vendor", description: "Vendor memo (posted 2026-10-03)" },
     ];
     const logo = { bytes: await sharp({ create: { width: 40, height: 20, channels: 3, background: "white" } }).jpeg().toBuffer(), width: 40, height: 20 };
     const workbook = unzipSync(buildTrustedReportXlsx(report, { organizationName: "Pilot", logo, ipsBranded: true }));
@@ -36,6 +36,7 @@ describe("trusted report Excel export", () => {
       expect(output).not.toContain("2026-10-02");
       expect(output).not.toContain("Pilot");
       expect(output).not.toContain("Nestory profit and loss report");
+      expect(output.indexOf("Management fee")).toBeLessThan(output.indexOf("Vendor memo"));
     }
     expect(report.unitProfitLossLines[0].description).toBe("September rent (posted 2026-10-02)");
     expect(Buffer.from(buildTrustedReportPdf({ organizationName: "Other company", report })).toString("latin1")).toContain("2026-10-02");
@@ -78,7 +79,7 @@ describe("trusted report Excel export", () => {
     const files = unzipSync(buildTrustedReportXlsx(report));
     const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
     const styles = strFromU8(files["xl/styles.xml"]!);
-    const labels = ["Profit and loss details", "Account", "Income", "Rent", "Total Income", "Expenses", "Custom cost", "Total Expenses", "Net operating income", "Owner funding contributions", "Opening account activity"];
+    const labels = ["Profit and loss details", "Account", "Income", "Rent", "Operating expenses", "Custom cost", "Net operating income", "Owner funding contributions", "Opening account activity"];
     expect(sheet).not.toContain("Zero transaction omitted");
     expect(sheet).not.toContain(">Utilities</t>");
     let previous = -1;
