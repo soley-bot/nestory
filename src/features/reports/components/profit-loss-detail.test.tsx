@@ -17,7 +17,7 @@ describe("Reference P&L account table", () => {
     rerender(<ProfitLossDetail {...props} lines={[entry, line]} />);
     expect(screen.getByRole("columnheader", { name: "Unit" })).toBeTruthy();
   });
-  it("shows the opening, signed activity and closing balance even when accrual profit differs", () => {
+  it("shows opening, funding and closing balances without an extra activity subtotal", () => {
     render(<ProfitLossDetail lines={[line]} funding={{
       remainingBalanceCents: BigInt(0), contributionCents: BigInt(61538),
       accountPeriod: { start: "2026-10-01", end: "2026-10-31", closingBalanceCents: BigInt(110038) },
@@ -25,7 +25,7 @@ describe("Reference P&L account table", () => {
     const rows = within(screen.getByRole("rowgroup", { name: "Owner funding and account activity" })).getAllByRole("row");
     expect(rows.slice(1).map(row => within(row).getAllByRole("cell").map(cell => cell.textContent))).toEqual([
       ["Opening balance, 01 Oct 2026", "USD 0.00"], ["Owner funding contributions", "USD 615.38"],
-      ["Collections, costs and payouts", "USD 485.00"], ["Closing balance, 31 Oct 2026", "USD 1,100.38"],
+      ["Closing balance, 31 Oct 2026", "USD 1,100.38"],
     ]);
     expect(screen.getByRole("row", { name: "Net operating income -USD 65.00" })).toBeTruthy();
   });

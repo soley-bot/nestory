@@ -63,7 +63,7 @@ describe("P&L funding source loader", () => {
     const november = await load("2026-11-01", "2026-11-30");
     expect(october).toMatchObject({ remainingBalanceCents: BigInt(reviewed ? 61538 : 0), contributionCents: BigInt(reviewed ? 0 : 61538),
       accountPeriod: { start: "2026-10-01", end: "2026-10-31", closingBalanceCents: BigInt(110038) } });
-    expect(profitLossSummaryRows([], october)).toContainEqual({ label: "Collections, costs and payouts", amountCents: BigInt(48500) });
+    expect(profitLossSummaryRows([], october).at(-1)).toEqual({ label: "Closing balance, 31 Oct 2026", amountCents: BigInt(110038), isClosingBalance: true });
     expect(november.remainingBalanceCents).toBe(october.accountPeriod?.closingBalanceCents);
     expect(november).toMatchObject({ contributionCents: BigInt(0), accountPeriod: { closingBalanceCents: BigInt(104038) } });
   });

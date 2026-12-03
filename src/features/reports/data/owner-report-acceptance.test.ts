@@ -155,15 +155,18 @@ describe("synthetic owner-report acceptance boundaries", () => {
     const sheet = strFromU8(unzipSync(buildTrustedReportXlsx(report))["xl/worksheets/sheet1.xml"]!);
     for (const text of [html, pdf]) for (const amount of ["USD 100.03", "USD 10.02", "USD 90.01", "USD 250.01"]) expect(text).toContain(amount);
     for (const amount of ["100.03", "10.02", "90.01", "250.01"]) expect(sheet).toContain(`<v>${amount}</v>`);
-    for (const [label, value] of [["Income subtotal", "100.03"], ["Expenses subtotal", "10.02"]]) {
+    for (const [label, value] of [["Income", "100.03"], ["Operating expenses", "10.02"]]) {
       const textCells = [...pdf.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map(match => match[1]);
       const start = textCells.indexOf(label);
       expect(start).toBeGreaterThan(-1);
       expect(textCells[start + 1]).toBe(`USD ${value}`);
     }
-    for (const [label, value] of [["Total Income", "100.03"], ["Total Expenses", "10.02"], ["Net operating income", "90.01"]]) {
+    for (const [label, value] of [["Income", "100.03"], ["Operating expenses", "10.02"], ["Net operating income", "90.01"]]) {
       const row = sheet.match(/<row\b[^>]*>[\s\S]*?<\/row>/g)?.find(item => item.includes(`>${label}</t>`));
       expect(row).toContain(`<v>${value}</v>`);
+    }
+    for (const text of [pdf, sheet]) for (const label of ["subtotal", "Total Income", "Total Expenses", "Total income", "Total expenses", "Collections, costs and payouts"]) {
+      expect(text).not.toContain(label);
     }
     for (const text of [html, pdf, sheet]) expect(text).not.toContain("200.07");
     expect(pdf).toContain("Accrual basis");

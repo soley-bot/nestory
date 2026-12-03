@@ -105,10 +105,8 @@ export function profitLossSummaryRows(lines: UnitProfitLossLine[], funding?: Pro
   rows.push({ label: "Owner funding contributions", amountCents: funding.contributionCents });
   if (funding.unassignedContributionCents) rows.push({ label: "Property-level contributions (unassigned)", amountCents: funding.unassignedContributionCents });
   if (period) {
-    const opening = funding.remainingBalanceCents;
     const closing = period.closingBalanceCents;
     rows.push(
-      { label: "Collections, costs and payouts", amountCents: opening === null || closing === null ? null : closing - opening - funding.contributionCents },
       { label: `Closing balance, ${formatCalendarDate(period.end)}`, amountCents: closing, isClosingBalance: true },
     );
   } else {
