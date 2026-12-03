@@ -20,10 +20,10 @@ ALTER FUNCTION app_private.owner_management_fee_event_date(public.management_fee
 REVOKE ALL ON FUNCTION app_private.owner_management_fee_event_date(public.management_fee_occurrences) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION app_private.owner_management_fee_event_date(public.management_fee_occurrences) TO authenticated,service_role;
 
--- A previously unassigned held-cash settlement follows its fee month. When the
--- source was recorded later, use month-end so this cannot consume rent received
--- after the reporting month. Existing assignments and explicit reversal dates
--- retain their original authority. Non-fee payments are unchanged.
+-- A previously unassigned settlement follows a fee whose posting month is being
+-- corrected. Clamp it to that month so it cannot consume later rent. Fees already
+-- dated to their rental month keep the actual settlement date, including cash
+-- received later. Existing assignments and explicit reversal dates are retained.
 CREATE FUNCTION app_private.owner_fee_cash_event_date(cash public.owner_charge_cash_allocations)
 RETURNS date LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
   SELECT coalesce(
@@ -38,6 +38,7 @@ RETURNS date LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
      CROSS JOIN LATERAL (SELECT app_private.owner_management_fee_event_date(f) AS fee_date) d
      WHERE l.organization_id=cash.organization_id AND l.id=cash.owner_invoice_line_id
        AND cash.organization_id='752a87b8-bd04-4a45-9cb8-00687af66e73'::uuid AND cash.reversal_of_id IS NULL
+       AND date_trunc('month',f.fee_date)::date<>date_trunc('month',d.fee_date)::date
        AND EXISTS (SELECT 1 FROM public.tenant_invoice_lines r
          WHERE r.organization_id=i.organization_id AND r.invoice_id=i.id AND r.line_type='rent')),
     cash.allocation_date);

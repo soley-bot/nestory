@@ -149,6 +149,11 @@ SELECT is((SELECT f.fee_date FROM fee_scope s JOIN public.management_fee_occurre
  (SELECT (month_start+interval '1 month 25 days')::date FROM fee_scope WHERE pilot),'raw posting evidence is retained');
 SELECT is((SELECT app_private.owner_fee_cash_event_date(c) FROM fee_scope s JOIN public.owner_charge_cash_allocations c ON c.id=s.cash WHERE s.scenario='same_month'),
  (SELECT month_start+14 FROM fee_scope WHERE scenario='same_month'),'same-month fee settlements keep their actual date');
+SELECT is((SELECT app_private.owner_fee_cash_event_date(jsonb_populate_record(c,
+ jsonb_build_object('allocation_date',(s.month_start+interval '1 month 25 days')::date)))
+ FROM fee_scope s JOIN public.owner_charge_cash_allocations c ON c.id=s.cash WHERE s.scenario='same_month'),
+ (SELECT (month_start+interval '1 month 25 days')::date FROM fee_scope WHERE scenario='same_month'),
+ 'a fee already dated to its rental month keeps a later cash settlement date');
 SELECT is((SELECT app_private.owner_fee_cash_event_date(c) FROM fee_scope s JOIN public.owner_charge_cash_allocations c ON c.id=s.cash WHERE s.scenario='non_rent'),
  (SELECT (month_start+interval '1 month 25 days')::date FROM fee_scope WHERE scenario='non_rent'),'non-rent fee settlements keep their actual date');
 SELECT is((SELECT app_private.owner_fee_cash_event_date(jsonb_populate_record(c,jsonb_build_object('id',gen_random_uuid(),'reversal_of_id',c.id)))
