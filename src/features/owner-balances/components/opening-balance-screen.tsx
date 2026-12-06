@@ -235,7 +235,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
 
       <details className="group border-b border-border">
         <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-muted-foreground hover:text-foreground sm:px-6">
-          Audit details and component history
+          Opening balance history
         </summary>
         <div
           aria-label="Opening balance components"
