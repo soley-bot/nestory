@@ -17,7 +17,9 @@ SELECT is((SELECT count(*)::integer FROM pending_source_case c
   WHERE l.period_status='ready'),8,'both baseline periods are ready before the new receipt');
 
 UPDATE pending_source_case c SET payment=public.record_tenant_invoice_payment(c.org,
-  (SELECT i.id FROM public.tenant_invoice_balances i WHERE i.organization_id=c.org
+  (SELECT i.id FROM public.tenant_invoice_balances i JOIN public.tenant_invoices invoice
+    ON invoice.organization_id=i.organization_id AND invoice.id=i.id AND invoice.collection_route='through_ips'
+    WHERE i.organization_id=c.org
     AND i.property_id=c.property AND i.billing_period_start=c.month AND i.balance_due>=10 ORDER BY i.id LIMIT 1),
   10,current_date,(SELECT s.id FROM public.financial_reconciliation_sources s
     WHERE s.organization_id=c.org AND s.code='IPS_COLLECTIONS'),
@@ -35,6 +37,12 @@ SELECT is((SELECT count(*)::integer FROM pending_source_case c
 SELECT ok((SELECT bool_and(l.available_withdrawal IS NULL) FROM pending_source_case c
   CROSS JOIN LATERAL public.get_owner_balance_ledger(c.org,c.property,c.owner,'USD',c.month,c.next_month) l),
   'outdated draft does not advertise a withdrawal amount');
+SELECT is((SELECT public.get_owner_available_withdrawal(c.org,c.property,c.owner,'USD',current_date)->>'period_status'
+  FROM pending_source_case c),'stale','the separate capacity reader reports the same derived stale period');
+SELECT ok((SELECT public.get_owner_available_withdrawal(c.org,c.property,c.owner,'USD',current_date)->'available_withdrawal'='null'::jsonb
+  FROM pending_source_case c),'the capacity panel does not offer outdated available cash');
+SELECT is((SELECT public.get_owner_available_withdrawal(c.org,c.property,c.owner,'USD',c.next_month)->>'period_status'
+  FROM pending_source_case c),'stale','later capacity reads also detect pending earlier cash');
 SELECT ok(NOT EXISTS(SELECT 1 FROM stored_periods old JOIN public.owner_balance_periods p ON p.id=old.id
   WHERE old.snapshot IS DISTINCT FROM to_jsonb(p)),'reading freshness does not mutate saved periods');
 SELECT ok((SELECT public.get_owner_close_readiness(c.org,c.property,c.owner,'USD',c.month)->'blockers'
@@ -53,6 +61,9 @@ SET LOCAL ROLE authenticated;
 SELECT ok((SELECT public.get_owner_close_readiness(c.org,c.property,c.owner,'USD',c.next_month)->'blockers'
   @> jsonb_build_array(jsonb_build_object('code','earlier_dependent_period_stale','month_start',c.month))
   FROM pending_source_case c),'a saved closed predecessor cannot hide unallocated earlier cash from readiness');
+SELECT ok((SELECT public.get_owner_available_withdrawal(c.org,c.property,c.owner,'USD',current_date)
+  @> '{"status":"blocked","period_status":"closed","available_withdrawal":null}'::jsonb
+  FROM pending_source_case c),'closed current months preserve their status but suppress cash availability while sources are pending');
 RESET ROLE;
 UPDATE public.owner_balance_periods p SET status='ready',closed_revision_id=NULL FROM pending_source_case c
 WHERE p.organization_id=c.org AND p.property_id=c.property AND p.owner_person_id=c.owner AND p.month_start=c.month;
@@ -67,5 +78,7 @@ FROM pending_source_case c;
 SELECT is((SELECT count(*)::integer FROM pending_source_case c
   CROSS JOIN LATERAL public.get_owner_balance_ledger(c.org,c.property,c.owner,'USD',c.month,c.next_month) l
   WHERE l.period_status='ready'),8,'allocation and regeneration restore both ready periods');
+SELECT is((SELECT public.get_owner_available_withdrawal(c.org,c.property,c.owner,'USD',current_date)->>'status'
+  FROM pending_source_case c),'available','allocation and regeneration restore current withdrawal availability');
 SELECT * FROM finish();
 ROLLBACK;
