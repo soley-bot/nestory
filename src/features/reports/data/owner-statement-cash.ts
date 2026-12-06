@@ -152,7 +152,7 @@ function ownerStatementTransactionLabel(sourceType: string | undefined, fallback
 
     ? labels[sourceType]
 
-    : fallback.replace(/\s+(?:Ãƒâ€šÃ‚Â·|\|)\s+ips_held_owner_cash$/i, "");
+    : fallback.replace(/\s+(?:\u00b7|\u00c2\u00b7|\|)\s+ips_held_owner_cash$/i, "");
 
 }
 

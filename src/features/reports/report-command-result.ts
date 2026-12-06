@@ -29,6 +29,7 @@ export class ReportCommandValidationError extends Error {
 }
 
 const knownErrors: Record<string, string> = {
+  owner_statement_draft_earlier_month_unresolved: "An earlier month needs preparation. Open Manage statement, then Review earlier month to resolve it.",
   owner_statement_draft_source_unresolved: "Open Manage statement to review the remaining checks for this owner and month.",
   owner_statement_draft_scope_invalid: "Select a month when this owner held the property.",
   owner_statement_draft_month_invalid: "Select a month between the first financial month and the current month.",

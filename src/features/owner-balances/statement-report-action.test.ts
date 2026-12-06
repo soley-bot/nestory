@@ -13,6 +13,20 @@ import { OWNER_BALANCE_COMPONENTS } from "./owner-balance.types";
 const scope={month:"2026-09",propertyId:"10000000-0000-0000-0000-000000000001",ownerPersonId:"80000000-0000-0000-0000-000000000001"};
 beforeEach(()=>{vi.resetAllMocks();mocks.getContext.mockResolvedValue({generation:0,status:"open",enforced:false});mocks.context.mockResolvedValue({organizationId:"org",organizationSlug:"pilot"});mocks.client.mockResolvedValue({});mocks.close.mockResolvedValue({publications:[],series:null});mocks.readContext.mockImplementation(async (_organizationId:string, read:()=>Promise<unknown>)=>read());});
 describe("statement report read authority",()=>{
+ it.each(["source_allocation_incomplete", "earlier_dependent_period_stale"])("warns about %s while preserving a published statement and its saved files", async code => {
+   mocks.close.mockResolvedValue({
+     series: { state: "closed", currentClosedRevisionId: "revision" },
+     readiness: { blockers: [{ code }] },
+     publications: [{ id: "published", revisionId: "revision", revisionNumber: 1 }],
+     revisions: [],
+   });
+   mocks.publication.mockResolvedValue({ ...scope, organizationId: "org", monthStart: scope.month + "-01",
+     revisionId: "revision", statementNumber: "OS-1", artifacts: [{ id: "saved-pdf", format: "pdf" }],
+     lines: [], components: [{ component: "ips_held_owner_cash", openingAmount: "90.00", closingAmount: "90.00" }] });
+   expect(await readStatementReport(scope)).toMatchObject({
+     stale: true, published: true, cash: { closingCents: 9000 }, artifacts: [{ id: "saved-pdf", format: "pdf" }],
+   });
+ });
  it("uses the published revision cutoff for a unit and exposes saved property files only in All units", async () => {
    const unitId = "20000000-0000-0000-0000-000000000001";
    const preparedAt = "2026-10-01T04:00:00Z";
@@ -57,16 +71,19 @@ describe("statement report read authority",()=>{
    expect(await readStatementReport(scope)).toBeNull();
    expect(mocks.balance).not.toHaveBeenCalled();
  });
- it("uses frozen descriptions and balances for a closed unpublished revision",async()=>{
+ it.each([false, true])("keeps a closed unpublished revision frozen while reflecting pending sources: %s",async pending=>{
    const lines=OWNER_BALANCE_COMPONENTS.flatMap((component,index)=>[
      {id:`open-${index}`,component,lineKind:"opening",lineNumber:index+1,signedAmount:component==="ips_held_owner_cash"?"100.00":"0.00",businessDate:"2026-09-01",sources:[]},
      {id:`close-${index}`,component,lineKind:"closing",lineNumber:index+10,signedAmount:component==="ips_held_owner_cash"?"200.00":"0.00",businessDate:"2026-09-30",sources:[]},
    ]);
    mocks.close.mockResolvedValue({publications:[],series:{currentClosedRevisionId:"revision",activeRevisionId:"revision",state:"closed"},revisions:[{id:"revision",status:"closed",revisionNumber:1,lines:[...lines,{id:"rent",component:"ips_held_owner_cash",lineKind:"movement",lineNumber:5,signedAmount:"100.00",businessDate:"2026-09-02",description:"Frozen September rent",sources:[{sourceType:"rent_payment"}]}]}]});
+   const closed = await mocks.close();
+   mocks.close.mockResolvedValue({ ...closed, readiness: { blockers: pending ? [{ code: "source_allocation_incomplete" }] : [] } });
    const report=await readStatementReport(scope);
    expect(report?.cash.transactions[0].details).toBe("Frozen September rent");
    expect(report?.cash.closingCents).toBe(20000);
    expect(report?.frozen).toBe(true);
+   expect(report?.stale).toBe(pending);
    expect(mocks.balance).not.toHaveBeenCalled();
  });
  it("rejects an oversized batch before any reads",async()=>{await expect(readStatementReports(Array(13).fill(scope))).rejects.toThrow("at most twelve");expect(mocks.close).not.toHaveBeenCalled();});

@@ -523,6 +523,21 @@ SELECT
   super_admin_id
 FROM expense_approval_state;
 
+-- Include the initial billed charge as well as its header so document reconciliation
+-- exercises a complete invoice when the tenant expense is later reversed.
+WITH income AS (
+  INSERT INTO public.finance_income_items (
+    organization_id,property_id,unit_id,lease_id,income_type,payer_label,
+    due_date,amount_due,currency,created_by
+  ) SELECT organization_id,property_id,unit_id,lease_id,'other','Expense Tenant',
+    '2026-08-05',1000,'USD',super_admin_id FROM expense_approval_state
+  RETURNING id,organization_id
+)
+INSERT INTO public.tenant_invoice_lines (
+  organization_id,invoice_id,income_item_id,line_type,customer_label,amount,sort_order,created_by
+) SELECT state.organization_id,state.invoice_id,income.id,'other','Existing charge',1000,1,state.super_admin_id
+FROM expense_approval_state state JOIN income ON income.organization_id=state.organization_id;
+
 INSERT INTO public.property_owners (
   organization_id,
   property_id,
@@ -1871,6 +1886,18 @@ SELECT results_eq(
   )$$,
   'tenant reversal preserves original evidence while the signed adjustment nets its economic effect to zero'
 );
+
+SELECT is((SELECT (public.get_tenant_commercial_document_publication_source(
+    state.organization_id,'invoice',adjustment.tenant_invoice_id)#>>'{invoice,total_amount}')::numeric
+  FROM expense_approval_state state JOIN public.expense_customer_adjustments adjustment
+    ON adjustment.submission_id=state.tenant_submission_id),1000::numeric,
+  'invoice document total includes the reversed tenant expense credit');
+SELECT is((SELECT sum((line->>'amount')::numeric)
+  FROM expense_approval_state state JOIN public.expense_customer_adjustments adjustment
+    ON adjustment.submission_id=state.tenant_submission_id
+  CROSS JOIN LATERAL jsonb_array_elements(public.get_tenant_commercial_document_publication_source(
+    state.organization_id,'invoice',adjustment.tenant_invoice_id)->'lines') line),1000::numeric,
+  'invoice document displays the expense credit so its lines reconcile');
 
 SELECT throws_ok(
   format(

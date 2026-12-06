@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { expectedReportCommandError } from "@/features/reports/report-command-result";
 
 const mocks = vi.hoisted(() => ({
   requireCorrection: vi.fn(),
@@ -59,6 +60,15 @@ describe("owner balance lifecycle actions", () => {
       p_organization_id: organizationId, p_property_id: propertyId, p_owner_person_id: ownerId,
       p_month_start: fields.monthStart, p_idempotency_key: fields.idempotencyKey,
     });
+  });
+
+  it("directs preparation to the earlier month when the database blocks a dependent draft", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "owner_statement_draft_earlier_month_unresolved" } });
+    const error = await prepareOwnerStatementDraftAction(form({ currency: "USD", idempotencyKey: "prepare-dependent-0001",
+      monthStart: "2026-10-01", ownerPersonId: ownerId, propertyId })).catch(error => error);
+    expect(expectedReportCommandError(error)).toEqual({ status: "error",
+      message: "An earlier month needs preparation. Open Manage statement, then Review earlier month to resolve it." });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
   it("separates source allocation from close-period generation authority", async () => {
