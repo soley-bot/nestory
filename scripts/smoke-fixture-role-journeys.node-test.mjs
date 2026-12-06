@@ -24,7 +24,12 @@ test("defines the five local fixture role journeys with stable story records", (
     },
     {
       email: "finance.manager@nestory.com",
-      expectedRecord: "Rent generation needs attention",
+      expectedAction: {
+        heading: "Garden Court \u2014 GDN-CRT",
+        href: "/finance?view=property&propertyId=10000000-0000-0000-0000-000000000003",
+        label: "Garden Court \u2014 GDN-CRT",
+      },
+      expectedRecord: "Garden Court \u2014 GDN-CRT",
       route: "/finance",
     },
     {
@@ -53,11 +58,11 @@ test("defines the five local fixture role journeys with stable story records", (
 test("formats a concise diagnostic without accepting credential data", () => {
   assert.equal(
     formatFixtureRoleJourneyFailure(fixtureRoleJourneys[1], "record not visible"),
-    "finance.manager@nestory.com /finance expected Rent generation needs attention: record not visible",
+    "finance.manager@nestory.com /finance expected Garden Court \u2014 GDN-CRT: record not visible",
   );
   assert.equal(
     formatFixtureRoleJourneyFailure(fixtureRoleJourneys[1], "password=secret"),
-    "finance.manager@nestory.com /finance expected Rent generation needs attention: journey failed",
+    "finance.manager@nestory.com /finance expected Garden Court \u2014 GDN-CRT: journey failed",
   );
   assert.equal(
     formatFixtureRoleJourneyFailure(

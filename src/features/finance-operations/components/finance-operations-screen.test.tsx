@@ -69,6 +69,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+import { getExpenseHistory } from "../expense-history";
 import { FinanceOperationsScreen } from "./finance-operations-screen";
 import { BillingSetupForm } from "./finance-billing-setup-form";
 import type { FinanceOperationsData } from "../finance-operations.types";
@@ -93,7 +94,6 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  navigation.pathname = "/finance";
   navigation.pathname = "/finance";
   navigation.replace.mockReset();
   navigation.searchParams = new URLSearchParams();
@@ -219,6 +219,84 @@ describe("FinanceOperationsScreen", () => {
   it("does not label complete scoped expense history as recent history", () => {
     render(<FinanceOperationsScreen {...data()} {...financeCapabilities()} organizationName="IPS" view="expenses" expenseMonth="" scope={{ id: "property-1", kind: "property", label: "Home", propertyId: "property-1", propertyLabel: "Home" }} />);
     expect(screen.queryByText("Recent history. Choose a month to view older expenses.")).toBeNull();
+  });
+
+  it("reviews overdue balances by property and restores the selected property and filters", () => {
+    const input = data();
+    const riverside = input.propertyOptions[0];
+    input.propertyOptions.push({ id: "garden", label: "Garden Court" }, { id: "hill", label: "Hill House" });
+    input.leases[0].billing = billing();
+    input.rentGenerationExceptions = [{
+      id: "exception", leaseId: "unavailable-lease", propertyId: "garden", code: "billing_setup_missing",
+      message: "Complete lease billing.", billingPeriodStart: "2020-06-01", lastAttemptAt: "2020-06-02", attemptCount: 2,
+    }];
+    input.tenantInvoices = [
+      { ...tenantInvoice(), id: "first", invoiceNumber: "R-100", dueDate: "2020-06-01", balanceDue: 100.10 },
+      { ...tenantInvoice(), id: "second", invoiceNumber: "R-200", dueDate: "2020-06-02", balanceDue: 40.20 },
+      { ...tenantInvoice(), id: "today", invoiceNumber: "R-TODAY", dueDate: getBusinessDateValue(), balanceDue: 900 },
+      { ...tenantInvoice(), id: "voided", invoiceNumber: "R-VOID", dueDate: "2019-01-01", paymentStatus: "voided" },
+    ];
+    const owner = {
+      balanceDue: 75, dueDate: "2020-06-03", id: "owner-1", invoiceNumber: "OWN-1",
+      ownerLabel: "Owner", ownerPersonId: "owner", paidByOwner: 0, paidFromHeldCash: 0,
+      paymentStatus: "unpaid" as const, propertyId: riverside.id, propertyLabel: riverside.label, totalAmount: 75,
+    };
+    input.ownerInvoices = [owner, { ...owner, id: "void-owner", paymentStatus: "voided" }];
+    window.history.replaceState(null, "", "/finance");
+    const element = () => <FinanceOperationsScreen {...input} {...financeCapabilities()} organizationName="IPS" view="work" />;
+    const { rerender } = render(element());
+    function syncNavigation() {
+      navigation.searchParams = new URLSearchParams(window.location.search);
+      rerender(element());
+    }
+    const table = screen.getByRole("table", { name: "Property review" });
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(4);
+    expect(within(rows[1]).getByRole("link", { name: "Garden Court" })).toBeTruthy();
+    const home = within(rows[2]);
+    expect(home.getByRole("link", { name: riverside.label })).toBeTruthy();
+    expect(home.getByText("USD 140.30")).toBeTruthy();
+    expect(home.getByText("USD 75.00")).toBeTruthy();
+    expect(rows[2].querySelector("time")?.dateTime).toBe("2020-06-01");
+    expect(screen.queryByText(/R-100/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Billing issues (1)" }));
+    syncNavigation();
+    expect(screen.queryByRole("link", { name: riverside.label })).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Garden Court" }));
+    syncNavigation();
+    expect(screen.getByText("Review rent billing setup")).toBeTruthy();
+    expect(screen.queryByText(/R-100/)).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Back to properties" }));
+    syncNavigation();
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Garden Court" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Overdue invoices (3)" }));
+    syncNavigation();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "riverside" } });
+    syncNavigation();
+    const propertyLink = screen.getByRole("link", { name: riverside.label });
+    expect(screen.queryByRole("link", { name: "Hill House" })).toBeNull();
+    fireEvent.click(propertyLink);
+    syncNavigation();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: riverside.label }));
+    expect(screen.getByText(/R-100/)).toBeTruthy();
+    expect(screen.getByText(/OWN-1/)).toBeTruthy();
+    const ownerAccountHref = new URL(screen.getByRole("link", { name: "Review owner account" }).getAttribute("href")!, "https://nestory.invalid");
+    expect(ownerAccountHref.pathname).toBe(`/properties/${riverside.id}/account`);
+    expect(ownerAccountHref.searchParams.get("returnTo")).toBe(window.location.pathname + window.location.search);
+    expect(screen.queryByText(/R-TODAY/)).toBeNull();
+    expect(screen.queryByText("Review rent billing setup")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Back to properties" }));
+    syncNavigation();
+    expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("riverside");
+    expect(screen.getByRole("button", { name: "Overdue invoices (3)" }).getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: riverside.label }));
+    fireEvent.click(screen.getByRole("link", { name: "View all open items" }));
+    syncNavigation();
+    expect(screen.getByText(/R-TODAY/)).toBeTruthy();
+    expect(screen.getByText("Review rent billing setup")).toBeTruthy();
+    window.history.replaceState(null, "", "/finance");
   });
 
   it("adds the filtered finance origin to focused payment links without action payload", () => {
@@ -433,7 +511,10 @@ describe("FinanceOperationsScreen", () => {
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canSubmitExpense: true, canReverseExpense: true })} organizationName="IPS" view="expenses" />);
     await user.click(screen.getByRole("tab", { name: "Approved (1)" }));
     await user.click(screen.getByRole("button", { name: "View Sokha Repairs" }));
-    await user.click(screen.getByRole("button", { name: "History" }));
+    expect(screen.queryByRole("heading", { name: "Change history" })).toBeNull();
+    expect(getExpenseHistory).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "View history" }));
+    expect(getExpenseHistory).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Change history" }));
     await user.click(screen.getByRole("button", { name: "Edit expense" }));
     expect(screen.getByText(/Save updates the expense and its financial effects together/)).toBeTruthy();
@@ -975,6 +1056,7 @@ describe("FinanceOperationsScreen", () => {
   it("routes Finance setup to the Chart of Accounts", () => {
     const input = data();
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -1016,6 +1098,7 @@ describe("FinanceOperationsScreen", () => {
         input.unitOptions = [];
       }
 
+      navigation.searchParams.set("view", "items");
       render(
         <FinanceOperationsScreen
           {...input}
@@ -1047,6 +1130,7 @@ describe("FinanceOperationsScreen", () => {
       paymentStatus: "paid",
     }];
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -1069,6 +1153,7 @@ describe("FinanceOperationsScreen", () => {
     input.leases[0].billing = billing();
     input.tenantInvoices = [tenantInvoice()];
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -1103,6 +1188,7 @@ describe("FinanceOperationsScreen", () => {
         },
       ];
 
+      navigation.searchParams.set("view", "items");
       render(
         <FinanceOperationsScreen
           {...input}
@@ -1129,6 +1215,7 @@ describe("FinanceOperationsScreen", () => {
 
   it("uses shared gutters and keeps compact totals scoped to rent", () => {
     const input = data();
+    navigation.searchParams.set("view", "items");
     const { container, rerender } = render(
       <FinanceOperationsScreen
         {...input}
@@ -1201,6 +1288,7 @@ describe("FinanceOperationsScreen", () => {
       },
     ];
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -1224,6 +1312,7 @@ describe("FinanceOperationsScreen", () => {
     input.leases[0].billing = billing();
     input.tenantInvoices = [tenantInvoice()];
 
+    navigation.searchParams.set("view", "items");
     const { container } = render(
       <FinanceOperationsScreen
         {...input}
@@ -1262,7 +1351,6 @@ describe("FinanceOperationsScreen", () => {
       ],
     }));
     navigation.searchParams = new URLSearchParams("page=2");
-
     render(
       <FinanceOperationsScreen
         {...input}
@@ -1281,6 +1369,7 @@ describe("FinanceOperationsScreen", () => {
       "Showing 26-26 of 26",
     );
     expect(screen.getByText("Page 2 of 2")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Previous" }).getAttribute("href")).toBe("/finance?view=items");
   });
 
   it("resets Finance work pagination when the queue filter changes", async () => {
@@ -1289,7 +1378,6 @@ describe("FinanceOperationsScreen", () => {
     input.leases[0].billing = billing();
     input.tenantInvoices = [tenantInvoice()];
     navigation.searchParams = new URLSearchParams("page=2");
-
     render(
       <FinanceOperationsScreen
         {...input}
@@ -1306,7 +1394,7 @@ describe("FinanceOperationsScreen", () => {
       screen.getByRole("option", { name: "Tenant payments" }),
     );
 
-    expect(navigation.replace).toHaveBeenCalledWith("/finance", {
+    expect(navigation.replace).toHaveBeenCalledWith("/finance?view=items", {
       scroll: false,
     });
   });
@@ -1343,6 +1431,7 @@ describe("FinanceOperationsScreen", () => {
       },
     ];
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -1392,6 +1481,7 @@ describe("FinanceOperationsScreen", () => {
     const input = data();
     input.tenantInvoices = [tenantInvoice()];
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -1421,6 +1511,7 @@ describe("FinanceOperationsScreen", () => {
       id: "expired", lastAttemptAt: "2026-09-15T01:00:00Z", leaseId: "lease-1",
       message: "Review billing setup", propertyId: "property-1", expiredTermEndDate: "2026-08-31",
     }];
+    navigation.searchParams.set("view", "items");
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canConfigureRent: true, canRetryCurrentRent: true })}
       canViewLeases={canViewLeases} organizationName="IPS" view="work" />);
     const row = screen.getByText("Review lease renewal or move-out").closest("tr")!;
@@ -1448,6 +1539,7 @@ describe("FinanceOperationsScreen", () => {
       id: "needs-setup", lastAttemptAt: "2026-10-26", leaseId: "lease-1",
       message: "Complete lease billing setup.", propertyId: "property-1",
     }];
+    navigation.searchParams.set("view", "items");
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canRetryCurrentRent: true })}
       canViewLeases organizationName="IPS" view="work" />);
     const row = within(screen.getByText("Review rent billing setup").closest("tr")!);
@@ -1466,6 +1558,7 @@ describe("FinanceOperationsScreen", () => {
       id: "expired", lastAttemptAt: "2026-09-15T01:00:00Z", leaseId: "lease-1",
       message: "Review billing setup", propertyId: "property-1", expiredTermEndDate: "2026-08-31",
     }];
+    navigation.searchParams.set("view", "items");
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canConfigureRent: true, canRetryCurrentRent: true })}
       canViewLeases organizationName="IPS" view="work" />);
     expect(screen.getByRole("button", { name: "Set up" })).not.toBeNull();
@@ -1478,6 +1571,7 @@ describe("FinanceOperationsScreen", () => {
     const input = data();
     input.leases[0].billing = ready ? billing() : null;
     input.rentGenerationExceptions = [{ attemptCount: 2, billingPeriodStart: "2026-09-01", code: "rent_policy_missing", id: "legacy-policy", lastAttemptAt: "2026-09-01", leaseId: "lease-1", message: "Approve the monthly rent policy for this organization.", propertyId: "property-1" }];
+    navigation.searchParams.set("view", "items");
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canRetryCurrentRent: true })} canViewLeases organizationName="IPS" view="work" />);
     expect(screen.getByRole("link", { name: "Review lease billing" }).getAttribute("href")).toBe("/leases/lease-1?section=rent");
     expect(screen.getByText("Approve the monthly rent policy for this organization.").closest("details")).not.toBeNull();
@@ -1506,6 +1600,7 @@ describe("FinanceOperationsScreen", () => {
       },
     ];
 
+    navigation.searchParams.set("view", "items");
     const readOnly = render(
       <FinanceOperationsScreen
         {...input}
@@ -1527,6 +1622,7 @@ describe("FinanceOperationsScreen", () => {
     expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
     readOnly.unmount();
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -2263,6 +2359,7 @@ describe("FinanceOperationsScreen", () => {
   });
 
   it("opens lease billing as one compact prefilled form", async () => {
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...data()}
@@ -2272,11 +2369,11 @@ describe("FinanceOperationsScreen", () => {
       />,
     );
 
-    const navigation = screen.getByRole("navigation", {
+    const financeNavigation = screen.getByRole("navigation", {
       name: "Finance workspace",
     });
     expect(
-      within(navigation)
+      within(financeNavigation)
         .getByRole("link", { name: "Portfolio review" })
         .getAttribute("aria-current"),
     ).toBe("page");
@@ -2324,6 +2421,7 @@ describe("FinanceOperationsScreen", () => {
       startDate: "2026-08-10",
     });
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -2348,6 +2446,7 @@ describe("FinanceOperationsScreen", () => {
     const input = data();
     input.leases[0]!.expectedCurrentBillingRuleId = "legacy-snapshot-rule";
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -2380,6 +2479,7 @@ describe("FinanceOperationsScreen", () => {
       managementFeeValue: null,
     };
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -2401,6 +2501,7 @@ describe("FinanceOperationsScreen", () => {
     };
     input.leases[0]!.expectedCurrentBillingRuleId = "legacy-false-rule";
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -2424,6 +2525,7 @@ describe("FinanceOperationsScreen", () => {
       billingRecipientPersonId: null,
     };
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -2462,6 +2564,7 @@ describe("FinanceOperationsScreen", () => {
       },
     ];
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -2502,6 +2605,7 @@ describe("FinanceOperationsScreen", () => {
         },
       ];
 
+      navigation.searchParams.set("view", "items");
       render(
         <FinanceOperationsScreen
           {...input}
@@ -2574,6 +2678,7 @@ describe("FinanceOperationsScreen", () => {
       },
     ];
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -2666,6 +2771,7 @@ describe("FinanceOperationsScreen", () => {
       },
     ];
 
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...input}
@@ -2846,6 +2952,7 @@ describe("FinanceOperationsScreen", () => {
 
   it("shows proration outcomes without technical billing controls", async () => {
     const user = userEvent.setup();
+    navigation.searchParams.set("view", "items");
     render(
       <FinanceOperationsScreen
         {...data()}
@@ -3631,7 +3738,7 @@ describe("FinanceOperationsScreen", () => {
       "IPS collection with Lease visibility",
       "through_ips",
       true,
-      "/leases/lease-1?returnTo=%2Ffinance&action=record-payment&invoiceId=invoice-1",
+      "/leases/lease-1?returnTo=%2Ffinance%3Fview%3Ditems&action=record-payment&invoiceId=invoice-1",
     ],
     [
       "direct owner collection with Lease visibility",
@@ -3653,6 +3760,7 @@ describe("FinanceOperationsScreen", () => {
       invoice.collectionRoute = collectionRoute;
       input.tenantInvoices = [invoice];
 
+      navigation.searchParams.set("view", "items");
       render(
         <FinanceOperationsScreen
           {...input}
