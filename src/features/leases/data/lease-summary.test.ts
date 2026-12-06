@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildLeaseSummary } from "@/features/leases/data/lease-summary";
 
 const property = {
@@ -32,6 +32,16 @@ const lease = {
 };
 
 describe("buildLeaseSummary", () => {
+  beforeEach(() => {
+    // Keep the fixture lease outside the 60-day expiry window.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-01T00:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("shows one current party when planned and effective rows share a person identity", () => {
     const summary = buildLeaseSummary({
       lease,

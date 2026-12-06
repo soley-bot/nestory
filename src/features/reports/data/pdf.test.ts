@@ -37,7 +37,7 @@ describe("trusted report PDF export", () => {
   it("keeps P&L summary text clear of the repeated table header after a page break", () => {
     const report = monthlyOwnerActivityReport();
     report.kind = "unit-profit-loss";
-    report.unitProfitLossLines = Array.from({ length: 10 }, (_, index) => ({
+    report.unitProfitLossLines = Array.from({ length: 16 }, (_, index) => ({
       id: `rent-${index}`, amountCents: BigInt(10000), category: "Rent", categoryCode: "rent", categoryId: null,
       currency: "USD", date: "2026-10-01", description: "October rent", direction: "income", property: "House", reportingGroup: "rent", unit: "A1",
     }));
@@ -50,9 +50,9 @@ describe("trusted report PDF export", () => {
     const text = [...summaryPage.matchAll(/BT \/F[12] ([\d.]+) Tf 1 0 0 1 ([\d.]+) ([\d.]+) Tm \((.*)\) Tj ET/g)]
       .map(match => ({ size: Number(match[1]), y: Number(match[3]), text: match[4]! }));
     const header = text.find(item => item.text === "Account")!;
-    const total = text.find(item => item.text === "Total income")!;
+    const total = text.find(item => item.text === "Net operating income")!;
     expect(total.y + total.size).toBeLessThan(header.y - header.size - 4);
-    expect(summaryPage).toContain("USD 1,000.00");
+    expect(summaryPage).toContain("USD 1,600.00");
     expect(summaryPage).toContain("USD 300.00");
     expect(isContainedPdf(bytes)).toBe(true);
   });
