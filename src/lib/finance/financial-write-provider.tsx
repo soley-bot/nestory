@@ -2,10 +2,11 @@
 
 import { createContext, startTransition, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { useOverlayFormDraftGuard, useOverlayCloseRequest } from "@/components/ui/overlay-dismissal-context";
+import { OverlayPortalContainerProvider } from "@/components/ui/overlay-portal-container";
 import { Button } from "@/components/ui/button";
 import { FINANCIAL_GENERATION_FIELD, financialContextKey, financialWriteContextSchema, type FinancialWriteContext } from "./financial-write-context";
 
-type FinancialSession = { context: FinancialWriteContext; invalid: boolean; organizationId: string };
+type FinancialSession = { context: FinancialWriteContext; invalid: boolean; temporarilyUnavailable: boolean; organizationId: string };
 const FinancialContext = createContext<FinancialSession | null>(null);
 
 export function FinancialWriteProvider({ children, context, organizationId }: {
@@ -42,8 +43,9 @@ export function FinancialWriteProvider({ children, context, organizationId }: {
     void check();
     return () => { disposed = true; clearInterval(timer); window.removeEventListener("focus", onVisible); document.removeEventListener("visibilitychange", onVisible); };
   }, [initial, organizationId]);
-  const blocked = invalid || unavailable || initial.status === "frozen" || financialContextKey(context) !== financialContextKey(initial);
-  return <FinancialContext.Provider value={{ context: initial, invalid: blocked, organizationId }}>
+  const contextInvalid = invalid || initial.status === "frozen" || financialContextKey(context) !== financialContextKey(initial);
+  const blocked = contextInvalid || unavailable;
+  return <FinancialContext.Provider value={{ context: initial, invalid: blocked, temporarilyUnavailable: unavailable && !contextInvalid, organizationId }}>
     {blocked ? <div role="alert" className="border-b border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-950">
       {initial.status === "frozen" ? "Financial changes and reports are paused while this workspace is being reset." : "The workspace’s financial session changed or could not be verified. Reload before entering transactions or using reports."}
       <button className="ml-3 underline" onClick={() => window.location.reload()} type="button">Reload page</button>
@@ -58,6 +60,22 @@ export function FinancialReportBoundary({ children, fallback, expectedGeneration
   const session = useFinancialWriteContext();
   if (session?.invalid || (session && expectedGeneration !== undefined && session.context.generation !== expectedGeneration)) return <><p role="alert" className="p-4 text-sm">Reload the page to verify the financial session before using this report.</p>{fallback}</>;
   return children;
+}
+
+// Inline entry drafts may stay visible while verification is temporarily unavailable.
+// Keep their inputs and picker portals inert without restarting validation effects.
+export function FinancialDraftBoundary({ children, expectedGeneration }: { children: ReactNode; expectedGeneration: number }) {
+  const session = useFinancialWriteContext();
+  const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
+  const generationMatches = !session || session.context.generation === expectedGeneration;
+  const blocked = session?.invalid || !generationMatches;
+  const paused = session?.temporarilyUnavailable && generationMatches;
+  if (blocked && !paused) return <p role="alert" className="p-4 text-sm">Reload the page to verify the financial session before continuing this payment.</p>;
+  return <div className="contents" inert={paused ? true : undefined} ref={setPortalContainer}>
+    <OverlayPortalContainerProvider value={portalContainer}>
+      <fieldset className="contents" disabled={Boolean(paused)}>{children}</fieldset>
+    </OverlayPortalContainerProvider>
+  </div>;
 }
 
 export function FinancialReportLink({ href, children, ...props }: ComponentProps<"a">) {
