@@ -29,7 +29,7 @@ import {
 } from "@/features/owner-balances/actions";
 import {
   OWNER_BALANCE_COMPONENTS,
-  OWNER_BALANCE_COMPONENT_LABELS,
+  ownerComponentLabel,
   type OpeningBalanceAuthorityData,
   type OwnerBalanceActionState,
   type OwnerBalanceComponent,
@@ -95,6 +95,7 @@ function hasCorrectableOpening(group: OwnerOpeningAuthorityGroup, component: Own
 }
 
 export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
+  const organizationName = props.organizationName ?? "the company";
   const [detailsIntent, setDetailsIntent] = useState<DetailsIntent | null>(
     null,
   );
@@ -229,8 +230,8 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
       ) : null}
       {groups.flatMap(group => group.components.filter(component => component.requests[0]?.status === "submitted").map(component => (
         <div key={`${group.propertyId}:${group.ownerPersonId}:${component.component}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm sm:px-6">
-          <div><p className="font-medium [overflow-wrap:anywhere]">{OWNER_BALANCE_COMPONENT_LABELS[component.component]}</p><p className="text-muted-foreground">Starting balance review pending</p></div>
-          <Button size="sm" variant="outline" onClick={() => setDetailsIntent({ group, component })}>Review {OWNER_BALANCE_COMPONENT_LABELS[component.component]}</Button>
+          <div><p className="font-medium [overflow-wrap:anywhere]">{ownerComponentLabel(component.component, organizationName)}</p><p className="text-muted-foreground">Starting balance review pending</p></div>
+          <Button size="sm" variant="outline" onClick={() => setDetailsIntent({ group, component })}>Review {ownerComponentLabel(component.component, organizationName)}</Button>
         </div>
       )))}
 
@@ -268,6 +269,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
               {groups.flatMap((group) =>
                 group.components.map((component, index) => (
                   <OpeningRow
+                    organizationName={organizationName}
                     component={component}
                     group={group}
                     key={`${group.propertyId}-${group.ownerPersonId}-${component.component}`}
@@ -291,6 +293,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
 
       {detailsIntent ? (
         <OpeningDetailsModal
+          organizationName={organizationName}
           actorUserId={props.actorUserId}
           canReview={props.canReview}
           canSubmitCorrection={props.canSubmitCorrection}
@@ -311,6 +314,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
 
       {openingIntent ? (
         <OpeningFormModal
+          organizationName={organizationName}
           carryovers={openingIntent.mode === "correction" && openingIntent.component.component === "ips_held_owner_cash" ? props.carryovers ?? [] : []}
           eligibleEvidence={eligibleEvidence.filter(
             (evidence) =>
@@ -331,7 +335,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
       ) : null}
       {setupIntent ? (
         <OwnerAccountSetupModal
-          organizationName={props.organizationName ?? "the company"}
+          organizationName={organizationName}
           intent={setupIntent}
           labels={labels}
           onClose={() => setSetupIntent(null)}
@@ -494,15 +498,8 @@ function OwnerAccountSetupModal({
               Enter the balances when {organizationName} began tracking this account.
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
-              {(
-                [
-                  ["ips_held_owner_cash", `Cash held by ${organizationName}`],
-                  ["owner_due_to_ips", `Owner owes ${organizationName}`],
-                  ["ips_due_to_owner", `${organizationName} owes owner`],
-                  ["security_deposit_custody", "Security deposits held"],
-                ] as const
-              ).map(([component, label]) => (
-                <Field key={component} label={label}>
+              {OWNER_BALANCE_COMPONENTS.map(component => (
+                <Field key={component} label={ownerComponentLabel(component, organizationName)}>
                   <Input
                     inputMode="decimal"
                     onChange={(event) =>
@@ -560,12 +557,14 @@ function OwnerAccountSetupModal({
 }
 
 function OpeningRow({
+  organizationName,
   component,
   group,
   labels,
   onView,
   showIdentity,
 }: {
+  organizationName: string;
   component: OwnerOpeningComponentRecord;
   group: OwnerOpeningAuthorityGroup;
   labels: { owners: Map<string, string>; properties: Map<string, string> };
@@ -591,7 +590,7 @@ function OpeningRow({
         )}
       </td>
       <td className="px-3 py-3 font-medium">
-        {OWNER_BALANCE_COMPONENT_LABELS[component.component]}
+        {ownerComponentLabel(component.component, organizationName)}
       </td>
       <td className="px-3 py-3">
         {component.authority.state === "unknown" ? (
@@ -618,7 +617,7 @@ function OpeningRow({
       </td>
       <td className="px-4 py-3 text-right sm:px-6">
         <Button
-          aria-label={`View starting balance details for ${OWNER_BALANCE_COMPONENT_LABELS[component.component]}`}
+          aria-label={`View starting balance details for ${ownerComponentLabel(component.component, organizationName)}`}
           onClick={() => onView({ component, group })}
           size="sm"
           variant="outline"
@@ -631,6 +630,7 @@ function OpeningRow({
 }
 
 function OpeningDetailsModal({
+  organizationName,
   actorUserId,
   canReview,
   canSubmitCorrection,
@@ -641,6 +641,7 @@ function OpeningDetailsModal({
   onOpen,
   onReview,
 }: {
+  organizationName: string;
   actorUserId: string;
   canReview: boolean;
   canSubmitCorrection: boolean;
@@ -678,7 +679,7 @@ function OpeningDetailsModal({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="font-semibold">
-              {OWNER_BALANCE_COMPONENT_LABELS[component.component]}
+              {ownerComponentLabel(component.component, organizationName)}
             </p>
             <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
               {group.effectiveDate} · {group.currency}
@@ -826,7 +827,7 @@ function OpeningDetailsModal({
                 }
                 variant="outline"
               >
-                Request correction
+                Correct starting balance
               </Button>
             ) : null}
             {canResubmit && currentRejected ? (
@@ -889,6 +890,7 @@ function OpeningDetailsModal({
 }
 
 function OpeningFormModal({
+  organizationName,
   carryovers,
   eligibleEvidence,
   intent,
@@ -896,6 +898,7 @@ function OpeningFormModal({
   onClose,
   onSuccess,
 }: {
+  organizationName: string;
   carryovers: Carryover[];
   eligibleEvidence: Array<OwnerOpeningEvidence & { propertyId: string }>;
   intent: OpeningIntent;
@@ -946,13 +949,13 @@ function OpeningFormModal({
   const evidenceHash = evidence?.contentSha256 ?? (localHash || carryover?.fingerprint);
   return (
     <Modal
-      description={`${OWNER_BALANCE_COMPONENT_LABELS[intent.component.component]} · ${intent.group.effectiveDate}`}
+      description={`${ownerComponentLabel(intent.component.component, organizationName)} · ${intent.group.effectiveDate}`}
       onClose={onClose}
       open
       title={
         intent.mode === "initial"
           ? "Submit starting balance"
-          : "Request opening correction"
+          : "Correct starting balance"
       }
     >
       <div className="space-y-5 p-4 sm:p-6">

@@ -4682,7 +4682,7 @@ describe("FinanceOperationsScreen", () => {
 
     expect(
       screen.getAllByRole("columnheader").map((header) => header.textContent),
-    ).toEqual(["Property / owner", "Cash collected", "Available", "Action"]);
+    ).toEqual(["Property / owner", "Owner funds held by Sokha Property Services", "Available", "Action"]);
     expect(
       screen
         .getByRole("link", { name: "HOME — Riverside Home" })
@@ -4703,7 +4703,7 @@ describe("FinanceOperationsScreen", () => {
     });
     expect(within(readOnlyDialog).getByText("Owner balance")).not.toBeNull();
     expect(
-      within(readOnlyDialog).getByText("Owner reimbursement due"),
+      within(readOnlyDialog).getByText("Owner owes Sokha Property Services"),
     ).not.toBeNull();
     expect(
       within(readOnlyDialog).getByRole("link", {
@@ -5079,7 +5079,7 @@ describe("FinanceOperationsScreen", () => {
     ).not.toBeNull();
     expect(within(summary).queryByText("Running balance")).toBeNull();
     expect(within(summary).queryByText("Owner funds held")).toBeNull();
-    expect(within(summary).queryByText("Owner amount due")).toBeNull();
+    expect(within(summary).queryByText("Owner owes Sokha Property Services")).toBeNull();
 
     const action = within(summary).getByRole("button", {
       name: "Record owner distribution",
@@ -5110,8 +5110,8 @@ describe("FinanceOperationsScreen", () => {
       />,
     );
 
-    const warning = screen.getByRole("status", { name: "Owner amount due" });
-    expect(within(warning).getByText("Owner amount due")).not.toBeNull();
+    const warning = screen.getByRole("status", { name: "Owner owes Sokha Property Services" });
+    expect(within(warning).getByText("Owner owes Sokha Property Services")).not.toBeNull();
     expect(within(warning).getByText("USD 125.00")).not.toBeNull();
   });
 });

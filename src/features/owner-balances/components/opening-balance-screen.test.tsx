@@ -198,8 +198,8 @@ describe("OpeningBalanceScreen", () => {
   it("collects existing owner balances in one form", async () => {
     const user = userEvent.setup();
     renderScreen({
-      organizationName: "IPS",
       ...superAdminProps(),
+      organizationName: "Riverside Management",
       data: freshOwnerData(),
     });
 
@@ -209,10 +209,11 @@ describe("OpeningBalanceScreen", () => {
     const dialog = screen.getByRole("dialog", {
       name: "Enter existing balances",
     });
-    fireEvent.change(within(dialog).getByLabelText("Cash held by IPS"), {
+    expect(within(dialog).getByLabelText("Riverside Management owes owner")).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Owner funds held by Riverside Management"), {
       target: { value: "120.00" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Owner owes IPS"), {
+    fireEvent.change(within(dialog).getByLabelText("Owner owes Riverside Management"), {
       target: { value: "15.00" },
     });
     fireEvent.change(within(dialog).getByLabelText("Evidence reference"), {
@@ -248,7 +249,7 @@ describe("OpeningBalanceScreen", () => {
 
     await user.click(
       screen.getByRole("button", {
-        name: "View starting balance details for IPS due to owner",
+        name: "View starting balance details for IPS owes owner",
       }),
     );
     const dialog = screen.getByRole("dialog", {
@@ -260,7 +261,7 @@ describe("OpeningBalanceScreen", () => {
       within(dialog).getByText("Resubmission of rejected request"),
     ).toBeTruthy();
     expect(
-      within(dialog).getByRole("button", { name: "Request correction" }),
+      within(dialog).getByRole("button", { name: "Correct starting balance" }),
     ).toBeTruthy();
   });
 
@@ -274,10 +275,10 @@ describe("OpeningBalanceScreen", () => {
     expect(screen.getByText("Approved zero")).toBeTruthy();
     expect(screen.getByText("$0.00")).toBeTruthy();
     for (const label of [
-      "IPS-held owner cash",
-      "Owner due to IPS",
-      "IPS due to owner",
-      "Security-deposit custody",
+      "Owner funds held by IPS",
+      "Owner owes IPS",
+      "IPS owes owner",
+      "Security deposits held",
     ]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
@@ -287,7 +288,7 @@ describe("OpeningBalanceScreen", () => {
     const user = userEvent.setup();
     renderScreen(superAdminProps());
 
-    let dialog = await openOpeningDetails(user, "IPS due to owner");
+    let dialog = await openOpeningDetails(user, "IPS owes owner");
     expect(within(dialog).getByText("100.000%")).toBeTruthy();
     expect(within(dialog).getByText("opening.pdf")).toBeTruthy();
     expect(within(dialog).getAllByText(fingerprint).length).toBeGreaterThan(0);
@@ -301,24 +302,24 @@ describe("OpeningBalanceScreen", () => {
     ).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
 
-    dialog = await openOpeningDetails(user, "Security-deposit custody");
+    dialog = await openOpeningDetails(user, "Security deposits held");
     expect(within(dialog).getByText("Evidence did not reconcile")).toBeTruthy();
   });
 
   it("applies capability controls and never offers self-review", async () => {
     const user = userEvent.setup();
     const admin = renderScreen(superAdminProps());
-    let dialog = await openOpeningDetails(user, "Owner due to IPS");
+    let dialog = await openOpeningDetails(user, "Owner owes IPS");
     expect(
       within(dialog).getByRole("button", { name: "Submit starting balance" }),
     ).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
-    dialog = await openOpeningDetails(user, "IPS due to owner");
+    dialog = await openOpeningDetails(user, "IPS owes owner");
     expect(
-      within(dialog).getByRole("button", { name: "Request correction" }),
+      within(dialog).getByRole("button", { name: "Correct starting balance" }),
     ).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
-    dialog = await openOpeningDetails(user, "IPS-held owner cash");
+    dialog = await openOpeningDetails(user, "Owner funds held by IPS");
     expect(
       within(dialog).getByText("Independent review required"),
     ).toBeTruthy();
@@ -333,7 +334,7 @@ describe("OpeningBalanceScreen", () => {
       status: "submitted",
     };
     const review = renderScreen({ ...superAdminProps(), data: reviewable });
-    dialog = await openOpeningDetails(user, "IPS due to owner");
+    dialog = await openOpeningDetails(user, "IPS owes owner");
     expect(
       within(dialog).getByRole("button", { name: "Approve starting balance" }),
     ).toBeTruthy();
@@ -346,12 +347,12 @@ describe("OpeningBalanceScreen", () => {
       ...baseProps(),
       canSubmitCorrection: true,
     });
-    dialog = await openOpeningDetails(user, "IPS due to owner");
+    dialog = await openOpeningDetails(user, "IPS owes owner");
     expect(
       within(dialog).queryByRole("button", { name: "Submit starting balance" }),
     ).toBeNull();
     expect(
-      within(dialog).getByRole("button", { name: "Request correction" }),
+      within(dialog).getByRole("button", { name: "Correct starting balance" }),
     ).toBeTruthy();
     expect(
       within(dialog).queryByRole("button", { name: /Approve starting balance/ }),
@@ -369,7 +370,7 @@ describe("OpeningBalanceScreen", () => {
       canSubmitCorrection: true,
       canSubmitInitial: true,
     });
-    dialog = await openOpeningDetails(user, "Owner due to IPS");
+    dialog = await openOpeningDetails(user, "Owner owes IPS");
     expect(
       within(dialog).getByRole("button", { name: "Submit starting balance" }),
     ).toBeTruthy();
@@ -382,14 +383,14 @@ describe("OpeningBalanceScreen", () => {
     const user = userEvent.setup();
     renderScreen(superAdminProps());
 
-    const details = await openOpeningDetails(user, "Security-deposit custody");
+    const details = await openOpeningDetails(user, "Security deposits held");
     expect(
       within(details).getByRole("button", {
         name: "Resubmit rejected opening",
       }),
     ).toBeTruthy();
     expect(
-      within(details).queryByRole("button", { name: "Request correction" }),
+      within(details).queryByRole("button", { name: "Correct starting balance" }),
     ).toBeNull();
 
     await user.click(
@@ -407,7 +408,7 @@ describe("OpeningBalanceScreen", () => {
     const user = userEvent.setup();
     renderScreen(superAdminProps());
 
-    const dialog = await openOpeningDetails(user, "Security-deposit custody");
+    const dialog = await openOpeningDetails(user, "Security deposits held");
     expect(
       within(dialog).getByRole("button", { name: "Resubmit rejected opening" }),
     ).toBeTruthy();
@@ -442,7 +443,7 @@ describe("OpeningBalanceScreen", () => {
 
     renderScreen({ ...superAdminProps(), data });
 
-    const dialog = await openOpeningDetails(user, "Security-deposit custody");
+    const dialog = await openOpeningDetails(user, "Security deposits held");
     expect(within(dialog).getByText("88.000%")).toBeTruthy();
     expect(within(dialog).getByText("Current successor evidence")).toBeTruthy();
     expect(within(dialog).queryByText("Older rejected evidence")).toBeNull();
@@ -478,7 +479,7 @@ describe("OpeningBalanceScreen", () => {
     const user = userEvent.setup();
     renderScreen(superAdminProps());
 
-    const details = await openOpeningDetails(user, "Owner due to IPS");
+    const details = await openOpeningDetails(user, "Owner owes IPS");
     await user.click(
       within(details).getByRole("button", { name: "Submit starting balance" }),
     );
@@ -504,7 +505,7 @@ describe("OpeningBalanceScreen", () => {
     });
     const user = userEvent.setup();
     renderScreen(superAdminProps());
-    const details = await openOpeningDetails(user, "Owner due to IPS");
+    const details = await openOpeningDetails(user, "Owner owes IPS");
     await user.click(
       within(details).getByRole("button", { name: "Submit starting balance" }),
     );
@@ -562,7 +563,7 @@ describe("OpeningBalanceScreen", () => {
   it("keeps a new evidence file local until final submission", async () => {
     const user = userEvent.setup();
     renderScreen(superAdminProps());
-    const details = await openOpeningDetails(user, "Owner due to IPS");
+    const details = await openOpeningDetails(user, "Owner owes IPS");
     await user.click(
       within(details).getByRole("button", { name: "Submit starting balance" }),
     );
@@ -590,9 +591,9 @@ describe("OpeningBalanceScreen", () => {
     const user = userEvent.setup();
     renderScreen(superAdminProps());
 
-    const details = await openOpeningDetails(user, "IPS due to owner");
+    const details = await openOpeningDetails(user, "IPS owes owner");
     await user.click(
-      within(details).getByRole("button", { name: "Request correction" }),
+      within(details).getByRole("button", { name: "Correct starting balance" }),
     );
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Replacement amount"), {
@@ -642,8 +643,9 @@ describe("OpeningBalanceScreen", () => {
     const data = authorityData();
     const component = data.groups[0]!.components[2]!;
     component.requests[0] = { ...component.requests[0]!, status: "submitted", proposedAmount: canonicalizeOwnerOpeningAmount("42.50"), reviewedAt: null, reviewedBy: null };
-    renderScreen({ ...superAdminProps(), data });
-    await user.click(screen.getByRole("button", { name: "Review IPS due to owner" }));
+    renderScreen({ ...superAdminProps(), organizationName: "Riverside Management", data });
+    expect(screen.getByRole("button", { name: "View starting balance details for Riverside Management owes owner" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Review Riverside Management owes owner" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Proposed replacement balance")).toBeTruthy();
     expect(within(dialog).getByText("$42.50")).toBeTruthy();
@@ -664,7 +666,7 @@ describe("OpeningBalanceScreen", () => {
     };
     renderScreen({ ...superAdminProps(), data });
 
-    const details = await openOpeningDetails(user, "IPS due to owner");
+    const details = await openOpeningDetails(user, "IPS owes owner");
     await user.click(
       within(details).getByRole("button", { name: "Approve starting balance" }),
     );
@@ -688,7 +690,7 @@ describe("OpeningBalanceScreen", () => {
   it("submits the selected file through the final opening command", async () => {
     const user = userEvent.setup();
     renderScreen(superAdminProps());
-    const details = await openOpeningDetails(user, "Owner due to IPS");
+    const details = await openOpeningDetails(user, "Owner owes IPS");
     await user.click(
       within(details).getByRole("button", { name: "Submit starting balance" }),
     );
@@ -725,7 +727,7 @@ describe("OpeningBalanceScreen", () => {
     });
     const user = userEvent.setup();
     renderScreen(superAdminProps());
-    const details = await openOpeningDetails(user, "Owner due to IPS");
+    const details = await openOpeningDetails(user, "Owner owes IPS");
     await user.click(
       within(details).getByRole("button", { name: "Submit starting balance" }),
     );
@@ -778,7 +780,7 @@ describe("OpeningBalanceScreen", () => {
     renderScreen(superAdminProps());
     const status = screen.getByRole("status");
     expect(status.textContent).toBe("");
-    const details = await openOpeningDetails(user, "Owner due to IPS");
+    const details = await openOpeningDetails(user, "Owner owes IPS");
     await user.click(
       within(details).getByRole("button", { name: "Submit starting balance" }),
     );
@@ -836,6 +838,7 @@ async function openOpeningDetails(
 function baseProps(): React.ComponentProps<typeof OpeningBalanceScreen> {
   return {
     actorUserId: actorId,
+    organizationName: "IPS",
     canReview: false,
     canSubmitCorrection: false,
     canSubmitInitial: false,

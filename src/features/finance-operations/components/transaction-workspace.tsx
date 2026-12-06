@@ -1,4 +1,5 @@
 "use client";
+import { ownerComponentLabel } from "@/features/owner-balances/owner-balance.types";
 import { FinancialReportLink } from "@/lib/finance/financial-write-provider";
 
 
@@ -15,7 +16,8 @@ import { useBusinessDate } from "@/lib/dates/business-date-provider";
 import type { ExpenseSubmissionSummary, FinanceOperationsData, PropertyAccountEntry, TenantInvoiceSummary } from "../finance-operations.types";
 import { filterTransactions, projectTransactions, transactionReportLinks, type TransactionRow, type TransactionScope } from "../data/transaction-workspace";
 
-export function TransactionWorkspace({ data, scope, actions, canReadReports, onOpenInvoice, onOpenExpense, renderAccountActions, renderTransactionActions }: {
+export function TransactionWorkspace({ organizationName, data, scope, actions, canReadReports, onOpenInvoice, onOpenExpense, renderAccountActions, renderTransactionActions }: {
+  organizationName: string;
   data: FinanceOperationsData; scope: TransactionScope; actions?: (scope: TransactionScope, month: string) => ReactNode; canReadReports: boolean;
   onOpenInvoice: (invoice: TenantInvoiceSummary) => void;
   onOpenExpense: (submission: ExpenseSubmissionSummary) => void;
@@ -43,7 +45,7 @@ export function TransactionWorkspace({ data, scope, actions, canReadReports, onO
     <div className="flex flex-wrap items-center gap-2">{actions?.(effectiveScope, month)}</div>
     <dl className="flex flex-wrap gap-x-10 gap-y-3 border-y py-3 text-sm">
       <div><dt className="text-muted-foreground">Tenant amount due · current</dt><dd className="font-semibold"><MoneyDisplay value={formatMoneyDisplay(due)} /></dd></div>
-      {!effectiveScope.unitId && position ? <div><dt className="text-muted-foreground">Owner cash held · current</dt><dd className="font-semibold"><MoneyDisplay value={formatMoneyDisplay(position.cashHeldByIps)} /></dd></div> : null}
+      {!effectiveScope.unitId && position ? <div><dt className="text-muted-foreground">{ownerComponentLabel("ips_held_owner_cash", organizationName)} · current</dt><dd className="font-semibold"><MoneyDisplay value={formatMoneyDisplay(position.cashHeldByIps)} /></dd></div> : null}
     </dl>
     <div className="grid grid-cols-2 gap-2 lg:grid-cols-6">
       <MonthPickerField ariaLabel="Transaction period" name="transactionMonth" defaultValue={month} onValueChange={setMonth} />

@@ -43,6 +43,7 @@ type OwnerCloseScreenProps = {
   propertyId?: string;
   presentation?: "close" | "statements" | "embedded";
   canLockMonth?: boolean;
+  hasPendingStartingBalanceRequest?: boolean;
   openingAuthority?: ReactNode;
   sourceAuthority?: ReactNode;
 };
@@ -60,6 +61,7 @@ export function OwnerCloseScreen({
   propertyId,
   presentation = "close",
   canLockMonth = false,
+  hasPendingStartingBalanceRequest,
   openingAuthority,
   sourceAuthority,
 }: OwnerCloseScreenProps) {
@@ -68,7 +70,9 @@ export function OwnerCloseScreen({
     (revision) => revision.status === "preparing",
   );
   const closeRevisionNumber = preparingRevision?.revisionNumber ?? 1;
-  const step = data.readiness && ownerStatementStep(data, periodIsStale, draftPreparation !== undefined);
+  const step = data.readiness && ownerStatementStep(
+    data, periodIsStale, draftPreparation !== undefined, hasPendingStartingBalanceRequest,
+  );
   const canReopenClosed = canReopen && data.series && (data.series.state === "closed" || data.series.state === "stale") && step?.kind !== "resume";
   const reopenForm = canReopenClosed ? (
     <ReportActionForm
@@ -171,7 +175,7 @@ export function OwnerCloseScreen({
           ) : null}
 
           {data.revisions.length > 0 ? (
-            <StatementDisclosure enabled={presentation !== "close"} label="Revision history and source details">
+            <StatementDisclosure enabled={presentation !== "close"} label="Past versions and details">
               <RevisionHistory data={data} organizationName={organizationName} />
             </StatementDisclosure>
           ) : null}
@@ -348,6 +352,7 @@ function ReadinessCard({
   const blocker = step.kind === "check" ? step.blocker : null;
   const task = blocker ? preparationTask(blocker.code) : null;
   const headings = {
+    calculateApprovedBalances: "Calculate month again",
     prepare: "Prepare draft", close: "Close month", publish: "Publish statement",
     resume: "Finish saving statement files", closed: "Owner month closed", changedClosed: "Calculate month again",
   };
@@ -366,6 +371,12 @@ function ReadinessCard({
         {step.kind === "prepare" && (draftPreparation
           ? <PrepareStatementDraft monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} />
           : <p>Ask a finance admin to prepare this draft.</p>)}
+        {step.kind === "calculateApprovedBalances" && (canClose
+          ? <>
+              <p>Starting balances are approved. Calculate the month again.</p>
+              <CalculateMonthForm again monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} />
+            </>
+          : <p>Ask a finance admin to calculate this month.</p>)}
         {step.kind === "close" && <>
           <p>Review the balances before closing this month.</p>
           <BalanceBreakdown data={data} organizationName={organizationName} open />
@@ -547,7 +558,7 @@ function RevisionHistory({ data, organizationName }: { data: OwnerCloseData; org
   return (
     <section aria-labelledby="owner-close-history-heading" className="space-y-3">
       <div>
-        <h3 className="font-semibold" id="owner-close-history-heading">Revision history</h3>
+        <h3 className="font-semibold" id="owner-close-history-heading">Past versions</h3>
         <p className="text-sm text-muted-foreground">
           Closed revisions remain unchanged after a reopen or correction.
         </p>

@@ -56,6 +56,7 @@ import { getPreviousBusinessMonthValue } from "@/lib/dates/business-date";
 import type { CommercialDocumentLink, CurrentLeaseRentStatus, ExpenseSubmissionSummary, FinanceLease, FinanceOperationsActionState, FinanceOperationsData, OwnerInvoiceSummary, PropertyAccountEntry, PropertyFinancePosition, RentGenerationException, RentUnitTarget, TenantInvoiceSettlement, TenantInvoiceSummary } from "@/features/finance-operations/finance-operations.types";
 import { categoryLabel, expenseStatusPresentation, formatEvidenceSize, getInvoiceStatusPresentation, maintenanceStatusLabel } from "@/features/finance-operations/finance-operations-view-model";
 import { OwnerContributionControl } from "@/features/owner-balances/components/owner-cash-controls";
+import { ownerComponentLabel } from "@/features/owner-balances/owner-balance.types";
 import { TransactionWorkspace } from "./transaction-workspace";
 import { TransactionRowActions } from "./transaction-row-actions";
 import { AccountEntryActions } from "./account-entry-actions";
@@ -775,6 +776,7 @@ function getScreen(
       title: "Transactions",
       toolbar: undefined,
       body: <TransactionWorkspace
+        organizationName={props.organizationName}
         data={props}
         scope={{ propertyId: scope.propertyId, unitId: scope.kind === "unit" ? scope.id : undefined }}
         canReadReports={props.canReadFinanceReports ?? false}
@@ -980,6 +982,7 @@ function getScreen(
       actions: undefined,
       body: (
         <BalancesView
+          organizationName={props.organizationName}
           canRecordOwnerCash={props.canRecordOwnerCash}
           invoices={props.tenantInvoices.filter(isVisibleTenantInvoice)}
           openingAuthority={props.openingAuthority}
@@ -1005,6 +1008,7 @@ function getScreen(
       actions: undefined,
       body: (
         <PropertyAccountView
+          organizationName={props.organizationName}
           activityIsRecent={props.accountActivityIsRecent}
           units={props.unitOptions}
           canRecoverOwnerDistribution={props.isSuperAdmin}
@@ -2305,12 +2309,14 @@ function ExpenseSubmissionTable({
 }
 
 function BalancesView({
+  organizationName,
   invoices,
   openingAuthority,
   openModal,
   ownerInvoices,
   positions,
 }: {
+  organizationName: string;
   canRecordOwnerCash: boolean;
   invoices: TenantInvoiceSummary[];
   openingAuthority?: ReactNode;
@@ -2385,7 +2391,7 @@ function BalancesView({
                 <thead className="bg-[var(--table-header-bg)]">
                   <tr>
                     <Th>Property / owner</Th>
-                    <Th align="right">Cash collected</Th>
+                    <Th align="right">{ownerComponentLabel("ips_held_owner_cash", organizationName)}</Th>
                     <Th align="right">Available</Th>
                     <Th align="right">Action</Th>
                   </tr>
@@ -3166,7 +3172,7 @@ function OwnerBalanceDetails({
       <DefinitionRows
         rows={[
           [
-            `Cash collected by ${getOrganizationShortLabel(organizationName)}`,
+            ownerComponentLabel("ips_held_owner_cash", organizationName),
             <Money amount={position.cashHeldByIps} key="cash-collected" />,
           ],
           [
@@ -3181,7 +3187,7 @@ function OwnerBalanceDetails({
             <Money amount={position.runningBalance} key="owner-balance" />,
           ],
           [
-            "Owner reimbursement due",
+            ownerComponentLabel("owner_due_to_ips", organizationName),
             <Money amount={position.ownerOwesIps} key="owner-reimbursement" />,
           ],
         ]}
@@ -3213,6 +3219,7 @@ function OwnerBalanceDetails({
 }
 
 function PropertyAccountView({
+  organizationName,
   activityIsRecent,
   units,
   canRecoverOwnerDistribution,
@@ -3223,6 +3230,7 @@ function PropertyAccountView({
   onRecordWithdrawal,
   position,
 }: {
+  organizationName: string;
   activityIsRecent?: boolean;
   units: FinanceOperationsData["unitOptions"];
   getSourceAction: (entry: PropertyAccountEntry) => { label: string; onSelect?: () => void; href?: string } | undefined;
@@ -3272,11 +3280,11 @@ function PropertyAccountView({
       </section>
       {position.ownerOwesIps > 0 ? (
         <div
-          aria-label="Owner amount due"
+          aria-label={ownerComponentLabel("owner_due_to_ips", organizationName)}
           className="mb-4 flex flex-wrap items-center justify-between gap-2 border-y border-warning/30 bg-warning-soft/20 px-3 py-2 text-sm"
           role="status"
         >
-          <span className="font-medium text-warning">Owner amount due</span>
+          <span className="font-medium text-warning">{ownerComponentLabel("owner_due_to_ips", organizationName)}</span>
           <span className="font-semibold tabular-nums text-foreground">
             <Money amount={position.ownerOwesIps} />
           </span>

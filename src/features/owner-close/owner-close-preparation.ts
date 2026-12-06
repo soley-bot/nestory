@@ -1,12 +1,17 @@
 import type { OwnerCloseBlocker, OwnerCloseData } from "./owner-close.types";
 
 export type StatementStep =
-  | { kind: "prepare" | "close" | "changedClosed" | "closed" }
+  | { kind: "prepare" | "calculateApprovedBalances" | "close" | "changedClosed" | "closed" }
   | { kind: "publish"; revisionId: string }
   | { kind: "resume"; publicationId: string }
   | { kind: "check"; blocker: OwnerCloseBlocker };
 
-export function ownerStatementStep(data: OwnerCloseData, periodIsStale: boolean, pilotDraft: boolean): StatementStep {
+export function ownerStatementStep(
+  data: OwnerCloseData,
+  periodIsStale: boolean,
+  pilotDraft: boolean,
+  hasPendingStartingBalanceRequest?: boolean,
+): StatementStep {
   const readiness = data.readiness!;
   const publication = data.publicationReadiness;
   const series = data.series;
@@ -36,6 +41,10 @@ export function ownerStatementStep(data: OwnerCloseData, periodIsStale: boolean,
       checks.some(item => item.code === "owner_balance_period_missing") &&
       checks.every(item => isCalculationCheck(item.code) || ["financial_month_not_locked", "source_allocation_incomplete"].includes(item.code))) {
     return { kind: "prepare" };
+  }
+  if (blocker?.code === "opening_component_unknown" && hasPendingStartingBalanceRequest === false &&
+      !checks.some(check => check.code === "pending_owner_opening_or_correction")) {
+    return { kind: "calculateApprovedBalances" };
   }
   if (blocker) return { kind: "check", blocker };
   return readiness.isReady ? { kind: "close" } : { kind: "check", blocker: { code: "owner_close_readiness_unavailable" } };

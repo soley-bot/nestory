@@ -2,7 +2,7 @@
 
 import { FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
 import { AuditDetails, AuditDetailsProvider } from "@/components/ui/audit-details";
-import { cleanup, render, screen, fireEvent, within } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/reports/remediation-actions", () => ({
@@ -20,6 +20,7 @@ vi.mock("@/features/owner-close/actions", () => ({
 }));
 
 import { OwnerCloseScreen } from "@/features/owner-close/components/owner-close-screen";
+import { calculateReportMonthAction } from "@/features/reports/remediation-actions";
 import type { OwnerCloseData } from "@/features/owner-close/owner-close.types";
 import { canonicalizeSignedOwnerOpeningAmount } from "@/features/owner-balances/owner-balance.money";
 
@@ -34,6 +35,36 @@ const publicationId = "00000000-0000-4000-8000-000000000019";
 const amount = canonicalizeSignedOwnerOpeningAmount;
 
 describe("OwnerCloseScreen", () => {
+  it("offers one scoped calculation after starting balances are approved", async () => {
+    const data = closedData();
+    data.series = null;
+    data.readiness = { ...data.readiness!, seriesState: null, blockers: [{ code: "opening_component_unknown" }] };
+    const monthStart = "2026-08-01";
+    const workflow = (canClose: boolean, pending: boolean) => (
+      <OwnerCloseScreen data={data} monthStart={monthStart} ownerPersonId={ownerId} propertyId={propertyId}
+        hasPendingStartingBalanceRequest={pending} openingAuthority={<p>Opening requests</p>}
+        presentation="embedded" canClose={canClose} canReopen={false} />
+    );
+    const { rerender } = render(workflow(true, false));
+    const card = within(screen.getByTestId("owner-close-readiness"));
+    expect(card.getByText("Starting balances are approved. Calculate the month again.")).toBeTruthy();
+    expect(card.getAllByRole("button")).toEqual([card.getByRole("button", { name: "Calculate month again" })]);
+    vi.mocked(calculateReportMonthAction).mockResolvedValue({ status: "success" });
+    fireEvent.click(card.getByRole("button", { name: "Calculate month again" }));
+    await waitFor(() => expect(calculateReportMonthAction).toHaveBeenCalledOnce());
+    expect(Object.fromEntries(vi.mocked(calculateReportMonthAction).mock.calls[0][0])).toMatchObject({
+      propertyId, ownerPersonId: ownerId, monthStart,
+    });
+    rerender(workflow(false, false));
+    expect(card.getByText("Ask a finance admin to calculate this month.")).toBeTruthy();
+    expect(card.queryAllByRole("button")).toHaveLength(0);
+    rerender(workflow(true, true));
+    expect(card.getAllByRole("button")).toEqual([card.getByRole("button", { name: "Review starting balances" })]);
+    data.readiness.blockers.push({ code: "pending_owner_opening_or_correction" });
+    rerender(workflow(true, false));
+    expect(card.getAllByRole("button")).toEqual([card.getByRole("button", { name: "Review starting balances" })]);
+  });
+
   it("shows only the permitted next step for the selected owner month", () => {
     const data = closedData();
     data.series = null;
@@ -324,7 +355,7 @@ describe("OwnerCloseScreen", () => {
     const preparation = screen.getByTestId("owner-close-readiness");
     expect(within(preparation).getByText("Ask a finance admin to reopen this month.")).toBeTruthy();
     expect(download.compareDocumentPosition(preparation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText("Revision history and source details").closest("details")?.open).toBe(false);
+    expect(screen.getByText("Past versions and details").closest("details")?.open).toBe(false);
     expect(container.querySelector('button[type="submit"]')).toBeNull();
   });
 

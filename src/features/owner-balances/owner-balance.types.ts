@@ -7,15 +7,8 @@ export const OWNER_BALANCE_COMPONENTS = [
 
 export type OwnerBalanceComponent = (typeof OWNER_BALANCE_COMPONENTS)[number];
 
-export const OWNER_BALANCE_COMPONENT_LABELS: Record<OwnerBalanceComponent, string> = {
-  ips_held_owner_cash: "IPS-held owner cash",
-  owner_due_to_ips: "Owner due to IPS",
-  ips_due_to_owner: "IPS due to owner",
-  security_deposit_custody: "Security-deposit custody",
-};
-
 export function ownerComponentLabel(
-  component: (typeof OWNER_BALANCE_COMPONENTS)[number],
+  component: OwnerBalanceComponent,
   organizationName: string,
 ) {
   if (component === "ips_held_owner_cash") {
@@ -25,7 +18,7 @@ export function ownerComponentLabel(
     return `Owner owes ${organizationName}`;
   }
   if (component === "ips_due_to_owner") {
-    return "Owner reimbursement due";
+    return `${organizationName} owes owner`;
   }
   return "Security deposits held";
 }

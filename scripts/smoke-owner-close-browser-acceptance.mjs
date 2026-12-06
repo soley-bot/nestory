@@ -68,7 +68,7 @@ try {
     async (page) => {
       await page.getByRole("heading", { name: "Close month", exact: true }).waitFor();
       await assertReadinessComponents(page, {
-        "Owner reimbursement due": "USD 200.50",
+        " owes owner": "USD 200.50",
         "Owner funds held by": "USD 1,855.00",
         "Owner owes": "USD 0.00",
         "Security deposits held": "USD 860.00",

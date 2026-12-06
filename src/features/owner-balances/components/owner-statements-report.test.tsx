@@ -3,13 +3,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OwnerStatementsReport, StatementTables } from "./owner-statements-report";
+import { OwnerCloseScreen } from "@/features/owner-close/components/owner-close-screen";
 import { FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
 import type { OwnerBalanceData } from "../owner-balance.types";
 const read = vi.hoisted(() => vi.fn());
 const prepareDraft = vi.hoisted(() => vi.fn());
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("@/features/reports/remediation-actions", () => ({ prepareReportDraftAction: prepareDraft }));
+vi.mock("@/features/reports/remediation-actions", () => ({ prepareReportDraftAction: prepareDraft, reopenReportMonthAction: vi.fn() }));
 vi.mock("@/features/ledger/actions", () => ({ setLedgerPeriodLockAction: vi.fn() }));
 const financialSession = vi.hoisted(() => vi.fn((): { context: { generation: number; status: string }; invalid: boolean } | null => null));
 vi.mock("@/lib/finance/financial-write-provider", async (importOriginal) => ({
@@ -93,6 +94,35 @@ describe("owner statement report",()=>{
     expect(screen.getByRole("button", { name: "Calculate month again" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Calculate month again" })).toBeNull();
     expect(screen.queryByText(/ready/i)).toBeNull();
+  });
+
+  it.each(["focus", "visibilitychange"])("preserves the Reopen reason through a %s refresh", async event => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    let finishRead!: () => void;
+    let finishRefresh!: () => void;
+    read.mockImplementation(async (scopes: unknown[]) => {
+      await new Promise<void>(resolve => { finishRead = resolve; });
+      return scopes.map(scope => ({ scope, statement: null, failed: false }));
+    });
+    refresh.mockImplementation(() => new Promise<void>(resolve => { finishRefresh = resolve; }));
+    const workflow = <OwnerCloseScreen presentation="embedded" canClose canReopen
+      monthStart="2026-10-01" ownerPersonId="owner" propertyId="property" data={{
+        corrections: [], publications: [], revisions: [], publicationReadiness: null,
+        readiness: { blockers: [], components: [], isReady: false, inputHash: null, inputWatermark: null,
+          periodId: "period", seriesId: "series", seriesState: "stale" },
+        series: { id: "series", state: "stale", activeRevisionId: null, currentClosedRevisionId: null, stateChangedAt: "2026-10-01" },
+      }} />;
+    render(<OwnerStatementsReport data={data} month="2026-10" selectedOwnerPersonId="owner" selectedPropertyId="property"
+      initialStatements={{ "owner:property": null }} workflow={workflow} />);
+    const reason = screen.getByRole("textbox", { name: "Reopen reason" });
+    await userEvent.setup().type(reason, "Late payment");
+    fireEvent(event === "focus" ? window : document, new Event(event));
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(screen.getByDisplayValue("Late payment")).toBe(reason);
+    await act(async () => finishRead());
+    expect(screen.getByDisplayValue("Late payment")).toBe(reason);
+    await act(async () => finishRefresh());
+    expect(screen.getByDisplayValue("Late payment")).toBe(reason);
   });
 
   it("captures the original generation during a focus check and hides totals and files after invalidation", async () => {

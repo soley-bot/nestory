@@ -142,6 +142,10 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
       key={`${selectedPropertyId}:${selectedOwnerPersonId}:${periodStart}`}
       canClose={context.capabilities.canCloseOwnerMonth}
       canLockMonth={context.capabilities.canLockFinancialMonth}
+      hasPendingStartingBalanceRequest={openingData.groups.some(group =>
+        group.propertyId === selectedPropertyId && group.ownerPersonId === selectedOwnerPersonId &&
+        group.components.some(component => component.requests.some(request => request.status === "submitted"))
+      )}
       openingAuthority={openingAuthority}
       sourceAuthority={<OwnerSourceResolution returnTo={accountReturnHref} data={data} canAllocate={context.capabilities.canOperateFinance} canResolveOwnership={context.permissionKeys.has("properties.view") && context.permissionKeys.has("properties.write")} />}
       canPublish={context.capabilities.canPublishOwnerStatement}

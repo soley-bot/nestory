@@ -30,6 +30,7 @@ vi.mock("@/features/owner-close/data/owner-close", () => ({
 vi.mock("@/features/owner-close/components/owner-close-screen", () => ({
   OwnerCloseScreen: (props: Record<string, unknown>) => (
     <div
+      data-pending-starting-balance={String(props.hasPendingStartingBalanceRequest)}
       data-period-stale={String(props.periodIsStale)}
       data-can-close={String(props.canClose)}
       data-can-reopen={String(props.canReopen)}
@@ -166,6 +167,20 @@ describe("BalancesPage opening balance integration", () => {
     expect(screen.getByTestId("statement-report").contains(workflow)).toBe(true);
     expect(workflow.getAttribute("data-period-stale")).toBe("true");
     expect(workflow.getAttribute("data-presentation")).toBe("embedded");
+  });
+
+  it.each(["approved", "submitted"])("uses the selected account's %s starting balance requests", async status => {
+    const context = await mocks.requireFinanceContext();
+    mocks.requireFinanceContext.mockResolvedValue({ ...context, organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
+    mocks.financialContext.mockResolvedValue({ financial_start_date: "2026-08-01" });
+    const components = (status: string) => [{ requests: [{ status }] }];
+    mocks.openingData.mockResolvedValue({ groups: [
+      { propertyId, ownerPersonId: ownerId, components: components(status) },
+      { propertyId: "other-property", ownerPersonId: ownerId, components: components("submitted") },
+      { propertyId, ownerPersonId: "other-owner", components: components("submitted") },
+    ] });
+    render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements", month: "2026-08", propertyId, ownerPersonId: ownerId }) }));
+    expect(screen.getByTestId("owner-close-authority").getAttribute("data-pending-starting-balance")).toBe(String(status === "submitted"));
   });
 
   it("keeps Pilot remediation links on the management screen", async () => {
