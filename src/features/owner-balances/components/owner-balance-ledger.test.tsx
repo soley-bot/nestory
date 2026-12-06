@@ -108,6 +108,15 @@ describe("OwnerBalanceLedger", () => {
     expect(screen.getByRole("navigation", { name: "Owner account views" })).toBeTruthy();
   });
 
+  it.each([false, true])("returns to the filtered Finance property review with property access %s", canViewPropertyRecords => {
+    const returnTo = `/finance?view=property&propertyId=${propertyId}&status=overdue&q=River`;
+    const { container } = render(<OwnerBalanceLedger canAllocate={false} canCorrect={false} canTransfer={false} canViewPropertyRecords={canViewPropertyRecords}
+      data={data()} organizationName="IPS" selectedMonth="2026-08" selectedPropertyId={propertyId}
+      selectedOwnerPersonId={ownerId} propertyAccount={{ activityFilter: "all", page: 1, propertyLabel: "Riverside", returnTo }} />);
+    expect(screen.getByRole("link", { name: "Finance" }).getAttribute("href")).toBe(returnTo);
+    expect(container.querySelector<HTMLInputElement>('form[method="get"] input[name="returnTo"]')?.value).toBe(returnTo);
+  });
+
   it.each(["/properties?query=River&page=2&ownerStatus=missing", "https://evil.test", undefined])("preserves only safe property register origins on account navigation: %s", returnTo => {
     const { container } = render(<OwnerBalanceLedger canAllocate={false} canCorrect={false} canTransfer={false} canViewPropertyRecords
       data={data()} organizationName="IPS" selectedMonth="2026-08" selectedPropertyId={propertyId}

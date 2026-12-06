@@ -853,6 +853,7 @@ function PropertyAccountLedger({
   selectedOwnerPersonId?: string;
 }) {
   const originHref = workflowReturnHref(returnTo);
+  const financeOriginHref = originHref?.split("?", 1)[0] === "/finance" ? originHref : undefined;
   const propertyHref = `/properties/${propertyId}${originHref ? `?${new URLSearchParams({ returnTo: originHref })}` : ""}`;
   const hasExactScope = Boolean(selectedOwnerPersonId);
   const selectedPeriod = data.periods.find(
@@ -937,10 +938,10 @@ function PropertyAccountLedger({
             items={
               canViewPropertyRecords
                 ? [
-                    { href: originHref ?? "/properties", label: "Properties" },
+                    { href: originHref ?? "/properties", label: financeOriginHref ? "Finance" : "Properties" },
                     { href: propertyHref, label: propertyLabel },
                   ]
-                : [{ href: "/finance", label: "Finance" }]
+                : [{ href: financeOriginHref ?? "/finance", label: "Finance" }]
             }
           />
         }
