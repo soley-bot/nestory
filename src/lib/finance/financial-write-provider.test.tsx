@@ -146,6 +146,18 @@ describe("financial status poll recovery", () => {
     expect(screen.queryByRole("textbox", { name: "Reference" })).toBeNull();
   });
 
+  it("does not retain an uncertified draft during a failed poll", async () => {
+    await act(async () => {
+      render(<FinancialWriteProvider context={open} organizationId="org">
+        <FinancialDraftBoundary><input aria-label="Reference" defaultValue="Unsaved" /></FinancialDraftBoundary>
+      </FinancialWriteProvider>);
+    });
+    expect(screen.getByRole("textbox", { name: "Reference" })).toBeTruthy();
+    fetchContext.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { fireEvent.focus(window); });
+    expect(screen.queryByRole("textbox", { name: "Reference" })).toBeNull();
+  });
+
   it("keeps an initially frozen workspace blocked after poll recovery", async () => {
     fetchContext.mockRejectedValueOnce(new Error("offline"));
     const frozen = { ...open, status: "frozen" as const };

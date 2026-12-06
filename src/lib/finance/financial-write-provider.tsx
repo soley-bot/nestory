@@ -64,12 +64,13 @@ export function FinancialReportBoundary({ children, fallback, expectedGeneration
 
 // Inline entry drafts may stay visible while verification is temporarily unavailable.
 // Keep their inputs and picker portals inert without restarting validation effects.
-export function FinancialDraftBoundary({ children, expectedGeneration }: { children: ReactNode; expectedGeneration: number }) {
+export function FinancialDraftBoundary({ children, expectedGeneration }: { children: ReactNode; expectedGeneration?: number }) {
   const session = useFinancialWriteContext();
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
-  const generationMatches = !session || session.context.generation === expectedGeneration;
+  const generationMatches = !session || expectedGeneration === undefined || session.context.generation === expectedGeneration;
   const blocked = session?.invalid || !generationMatches;
-  const paused = session?.temporarilyUnavailable && generationMatches;
+  // Only retain a draft when its loaded page certifies the original generation.
+  const paused = session?.temporarilyUnavailable && expectedGeneration !== undefined && generationMatches;
   if (blocked && !paused) return <p role="alert" className="p-4 text-sm">Reload the page to verify the financial session before continuing this payment.</p>;
   return <div className="contents" inert={paused ? true : undefined} ref={setPortalContainer}>
     <OverlayPortalContainerProvider value={portalContainer}>
