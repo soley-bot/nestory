@@ -678,7 +678,9 @@ export async function recordTenantInvoicePaymentAction(
   if (!parsed.success) return validationError(parsed.error);
   const context = await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
-  const allocations = parseAllocations(formData);
+  const allocationResult = parseAllocations(formData);
+  if (!allocationResult.success) return validationError(allocationResult.error);
+  const allocations = allocationResult.data;
   const { data, error } = await supabase.rpc("record_tenant_invoice_payment_with_account", {
     p_allocations: allocations.length > 0 ? (allocations as Json) : null,
     p_amount: parsed.data.amount,
@@ -826,7 +828,9 @@ export async function confirmOwnerCollectionAction(
   if (!parsed.success) return validationError(parsed.error);
   const context = await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
-  const allocations = parseAllocations(formData);
+  const allocationResult = parseAllocations(formData);
+  if (!allocationResult.success) return validationError(allocationResult.error);
+  const allocations = allocationResult.data;
   const { error } = await supabase.rpc("confirm_owner_collected_rent", {
     p_allocations: allocations.length > 0 ? (allocations as Json) : null,
     p_amount: parsed.data.amount,
@@ -1222,26 +1226,21 @@ function ownerDistributionError(message: string): FinanceOperationsActionState {
   return Object.hasOwn(messages, code) ? actionError(messages[code]) : backendActionError();
 }
 
+const allocationSchema = z.object({
+  lineId: uuid,
+  amount: z.string().regex(/^(0|[1-9]\d{0,11})(\.\d{1,2})?$/,
+    "Enter allocation amounts with at most two decimal places.")
+    .refine(value => /[1-9]/.test(value), "Enter allocation amounts greater than zero."),
+});
+
 function parseAllocations(formData: FormData) {
-  const allocations: { amount: number; lineId: string }[] = [];
+  const allocations: { amount: FormDataEntryValue; lineId: string }[] = [];
   for (const [key, value] of formData.entries()) {
-    if (
-      !key.startsWith("allocation:") ||
-      typeof value !== "string" ||
-      value.trim() === ""
-    )
-      continue;
-    const lineId = key.slice("allocation:".length);
-    const parsedAmount = Number(value);
-    if (
-      uuid.safeParse(lineId).success &&
-      Number.isFinite(parsedAmount) &&
-      parsedAmount > 0
-    ) {
-      allocations.push({ amount: parsedAmount, lineId });
-    }
+    if (!key.startsWith("allocation:")) continue;
+    if (typeof value === "string" && value.trim() === "") continue;
+    allocations.push({ amount: value, lineId: key.slice("allocation:".length) });
   }
-  return allocations;
+  return z.array(allocationSchema).safeParse(allocations);
 }
 
 function validationError(error: z.ZodError): FinanceOperationsActionState {

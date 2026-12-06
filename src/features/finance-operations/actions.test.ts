@@ -612,6 +612,29 @@ describe("ordinary finance operation actions", () => {
 });
 
 describe("tenant commercial document publication actions", () => {
+  it.each(["100.005", "1e2", "0", "-1", "invalid", "1000000000000"])(
+    "rejects an invalid explicit allocation %s instead of choosing automatic allocation", async value => {
+      for (const [action, form] of [
+        [recordTenantInvoicePaymentAction, tenantPaymentForm()],
+        [confirmOwnerCollectionAction, ownerCollectionForm()],
+      ] as const) {
+        rpc.mockClear();
+        form.set(`allocation:${invoiceId}`, value);
+        expect(await action({}, form)).toMatchObject({ status: "error" });
+        expect(rpc).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it("keeps explicit allocations as exact decimal strings and ignores only blank inputs", async () => {
+    const form = tenantPaymentForm();
+    form.set(`allocation:${invoiceId}`, "100.00");
+    form.set(`allocation:${submissionId}`, "");
+    await recordTenantInvoicePaymentAction({}, form);
+    expect(rpc).toHaveBeenCalledWith("record_tenant_invoice_payment_with_account",
+      expect.objectContaining({ p_allocations: [{ lineId: invoiceId, amount: "100.00" }] }));
+  });
+
   const publishedInvoice = {
     artifactId: "00000000-0000-4000-8000-000000000010",
     documentNumber: "INV-2026-0042",

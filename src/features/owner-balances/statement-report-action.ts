@@ -81,6 +81,7 @@ async function readStatementSnapshot(input: StatementScope, organizationId: stri
     catch { return { cash }; }
   }
   const data = await getOwnerCloseData({ currency: "USD", monthStart: `${input.month}-01`, ownerPersonId: input.ownerPersonId, propertyId: input.propertyId });
+  const hasPendingSources = Boolean(data.readiness?.blockers.some(blocker => blocker.code === "source_allocation_incomplete" || blocker.code === "earlier_dependent_period_stale"));
   const publication = data.publications.filter(item => !item.supersededByPublicationId).sort((a, b) => b.revisionNumber - a.revisionNumber)[0];
   if (!publication) {
     if (data.series?.currentClosedRevisionId || data.series?.state === "closed") {
@@ -93,7 +94,7 @@ async function readStatementSnapshot(input: StatementScope, organizationId: stri
         if (opening.length !== 1 || closing.length !== 1) throw new Error("Closed statement balances are incomplete.");
         return { component, openingAmount: opening[0].signedAmount, closingAmount: closing[0].signedAmount };
       });
-      return { ...await display({ components, lines: revision.lines }, 2, revision.preparedAt), statementNumber: `Closed revision ${revision.revisionNumber}`, artifacts: [], stale: false, published: false, frozen: true };
+      return { ...await display({ components, lines: revision.lines }, 2, revision.preparedAt), statementNumber: `Closed revision ${revision.revisionNumber}`, artifacts: [], stale: hasPendingSources, published: false, frozen: true };
     }
     const balance = await getOwnerBalanceData({
       currency: "USD", periodStart: `${input.month}-01`, periodEnd: `${input.month}-01`,
@@ -115,5 +116,5 @@ async function readStatementSnapshot(input: StatementScope, organizationId: stri
   const preparedAt = data.revisions?.find(item => item.id === model.revisionId)?.preparedAt ?? model.closedAt;
   return { ...await display(model, model.presentationVersion ?? 1, preparedAt), statementNumber: model.statementNumber,
     artifacts: input.unitId ? [] : model.artifacts.map(item => ({ id: item.id, format: item.format })),
-    stale: Boolean(data.series && (data.series.state !== "closed" || data.series.currentClosedRevisionId !== publication.revisionId)), published: true };
+    stale: hasPendingSources || Boolean(data.series && (data.series.state !== "closed" || data.series.currentClosedRevisionId !== publication.revisionId)), published: true };
 }

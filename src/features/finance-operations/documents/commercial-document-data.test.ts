@@ -28,6 +28,31 @@ afterEach(() => {
 });
 
 describe("commercial document authoritative snapshot loading", () => {
+  it("rejects an issued header total that no longer matches corrected invoice lines", async () => {
+    const source = invoiceSource();
+    source.invoice.total_amount = "435.48";
+    source.lines = ["435.48", "-435.48", "450.00"].map((amount, index) => ({
+      ...source.lines[0], id: String(index), amount, sort_order: index,
+    }));
+    const client = fakeDataClient({ source });
+    await expect(loadTenantInvoicePdfModel(
+      client as unknown as SupabaseClient<Database>, organizationId, invoiceId, publicationInput,
+    )).rejects.toThrow("Tenant Invoice lines do not reconcile to the total.");
+  });
+
+  it("accepts corrected signed lines when they reconcile to the adjusted total", async () => {
+    const source = invoiceSource();
+    source.invoice.total_amount = "450.00";
+    source.lines = ["435.48", "-435.48", "450.00"].map((amount, index) => ({
+      ...source.lines[0], id: String(index), amount, sort_order: index,
+    }));
+    const model = await loadTenantInvoicePdfModel(
+      fakeDataClient({ source }) as unknown as SupabaseClient<Database>, organizationId, invoiceId, publicationInput,
+    );
+    expect(model.totalAmount).toBe("450.00");
+    expect(model.lines.map(line => line.amount)).toEqual(["435.48", "-435.48", "450.00"]);
+  });
+
   it.each([
     ["55000", "tenant_receipt_snapshot_order_ambiguous", true],
     ["55000", "another_source_failure", false],

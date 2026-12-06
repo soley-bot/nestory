@@ -593,6 +593,30 @@ CREATE FUNCTION pg_temp.apply_case(p_name text) RETURNS jsonb LANGUAGE sql AS $$
 $$;
 
 -- Record existing settlements through real checked authorities and allocate
+CREATE FUNCTION pg_temp.try_invalid_allocation(kind text,amount_text text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE state record; c record; requested jsonb; payment_amount numeric;
+BEGIN
+  SELECT * INTO state FROM lease_rent_state;
+  SELECT * INTO c FROM historical_cases WHERE name=CASE kind WHEN 'ips' THEN 'unpaid-increase' ELSE 'direct' END;
+  requested:=jsonb_build_array(jsonb_build_object('lineId',c.rent_line_id,'amount',amount_text));
+  payment_amount:=CASE amount_text WHEN '100.005' THEN 100.01 ELSE 100 END;
+  IF kind='ips' THEN
+    PERFORM public.record_tenant_invoice_payment_with_account(state.organization_id,c.invoice_id,
+      payment_amount,state.current_business_date,c.account_id,'Invalid split',requested,'invalid-split-'||kind||amount_text);
+  ELSE
+    PERFORM public.confirm_owner_collected_rent(state.organization_id,c.invoice_id,payment_amount,
+      state.current_business_date,'Invalid split',requested,'invalid-split-'||kind||amount_text);
+  END IF;
+  -- Always roll back a mistakenly accepted payment inside throws_ok's subtransaction.
+  RAISE EXCEPTION 'allocation unexpectedly accepted';
+END; $$;
+SELECT throws_ok(format('SELECT pg_temp.try_invalid_allocation(%L,%L)',kind,amount_text),
+  '22023',CASE kind WHEN 'ips' THEN 'Payment allocation is invalid' ELSE 'Owner collection allocation is invalid' END,
+  kind||' rejects invalid allocation amount '||amount_text)
+FROM (VALUES ('ips'),('owner')) route(kind)
+CROSS JOIN (VALUES ('100.005'),('1e2'),('0'),('-1'),('NaN'),('1000000000000')) amounts(amount_text);
+
+-- Record existing settlements through real checked authorities and allocate
 -- their owner evidence through the same public command used by production.
 -- Establish the blocked case as the only source before allocating existing fees:
 -- this proves a real dependency without relying on random receipt UUID ordering.
@@ -697,6 +721,16 @@ SELECT lives_ok($$UPDATE historical_cases SET result=pg_temp.apply_case(name) WH
 SELECT is((SELECT total_amount FROM public.tenant_invoice_balances balance
   JOIN historical_cases c ON c.invoice_id=balance.id WHERE c.name='unpaid-increase'),1200::numeric,
   'signed reversal and successor produce exactly the corrected obligation');
+SELECT is((SELECT (public.get_tenant_commercial_document_publication_source(
+  state.organization_id,'invoice',c.invoice_id)#>>'{invoice,total_amount}')::numeric
+  FROM historical_cases c CROSS JOIN lease_rent_state state WHERE c.name='unpaid-increase'),1200::numeric,
+  'unpublished corrected invoice document uses the adjusted obligation');
+SELECT is((SELECT sum((line->>'amount')::numeric)
+  FROM historical_cases c CROSS JOIN lease_rent_state state
+  CROSS JOIN LATERAL jsonb_array_elements(public.get_tenant_commercial_document_publication_source(
+    state.organization_id,'invoice',c.invoice_id)->'lines') line
+  WHERE c.name='unpaid-increase'),1200::numeric,
+  'corrected invoice document lines reconcile to its adjusted total');
 SELECT ok((SELECT original_invoice=to_jsonb(invoice) FROM historical_cases c
   JOIN public.tenant_invoices invoice ON invoice.id=c.invoice_id WHERE c.name='unpaid-increase'),
   'issued invoice header is byte-equivalent after correction');
@@ -726,6 +760,16 @@ SELECT is((SELECT ARRAY[balance.total_amount,balance.paid_through_ips,balance.ba
  FROM public.tenant_invoice_balances balance JOIN historical_cases c ON c.invoice_id=balance.id
  WHERE c.name='partial'),ARRAY[950::numeric,400::numeric,550::numeric],
  'partial settlement preserves cash and leaves exact corrected receivable');
+SELECT is((SELECT ARRAY[
+  (source.payload#>>'{invoice,total_amount}')::numeric,
+  (source.payload#>>'{payment,remaining_balance}')::numeric]
+  FROM historical_cases c CROSS JOIN lease_rent_state state
+  JOIN public.historical_rent_settlement_reapplications replay
+    ON replay.organization_id=state.organization_id AND replay.original_settlement_id=c.payment_id
+  CROSS JOIN LATERAL (SELECT public.get_tenant_commercial_document_publication_source(
+    state.organization_id,'receipt',replay.replacement_settlement_id) AS payload) source
+  WHERE c.name='partial'),ARRAY[950::numeric,550::numeric],
+  'replacement receipt preserves the corrected total and remaining balance');
 
 UPDATE historical_cases SET preview=pg_temp.preview_case(name) WHERE name='paid';
 SELECT ok((SELECT preview->'blockers' @>

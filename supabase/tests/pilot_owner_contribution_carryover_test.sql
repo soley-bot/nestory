@@ -164,6 +164,11 @@ SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
 SELECT results_eq($$SELECT q.source_type::text FROM carry CROSS JOIN LATERAL public.get_owner_event_allocation_queue(org,property,'USD',boundary+20,boundary+20) q
   WHERE q.allocation_state='pending' ORDER BY 1$$,$$VALUES ('owner_distribution'),('tenant_rent_receipt')$$,'the unallocated receipt and payout share one date');
+SELECT throws_ok($$SELECT public.prepare_pilot_owner_statement_draft(org,property,owner,
+  (boundary+interval '1 month')::date,'carry-dependent-draft') FROM carry$$,
+  '23514','owner_statement_draft_earlier_month_unresolved','preparing a later draft requires resolving earlier pending sources first');
+SELECT is((SELECT count(*) FROM public.owner_balance_periods WHERE month_start=(SELECT (boundary+interval '1 month')::date FROM carry)),
+  0::bigint,'blocked preparation does not leave a misleading ready later period');
 SELECT lives_ok($$SELECT public.prepare_pilot_owner_statement_draft(org,property,owner,boundary,'carry-same-day-draft') FROM carry$$,
   'a same-day receipt can fund an already recorded owner payout');
 SELECT is((SELECT count(*) FROM carry CROSS JOIN LATERAL public.get_owner_event_allocation_queue(org,property,'USD',boundary+20,boundary+20) q

@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { parseExactMoneyToCents } from "@/features/finance/data/property-cash-events.money";
 import { tenantReceiptSourceError } from "@/features/finance-operations/documents/tenant-receipt-publication-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
@@ -54,6 +55,12 @@ export async function loadTenantInvoicePdfModel(
     },
   );
 
+  const totalAmount = moneyString(invoice.total_amount);
+  const lineTotal = lines.reduce((sum, line) => sum + parseExactMoneyToCents(line.amount), BigInt(0));
+  if (lineTotal !== parseExactMoneyToCents(totalAmount)) {
+    throw new Error("Tenant Invoice lines do not reconcile to the total.");
+  }
+
   return {
     billingPeriodEnd: requiredString(invoice.billing_period_end),
     billingPeriodStart: requiredString(invoice.billing_period_start),
@@ -68,7 +75,7 @@ export async function loadTenantInvoicePdfModel(
     paymentInstructions: publicationInput.paymentInstructions,
     propertyLabel: propertyLabel(property),
     recipientLabel: requiredString(recipient.label),
-    totalAmount: moneyString(invoice.total_amount),
+    totalAmount,
     unitLabel: unitLabel(property.unit_number),
     voided: false,
   };
