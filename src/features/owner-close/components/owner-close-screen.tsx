@@ -43,7 +43,7 @@ type OwnerCloseScreenProps = {
   propertyId?: string;
   presentation?: "close" | "statements" | "embedded";
   canLockMonth?: boolean;
-  hasPendingStartingBalanceRequest?: boolean;
+  startingBalancesApproved?: boolean;
   openingAuthority?: ReactNode;
   sourceAuthority?: ReactNode;
 };
@@ -61,7 +61,7 @@ export function OwnerCloseScreen({
   propertyId,
   presentation = "close",
   canLockMonth = false,
-  hasPendingStartingBalanceRequest,
+  startingBalancesApproved,
   openingAuthority,
   sourceAuthority,
 }: OwnerCloseScreenProps) {
@@ -71,7 +71,7 @@ export function OwnerCloseScreen({
   );
   const closeRevisionNumber = preparingRevision?.revisionNumber ?? 1;
   const step = data.readiness && ownerStatementStep(
-    data, periodIsStale, draftPreparation !== undefined, hasPendingStartingBalanceRequest,
+    data, periodIsStale, draftPreparation !== undefined, startingBalancesApproved,
   );
   const canReopenClosed = canReopen && data.series && (data.series.state === "closed" || data.series.state === "stale") && step?.kind !== "resume";
   const reopenForm = canReopenClosed ? (

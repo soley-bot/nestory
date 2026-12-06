@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { OWNER_BALANCE_COMPONENTS } from "@/features/owner-balances/owner-balance.types";
 import { OwnerBalanceLedger, OwnerSourceResolution } from "@/features/owner-balances/components/owner-balance-ledger";
 import { OwnerStatementsReport } from "@/features/owner-balances/components/owner-statements-report";
 import { isStatementReportEnabled } from "@/features/owner-balances/statement-report-enabled";
@@ -137,15 +138,22 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
           selectedPropertyId={selectedPropertyId}
         />
   );
+  const openingGroup = openingData.groups.find(group =>
+    group.propertyId === selectedPropertyId && group.ownerPersonId === selectedOwnerPersonId &&
+    group.effectiveDate === periodStart
+  );
+  const startingBalancesApproved = !!openingGroup && OWNER_BALANCE_COMPONENTS.every(component => {
+    const balance = openingGroup.components.find(record => record.component === component);
+    return balance?.authority.state === "known" && Boolean(balance.currentAuthorityEntryId) &&
+      !balance.requests.some(request => request.status === "submitted");
+  });
+
   const closingAuthority = (
     <OwnerCloseScreen
       key={`${selectedPropertyId}:${selectedOwnerPersonId}:${periodStart}`}
       canClose={context.capabilities.canCloseOwnerMonth}
       canLockMonth={context.capabilities.canLockFinancialMonth}
-      hasPendingStartingBalanceRequest={openingData.groups.some(group =>
-        group.propertyId === selectedPropertyId && group.ownerPersonId === selectedOwnerPersonId &&
-        group.components.some(component => component.requests.some(request => request.status === "submitted"))
-      )}
+      startingBalancesApproved={startingBalancesApproved}
       openingAuthority={openingAuthority}
       sourceAuthority={<OwnerSourceResolution returnTo={accountReturnHref} data={data} canAllocate={context.capabilities.canOperateFinance} canResolveOwnership={context.permissionKeys.has("properties.view") && context.permissionKeys.has("properties.write")} />}
       canPublish={context.capabilities.canPublishOwnerStatement}

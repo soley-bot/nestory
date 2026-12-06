@@ -172,7 +172,7 @@ describe("OpeningBalanceScreen", () => {
     });
     expect(
       within(dialog).getByText(
-        /all four starting balances will be set to USD 0.00/i,
+        /security deposits held[.] All four starting balances will be set to USD 0[.]00/i,
       ),
     ).toBeTruthy();
     await user.click(

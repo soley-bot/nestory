@@ -40,12 +40,12 @@ describe("OwnerCloseScreen", () => {
     data.series = null;
     data.readiness = { ...data.readiness!, seriesState: null, blockers: [{ code: "opening_component_unknown" }] };
     const monthStart = "2026-08-01";
-    const workflow = (canClose: boolean, pending: boolean) => (
+    const workflow = (canClose: boolean, approved: boolean) => (
       <OwnerCloseScreen data={data} monthStart={monthStart} ownerPersonId={ownerId} propertyId={propertyId}
-        hasPendingStartingBalanceRequest={pending} openingAuthority={<p>Opening requests</p>}
+        startingBalancesApproved={approved} openingAuthority={<p>Opening requests</p>}
         presentation="embedded" canClose={canClose} canReopen={false} />
     );
-    const { rerender } = render(workflow(true, false));
+    const { rerender } = render(workflow(true, true));
     const card = within(screen.getByTestId("owner-close-readiness"));
     expect(card.getByText("Starting balances are approved. Calculate the month again.")).toBeTruthy();
     expect(card.getAllByRole("button")).toEqual([card.getByRole("button", { name: "Calculate month again" })]);
@@ -55,13 +55,13 @@ describe("OwnerCloseScreen", () => {
     expect(Object.fromEntries(vi.mocked(calculateReportMonthAction).mock.calls[0][0])).toMatchObject({
       propertyId, ownerPersonId: ownerId, monthStart,
     });
-    rerender(workflow(false, false));
+    rerender(workflow(false, true));
     expect(card.getByText("Ask a finance admin to calculate this month.")).toBeTruthy();
     expect(card.queryAllByRole("button")).toHaveLength(0);
-    rerender(workflow(true, true));
+    rerender(workflow(true, false));
     expect(card.getAllByRole("button")).toEqual([card.getByRole("button", { name: "Review starting balances" })]);
     data.readiness.blockers.push({ code: "pending_owner_opening_or_correction" });
-    rerender(workflow(true, false));
+    rerender(workflow(true, true));
     expect(card.getAllByRole("button")).toEqual([card.getByRole("button", { name: "Review starting balances" })]);
   });
 

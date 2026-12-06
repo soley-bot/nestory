@@ -489,7 +489,7 @@ function OwnerAccountSetupModal({
         {isZero ? (
           <p className="text-sm leading-6 text-muted-foreground">
             Confirm that this owner account has no prior cash, reimbursements,
-            owner debt, or deposit custody. All four starting balances will be
+            owner debt, or security deposits held. All four starting balances will be
             set to USD 0.00 and submitted together for review.
           </p>
         ) : (

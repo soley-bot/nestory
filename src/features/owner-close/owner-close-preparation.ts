@@ -10,7 +10,7 @@ export function ownerStatementStep(
   data: OwnerCloseData,
   periodIsStale: boolean,
   pilotDraft: boolean,
-  hasPendingStartingBalanceRequest?: boolean,
+  startingBalancesApproved?: boolean,
 ): StatementStep {
   const readiness = data.readiness!;
   const publication = data.publicationReadiness;
@@ -42,7 +42,7 @@ export function ownerStatementStep(
       checks.every(item => isCalculationCheck(item.code) || ["financial_month_not_locked", "source_allocation_incomplete"].includes(item.code))) {
     return { kind: "prepare" };
   }
-  if (blocker?.code === "opening_component_unknown" && hasPendingStartingBalanceRequest === false &&
+  if (blocker?.code === "opening_component_unknown" && startingBalancesApproved === true &&
       !checks.some(check => check.code === "pending_owner_opening_or_correction")) {
     return { kind: "calculateApprovedBalances" };
   }
