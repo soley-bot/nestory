@@ -282,6 +282,9 @@ describe("FinanceOperationsScreen", () => {
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: riverside.label }));
     expect(screen.getByText(/R-100/)).toBeTruthy();
     expect(screen.getByText(/OWN-1/)).toBeTruthy();
+    const ownerAccountHref = new URL(screen.getByRole("link", { name: "Review owner account" }).getAttribute("href")!, "https://nestory.invalid");
+    expect(ownerAccountHref.pathname).toBe(`/properties/${riverside.id}/account`);
+    expect(ownerAccountHref.searchParams.get("returnTo")).toBe(window.location.pathname + window.location.search);
     expect(screen.queryByText(/R-TODAY/)).toBeNull();
     expect(screen.queryByText("Review rent billing setup")).toBeNull();
     fireEvent.click(screen.getByRole("link", { name: "Back to properties" }));

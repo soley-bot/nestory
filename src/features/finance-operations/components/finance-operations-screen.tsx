@@ -1495,7 +1495,9 @@ function FinanceWorkView({
                           variant="outline"
                         >
                           <Link
-                            href={`/properties/${item.invoice.propertyId}/account`}
+                            href={portfolioHref(`/properties/${item.invoice.propertyId}/account`, "", {
+                              returnTo: workflowReturnHref(`${pathname}?${search}`) ?? null,
+                            })}
                           >
                             <span className="sr-only">Review owner account</span><span aria-hidden>Open account</span>
                           </Link>
