@@ -270,14 +270,14 @@ try {
   const readiness = JSON.parse(authenticated(manager, `SELECT public.get_owner_close_readiness('${org}','${property}','${owner}','USD','${dates.month}')::text;`).split(/\r?\n/).at(-1));
   assert.equal(readiness.is_ready, true, `Owner close blocked: ${JSON.stringify(readiness.blockers)}`);
   const closing = await ownerCloseDialog();
-  const closeForm = closing.getByRole("button", { name: "Close owner month", exact: true }).locator("xpath=ancestor::form");
+  const closeForm = closing.getByRole("button", { name: "Close month", exact: true }).locator("xpath=ancestor::form");
   await closeForm.getByLabel("Close reason", { exact: true }).fill("Synthetic daily workflow statement proof");
-  await closeForm.getByRole("button", { name: "Close owner month", exact: true }).click();
+  await closeForm.getByRole("button", { name: "Close month", exact: true }).click();
   await waitSql(`SELECT count(*) FROM public.owner_close_revisions r JOIN public.owner_close_series s ON s.id=r.owner_close_series_id WHERE s.property_id='${property}' AND s.owner_person_id='${owner}' AND s.month_start='${dates.month}' AND r.status='closed';`, "1", "closed owner revision");
   assert.equal(sql(`SELECT r.closed_by FROM public.owner_close_revisions r JOIN public.owner_close_series s ON s.id=r.owner_close_series_id WHERE s.property_id='${property}' AND s.owner_person_id='${owner}' AND s.month_start='${dates.month}' AND r.status='closed';`), manager);
   const publishing = await ownerCloseDialog();
-  await publishing.getByText("Ready to publish the owner statement", { exact: true }).waitFor();
-  await publishing.getByRole("button", { name: "Publish owner statement", exact: true }).click();
+  await publishing.getByText("Publish statement", { exact: true }).waitFor();
+  await publishing.getByRole("button", { name: "Publish", exact: true }).click();
   await waitSql(`SELECT count(*) FROM public.owner_statement_publications p JOIN public.owner_close_revisions r ON r.id=p.owner_close_revision_id JOIN public.owner_close_series s ON s.id=r.owner_close_series_id WHERE s.property_id='${property}' AND s.owner_person_id='${owner}' AND s.month_start='${dates.month}';`, "1", "owner statement publication");
   await waitSql(`SELECT count(*) FROM public.owner_statement_artifacts a JOIN public.owner_statement_publications p ON p.id=a.publication_id JOIN public.owner_close_revisions r ON r.id=p.owner_close_revision_id JOIN public.owner_close_series s ON s.id=r.owner_close_series_id WHERE s.property_id='${property}' AND s.owner_person_id='${owner}' AND s.month_start='${dates.month}';`, "2", "both owner statement artifacts");
   const publication = json(`SELECT to_jsonb(p)::text FROM public.owner_statement_publications p JOIN public.owner_close_revisions r ON r.id=p.owner_close_revision_id JOIN public.owner_close_series s ON s.id=r.owner_close_series_id WHERE s.property_id='${property}' AND s.owner_person_id='${owner}' AND s.month_start='${dates.month}';`);

@@ -3,13 +3,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OwnerStatementsReport, StatementTables } from "./owner-statements-report";
+import { OwnerCloseScreen } from "@/features/owner-close/components/owner-close-screen";
 import { FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
 import type { OwnerBalanceData } from "../owner-balance.types";
 const read = vi.hoisted(() => vi.fn());
 const prepareDraft = vi.hoisted(() => vi.fn());
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("@/features/reports/remediation-actions", () => ({ prepareReportDraftAction: prepareDraft }));
+vi.mock("@/features/reports/remediation-actions", () => ({ prepareReportDraftAction: prepareDraft, reopenReportMonthAction: vi.fn() }));
 vi.mock("@/features/ledger/actions", () => ({ setLedgerPeriodLockAction: vi.fn() }));
 const financialSession = vi.hoisted(() => vi.fn((): { context: { generation: number; status: string }; invalid: boolean } | null => null));
 vi.mock("@/lib/finance/financial-write-provider", async (importOriginal) => ({
@@ -74,11 +75,56 @@ describe("owner statement report",()=>{
     prepareDraft.mockResolvedValue({ status: "success" });
     const user = userEvent.setup();
     render(<OwnerStatementsReport data={data} month="2026-10" selectedPropertyId="property" selectedOwnerPersonId="owner" canPrepareDraft />);
-    await user.click(await screen.findByRole("button", { name: "Prepare draft" }));
+    const prepare = await screen.findByRole("button", { name: "Prepare draft" });
+    expect(screen.queryByRole("link", { name: "Manage statement" })).toBeNull();
+    await user.click(prepare);
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     const fields = Object.fromEntries(prepareDraft.mock.calls[0][0] as FormData);
     expect(fields).toMatchObject({ propertyId: "property", ownerPersonId: "owner", monthStart: "2026-10-01", currency: "USD" });
   });
+  it("routes a changed month to calculation and keeps the empty-draft action out of the report", async () => {
+    const staleData = { ...data, accounts: data.accounts.map(account => ({ ...account, periodStatus: "stale" as const })) };
+    read.mockImplementation(async (scopes: unknown[]) => scopes.map(scope => ({ scope, statement: null, failed: false })));
+    const props = { data: staleData, month: "2026-10", selectedPropertyId: "property", selectedOwnerPersonId: "owner", canPrepareDraft: true };
+    const { rerender } = render(<OwnerStatementsReport {...props} />);
+    const link = await screen.findByRole("link", { name: "Calculate month again" });
+    expect(link.getAttribute("href")).toContain("manage=1&month=2026-10&ownerPersonId=owner&propertyId=property");
+    expect(screen.queryByRole("button", { name: "Prepare draft" })).toBeNull();
+    rerender(<OwnerStatementsReport {...props} workflow={<button>Calculate month again</button>} />);
+    expect(screen.getByRole("button", { name: "Calculate month again" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Calculate month again" })).toBeNull();
+    expect(screen.queryByText(/ready/i)).toBeNull();
+  });
+
+  it.each(["focus", "visibilitychange"])("preserves the Reopen reason through a %s refresh", async event => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    let finishRead!: () => void;
+    let finishRefresh!: () => void;
+    read.mockImplementation(async (scopes: unknown[]) => {
+      await new Promise<void>(resolve => { finishRead = resolve; });
+      return scopes.map(scope => ({ scope, statement: null, failed: false }));
+    });
+    refresh.mockImplementation(() => new Promise<void>(resolve => { finishRefresh = resolve; }));
+    const workflow = <OwnerCloseScreen presentation="embedded" canClose canReopen
+      monthStart="2026-10-01" ownerPersonId="owner" propertyId="property" data={{
+        corrections: [], publications: [], revisions: [], publicationReadiness: null,
+        readiness: { blockers: [], components: [], isReady: false, inputHash: null, inputWatermark: null,
+          periodId: "period", seriesId: "series", seriesState: "stale" },
+        series: { id: "series", state: "stale", activeRevisionId: null, currentClosedRevisionId: null, stateChangedAt: "2026-10-01" },
+      }} />;
+    render(<OwnerStatementsReport data={data} month="2026-10" selectedOwnerPersonId="owner" selectedPropertyId="property"
+      initialStatements={{ "owner:property": null }} workflow={workflow} />);
+    const reason = screen.getByRole("textbox", { name: "Reopen reason" });
+    await userEvent.setup().type(reason, "Late payment");
+    fireEvent(event === "focus" ? window : document, new Event(event));
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(screen.getByDisplayValue("Late payment")).toBe(reason);
+    await act(async () => finishRead());
+    expect(screen.getByDisplayValue("Late payment")).toBe(reason);
+    await act(async () => finishRefresh());
+    expect(screen.getByDisplayValue("Late payment")).toBe(reason);
+  });
+
   it("captures the original generation during a focus check and hides totals and files after invalidation", async () => {
     financialSession.mockReturnValue({ context: { generation: 4, status: "open" }, invalid: false });
     const context = { generation: 4, status: "open" as const, financial_start_date: "2026-09-01", enforced: true };
@@ -161,7 +207,7 @@ describe("owner statement report",()=>{
     const { rerender } = render(<OwnerStatementsReport data={data} month="2026-09" />);
     await user.click(screen.getByRole("button", { name: /Property One \| Owner One/ }));
     if (cached) await screen.findByRole("link", { name: "PDF" });
-    else await screen.findByText(/No statement is ready/);
+    else await screen.findByText(/No draft is available/);
     rerender(<OwnerStatementsReport data={{ ...data }} month="2026-09" />);
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole("link", { name: "PDF" })).toBeNull();
@@ -178,7 +224,7 @@ describe("owner statement report",()=>{
     await screen.findByRole("link", { name: "PDF" });
     read.mockImplementation(async (scopes: unknown[]) => scopes.map(scope => ({ scope, statement: { ...statement, stale: true }, failed: false })));
     fireEvent.focus(window);
-    expect(await screen.findByText(/saved files show an earlier account state/)).toBeTruthy();
+    expect(await screen.findByText(/saved files show this month before it changed/)).toBeTruthy();
     expect(read).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("link", { name: "PDF" }).getAttribute("href")).toContain("pdf-one");
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
@@ -198,9 +244,9 @@ describe("owner statement report",()=>{
     await user.click(screen.getByRole("button", { name: /Property One \| Owner One/ }));
     expect(read).toHaveBeenCalledTimes(1);
     rerender(<OwnerStatementsReport data={data} month="2026-09" invalidationKey="after" />);
-    await screen.findByText(/No statement is ready/);
+    await screen.findByText(/No draft is available/);
     await act(async () => completeOld!());
-    expect(screen.getByText(/No statement is ready/)).toBeTruthy();
+    expect(screen.getByText(/No draft is available/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: "PDF" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Statement summary" })).toBeNull();
   });
@@ -216,7 +262,7 @@ describe("owner statement report",()=>{
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "PDF" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText(/No statement is ready/)).toBeTruthy();
+    expect(await screen.findByText(/No draft is available/)).toBeTruthy();
   });
   it("keeps the replacement request loading when the abandoned request fails", async () => {
     let rejectOld: ((error: Error) => void) | undefined;

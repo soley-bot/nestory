@@ -20,9 +20,8 @@ test("Owner Statement acceptance retains one delegated-role and retained-byte li
     "size_bytes",
   ]) assert.match(source, new RegExp(evidence));
   for (const visibleStep of [
-    "Ready to close owner month · revision 4",
-    "Close owner month",
-    "Publish owner statement",
+    "Close month",
+    "Publish",
     "Download PDF",
     "Download Excel",
     "Superseded",

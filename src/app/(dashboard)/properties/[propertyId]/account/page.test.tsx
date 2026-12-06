@@ -228,7 +228,7 @@ describe("PropertyAccountPage", () => {
     expect(workspace?.className).toContain("px-4");
     expect(workspace?.className).toContain("sm:px-6");
     expect(
-      within(position).getByText("Cash collected by IPS Property Management"),
+      within(position).getByText("Owner funds held by IPS Property Management"),
     ).toBeTruthy();
     expect(within(position).getByText("Available to distribute")).toBeTruthy();
     expect(within(position).getByText("Cash collected by owner")).toBeTruthy();
@@ -243,8 +243,8 @@ describe("PropertyAccountPage", () => {
     expect(within(position).getByText("USD 1,000.00")).toBeTruthy();
 
     const activity = screen.getByRole("region", { name: "Owner account activity" });
-    expect(within(position).queryByText("Owner reimbursement due")).toBeNull();
-    expect(within(activity).getByText("Owner reimbursement due")).toBeTruthy();
+    expect(within(position).queryByText("IPS Property Management owes owner")).toBeNull();
+    expect(within(activity).getByText("IPS Property Management owes owner")).toBeTruthy();
     expect(within(activity).getByText("USD 200.50")).toBeTruthy();
     expect(screen.queryByText("Nestory owes owner")).toBeNull();
     expect(within(activity).getByText("1 source issue")).toBeTruthy();
@@ -264,7 +264,7 @@ describe("PropertyAccountPage", () => {
       within(activity).queryByRole("columnheader", { name: "Money position" }),
     ).toBeNull();
     expect(within(activity).getByRole("link", { name: "Next" })).toBeTruthy();
-    expect(within(activity).getAllByText("Held by Nestory").length).toBeGreaterThan(0);
+    expect(within(activity).getAllByText("Owner funds held by IPS Property Management").length).toBeGreaterThan(0);
     expect(within(activity).getAllByText("Collected by owner")).toHaveLength(2);
   });
 

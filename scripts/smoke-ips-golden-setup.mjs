@@ -145,14 +145,14 @@ async function submitOpeningBalances(page, origin, propertyId) {
   await gotoOk(page, `${origin}/balances?propertyId=${propertyId}`);
   await page.getByRole("region", { name: "Opening balance components" }).waitFor();
   assert.equal(
-    await page.getByRole("button", { name: "Submit opening balance" }).count(),
+    await page.getByRole("button", { name: "Submit starting balance" }).count(),
     componentCount,
   );
 
   for (let index = 0; index < componentCount; index += 1) {
-    await page.getByRole("button", { name: "Submit opening balance" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Submit opening balance" });
-    await dialog.getByLabel("Opening amount").fill("0");
+    await page.getByRole("button", { name: "Submit starting balance" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Submit starting balance" });
+    await dialog.getByLabel("Starting balance").fill("0");
     await dialog.getByLabel("Reason").fill("Golden setup known-zero cutover");
     await dialog.getByText("Audit evidence", { exact: true }).click();
     await dialog.getByLabel("Evidence file fingerprint").fill(fingerprint);
@@ -169,13 +169,13 @@ async function approveOpeningBalances(page, origin, propertyId) {
   await gotoOk(page, `${origin}/balances?propertyId=${propertyId}`);
   await page.getByRole("region", { name: "Opening balance components" }).waitFor();
   assert.equal(
-    await page.getByRole("button", { name: "Approve opening balance" }).count(),
+    await page.getByRole("button", { name: "Approve starting balance" }).count(),
     componentCount,
   );
 
   for (let index = 0; index < componentCount; index += 1) {
-    await page.getByRole("button", { name: "Approve opening balance" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Approve opening balance" });
+    await page.getByRole("button", { name: "Approve starting balance" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Approve starting balance" });
     await dialog.getByLabel("Review reason").fill("Independent golden setup approval");
     await dialog.getByRole("button", { name: "Approve", exact: true }).click();
     await dialog.waitFor({ state: "detached" });
