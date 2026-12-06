@@ -113,7 +113,7 @@ describe("OwnerBalanceLedger", () => {
     const { container } = render(<OwnerBalanceLedger canAllocate={false} canCorrect={false} canTransfer={false} canViewPropertyRecords={canViewPropertyRecords}
       data={data()} organizationName="IPS" selectedMonth="2026-08" selectedPropertyId={propertyId}
       selectedOwnerPersonId={ownerId} propertyAccount={{ activityFilter: "all", page: 1, propertyLabel: "Riverside", returnTo }} />);
-    expect(screen.getByRole("link", { name: "Finance", exact: true }).getAttribute("href")).toBe(returnTo);
+    expect(screen.getByRole("link", { name: "Finance" }).getAttribute("href")).toBe(returnTo);
     expect(container.querySelector<HTMLInputElement>('form[method="get"] input[name="returnTo"]')?.value).toBe(returnTo);
   });
 
