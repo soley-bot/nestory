@@ -30,6 +30,7 @@ vi.mock("@/features/owner-close/data/owner-close", () => ({
 vi.mock("@/features/owner-close/components/owner-close-screen", () => ({
   OwnerCloseScreen: (props: Record<string, unknown>) => (
     <div
+      data-period-stale={String(props.periodIsStale)}
       data-can-close={String(props.canClose)}
       data-can-reopen={String(props.canReopen)}
       data-presentation={String(props.presentation)}
@@ -82,9 +83,9 @@ vi.mock("@/features/owner-balances/components/owner-balance-ledger", () => ({
 import BalancesPage from "./page";
 
 vi.mock("@/features/owner-balances/components/owner-statements-report", () => ({
-  OwnerStatementsReport: (props: { selectedUnitId?: string; selectedPropertyId?: string; enableUnitFilter?: boolean }) =>
+  OwnerStatementsReport: (props: { workflow?: React.ReactNode; selectedUnitId?: string; selectedPropertyId?: string; enableUnitFilter?: boolean }) =>
     <div data-testid="statement-report" data-unit={props.selectedUnitId} data-property={props.selectedPropertyId}
-      data-unit-filter={String(props.enableUnitFilter)}>Owner statement report</div>,
+      data-unit-filter={String(props.enableUnitFilter)}>Owner statement report{props.workflow}</div>,
 }));
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
@@ -152,6 +153,19 @@ describe("BalancesPage opening balance integration", () => {
     render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements" }) }));
     expect(screen.getByTestId("authoritative-ledger")).toBeTruthy();
     expect(screen.queryByTestId("statement-report")).toBeNull();
+  });
+
+  it("passes the selected ledger month's freshness to preparation inside the property report", async () => {
+    const context = await mocks.requireFinanceContext();
+    mocks.requireFinanceContext.mockResolvedValue({ ...context, organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
+    mocks.financialContext.mockResolvedValue({ financial_start_date: "2026-08-01" });
+    const data = await mocks.balanceData();
+    mocks.balanceData.mockResolvedValue({ ...data, periods: [{ monthStart: "2026-08-01", status: "stale" }] });
+    render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements", month: "2026-08", propertyId, ownerPersonId: ownerId }) }));
+    const workflow = screen.getByTestId("owner-close-authority");
+    expect(screen.getByTestId("statement-report").contains(workflow)).toBe(true);
+    expect(workflow.getAttribute("data-period-stale")).toBe("true");
+    expect(workflow.getAttribute("data-presentation")).toBe("embedded");
   });
 
   it("keeps Pilot remediation links on the management screen", async () => {

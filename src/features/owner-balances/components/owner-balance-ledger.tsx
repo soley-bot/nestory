@@ -32,6 +32,7 @@ import {
 } from "@/features/owner-balances/lifecycle-form-actions";
 import {
   OWNER_BALANCE_COMPONENTS,
+  ownerComponentLabel,
   type OwnerAccountRegisterRecord,
   type OwnerBalanceData,
   type OwnerEventAllocationQueueRecord,
@@ -1856,22 +1857,6 @@ function periodStatusLabel(status: OwnerAccountRegisterRecord["periodStatus"]) {
   if (status === "closed") return "Month closed";
   if (status === "ready") return "Calculated";
   return "Not calculated";
-}
-
-function ownerComponentLabel(
-  component: (typeof OWNER_BALANCE_COMPONENTS)[number],
-  organizationName: string,
-) {
-  if (component === "ips_held_owner_cash") {
-    return `Owner funds held by ${organizationName}`;
-  }
-  if (component === "owner_due_to_ips") {
-    return `Owner owes ${organizationName}`;
-  }
-  if (component === "ips_due_to_owner") {
-    return "Owner reimbursement due";
-  }
-  return "Security deposits held";
 }
 
 function auditEntries(

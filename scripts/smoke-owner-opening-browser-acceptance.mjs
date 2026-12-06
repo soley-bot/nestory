@@ -268,9 +268,9 @@ function currentComponentRow(page) {
 
 async function submitOpening(page, { amount, reason, source }) {
   await currentComponentRow(page)
-    .getByRole("button", { name: "Submit opening balance" })
+    .getByRole("button", { name: "Submit starting balance" })
     .click();
-  await fillOpeningDialog(page, "Submit opening balance", "Opening amount", {
+  await fillOpeningDialog(page, "Submit starting balance", "Starting balance", {
     amount,
     reason,
     source,
@@ -306,9 +306,9 @@ async function fillEvidenceFingerprint(dialog) {
 }
 
 async function reviewCurrent(page, decision, reason) {
-  const label = decision === "approve" ? "Approve opening balance" : "Reject opening balance";
+  const label = decision === "approve" ? "Approve starting balance" : "Reject starting balance";
   await currentComponentRow(page).getByRole("button", { name: label }).click();
-  const title = decision === "approve" ? "Approve opening balance" : "Reject opening balance";
+  const title = decision === "approve" ? "Approve starting balance" : "Reject starting balance";
   const dialog = page.getByRole("dialog", { name: title });
   await dialog.getByLabel("Review reason").fill(reason);
   await dialog.getByRole("button", { name: decision === "approve" ? "Approve" : "Reject" }).click();

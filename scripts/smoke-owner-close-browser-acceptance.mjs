@@ -49,10 +49,10 @@ try {
     { month: currentMonth, ownerPersonId: centralOwnerId, propertyId: centralPropertyId },
     async (page) => {
       await page.getByRole("heading", { name: "Close owner month", exact: true }).waitFor();
-      await page.getByText("Opening balance review is pending", { exact: true }).waitFor();
+      await page.getByRole("heading", { name: "Review starting balances", exact: true }).waitFor();
       assert.equal(await page.getByRole("button", { name: "Load balances" }).count(), 1);
       assert.equal(await page.getByRole("button", { name: "Generate month" }).count(), 1);
-      assert.equal(await page.getByRole("button", { name: "Close owner month" }).count(), 0);
+      assert.equal(await page.getByRole("button", { name: "Close month" }).count(), 0);
       phase("rendered selector audit before mutation");
     },
   );
@@ -66,20 +66,20 @@ try {
     actors.super_admin,
     { month: currentMonth, ownerPersonId: centralOwnerId, propertyId: centralPropertyId },
     async (page) => {
-      await page.getByText("Ready to close owner month · revision 1", { exact: true }).waitFor();
+      await page.getByRole("heading", { name: "Close month", exact: true }).waitFor();
       await assertReadinessComponents(page, {
-        "IPS due to owner": "USD 200.50",
-        "IPS-held owner cash": "USD 1,855.00",
-        "Owner due to IPS": "USD 0.00",
-        "Security-deposit custody": "USD 860.00",
+        "Owner reimbursement due": "USD 200.50",
+        "Owner funds held by": "USD 1,855.00",
+        "Owner owes": "USD 0.00",
+        "Security deposits held": "USD 860.00",
       });
       phase("Super Admin exact readiness");
 
-      const closeOne = formByButton(page, "Close owner month");
+      const closeOne = formByButton(page, "Close month");
       await closeOne.getByLabel("Close reason").fill(
         "Browser revision one reconciled to bank and owner authority",
       );
-      await closeOne.getByRole("button", { name: "Close owner month" }).click();
+      await closeOne.getByRole("button", { name: "Close month" }).click();
       await waitForDb("revision one close", `
         SELECT count(*) = 1
           AND bool_and(revision.status = 'closed')
@@ -123,6 +123,8 @@ try {
       await frozenLine.getByText("Audit details", { exact: true }).first().click();
       await frozenLine.getByText("Source line", { exact: true }).first().waitFor();
 
+      const correctStatement = page.getByRole("button", { name: "Prepare a corrected statement" });
+      if (await correctStatement.isVisible()) await correctStatement.click();
       const reopen = formByButton(page, "Reopen month");
       await reopen.getByLabel("Reopen reason").fill(
         "Late evidenced bank charge belongs to the closed owner month",
@@ -152,10 +154,11 @@ try {
       phase("reasoned reopen preserves revision one and stales continuity");
 
       await page.reload({ waitUntil: "networkidle" });
-      await page.getByText("Owner balance month must be recalculated", { exact: true }).waitFor();
+      await page.getByRole("heading", { name: "Calculate month again", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Record a correction", exact: true }).click();
       const correction = formByButton(page, "Record correction");
       await correction.getByLabel("Component").click();
-      await page.getByRole("option", { name: "IPS-held owner cash", exact: true }).click();
+      await page.getByRole("option", { name: /^Owner funds held by / }).click();
       await correction.getByLabel("Effective date").fill(currentMonthEnd);
       await correction.getByLabel("Signed correction amount").fill(correctionAmount);
       await correction.getByLabel("Source reference").fill(correctionReference);
@@ -235,12 +238,12 @@ try {
         ownerPersonId: centralOwnerId,
         propertyId: centralPropertyId,
       });
-      await page.getByText("Ready to close owner month · revision 2", { exact: true }).waitFor();
-      const closeTwo = formByButton(page, "Close owner month");
+      await page.getByRole("heading", { name: "Close month", exact: true }).waitFor();
+      const closeTwo = formByButton(page, "Close month");
       await closeTwo.getByLabel("Close reason").fill(
         "Browser revision two reconciled after correction and ordered reroll",
       );
-      await closeTwo.getByRole("button", { name: "Close owner month" }).click();
+      await closeTwo.getByRole("button", { name: "Close month" }).click();
       await waitForDb("revision two close", finalCloseSql());
       assert.equal(frozenRevisionSnapshot(revisionOneId), revisionOneSnapshot);
       phase("revision two close preserves revision one byte for byte");
@@ -271,7 +274,7 @@ try {
           );
         }
         assert.equal(
-          await page.getByRole("button", { name: "Close owner month" }).count(),
+          await page.getByRole("button", { name: "Close month" }).count(),
           0,
           `${financeActor} received close authority`,
         );

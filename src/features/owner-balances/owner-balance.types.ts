@@ -14,6 +14,22 @@ export const OWNER_BALANCE_COMPONENT_LABELS: Record<OwnerBalanceComponent, strin
   security_deposit_custody: "Security-deposit custody",
 };
 
+export function ownerComponentLabel(
+  component: (typeof OWNER_BALANCE_COMPONENTS)[number],
+  organizationName: string,
+) {
+  if (component === "ips_held_owner_cash") {
+    return `Owner funds held by ${organizationName}`;
+  }
+  if (component === "owner_due_to_ips") {
+    return `Owner owes ${organizationName}`;
+  }
+  if (component === "ips_due_to_owner") {
+    return "Owner reimbursement due";
+  }
+  return "Security deposits held";
+}
+
 declare const canonicalOwnerBalanceAmount: unique symbol;
 export type CanonicalOwnerBalanceAmount = string & {
   readonly [canonicalOwnerBalanceAmount]: true;

@@ -2,8 +2,9 @@
 import { FinancialReportLink } from "@/lib/finance/financial-write-provider";
 
 
-import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronDown, ChevronRight, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -15,8 +16,7 @@ import { formatCalendarDate } from "@/lib/dates/format";
 import { useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 import type { OwnerBalanceData } from "../owner-balance.types";
 import { readStatementReport, readStatementReports } from "../statement-report-action";
-import { ReportActionForm } from "@/features/reports/components/report-remediation-controls";
-import { prepareReportDraftAction } from "@/features/reports/remediation-actions";
+import { PrepareStatementDraft } from "@/features/owner-close/components/prepare-statement-draft";
 
 type Statement = Awaited<ReturnType<typeof readStatementReport>>;
 type Account = { ownerPersonId: string; propertyId: string; ownerLabel: string; propertyLabel: string };
@@ -24,6 +24,7 @@ const keyOf = (account: Account) => `${account.ownerPersonId}:${account.property
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 
 type ReportProps = {
+  workflow?: ReactNode;
   data: OwnerBalanceData; month: string; selectedOwnerPersonId?: string; selectedPropertyId?: string;
   enableUnitFilter?: boolean; selectedUnitId?: string; reportType?: string;
   initialStatements?: Record<string, Statement>; invalidationKey?: string; canPrepareDraft?: boolean;
@@ -41,8 +42,10 @@ function statementDownloads(statement: Statement | undefined, account: Account, 
     href: `/api/reports/${file.format === "pdf" ? "pdf" : "excel"}?artifactId=${file.id}` }));
 }
 
-export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, selectedPropertyId, selectedUnitId,
+export function OwnerStatementsReport({ workflow, data, month, selectedOwnerPersonId, selectedPropertyId, selectedUnitId,
   enableUnitFilter = false, initialStatements = {}, reportType = "all", invalidationKey, canPrepareDraft = false }: ReportProps) {
+  const router = useRouter();
+  const [workflowPending, refreshWorkflow] = useTransition();
   const financialSession = useFinancialWriteContext();
   const [expectedGeneration] = useState(financialSession?.context.generation);
   const sessionBlocked = Boolean(financialSession?.invalid || financialSession?.context.status === "frozen" || financialSession?.context.generation !== expectedGeneration);
@@ -110,10 +113,14 @@ export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, sele
     source.current = { data, month, selectedUnitId, invalidationKey, sessionBlocked };
     if (previous.data !== data || previous.month !== month || previous.selectedUnitId !== selectedUnitId || previous.invalidationKey !== invalidationKey || previous.sessionBlocked !== sessionBlocked) refreshStatements();
   }, [data, month, selectedUnitId, invalidationKey, sessionBlocked]);
+  const refreshOnFocus = useEffectEvent(() => {
+    refreshStatements();
+    if (workflow) refreshWorkflow(() => router.refresh());
+  });
   useEffect(() => {
     const pendingRequests = inFlight.current;
     const recheck = () => {
-      if (document.visibilityState === "visible") refreshStatements();
+      if (document.visibilityState === "visible") refreshOnFocus();
     };
     window.addEventListener("focus", recheck);
     document.addEventListener("visibilitychange", recheck);
@@ -174,10 +181,16 @@ export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, sele
       <div className="space-y-3">{accounts.map(account=>{
         const key=keyOf(account); const statement=statements[key]; const open=expanded.has(key);
         const files = pendingFilters ? [] : statementDownloads(statement, account, month, selectedUnitId);
+        const periodIsStale = data.accounts.find(item => keyOf(item) === key)?.periodStatus === "stale" ||
+          (selectedPropertyId === account.propertyId && selectedOwnerPersonId === account.ownerPersonId &&
+            data.periods.some(period => period.monthStart === month + "-01" && period.status === "stale"));
+        const loaded = key in statements && !loading.has(key) && !errors.has(key) && !pendingFilters;
+        const offerDraft = loaded && !statement && canPrepareDraft && !periodIsStale && !workflow;
         const manageHref=`/balances?${new URLSearchParams({view:"statements",manage:"1",month,ownerPersonId:account.ownerPersonId,propertyId:account.propertyId})}`;
         return <section key={key} className="overflow-hidden rounded-md border border-border" aria-label={`${account.ownerLabel} statement`}>
           <button type="button" aria-expanded={open} aria-controls={`statement-${key}`} onClick={()=>toggle(account)} className="flex w-full items-center gap-2 bg-muted/40 px-3 py-3 text-left text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{open?<ChevronDown className="size-3"/>:<ChevronRight className="size-3"/>}<span>{account.propertyLabel} | {account.ownerLabel}</span><span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground">{month}</span></button>
           <div id={`statement-${key}`} hidden={!open} className="space-y-3 p-3">
+            {loaded && workflow && !workflowPending ? workflow : null}
             {(loading.has(key) || (!(key in statements) && !errors.has(key)))?<p role="status" className="text-sm text-muted-foreground">Loading statement…</p>:errors.has(key)?<div role="alert" className="text-sm">{selectedUnitId ? "The unit statement could not be verified." : "Unable to load this statement."} <Button variant="link" onClick={()=>void load(account)}>Retry</Button></div>:statement?<>
               <div className="flex flex-wrap items-center gap-3 text-xs"><span className="text-muted-foreground">{statement.unit ? `Unit view · ${statement.unit.label}` : statement.published ? "Published" : "Draft preview"} · {statement.statementNumber}{statement.stale?" · Account has newer activity":""}</span>
                 {files.length === 1 ? (
@@ -195,19 +208,12 @@ export function OwnerStatementsReport({ data, month, selectedOwnerPersonId, sele
                   </DropdownMenu>
                 ) : null}
               </div>
-              {statement.published && statement.stale ? <p role="status" className="text-sm text-muted-foreground">This published statement and its saved files show an earlier account state. Open Manage statement to prepare an updated statement.</p> : null}
+              {statement.published && (statement.stale || periodIsStale) ? <p role="status" className="text-sm text-muted-foreground">The saved files show this month before it changed.</p> : null}
               <StatementTables statement={statement} property={account.propertyLabel} view={view} month={month}/>
-            </>:canPrepareDraft ? (
-              <ReportActionForm action={prepareReportDraftAction} successMessage="Draft prepared. Loading the statement.">
-                <input type="hidden" name="propertyId" value={account.propertyId} />
-                <input type="hidden" name="ownerPersonId" value={account.ownerPersonId} />
-                <input type="hidden" name="monthStart" value={`${month}-01`} />
-                <input type="hidden" name="currency" value="USD" />
-                <input type="hidden" name="idempotencyKey" value="prepare-owner-draft" />
-                <Button type="submit" size="sm">Prepare draft</Button>
-              </ReportActionForm>
-            ):<p className="py-3 text-sm text-muted-foreground">No statement is ready for this month. Open Manage statement to review the required checks.</p>}
-            <div className="flex justify-end"><Link href={manageHref} className="text-xs text-muted-foreground underline underline-offset-4">Manage statement</Link></div>
+            </>:offerDraft ? (
+              <PrepareStatementDraft propertyId={account.propertyId} ownerPersonId={account.ownerPersonId} monthStart={`${month}-01`} />
+            ):loaded && !periodIsStale && !workflow ? <p className="py-3 text-sm text-muted-foreground">No draft is available for this month.</p> : null}
+            {loaded && !offerDraft && !workflow ? <div className="flex justify-end"><Link href={manageHref} className="text-sm font-medium underline underline-offset-4">{periodIsStale ? "Calculate month again" : statement?.stale ? "Review changed month" : "Manage statement"}</Link></div> : null}
           </div>
         </section>;
       })}</div>
@@ -248,7 +254,7 @@ export function StatementTables({statement,property,view,month}:{statement:NonNu
             <th scope="col" className="px-3 text-right font-medium">Amount</th>
           </tr></thead>
           <tbody>
-            <tr className="border-b"><td>Cash at beginning of period</td><td className="text-right">{amount(cash.openingCents)}</td></tr>
+            <tr className="border-b"><td>Starting balance</td><td className="text-right">{amount(cash.openingCents)}</td></tr>
             {groups.map(group => <Fragment key={group.label}>
               <tr className="border-b bg-muted/30 font-semibold">
                 <td><button type="button" aria-expanded={!closed.has(group.label)} className="flex items-center gap-1" onClick={() => setClosed(current => {
@@ -275,7 +281,7 @@ export function StatementTables({statement,property,view,month}:{statement:NonNu
       <section className="overflow-hidden rounded-md border" aria-label="Transaction detail">
         <h2 className="bg-muted/30 px-3 py-2 text-xs font-semibold">Transaction detail</h2>
         <div className="flex justify-between border-y border-blue-300 bg-blue-50 px-3 py-2 text-xs font-semibold dark:bg-blue-950/30">
-          <span>Beginning balance as of {formatCalendarDate(`${month}-01`)}</span>{amount(cash.openingCents)}
+          <span>Starting balance as of {formatCalendarDate(`${month}-01`)}</span>{amount(cash.openingCents)}
         </div>
         <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-xs [&_td]:px-3 [&_td]:py-2">
           <caption className="sr-only">Cash transactions for {scope}</caption>

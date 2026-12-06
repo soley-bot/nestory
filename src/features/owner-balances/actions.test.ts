@@ -291,7 +291,7 @@ describe("owner opening balance actions", () => {
 
     await expect(submitOwnerOpeningBalanceAction({}, form)).resolves.toEqual({
       entryIds: [],
-      message: "Opening balance submitted for review.",
+      message: "Starting balance submitted for review.",
       requestId,
       status: "success",
     });
@@ -420,7 +420,7 @@ describe("owner opening balance actions", () => {
 
     await expect(reviewOwnerOpeningBalanceAction({}, form)).resolves.toEqual({
       entryIds: [reversalId, replacementId],
-      message: "Opening balance approved.",
+      message: "Starting balance approved.",
       requestId,
       status: "success",
     });
@@ -470,7 +470,7 @@ describe("owner opening balance actions", () => {
 
     await expect(reviewOwnerOpeningBalanceAction({}, form)).resolves.toEqual({
       entryIds: [],
-      message: "Opening balance rejected.",
+      message: "Starting balance rejected.",
       requestId,
       status: "success",
     });

@@ -231,7 +231,7 @@ export async function submitOwnerOpeningBalanceAction(
     cleanupTarget = undefined;
     return {
       entryIds: result.entryIds,
-      message: "Opening balance submitted for review.",
+      message: "Starting balance submitted for review.",
       requestId: result.requestId,
       status: "success",
     };
@@ -380,8 +380,8 @@ export async function reviewOwnerOpeningBalanceAction(
       entryIds: result.entryIds,
       message:
         parsed.data.decision === "approve"
-          ? "Opening balance approved."
-          : "Opening balance rejected.",
+          ? "Starting balance approved."
+          : "Starting balance rejected.",
       requestId: result.requestId,
       status: "success",
     };

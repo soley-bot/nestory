@@ -1,3 +1,46 @@
+import type { OwnerCloseBlocker, OwnerCloseData } from "./owner-close.types";
+
+export type StatementStep =
+  | { kind: "prepare" | "close" | "changedClosed" | "closed" }
+  | { kind: "publish"; revisionId: string }
+  | { kind: "resume"; publicationId: string }
+  | { kind: "check"; blocker: OwnerCloseBlocker };
+
+export function ownerStatementStep(data: OwnerCloseData, periodIsStale: boolean, pilotDraft: boolean): StatementStep {
+  const readiness = data.readiness!;
+  const publication = data.publicationReadiness;
+  const series = data.series;
+  const closed = [series?.state, readiness.seriesState].some(state => state === "closed" || state === "stale");
+  const changed = periodIsStale || series?.state === "stale" || readiness.seriesState === "stale" ||
+    readiness.blockers.some(item => item.code === "owner_balance_period_stale") ||
+    publication?.blockers.some(item => ["owner_close_series_stale", "owner_close_input_changed"].includes(item.code));
+
+  if (closed) {
+    if (publication?.existingPublicationId && publication.blockers.some(item => item.code === "owner_statement_artifacts_incomplete")) {
+      return { kind: "resume", publicationId: publication.existingPublicationId };
+    }
+    if (changed) return { kind: "changedClosed" };
+    if (series?.state === "closed" && publication?.isReady && !publication.blockers.length &&
+        publication.revisionId === series.currentClosedRevisionId) {
+      return { kind: "publish", revisionId: publication.revisionId };
+    }
+    return { kind: "closed" };
+  }
+
+  const checks = [...readiness.blockers];
+  if (changed && !checks.some(item => item.code === "owner_balance_period_stale")) {
+    checks.unshift({ code: "owner_balance_period_stale" });
+  }
+  const blocker = checks.sort((a, b) => preparationPriority(a.code) - preparationPriority(b.code))[0];
+  if (pilotDraft && !changed && !readiness.periodId && !series &&
+      checks.some(item => item.code === "owner_balance_period_missing") &&
+      checks.every(item => isCalculationCheck(item.code) || ["financial_month_not_locked", "source_allocation_incomplete"].includes(item.code))) {
+    return { kind: "prepare" };
+  }
+  if (blocker) return { kind: "check", blocker };
+  return readiness.isReady ? { kind: "close" } : { kind: "check", blocker: { code: "owner_close_readiness_unavailable" } };
+}
+
 export function isCalculationCheck(code: string): boolean {
   return [
     "owner_balance_period_missing",
@@ -18,13 +61,17 @@ export function preparationTask(code: string): { title: string; description: str
     title: "Recheck this owner month",
     description: "This month is not ready to close. Recheck to load the next required action.",
   };
+  if (code === "owner_balance_period_stale") return {
+    title: "Calculate month again",
+    description: "Update the balances to include this month’s changes.",
+  };
   if (isCalculationCheck(code)) return {
-    title: "Calculate this owner's balances",
-    description: "Update the opening balance, this month's transactions, and the closing balance before continuing.",
+    title: "Calculate month",
+    description: "Update the balances for this month.",
   };
   if (code === "financial_month_not_locked") return {
     title: "Lock the company month",
-    description: "This locks financial changes for the whole company. Finish reviewing all properties for this month before continuing.",
+    description: "Review all properties before locking this month for the whole company.",
   };
   if (code === "source_allocation_incomplete") return {
     title: "Review unassigned transactions",
@@ -44,11 +91,11 @@ export function preparationTask(code: string): { title: string; description: str
   };
   if (code === "owner_close_reopen_required") return {
     title: "Prepare a corrected statement",
-    description: "Use the correction option below. A staff member with reopen permission must reopen this owner month first.",
+    description: "Reopen this month before preparing a corrected statement.",
   };
   if (code === "owner_balance_component_reconciliation_failed") return {
     title: "Review the balance difference",
-    description: "Ask Finance to compare the opening balance and transactions with the closing balance, then correct the difference.",
+    description: "Ask Finance to compare the starting balance and transactions with the closing balance, then correct the difference.",
   };
   if (code === "owner_balance_component_negative") return {
     title: "Review the negative balance",

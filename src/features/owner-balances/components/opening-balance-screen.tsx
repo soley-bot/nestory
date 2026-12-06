@@ -47,6 +47,7 @@ type Carryover = { id: string; label: string; amount: string; fingerprint: strin
 const contributionPrefix = "urn:nestory:owner-contribution:";
 
 type OpeningBalanceScreenProps = {
+  organizationName?: string;
   actorUserId: string;
   canReview: boolean;
   canSubmitCorrection: boolean;
@@ -223,22 +224,22 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
         <div className="border-b px-4 py-3 sm:px-6">
           <Button variant="outline" size="sm" onClick={() => setOpeningIntent({
             group: carryoverGroup, component: cashOpening, mode: "correction", predecessor: null,
-          })}>Move a contribution to the opening balance</Button>
+          })}>Move a contribution to the starting balance</Button>
         </div>
       ) : null}
       {groups.flatMap(group => group.components.filter(component => component.requests[0]?.status === "submitted").map(component => (
         <div key={`${group.propertyId}:${group.ownerPersonId}:${component.component}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm sm:px-6">
-          <div><p className="font-medium [overflow-wrap:anywhere]">{OWNER_BALANCE_COMPONENT_LABELS[component.component]}</p><p className="text-muted-foreground">Opening balance review pending</p></div>
+          <div><p className="font-medium [overflow-wrap:anywhere]">{OWNER_BALANCE_COMPONENT_LABELS[component.component]}</p><p className="text-muted-foreground">Starting balance review pending</p></div>
           <Button size="sm" variant="outline" onClick={() => setDetailsIntent({ group, component })}>Review {OWNER_BALANCE_COMPONENT_LABELS[component.component]}</Button>
         </div>
       )))}
 
       <details className="group border-b border-border">
         <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-muted-foreground hover:text-foreground sm:px-6">
-          Opening balance history
+          Starting balance history
         </summary>
         <div
-          aria-label="Opening balance components"
+          aria-label="Starting balance components"
           className="overflow-x-auto"
           data-slot="opening-authority-components"
           role="region"
@@ -281,7 +282,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
           {groups.length === 0 ? (
             <div className="px-4 py-8 text-center text-sm text-muted-foreground sm:px-6">
               {blockers.length > 0
-                ? "Resolve the ownership details before submitting the opening balance."
+                ? "Resolve the ownership details before submitting the starting balance."
                 : "No effective property-owner assignments match this month and filter scope."}
             </div>
           ) : null}
@@ -330,6 +331,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
       ) : null}
       {setupIntent ? (
         <OwnerAccountSetupModal
+          organizationName={props.organizationName ?? "the company"}
           intent={setupIntent}
           labels={labels}
           onClose={() => setSetupIntent(null)}
@@ -398,12 +400,14 @@ function OwnerAccountSetupRow({
 }
 
 function OwnerAccountSetupModal({
+  organizationName,
   intent,
   labels,
   onClose,
   onSuccess,
 }: {
   intent: SetupIntent;
+  organizationName: string;
   labels: { owners: Map<string, string>; properties: Map<string, string> };
   onClose: () => void;
   onSuccess: (message: string) => void;
@@ -487,16 +491,14 @@ function OwnerAccountSetupModal({
         ) : (
           <>
             <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              Enter only the balances that already existed before Nestory began
-              recording this account. Leave any amount at zero when it does not
-              apply.
+              Enter the balances when {organizationName} began tracking this account.
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               {(
                 [
-                  ["ips_held_owner_cash", "Cash held by Nestory"],
-                  ["owner_due_to_ips", "Owner owes Nestory"],
-                  ["ips_due_to_owner", "Nestory owes owner"],
+                  ["ips_held_owner_cash", `Cash held by ${organizationName}`],
+                  ["owner_due_to_ips", `Owner owes ${organizationName}`],
+                  ["ips_due_to_owner", `${organizationName} owes owner`],
                   ["security_deposit_custody", "Security deposits held"],
                 ] as const
               ).map(([component, label]) => (
@@ -616,7 +618,7 @@ function OpeningRow({
       </td>
       <td className="px-4 py-3 text-right sm:px-6">
         <Button
-          aria-label={`View opening balance details for ${OWNER_BALANCE_COMPONENT_LABELS[component.component]}`}
+          aria-label={`View starting balance details for ${OWNER_BALANCE_COMPONENT_LABELS[component.component]}`}
           onClick={() => onView({ component, group })}
           size="sm"
           variant="outline"
@@ -670,7 +672,7 @@ function OpeningDetailsModal({
       description={`${recordDisplayLabel(labels.properties.get(group.propertyId), "Property unavailable")} · ${recordDisplayLabel(labels.owners.get(group.ownerPersonId), "Owner unavailable")}`}
       onClose={onClose}
       open
-      title="Opening balance details"
+      title="Starting balance details"
     >
       <div className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -777,10 +779,10 @@ function OpeningDetailsModal({
               {component.entries.map((entry) => (
                 <p key={entry.id}>
                   {entry.entryKind === "correction_reversal"
-                    ? "Reversal of opening entry"
+                    ? "Reversal of starting balance"
                     : entry.entryKind === "correction_replacement"
                       ? "Current replacement"
-                      : "Opening entry"}{" "}
+                      : "Starting balance"}{" "}
                   <span className="font-mono tabular-nums">
                     {entry.signedAmount}
                   </span>
@@ -809,7 +811,7 @@ function OpeningDetailsModal({
                   })
                 }
               >
-                Submit opening balance
+                Submit starting balance
               </Button>
             ) : null}
             {canSubmitCorrection && hasCorrectableOpening(group, component) ? (
@@ -850,7 +852,7 @@ function OpeningDetailsModal({
               ) : canReview ? (
                 <>
                   <Button
-                    aria-label="Reject opening balance"
+                    aria-label="Reject starting balance"
                     onClick={() =>
                       onReview({
                         decision: "reject",
@@ -862,7 +864,7 @@ function OpeningDetailsModal({
                     Reject
                   </Button>
                   <Button
-                    aria-label="Approve opening balance"
+                    aria-label="Approve starting balance"
                     onClick={() =>
                       onReview({
                         decision: "approve",
@@ -949,7 +951,7 @@ function OpeningFormModal({
       open
       title={
         intent.mode === "initial"
-          ? "Submit opening balance"
+          ? "Submit starting balance"
           : "Request opening correction"
       }
     >
@@ -992,7 +994,7 @@ function OpeningFormModal({
           <Hidden name="supportingDocumentId" value={evidence?.id ?? ""} />
 
           {carryovers.length > 0 ? (
-            <Field label="Move a contribution to the opening balance">
+            <Field label="Move a contribution to the starting balance">
               <select className="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 value={carryover?.id ?? ""}
                 onChange={event => {
@@ -1011,7 +1013,7 @@ function OpeningFormModal({
           <Field
             label={
               intent.mode === "initial"
-                ? "Opening amount"
+                ? "Starting balance"
                 : "Replacement amount"
             }
           >
@@ -1109,7 +1111,7 @@ function OpeningFormModal({
           )}
           </>}
           {carryover ? <><Hidden name="sourceReference" value={sourceReference} />
-            <p className="text-sm text-muted-foreground">A second Super Admin will review the selected contribution and your reason. Approval moves USD {carryover.amount} to the opening balance.</p></> : <Field label="Source reference">
+            <p className="text-sm text-muted-foreground">A second Super Admin will review the selected contribution and your reason. Approval moves USD {carryover.amount} to the starting balance.</p></> : <Field label="Source reference">
             <Input
               maxLength={240}
               minLength={3}
@@ -1171,8 +1173,8 @@ function ReviewFormModal({
       open
       title={
         intent.decision === "approve"
-          ? "Approve opening balance"
-          : "Reject opening balance"
+          ? "Approve starting balance"
+          : "Reject starting balance"
       }
     >
       <FinancialForm action={action} className="space-y-4 p-4 sm:p-6">

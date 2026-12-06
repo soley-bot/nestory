@@ -38,16 +38,16 @@ try {
 
   browser = await chromium.launch({ headless: true });
   await withBalanceActor(actors.finance_manager, async (page) => {
-    await page.getByText("Ready to close owner month · revision 4", { exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Close month", exact: true }).waitFor();
     await page.getByText(initial[0].statement_number, { exact: true }).waitFor();
     await assertPublicationDownloads(page, initial[0]);
     phase("Finance Manager sees retained revision three publication and ready revision four");
 
-    const close = formByButton(page, "Close owner month");
+    const close = formByButton(page, "Close month");
     await close.getByLabel("Close reason").fill(
       "Browser revision four approved for superseding official Owner Statement",
     );
-    await close.getByRole("button", { name: "Close owner month" }).click();
+    await close.getByRole("button", { name: "Close month" }).click();
     await waitForDb("revision four close", `
       SELECT count(*) = 1 FROM public.owner_close_revisions AS revision
       JOIN public.owner_close_series AS series ON series.id = revision.owner_close_series_id
@@ -57,8 +57,8 @@ try {
         AND revision.revision_number = 4 AND revision.status = 'closed';
     `);
     await page.reload({ waitUntil: "networkidle" });
-    await page.getByText("Ready to publish the owner statement", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "Publish owner statement" }).click();
+    await page.getByText("Publish statement", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Publish" }).click();
     await waitForDb("superseding publication and retained artifacts", `
       SELECT count(*) = 2
         AND count(*) FILTER (WHERE artifact_count = 2) = 2
@@ -99,8 +99,8 @@ try {
       await page.getByText(publication.statement_number, { exact: true }).waitFor();
       await assertPublicationDownloads(page, publication);
     }
-    assert.equal(await page.getByRole("button", { name: "Publish owner statement" }).count(), 0);
-    assert.equal(await page.getByRole("button", { name: "Close owner month" }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Publish" }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Close month" }).count(), 0);
     assert.equal(await page.getByRole("button", { name: "Reopen month" }).count(), 0);
     phase("Finance Member reads and downloads without mutation authority");
   });
