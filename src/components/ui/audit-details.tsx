@@ -1,6 +1,14 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { createContext, useContext, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+
+const AuditDetailsVisibility = createContext(true);
+
+export function AuditDetailsProvider({ visible, children }: { visible: boolean; children: ReactNode }) {
+  return <AuditDetailsVisibility.Provider value={visible}>{children}</AuditDetailsVisibility.Provider>;
+}
 
 export type AuditDetailEntry = {
   label: string;
@@ -16,6 +24,8 @@ export function AuditDetails({
   entries: readonly AuditDetailEntry[];
   label?: string;
 }) {
+  const visible = useContext(AuditDetailsVisibility);
+  if (!visible) return null;
   const visibleEntries = entries.filter(
     (entry) => entry.value !== null && entry.value !== undefined && entry.value !== "",
   );

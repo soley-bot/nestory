@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { AppShell } from "@/components/layout/app-shell";
+import { AuditDetailsProvider } from "@/components/ui/audit-details";
 import { SentryIdentity } from "@/components/observability/sentry-identity";
 import { ThemeRuntime } from "@/components/theme-runtime";
 import { WorkspacePrivilegedStepUpGate } from "@/features/account/components/workspace-privileged-step-up-gate";
@@ -9,6 +10,7 @@ import { getBusinessDateValue } from "@/lib/dates/business-date";
 import { BusinessDateProvider } from "@/lib/dates/business-date-provider";
 import { getFinancialWriteContext } from "@/lib/finance/financial-write-context.server";
 import { FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +70,9 @@ export default async function DashboardLayout({
             userEmail={context.userEmail}
             userId={context.userId}
           >
-            {children}
+            <AuditDetailsProvider visible={context.organizationId !== PILOT_ORGANIZATION_ID}>
+              {children}
+            </AuditDetailsProvider>
           </AppShell>
           </FinancialWriteProvider>
         </BusinessDateProvider>

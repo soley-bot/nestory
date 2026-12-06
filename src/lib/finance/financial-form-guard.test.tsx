@@ -32,7 +32,10 @@ it("returns an attachment form to clean when the text edit is undone", async () 
 it("preserves an unsuccessful action's draft and keeps it dirty", async () => {
   const user = userEvent.setup();
   let status = "";
-  const submit = vi.fn().mockResolvedValueOnce({status: "error"}).mockResolvedValue({status: "success"});
+  let finishFirstSave: ((result: {status: string}) => void) | undefined;
+  const submit = vi.fn()
+    .mockImplementationOnce(() => new Promise<{status: string}>(resolve => { finishFirstSave = resolve; }))
+    .mockResolvedValue({status: "success"});
   const context = { portalContainer: null, requestClose: vi.fn(), registerDraftGuard: (guard: OverlayDraftGuard) => { status = guard.status; return () => {}; } };
   function Form() {
     const [state, action, pending] = useActionState(submit, {status: "idle"});
@@ -43,9 +46,11 @@ it("preserves an unsuccessful action's draft and keeps it dirty", async () => {
   fireEvent.change(screen.getByLabelText("Note"), {target: {value: "Keep this draft"}});
   await waitFor(() => expect(status).toBe("dirty"));
   fireEvent.submit(screen.getByRole("form", {name: "Draft"}));
+  await waitFor(() => expect(status).toBe("saving"));
+  await act(async () => finishFirstSave?.({status: "error"}));
   await screen.findByText("error");
   expect((screen.getByLabelText("Note") as HTMLInputElement).value).toBe("Keep this draft");
-  expect(status).toBe("dirty");
+  await waitFor(() => expect(status).toBe("dirty"));
   await user.click(screen.getByRole("button", {name: "Save"}));
   await screen.findByText("success");
   await waitFor(() => expect(status).toBe("clean"));

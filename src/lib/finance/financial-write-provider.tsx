@@ -13,6 +13,7 @@ export function FinancialWriteProvider({ children, context, organizationId }: {
 }) {
   const [initial] = useState(context);
   const [invalid, setInvalid] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
     let disposed = false;
     let running = false;
@@ -24,10 +25,14 @@ export function FinancialWriteProvider({ children, context, organizationId }: {
         if (!response.ok) throw new Error("Financial context unavailable");
         const body = await response.json();
         const latest = financialWriteContextSchema.parse(body.context);
-        if (!disposed && (body.organizationId !== organizationId || financialContextKey(latest) !== financialContextKey(initial))) setInvalid(true);
+        if (!disposed) {
+          // A healthy check clears uncertainty, but never revives a known stale session.
+          setUnavailable(false);
+          if (body.organizationId !== organizationId || financialContextKey(latest) !== financialContextKey(initial)) setInvalid(true);
+        }
       } catch {
         // A failed status check cannot certify that an old form remains current.
-        if (!disposed) setInvalid(true);
+        if (!disposed) setUnavailable(true);
       } finally { running = false; }
     };
     const onVisible = () => { void check(); };
@@ -37,7 +42,7 @@ export function FinancialWriteProvider({ children, context, organizationId }: {
     void check();
     return () => { disposed = true; clearInterval(timer); window.removeEventListener("focus", onVisible); document.removeEventListener("visibilitychange", onVisible); };
   }, [initial, organizationId]);
-  const blocked = invalid || initial.status === "frozen" || financialContextKey(context) !== financialContextKey(initial);
+  const blocked = invalid || unavailable || initial.status === "frozen" || financialContextKey(context) !== financialContextKey(initial);
   return <FinancialContext.Provider value={{ context: initial, invalid: blocked, organizationId }}>
     {blocked ? <div role="alert" className="border-b border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-950">
       {initial.status === "frozen" ? "Financial changes and reports are paused while this workspace is being reset." : "The workspace’s financial session changed or could not be verified. Reload before entering transactions or using reports."}

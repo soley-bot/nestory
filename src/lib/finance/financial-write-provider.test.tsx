@@ -1,12 +1,92 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { FinancialForm, FinancialReportBoundary, FinancialWriteProvider, useFinancialFormData } from "./financial-write-provider";
-import { FINANCIAL_GENERATION_FIELD } from "./financial-write-context";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { FinancialForm, FinancialReportBoundary, FinancialReportLink, FinancialWriteProvider, useFinancialFormData } from "./financial-write-provider";
+import { FINANCIAL_GENERATION_FIELD, type FinancialWriteContext } from "./financial-write-context";
 const open = { generation: 2, status: "open" as const, financial_start_date: "2026-10-01", enforced: true };
 const fetchContext = vi.fn();
 beforeEach(() => { vi.stubGlobal("fetch", fetchContext); fetchContext.mockResolvedValue({ ok: true, json: async () => ({ organizationId: "org", context: open }) }); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); vi.useRealTimers(); });
+describe("financial status poll recovery", () => {
+  async function renderWorkspace(context: FinancialWriteContext = open) {
+    const submit = vi.fn(event => event.preventDefault());
+    await act(async () => {
+      render(<FinancialWriteProvider context={context} organizationId="org">
+        <FinancialForm aria-label="entry" onSubmit={submit}><input name="amount" defaultValue="25" /><button>Save</button></FinancialForm>
+        <FinancialReportBoundary><p>USD 975.00</p></FinancialReportBoundary>
+        <FinancialReportLink href="/report">Download report</FinancialReportLink>
+      </FinancialWriteProvider>);
+    });
+    return { submit, form: screen.getByRole("form", { name: "entry" }) as HTMLFormElement };
+  }
+
+  it.each([
+    ["network error", () => Promise.reject(new Error("offline"))],
+    ["HTTP error", async () => ({ ok: false })],
+    ["invalid JSON", async () => ({ ok: true, json: async () => { throw new Error("invalid JSON"); } })],
+    ["invalid context", async () => ({ ok: true, json: async () => ({ organizationId: "org", context: {} }) })],
+  ])("restores forms and reports after a %s and a matching healthy poll", async (_name, failure) => {
+    fetchContext.mockImplementationOnce(failure);
+    const { form, submit } = await renderWorkspace();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "42" } });
+    fireEvent.submit(form);
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.queryByText("USD 975.00")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Download report" })).toBeNull();
+
+    await act(async () => { fireEvent.focus(window); });
+    expect(fetchContext).toHaveBeenCalledTimes(2);
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+    expect(screen.getByText("USD 975.00")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Download report" }).getAttribute("href")).toBe("/report?financialGeneration=2");
+    expect(new FormData(form).get("amount")).toBe("42");
+    expect(new FormData(form).get(FINANCIAL_GENERATION_FIELD)).toBe("2");
+    fireEvent.submit(form);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["interval", "visibility"])("recovers on the next %s check", async (trigger) => {
+    vi.useFakeTimers();
+    fetchContext.mockRejectedValueOnce(new Error("offline"));
+    await renderWorkspace();
+    expect(screen.queryByText("USD 975.00")).toBeNull();
+    await act(async () => {
+      if (trigger === "interval") await vi.advanceTimersByTimeAsync(30_000);
+      else fireEvent(document, new Event("visibilitychange"));
+    });
+    expect(fetchContext).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("USD 975.00")).toBeTruthy();
+  });
+
+  it.each([
+    ["generation", "org", { ...open, generation: 3 }],
+    ["organization", "other-org", open],
+    ["freeze", "org", { ...open, status: "frozen" }],
+    ["start date", "org", { ...open, financial_start_date: "2026-11-01" }],
+    ["rent setting", "org", { ...open, automatic_rent_enabled: false }],
+  ])("keeps a confirmed %s change blocked after a matching poll", async (_name, organizationId, context) => {
+    fetchContext.mockResolvedValueOnce({ ok: true, json: async () => ({ organizationId, context }) });
+    const { form, submit } = await renderWorkspace();
+    await act(async () => { fireEvent.focus(window); });
+    expect(fetchContext).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("USD 975.00")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Download report" })).toBeNull();
+    fireEvent.submit(form);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("keeps an initially frozen workspace blocked after poll recovery", async () => {
+    fetchContext.mockRejectedValueOnce(new Error("offline"));
+    const frozen = { ...open, status: "frozen" as const };
+    const { form, submit } = await renderWorkspace(frozen);
+    fetchContext.mockResolvedValue({ ok: true, json: async () => ({ organizationId: "org", context: frozen }) });
+    await act(async () => { fireEvent.focus(window); });
+    expect(fetchContext).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("USD 975.00")).toBeNull();
+    fireEvent.submit(form);
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
 describe("original financial form intent", () => {
   it("hides a newer page payload under a retained layout before its status check completes", () => {
     fetchContext.mockImplementation(() => new Promise(() => {}));
@@ -26,6 +106,7 @@ describe("original financial form intent", () => {
     const form = screen.getByRole("form", { name: "entry" }) as HTMLFormElement;
     expect(new FormData(form).get(FINANCIAL_GENERATION_FIELD)).toBe("2");
     view.rerender(<FinancialWriteProvider context={{ ...open, generation: 3 }} organizationId="org"><FinancialForm aria-label="entry" onSubmit={submit}><button>Save</button></FinancialForm></FinancialWriteProvider>);
+    await act(async () => { fireEvent.focus(window); });
     expect(new FormData(form).get(FINANCIAL_GENERATION_FIELD)).toBe("2");
     fireEvent.submit(form); expect(submit).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toContain("Reload");
