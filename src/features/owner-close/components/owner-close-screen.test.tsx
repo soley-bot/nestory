@@ -1,7 +1,8 @@
 /* @vitest-environment jsdom */
 
 import { FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
-import { cleanup, render, screen, fireEvent } from "@testing-library/react";
+import { AuditDetails, AuditDetailsProvider } from "@/components/ui/audit-details";
+import { cleanup, render, screen, fireEvent, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/reports/remediation-actions", () => ({
@@ -89,6 +90,99 @@ describe("OwnerCloseScreen", () => {
     } else {
       expect(container.textContent).toContain("Finance close-period permission");
     }
+  });
+
+  it("shows one current action and keeps later actions out of the preparation flow", () => {
+    const data = closedData();
+    data.series = null; data.revisions = [];
+    data.readiness = { ...data.readiness!, seriesState: null, blockers: [
+      { code: "financial_month_not_locked" },
+      { code: "source_allocation_incomplete", sources: ["transaction-1"] },
+      { code: "source_allocation_incomplete", detail: "retained calculation check" },
+      { code: "owner_balance_component_count_invalid" },
+    ] };
+    Object.freeze(data.readiness.blockers);
+    render(<AuditDetailsProvider visible={false}><OwnerCloseScreen canClose canLockMonth canReopen={false} data={data}
+      monthStart="2026-08-01" propertyId={propertyId} ownerPersonId={ownerId}
+      sourceAuthority={<><button type="button">Assign reviewed transaction</button><AuditDetails entries={[{ label: "Source fingerprint", value: "synthetic-transaction-fingerprint" }]} /></>} /></AuditDetailsProvider>);
+
+    const preparation = within(screen.getByTestId("owner-close-readiness"));
+    expect(preparation.getAllByRole("button").map(button => button.textContent)).toEqual(["Review transactions"]);
+    expect(preparation.getByRole("heading", { name: "Review unassigned transactions" })).toBeTruthy();
+    expect(preparation.queryByRole("list", { name: "Statement preparation steps" })).toBeNull();
+    expect(preparation.queryByText(/Step \d of \d|Waiting/)).toBeNull();
+    expect(preparation.queryByText("Technical details")).toBeNull();
+    expect(preparation.queryByText("Series state")).toBeNull();
+    expect(preparation.getByText("View balance breakdown").closest("details")?.open).toBe(false);
+
+    fireEvent.click(preparation.getByRole("button", { name: "Review transactions" }));
+    expect(preparation.getByRole("button", { name: "Assign reviewed transaction" })).toBeTruthy();
+    expect(preparation.getByRole("button", { name: "Calculate month" })).toBeTruthy();
+    expect(preparation.queryByText("Audit details")).toBeNull();
+    expect(preparation.queryByText("synthetic-transaction-fingerprint")).toBeNull();
+    expect(preparation.queryByRole("button", { name: "Lock financial month" })).toBeNull();
+    expect(preparation.queryByRole("button", { name: "Close owner month" })).toBeNull();
+    expect(data.readiness.blockers[0].code).toBe("financial_month_not_locked");
+  });
+
+  it("advances from missing balance components to locking and closing only as server checks clear", () => {
+    const data = closedData();
+    data.series = null; data.revisions = [];
+    data.readiness = { ...data.readiness!, seriesState: null, blockers: [
+      { code: "financial_month_not_locked" }, { code: "owner_balance_component_count_invalid" },
+    ] };
+    const view = () => <OwnerCloseScreen canClose canLockMonth canReopen={false} data={data}
+      monthStart="2026-08-01" propertyId={propertyId} ownerPersonId={ownerId} />;
+    const { rerender } = render(view());
+    expect(screen.getByRole("heading", { name: "Calculate this owner's balances" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Calculate month" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Lock financial month" })).toBeNull();
+
+    data.readiness = { ...data.readiness, blockers: [{ code: "financial_month_not_locked" }] };
+    rerender(view());
+    expect(screen.getByRole("heading", { name: "Lock the company month" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Calculate month" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Lock financial month" }));
+    const lockForm = screen.getByRole("button", { name: "Lock 2026-08" }).closest("form")!;
+    expect(new FormData(lockForm).get("periodStart")).toBe("2026-08");
+    expect(screen.getByText(/whole company/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close owner month" })).toBeNull();
+
+    data.readiness = { ...data.readiness, blockers: [], isReady: true };
+    rerender(view());
+    expect(screen.getByRole("heading", { name: "Ready to close owner month · revision 1" })).toBeTruthy();
+    const closeForm = screen.getByRole("button", { name: "Close owner month" }).closest("form")!;
+    expect(new FormData(closeForm).get("propertyId")).toBe(propertyId);
+    expect(new FormData(closeForm).get("ownerPersonId")).toBe(ownerId);
+    expect(screen.queryByRole("button", { name: "Lock financial month" })).toBeNull();
+    expect(screen.getByText("View balance breakdown").closest("details")?.open).toBe(true);
+  });
+
+  it.each(["unknown_finance_check", "owner_balance_component_reconciliation_failed"])("keeps %s ahead of calculation and locking", (code) => {
+    const data = closedData(); data.series = null; data.revisions = [];
+    data.readiness = { ...data.readiness!, blockers: [
+      { code: "financial_month_not_locked" }, { code: "owner_balance_period_stale" }, { code },
+    ] };
+    render(<AuditDetailsProvider visible={false}><OwnerCloseScreen canClose canLockMonth canReopen={false} data={data}
+      monthStart="2026-08-01" propertyId={propertyId} ownerPersonId={ownerId} /></AuditDetailsProvider>);
+    expect(within(screen.getByTestId("owner-close-readiness")).getByRole("button", { name: "Recheck" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Calculate month" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lock financial month" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close owner month" })).toBeNull();
+    expect(screen.queryByText(code)).toBeNull();
+    expect(screen.queryByText(/Technical details/)).toBeNull();
+  });
+
+  it("asks for a recheck when readiness is false without claiming any step is complete", () => {
+    const data = closedData(); data.series = null; data.revisions = [];
+    data.readiness = { ...data.readiness!, isReady: false, blockers: [] };
+    render(<OwnerCloseScreen canClose canLockMonth canReopen={false} data={data}
+      monthStart="2026-08-01" propertyId={propertyId} ownerPersonId={ownerId} />);
+    const preparation = within(screen.getByTestId("owner-close-readiness"));
+    expect(preparation.getByText("Recheck this owner month")).toBeTruthy();
+    expect(preparation.getByRole("button", { name: "Recheck" })).toBeTruthy();
+    expect(preparation.queryByText("Complete")).toBeNull();
+    expect(preparation.queryByRole("button", { name: "Close owner month" })).toBeNull();
   });
 
   it("keeps an already published current statement quiet without another publish or reopen prompt", () => {
@@ -194,7 +288,9 @@ describe("OwnerCloseScreen", () => {
     render(<OwnerCloseScreen canClose canReopen={false} canPublish={false}
       data={closedData()} monthStart="2026-08-01" ownerPersonId={ownerId}
       propertyId={propertyId} presentation="statements" />);
-    expect(screen.getByText("Prepare or correct a statement").closest("details")?.open).toBe(true);
+    expect(screen.queryByText("Prepare or correct a statement")).toBeNull();
+    expect(screen.getByTestId("owner-close-readiness").closest("details")).toBeNull();
+    expect(screen.queryByText("No official Owner Statement has been published for this owner month.")).toBeNull();
     expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Close owner month" })).toBeNull();
   });

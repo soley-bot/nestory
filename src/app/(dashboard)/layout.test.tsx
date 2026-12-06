@@ -42,6 +42,8 @@ vi.mock("@/components/layout/app-shell", () => ({
 
 import DashboardLayout from "@/app/(dashboard)/layout";
 import { FinancialForm } from "@/lib/finance/financial-write-provider";
+import { AuditDetails } from "@/components/ui/audit-details";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 
 const financialContext = {
   generation: 3,
@@ -146,6 +148,28 @@ describe("DashboardLayout privileged email gate", () => {
     expect(getFinancialWriteContext).toHaveBeenCalledWith("00000000-0000-0000-0000-000000000041");
     const form = screen.getByRole("form", { name: "Transaction" }) as HTMLFormElement;
     expect(new FormData(form).get("__financialGeneration")).toBe("3");
+  });
+
+  it.each([
+    { organizationId: PILOT_ORGANIZATION_ID, visible: false },
+    { organizationId: "another-workspace", visible: true },
+  ])("sets technical-detail visibility to $visible for $organizationId", async ({ organizationId, visible }) => {
+    const context = await requireWorkspaceContext();
+    requireWorkspaceContext.mockResolvedValue({ ...context, organizationId });
+    getPrivilegedEmailStepUpStatus.mockResolvedValue(null);
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ organizationId, context: financialContext }) })));
+
+    render(await DashboardLayout({ children: <>
+      <button type="button">Review transactions</button>
+      <AuditDetails label="Technical details" entries={[{ label: "Input hash", value: "synthetic-input-hash" }]} />
+      <AuditDetails entries={[{ label: "Source code", value: "synthetic-source-code" }]} />
+    </> }));
+
+    expect(screen.getByRole("button", { name: "Review transactions" })).toBeTruthy();
+    expect(Boolean(screen.queryByText("Technical details"))).toBe(visible);
+    expect(Boolean(screen.queryByText("Audit details"))).toBe(visible);
+    expect(Boolean(screen.queryByText("synthetic-input-hash"))).toBe(visible);
+    expect(Boolean(screen.queryByText("synthetic-source-code"))).toBe(visible);
   });
 
   it("shows the reset pause when the layout reads a frozen financial context", async () => {
