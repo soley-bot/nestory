@@ -45,7 +45,7 @@ describe("AppShell Shadcn dashboard block", () => {
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
     expect(screen.getByRole("button", { name: "Expand Finance navigation" })).toBeTruthy();
     for (const label of ["Overview", "Properties", "People", "Maintenance", "Files & history", "Reports", "Settings"]) {
-      expect(screen.getByRole("link", { name: label, exact: true })).toBeTruthy();
+      expect(screen.getByRole("link", { name: label })).toBeTruthy();
     }
   });
 

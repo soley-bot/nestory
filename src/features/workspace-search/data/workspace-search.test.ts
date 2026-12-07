@@ -320,7 +320,7 @@ describe("searchWorkspace", () => {
         },
         query: "boiler",
       }),
-    ).rejects.toThrow("Search didn't load");
+    ).rejects.toThrow("Search unavailable");
   });
   it("finds people by primary email and phone", async () => {
     const { client } = createSearchClient({
@@ -800,7 +800,7 @@ describe("searchWorkspace", () => {
             "maintenance.create_assign",
           ),
         },
-        query: "jobs",
+        query: "work orders",
       }),
     ).resolves.toEqual([]);
 

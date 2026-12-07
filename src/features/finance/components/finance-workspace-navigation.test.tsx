@@ -30,7 +30,7 @@ describe("FinanceWorkspaceNavigation", () => {
       "Expenses",
       "Owner accounts",
       "Chart of Accounts",
-      "Petty cash & accounts",
+      "Advanced",
     ]) {
       expect(within(navigation).getByRole("link", { name: label })).toBeTruthy();
     }
@@ -45,10 +45,10 @@ describe("FinanceWorkspaceNavigation", () => {
       "Expenses",
       "Owner accounts",
       "Chart of Accounts",
-      "Petty cash & accounts",
+      "Advanced",
     ]);
     expect(
-      within(navigation).getByRole("link", { name: "Petty cash & accounts" }).getAttribute(
+      within(navigation).getByRole("link", { name: "Advanced" }).getAttribute(
         "aria-current",
       ),
     ).toBe("page");
@@ -94,7 +94,7 @@ describe("FinanceWorkspaceNavigation", () => {
       "Expenses",
       "Owner accounts",
       "Chart of Accounts",
-      "Petty cash & accounts",
+      "Advanced",
     ]);
     expect(within(navigation).queryByRole("link", { name: "Petty cash" })).toBeNull();
   });

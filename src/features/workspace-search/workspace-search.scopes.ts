@@ -163,7 +163,7 @@ function maintenanceActions({
   const actions = [
     action("maintenance", "Repair jobs", "/maintenance", [
       "maintenance",
-      "jobs",
+      "work orders",
     ]),
   ];
   if (complete) {

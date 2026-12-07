@@ -544,9 +544,9 @@ function DocumentTable({
                   </Link>
                   <p
                     className="mt-0.5 whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground"
-                    title={document.category}
+                    title={documentCategoryLabel(document.category)}
                   >
-                    {document.category}
+                    {documentCategoryLabel(document.category)}
                   </p>
                   {document.isArchived ? (
                     <Badge className="mt-1 px-2 text-xs" tone="warning">
@@ -634,7 +634,7 @@ function DocumentInspector({
             <h2 className="mt-3 break-words text-base font-semibold">
               {document.fileName}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">{document.category}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{documentCategoryLabel(document.category)}</p>
           </div>
           <FileText className="shrink-0 text-muted-foreground" size={18} />
         </div>
@@ -917,7 +917,7 @@ function DocumentArchivePanel({
       <div className="flex-1 space-y-4 px-4 py-5 sm:px-5">
         <div className="rounded-md border border-border bg-muted px-3 py-3">
           <p className="text-sm font-medium">{document.fileName}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{document.category}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{documentCategoryLabel(document.category)}</p>
         </div>
         <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
           {mode === "archive"
@@ -1193,6 +1193,12 @@ function getDrawerDescription(drawer: DrawerState) {
     ? "Archived files are hidden, not deleted. You can restore them."
     : "Show this file again.";
 }
+function documentCategoryLabel(category: string) {
+  if (category === "Property record") return "Property";
+  if (category === "Unit record") return "Unit";
+  return category;
+}
+
 const DOCUMENT_CATEGORY_OPTIONS = [
   { label: "Property", value: "Property record" },
   { label: "Ownership", value: "Ownership" },
