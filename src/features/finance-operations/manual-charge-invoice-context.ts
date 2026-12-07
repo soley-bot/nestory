@@ -33,6 +33,10 @@ export async function loadManualChargeInvoiceContext(input: { leaseId: string; b
     throw new Error("Could not verify this billing month's invoice. Try again.");
   }
   if (invoice.data.payment_status === "voided") throw new Error("This month's invoice is voided. Review the lease before adding a charge.");
-  return { id: invoice.data.id, invoiceNumber: invoice.data.invoice_number, dueDate: invoice.data.due_date };
+  // The charge form sends rent to the rent bill tools, so it must know whether this month already has one.
+  const rentLines = await supabase.from("tenant_invoice_lines").select("id", { count: "exact", head: true })
+    .eq("organization_id", context.organizationId).eq("invoice_id", invoice.data.id).eq("line_type", "rent");
+  if (rentLines.error || typeof rentLines.count !== "number") throw new Error("Could not check this billing month's invoice. Try again.");
+  return { id: invoice.data.id, invoiceNumber: invoice.data.invoice_number, dueDate: invoice.data.due_date, hasRentLine: rentLines.count > 0 };
   }, `${parsed.data.billingPeriod}-01`);
 }

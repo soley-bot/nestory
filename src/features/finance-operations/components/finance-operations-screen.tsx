@@ -4033,6 +4033,20 @@ function ManualTenantChargeForm({
       invoice.billingPeriodStart.slice(0, 7) === billingPeriod &&
       invoice.paymentStatus !== "voided",
   );
+  // Staff reach for this form to bill rent. A rent charge saved here is not
+  // counted as the month's rent, so the owner statement later reports it missing.
+  const rentalIncomeAccountId = selectedLease
+    ? findConfiguredAccountId(matchingLeaseChargeAccounts, "rental_income", selectedLease.propertyId)
+    : undefined;
+  const monthHasRentBill = invoicesArePaginated
+    ? Boolean(invoiceContext.invoice?.hasRentLine)
+    : Boolean(existingInvoice && "lines" in existingInvoice && existingInvoice.lines.some((line) => line.lineType === "rent"));
+  const rentBelongsOnRentBill = Boolean(
+    selectedLease && rentalIncomeAccountId && categoryAccountId === rentalIncomeAccountId
+      && invoiceContext.ready && !monthHasRentBill,
+  );
+  const rentMonthLabel = formatLeaseMonth(billingPeriod + "-01", "long");
+  const canUsePastRentTool = Boolean(canGeneratePastRent && selectedLease && billingPeriod < getBusinessMonthValue());
 
   return (
     <FinancialForm
@@ -4045,7 +4059,7 @@ function ManualTenantChargeForm({
         setCategoryAccountId(submittedCategoryAccountIdRef.current);
       }}
       onSubmit={(event) => {
-        if (!invoiceContext.ready) { event.preventDefault(); return; }
+        if (!invoiceContext.ready || rentBelongsOnRentBill) { event.preventDefault(); return; }
         submittedCategoryAccountIdRef.current = categoryAccountId;
       }}
     >
@@ -4104,13 +4118,18 @@ function ManualTenantChargeForm({
         </Field>
       )}
 
-      {canGeneratePastRent && selectedLease && billingPeriod < getBusinessMonthValue() &&
-        categoryAccountId === findConfiguredAccountId(matchingLeaseChargeAccounts, "rental_income", selectedLease.propertyId) ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
-            <p className="text-sm">Billing monthly rent for {formatLeaseMonth(billingPeriod + "-01", "long")}? Use the lease rate and its management fee.</p>
-            <BulkRentControl initialMonth={billingPeriod} property={selectedLease.propertyId} leaseId={selectedLease.id} />
+      {rentBelongsOnRentBill && selectedLease ? (
+        <div role="alert" className="space-y-2 rounded-md border border-border p-3 text-sm">
+          <p className="font-medium">{selectedLease.unitLabel} has no rent bill for {rentMonthLabel}.</p>
+          <p>Rent needs its own rent bill, or the owner statement will show it as missing. Create the rent bill first. For another charge, choose another category.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {canUsePastRentTool
+              ? <BulkRentControl initialMonth={billingPeriod} property={selectedLease.propertyId} leaseId={selectedLease.id} />
+              : null}
+            <Link className="font-medium underline" href={`/leases/${encodeURIComponent(selectedLease.id)}?section=rent`}>Open lease rent</Link>
           </div>
-        ) : null}
+        </div>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Category">
           <SelectControl
@@ -4186,7 +4205,7 @@ function ManualTenantChargeForm({
         <FinancialFormCancel onClick={onClose} type="button" variant="outline">
           Cancel
         </FinancialFormCancel>
-        <SubmitButton label="Bill tenant" disabled={!invoiceContext.ready} />
+        <SubmitButton label="Bill tenant" disabled={!invoiceContext.ready || rentBelongsOnRentBill} />
       </FormFooter>
     </FinancialForm>
   );
