@@ -93,7 +93,7 @@ export async function searchWorkspaceWithStatus({
 
   async function read(builder: ReturnType<typeof base>) {
     const response = await builder.limit(CANDIDATE_LIMIT + 1);
-    if (response.error) throw new Error("Could not search items.");
+    if (response.error) throw new Error("Could not search records.");
     const rows = (response.data ?? []) as unknown as Row[];
     if (rows.length > CANDIDATE_LIMIT) limited = true;
     return rows.slice(0, CANDIDATE_LIMIT);
@@ -376,7 +376,7 @@ export async function searchWorkspaceWithStatus({
   const groups = await Promise.allSettled(scopes.map(searchScope));
   const failed = groups.filter((group) => group.status === "rejected").length;
   if (scopes.length > 0 && failed === scopes.length)
-    throw new Error("Search didn't load");
+    throw new Error("Search unavailable");
   const candidates = groups.flatMap((group) =>
     group.status === "fulfilled" ? group.value : [],
   );

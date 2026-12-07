@@ -30,7 +30,7 @@ describe("permission-first AppShell navigation", () => {
   ])("makes only permitted Records destinations discoverable for $permissions", ({ permissions, paths }) => {
     render(<AppShell permissionKeys={permissions as PermissionKey[]} roleKind="custom" roleName="Scoped reader"><div>Content</div></AppShell>);
     const nav = screen.getByRole("navigation", { name: "Global navigation" });
-    expect(within(nav).getByRole("link", { name: "Items" }).getAttribute("href")).toBe(paths[0]);
+    expect(within(nav).getByRole("link", { name: "Files & history" }).getAttribute("href")).toBe(paths[0]);
     fireEvent.click(screen.getByRole("button", { name: "Expand Files & history navigation" }));
     const recordPaths = ["/timeline", "/property-timeline", "/maintenance-timeline", "/financial-timeline", "/documents", "/import"];
     for (const path of recordPaths) {
@@ -40,14 +40,14 @@ describe("permission-first AppShell navigation", () => {
 
   it.each([{ permissions: [] }, { permissions: ["people.view"] }, { permissions: ["leases.view"] }])("omits Records without a matching read permission: $permissions", ({ permissions }) => {
     render(<AppShell permissionKeys={permissions as PermissionKey[]} roleKind="custom" roleName="Other reader"><div>Content</div></AppShell>);
-    expect(screen.queryByRole("link", { name: "Items" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Files & history" })).toBeNull();
   });
 
   it("retains all Records destinations for Super Admin", () => {
     navigation.pathname = "/documents";
     render(<AppShell roleKind="super_admin"><div>Content</div></AppShell>);
     const nav = screen.getByRole("navigation", { name: "Global navigation" });
-    expect(within(nav).getByRole("link", { name: "Items" }).getAttribute("href")).toBe("/timeline");
+    expect(within(nav).getByRole("link", { name: "Files & history" }).getAttribute("href")).toBe("/timeline");
     for (const path of ["/timeline", "/property-timeline", "/maintenance-timeline", "/financial-timeline", "/documents", "/import"]) {
       expect(nav.querySelector(`a[href="${path}"]`)).not.toBeNull();
     }

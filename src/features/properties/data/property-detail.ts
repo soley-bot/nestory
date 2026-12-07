@@ -503,7 +503,7 @@ export function buildPropertyDetailHrefs({
     account: `/properties/${propertyId}/finance`,
     addDocument: buildHref("/documents", {
       action: "create",
-      category: "Property",
+      category: "Property record",
       propertyId,
     }),
     addLedgerEntry: buildHref("/ledger", {

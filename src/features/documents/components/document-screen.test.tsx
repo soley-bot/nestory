@@ -81,7 +81,7 @@ describe("DocumentScreen workspace contract", () => {
   });
   it("explains recovery even when the active list is empty", () => {
     renderDocuments([]);
-    expect(screen.getByText(/To find archived documents, choose Archived/)).toBeTruthy();
+    expect(screen.getByText(/Archived files are hidden, not deleted/)).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Show archived" })).toBeTruthy();
   });
 
@@ -89,7 +89,7 @@ describe("DocumentScreen workspace contract", () => {
     const user = userEvent.setup();
     const archived = { ...documents[0]!, isArchived: true };
     renderDocuments([archived], { archiveState: "archived" });
-    expect(screen.getByText(/when you have permission/)).toBeTruthy();
+    expect(screen.getByText(/You can restore them/)).toBeTruthy();
     const row = within(screen.getByRole("table")).getAllByRole("row")[1]!;
     row.focus();
     await user.keyboard("{Enter}");

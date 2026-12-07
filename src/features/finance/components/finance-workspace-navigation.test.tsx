@@ -20,7 +20,7 @@ describe("FinanceWorkspaceNavigation", () => {
     );
 
     const navigation = screen.getByRole("navigation", {
-      name: "Finance",
+      name: "Finance workspace",
     });
     expect(navigation.className).toContain("md:hidden");
 
@@ -61,7 +61,7 @@ describe("FinanceWorkspaceNavigation", () => {
         canReadFinanceReports
       />,
     );
-    const navigation = screen.getByRole("navigation", { name: "Finance" });
+    const navigation = screen.getByRole("navigation", { name: "Finance workspace" });
     expect(within(navigation).getByRole("link", { name: "Reports" })).toBeTruthy();
 
     rerender(
@@ -82,7 +82,7 @@ describe("FinanceWorkspaceNavigation", () => {
     );
 
     const navigation = screen.getByRole("navigation", {
-      name: "Finance",
+      name: "Finance workspace",
     });
     expect(
       within(navigation)

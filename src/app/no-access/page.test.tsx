@@ -9,7 +9,7 @@ describe("NoAccessPage", () => {
   it("directs an unlinked account to Workspace Access", async () => {
     const html = renderToStaticMarkup(await NoAccessPage({}));
 
-    expect(html).toContain("workspace administrator");
+    expect(html).toContain("Ask your manager");
     expect(html).toContain("App access");
     expect(html).not.toContain("Users &amp; Roles");
   });
@@ -19,7 +19,7 @@ describe("NoAccessPage", () => {
       await NoAccessPage({ searchParams: Promise.resolve({}) }),
     );
 
-    expect(html).toContain("not linked to this workspace");
+    expect(html).toContain("not linked to this app");
     expect(html).toContain("Use another account");
   });
 
@@ -29,7 +29,7 @@ describe("NoAccessPage", () => {
     );
 
     expect(html).toContain("do not have access to this area");
-    expect(html).not.toContain("not linked to this workspace");
+    expect(html).not.toContain("not linked to this app");
     expect(html).not.toContain("Use another account");
   });
 
@@ -47,6 +47,6 @@ describe("NoAccessPage", () => {
       await NoAccessPage({ searchParams: Promise.resolve({ reason: "anything-else" }) }),
     );
 
-    expect(html).toContain("not linked to this workspace");
+    expect(html).toContain("not linked to this app");
   });
 });

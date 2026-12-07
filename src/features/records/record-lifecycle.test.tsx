@@ -84,5 +84,5 @@ it("keeps linked property and person constraints effective even for direct form 
   const result = render(<ArchivePersonPanel person={{ ...person, linked: { ...person.linked, activeLeases: [lease] } } as PeopleSummary} onClose={vi.fn()} onSuccess={vi.fn()} />);
   fireEvent.submit(result.container.querySelector("form")!);
   expect(actions.archive).not.toHaveBeenCalled();
-  expect(screen.getByRole("link", { name: "Review lease" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open lease" })).toBeTruthy();
 });

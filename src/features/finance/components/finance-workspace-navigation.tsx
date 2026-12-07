@@ -82,7 +82,7 @@ export function FinanceWorkspaceNavigation({
         href: destination.href,
         label: destination.label,
       }))}
-      label="Finance"
+      label="Finance workspace"
     />
   );
 }

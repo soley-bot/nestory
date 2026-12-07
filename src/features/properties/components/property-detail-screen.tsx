@@ -309,7 +309,7 @@ function PropertyDetailScreenContent({
             <DocumentForm
               fixedPropertyId={drawer.property.id}
               initialValues={{
-                category: "Property",
+                category: "Property record",
                 propertyId: drawer.property.id,
               }}
               mode="create"

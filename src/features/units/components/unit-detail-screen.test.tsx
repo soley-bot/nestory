@@ -276,7 +276,7 @@ describe("UnitDetailScreen focused operating record", () => {
     const panel = screen.getByRole("tabpanel", { name: "Maintenance" });
     fireEvent.click(
       within(panel).getByRole("button", {
-        name: "Review Kitchen sink repair repair job",
+        name: "Review repair job: Kitchen sink repair",
       }),
     );
 
@@ -359,7 +359,7 @@ describe("UnitDetailScreen focused operating record", () => {
 
     const panel = screen.getByRole("tabpanel", { name: "Lease" });
     expect(within(panel).queryByRole("button", { name: "Add lease" })).toBeNull();
-    expect(within(panel).getByText("Unavailable while this unit is in maintenance.")).toBeTruthy();
+    expect(within(panel).getByText("This unit is under repair.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Add repair job" })).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Add lease" })).toBeNull();
   });
@@ -391,7 +391,7 @@ describe("UnitDetailScreen focused operating record", () => {
     expect(within(dialog).getByText("Occupancy")).toBeTruthy();
     expect(within(dialog).getByText("Occupied")).toBeTruthy();
     const operationalState = within(dialog).getByRole("group", {
-      name: /^Operational state/,
+      name: /^Status/,
     });
     expect(operationalState.textContent).toContain("Active");
     expect(

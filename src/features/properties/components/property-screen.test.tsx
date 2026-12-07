@@ -427,7 +427,7 @@ describe("PropertyScreen redesign contract", () => {
     const breadcrumb = within(pageTools).getByRole("navigation", {
       name: "Breadcrumb",
     });
-    expect(within(breadcrumb).getByRole("link", { name: "Workspace" }).getAttribute("href")).toBe(
+    expect(within(breadcrumb).getByRole("link", { name: "Navigation" }).getAttribute("href")).toBe(
       "/overview",
     );
     expect(within(breadcrumb).getByText("Properties").getAttribute("aria-current")).toBe(

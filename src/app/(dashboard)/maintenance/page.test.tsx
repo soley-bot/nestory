@@ -17,7 +17,7 @@ vi.mock("@/features/maintenance/data/maintenance", () => ({
 }));
 
 vi.mock("@/features/maintenance/components/maintenance-screen", () => ({
-  MaintenanceScreen: () => <div>Maintenance cases</div>,
+  MaintenanceScreen: () => <div>Repair jobs</div>,
 }));
 
 import MaintenancePage from "@/app/(dashboard)/maintenance/page";

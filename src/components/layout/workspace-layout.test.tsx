@@ -364,7 +364,7 @@ describe("shared workspace anatomy", () => {
       name: "Breadcrumb",
     });
     expect(
-      within(breadcrumb).getByRole("link", { name: "Workspace" }).getAttribute("href"),
+      within(breadcrumb).getByRole("link", { name: "Navigation" }).getAttribute("href"),
     ).toBe("/workspace");
     expect(within(breadcrumb).getByText("Leases").getAttribute("aria-current")).toBe(
       "page",
@@ -442,7 +442,7 @@ describe("shared workspace anatomy", () => {
       expect(splitView?.className).not.toContain("overflow-hidden");
 
       const mainSurface = screen.getByRole("region", {
-        name: "Workspace content",
+        name: "Page content",
       });
       expect(mainSurface.className).not.toMatch(/overflow-(?:y-)?auto/);
     },
@@ -616,7 +616,7 @@ describe("shared workspace anatomy", () => {
       <WorkspaceSplitView list={<div>Property list</div>} />,
     );
 
-    const mainSurface = screen.getByRole("region", { name: "Workspace content" });
+    const mainSurface = screen.getByRole("region", { name: "Page content" });
     expect(mainSurface.getAttribute("tabindex")).toBe("0");
 
     mainSurface.focus();

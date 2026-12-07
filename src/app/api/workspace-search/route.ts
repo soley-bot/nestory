@@ -52,7 +52,7 @@ export async function GET(request: Request) {
     return Response.json(response, { headers: PRIVATE_RESPONSE_HEADERS });
   } catch {
     return Response.json(
-      { error: "Search didn't load" },
+      { error: "Search unavailable" },
       { headers: PRIVATE_RESPONSE_HEADERS, status: 500 },
     );
   }

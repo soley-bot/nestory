@@ -295,7 +295,7 @@ function UnitDetailScreenContent({
               fixedPropertyId={drawer.unit.propertyId}
               fixedUnitId={drawer.unit.id}
               initialValues={{
-                category: "Unit",
+                category: "Unit record",
                 propertyId: drawer.unit.propertyId,
                 unitId: drawer.unit.id,
               }}

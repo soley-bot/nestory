@@ -49,7 +49,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
       description={
         assignmentOnly
           ? "Assigned work, due dates, checklists, and current status."
-          : "Assign branch work, track staff load, and keep job follow-through visible."
+          : "Assign jobs and see who is working on them."
       }
       emptyLabel={
         assignmentOnly

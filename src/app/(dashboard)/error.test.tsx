@@ -27,6 +27,12 @@ describe("DashboardError", () => {
     vi.restoreAllMocks();
   });
 
+  it("names the page failure and gives a safe retry instruction", () => {
+    render(<DashboardError error={new Error("load failed")} reset={vi.fn()} />);
+    expect(screen.getByText("This page didn't load", { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("If you were saving, check that it saved before you save again.");
+  });
+
   it("reports the failure and preserves the retry action", async () => {
     const error = Object.assign(new Error("dashboard exploded"), {
       digest: "dashboard-digest",
@@ -39,7 +45,6 @@ describe("DashboardError", () => {
       "This page didn't load. Try again. If you were saving, check that it saved before you save again.",
     );
     expect(screen.getByRole("alert")).not.toHaveTextContent("Your records were not changed");
-    expect(screen.getByText("This page didn't load", { exact: true })).toBeInTheDocument();
     expect(captureException).toHaveBeenCalledWith(error, {
       tags: {
         boundary: "dashboard",

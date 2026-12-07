@@ -129,7 +129,7 @@ describe("property ownership authority inputs", () => {
 
     await expect(createPropertyAction({}, formData)).resolves.toMatchObject({
       fieldErrors: {
-        branchId: ["Your branch access is unavailable."],
+        branchId: ["We couldn't confirm your branch access. Ask your manager."],
       },
       status: "error",
     });

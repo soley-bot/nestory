@@ -267,7 +267,7 @@ export function buildPeopleAttentionQueuesFromCounts({
     },
     {
       count: missingRoleCount,
-      description: "Items that cannot drive workflows until a role is set.",
+      description: "People who need a role.",
       href: "/people?status=no_role",
       id: "missing-role",
       label: "No role",

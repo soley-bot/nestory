@@ -371,7 +371,7 @@ describe("PersonDetailScreen", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Archive Dara Tenant?" });
     expect(
-      within(dialog).getByText(/end or cancel each lease/i),
+      within(dialog).getByText("End this tenant's lease first."),
     ).toBeTruthy();
     expect(
       within(dialog).getAllByRole("link", { name: /Open lease/ }),
@@ -403,7 +403,7 @@ describe("PersonDetailScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 
     const dialog = screen.getByRole("dialog", { name: "Archive Dara Tenant?" });
-    expect(within(dialog).queryByText(/end or cancel each lease/i)).toBeNull();
+    expect(within(dialog).queryByRole("link", { name: "Open lease 2" })).toBeNull();
     expect(
       within(dialog).getByRole("link", { name: "Open lease" }),
     ).toBeTruthy();

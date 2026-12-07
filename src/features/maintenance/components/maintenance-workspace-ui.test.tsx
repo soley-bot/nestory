@@ -116,7 +116,7 @@ describe("maintenance workspace redesign contract", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ organizationId: "org-1", context }) })));
     renderMaintenance({ financialGeneration: 1, context });
     expect(screen.getByRole("heading", { name: "Repair jobs" })).toBeTruthy();
-    expect(screen.getByText(/Maintenance costs and actions are unavailable/)).toBeTruthy();
+    expect(screen.getByText("To see money amounts, confirm it's you.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New job" })).toBeNull();
     expect(screen.queryByText("USD 100.00")).toBeNull();
   });

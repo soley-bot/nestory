@@ -53,7 +53,7 @@ describe("access denial destination", () => {
     await expect(requireAccess()).rejects.toThrow("/no-access?reason=capability");
     const destination = new URL(mocks.redirect.mock.calls[0][0], "https://example.test");
     const html = renderToStaticMarkup(await NoAccessPage({ searchParams: Promise.resolve(Object.fromEntries(destination.searchParams)) }));
-    expect(html).toContain("Back to your workspace");
+    expect(html).toContain("Back to your app");
     expect(html).not.toContain("not linked to this workspace");
   });
 

@@ -799,7 +799,7 @@ function MaintenanceRow({
 }) {
   return (
     <button
-      aria-label={`Review ${maintenanceCase.title} repair job`}
+      aria-label={`Review repair job: ${maintenanceCase.title}`}
       className="block w-full py-3 text-left text-sm transition-colors hover:bg-muted/60"
       onClick={onOpen}
       type="button"

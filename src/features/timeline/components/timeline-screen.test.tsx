@@ -45,7 +45,7 @@ describe("TimelineScreen workspace contract", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ organizationId: "org-1", context }) })));
     renderTimeline(events, {}, { financialGeneration: 1, context });
     expect(screen.getByRole("heading", { name: "Timeline" })).toBeTruthy();
-    expect(screen.getByText(/Timeline amounts and actions are unavailable/)).toBeTruthy();
+    expect(screen.getByText("To see money amounts, confirm it's you.")).toBeTruthy();
     expect(screen.queryByText(events[0].title)).toBeNull();
     expect(screen.queryByRole("button", { name: "New event" })).toBeNull();
   });
@@ -137,7 +137,7 @@ describe("TimelineScreen workspace contract", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Items" })).not.toBeNull();
     expect(
       within(screen.getByRole("navigation", { name: "Breadcrumb" }))
-        .getByRole("link", { name: "Workspace" })
+        .getByRole("link", { name: "Navigation" })
         .getAttribute("href"),
     ).toBe("/workspace");
     expect(

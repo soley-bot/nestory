@@ -16,7 +16,7 @@ it("clears a previous attachment and blocks submission when a replacement drop c
     await user.upload(input, new File(["previous"], "previous.pdf", {type: "application/pdf"}));
     const file = new File(["replacement"], "replacement.pdf", {type: "application/pdf"});
     fireEvent.drop(screen.getByRole("button", {name: "previous.pdf"}), {dataTransfer: {files: [file], items: [{kind: "file", type: file.type, getAsFile: () => file}], types: ["Files"]}});
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Please browse"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Browse"));
     expect(input.files?.length).toBe(0);
     expect(input.validity.valid).toBe(false);
     expect(onFile).toHaveBeenCalledTimes(1);
@@ -77,7 +77,7 @@ it("reports when the browser cannot attach a dropped file to the form", async ()
     fireEvent.drop(screen.getByRole("button", { name: "Drop file here or browse" }), {
       dataTransfer: { files: [file], items: [{ kind: "file", type: file.type, getAsFile: () => file }], types: ["Files"] },
     });
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Please browse"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Browse"));
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
     expect(input.files?.length).toBe(0);
     expect(onFile).not.toHaveBeenCalled();

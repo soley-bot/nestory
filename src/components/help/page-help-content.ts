@@ -75,7 +75,7 @@ const people: PageHelpContent = {
 
 const leases: PageHelpContent = {
   title: "Leases",
-  purpose: "Review who rents a unit, the lease dates, and its rent and deposit items.",
+  purpose: "Check the tenant, lease dates, rent, and deposit.",
   steps: ["Search or filter the Leases list and open a lease.", "Review the tenant, unit, dates, and Rent & deposit section.", "Press End lease, or open Rent & deposit."],
   example: "Open a lease and review its rent and deposit before recording new activity.",
   questions: [{ question: "Where do I record rent payments?", answer: "Use Finance → Rent & collections and open the relevant tenant invoice." }, { question: "Why is an action unavailable?", answer: "The message under the button says why. If it says Ask a finance admin, you don't have access." }],
@@ -97,10 +97,10 @@ const rent: PageHelpContent = {
 
 const finance: PageHelpContent = {
   title: "Finance",
-  purpose: "Review finance work and open the relevant rent, expense, or owner account items.",
+  purpose: "Review rent, expenses, and owner accounts.",
   steps: ["Choose the finance section for the work you need to review.", "Use its filters and open the relevant source.", "Review details, then use an available action and check the saved result."],
   example: "Open Rent & collections to find a tenant invoice, or Expenses to review a property cost.",
-  questions: [{ question: "Why don't I see every action?", answer: "The message under the button says why. If it says Ask a finance admin, you don't have access." }, { question: "How do I check a transaction?", answer: "Open its details and review the linked source and recorded history where available." }],
+  questions: [{ question: "Why don't I see every action?", answer: "The message under the button says why. If it says Ask a finance admin, you don't have access." }, { question: "How do I check a transaction?", answer: "Open the transaction to see its source and history." }],
 };
 
 const expenses: PageHelpContent = {
@@ -125,7 +125,7 @@ const reports: PageHelpContent = {
   purpose: "Choose a report to review items and export the results.",
   steps: ["Choose a report from the directory.", "Set the report's filters and review its results.", "Use an available export action to download the report."],
   example: "Choose Rent collections, set the period, and review the results before exporting.",
-  questions: [{ question: "Does the rent roll show past occupancy?", answer: "No. It shows current occupancy and rent, not past items." }, { question: "Where are official owner statements?", answer: "The Reports directory links to saved official owner statements when your access allows it." }],
+  questions: [{ question: "Does the rent roll show past occupancy?", answer: "No. It shows who rents each unit now and the current rent." }, { question: "Where are official owner statements?", answer: "The Reports directory links to saved official owner statements when your access allows it." }],
 };
 
 const settings: PageHelpContent = {

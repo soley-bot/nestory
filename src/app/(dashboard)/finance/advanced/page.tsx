@@ -12,7 +12,7 @@ const advancedTools = [
     label: "Chart of Accounts",
   },
   {
-    description: "Inspect the full accounting item when reconciliation requires it.",
+    description: "Open the ledger to check transactions.",
     href: "/ledger",
     label: "Ledger",
   },

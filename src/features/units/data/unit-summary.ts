@@ -613,7 +613,7 @@ function buildUnitHealthIndicators({
 
   if (activeLease && tenantLinks.length > 0) {
     indicators.push({
-      description: "The lease tenant is backed by a People.",
+      description: "The tenant has a contact in People.",
       id: "tenant",
       label: "Tenant linked",
       tone: "success",

@@ -39,9 +39,9 @@ try {
 
   await page.getByRole("button", { name: /filters/i }).click();
   await page.getByText("Filter properties").waitFor();
-  await page.getByText("Record state").waitFor();
+  await page.getByText("Show archived").waitFor();
   await page.getByText("Operational review").waitFor();
-  await page.getByText("Table setup").waitFor();
+  await page.getByText("Sort & rows").waitFor();
   await page.getByRole("button", { name: /done/i }).click();
 
   // Old bookmarks keep their context but render the single responsive list.

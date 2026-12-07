@@ -259,6 +259,16 @@ describe("Workspace command palette access", () => {
 });
 
 describe("Workspace command palette results", () => {
+  it("explains the minimum search length before showing an empty result", () => {
+    renderPalette("operations_member");
+    openPalette();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search or jump" }), {
+      target: { value: "x" },
+    });
+    expect(screen.getByRole("status").textContent).toBe("Type at least 2 letters.");
+    expect(screen.queryByText("No results")).toBeNull();
+  });
+
   it("keeps one-character queries nonterminal and does not fetch records", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -270,7 +280,6 @@ describe("Workspace command palette results", () => {
     await advanceSearch();
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.getAllByText("Type at least 2 letters.").length).toBeGreaterThan(0);
     expect(screen.getByRole("status").textContent).toBe(
       "Type at least 2 letters.",
     );
@@ -661,20 +670,20 @@ describe("Workspace command palette results", () => {
               label: "Bad relative",
             },
             {
-              href: "/jobs/task-1",
+              href: "/tasks/task-1",
               id: "bad-4",
               kind: "unknown",
               label: "Bad kind",
             },
             {
-              href: "/jobs/task-2",
+              href: "/tasks/task-2",
               id: "bad-5",
               kind: "task",
               label: "Bad meta",
               meta: 3,
             },
             {
-              href: "/jobs/task-oversized",
+              href: "/tasks/task-oversized",
               id: "bad-6",
               kind: "task",
               label: "x".repeat(501),
@@ -778,7 +787,7 @@ describe("Workspace command palette results", () => {
         jsonResponse({
           results: [
             ...Array.from({ length: 20 }, (_, index) => ({
-              href: "/jobs/bad",
+              href: "/tasks/bad",
               id: `bad-${index}`,
               kind: "unknown",
               label: "Invalid",

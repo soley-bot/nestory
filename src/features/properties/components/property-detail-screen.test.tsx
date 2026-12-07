@@ -278,7 +278,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     });
     expect(propertyHeading.closest("header")?.className).toContain("px-4");
     expect(propertyHeading.closest("header")?.className).toContain("sm:px-6");
-    expect(screen.getByText("NST-001 / Serviced Apartment")).toBeTruthy();
+    expect(screen.getByText("NST-001 / Serviced apartment")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "More" })).toBeTruthy();
 
@@ -560,7 +560,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
       }).disabled,
     ).toBe(true);
     expect(within(dialog).queryByText("Archive confirmation")).toBeNull();
-    expect(within(dialog).queryByText("NST-001 / Serviced Apartment")).toBeNull();
+    expect(within(dialog).queryByText("NST-001 / Serviced apartment")).toBeNull();
     expect(
       within(dialog).queryByText(/Hide this property from active operational views/i),
     ).toBeNull();
@@ -740,7 +740,7 @@ const propertyWithMaintenance = buildPropertyDetail({
     id: "property-1",
     name: "Nestory Residence",
     owner: "Jane Owner",
-    property_type: "Serviced apartment",
+    property_type: "Serviced Apartment",
     status: "active",
   },
   recordCounts: {
@@ -810,7 +810,7 @@ const propertyWithFiles = buildPropertyDetail({
     id: "property-1",
     name: "Nestory Residence",
     owner: "Jane Owner",
-    property_type: "Serviced apartment",
+    property_type: "Serviced Apartment",
     status: "active",
   },
   units: [],

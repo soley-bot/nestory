@@ -58,7 +58,7 @@ function EmptyWorkspaceOnboarding({ data }: { data: OverviewScreenData }) {
       <section data-slot="empty-workspace-onboarding">
         <header className="border-b border-border pb-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Start with your details.</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Add your first property.</h1>
             <PageHelp />
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">Create the first property, then import units, people, and leases.</p>

@@ -92,7 +92,7 @@ export function LeasingPropertyPreviewList({
                 className="inline-flex items-center gap-1.5 text-xs font-medium hover:underline"
                 href={selectedRow.href}
               >
-                Open property
+                Open property record
                 <ArrowRight size={13} />
               </Link>
             </div>
