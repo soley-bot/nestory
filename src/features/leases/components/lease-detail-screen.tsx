@@ -1,6 +1,6 @@
 "use client";
 
-import { FinancialForm, FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
+import { FinancialDraftBoundary, FinancialForm, FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -376,7 +376,7 @@ export function LeaseDetailScreen({
       ) : null}
 
       {paymentResolution ? (
-        <FinancialReportBoundary expectedGeneration={lease.financialGeneration}>
+        <FinancialDraftBoundary expectedGeneration={lease.financialGeneration}>
         <LeasePaymentResolutionView
           canRecordPayments={canRecordPayments}
           canViewFinance={canViewFinance}
@@ -389,7 +389,7 @@ export function LeaseDetailScreen({
           cancelHref={originHref}
           returnHref={returnHref}
         />
-        </FinancialReportBoundary>
+        </FinancialDraftBoundary>
       ) : (
         <LeaseDetailView
           returnTo={originHref}
