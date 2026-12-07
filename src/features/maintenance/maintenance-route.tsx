@@ -32,7 +32,7 @@ type MaintenanceRouteOptions = {
 
 export async function renderMaintenanceRoute({
   baseReview,
-  createButtonLabel = "New case",
+  createButtonLabel = "New job",
   defaults = {},
   emptyLabel,
   flowLabel,

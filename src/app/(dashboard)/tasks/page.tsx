@@ -45,28 +45,28 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
       branchOptions={data.branchOptions}
       capabilities={capabilities}
       cases={data.cases}
-      createButtonLabel="New task"
+      createButtonLabel="New job"
       description={
         assignmentOnly
           ? "Assigned work, due dates, checklists, and current status."
-          : "Assign branch work, track staff load, and keep task follow-through visible."
+          : "Assign branch work, track staff load, and keep job follow-through visible."
       }
       emptyLabel={
         assignmentOnly
-          ? "No assigned tasks found."
-          : "No tasks found."
+          ? "No assigned jobs found."
+          : "No jobs found."
       }
       flowLabel="Assignment queue"
       initialTaskId={initialTaskId}
-      listLabel="tasks"
+      listLabel="jobs"
       pagination={data.pagination}
       propertyOptions={data.propertyOptions}
-      recordLabel="task"
+      recordLabel="job"
       reminders={reminders}
       staffOptions={data.staffOptions}
       summary={data.summary}
       surfaceVariant="board"
-      title="Tasks"
+      title="My jobs"
       unitOptions={data.unitOptions}
       vendorOptions={data.vendorOptions}
       viewQuery={viewQuery}
@@ -78,15 +78,14 @@ function UnlinkedMemberTasksState() {
   return (
     <div className="min-h-full">
       <PageHeader
-        description="Your login is active, but it is not connected to a staff record yet."
-        title="Tasks"
+        description="Your login is active, but it is not connected to a staff profile yet."
+        title="My jobs"
       />
       <main className="px-4 py-4 sm:px-6 lg:px-6">
         <section className="max-w-2xl rounded-md border border-border bg-card p-5">
           <h2 className="text-base font-semibold">Staff profile link required</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Ask an administrator to link your login to your staff profile before
-            assigned maintenance work can appear here.
+            Ask your manager to link your login to your staff profile before assigned maintenance work can appear here.
           </p>
           <Link
             className="mt-4 inline-flex h-8 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted"
@@ -100,4 +99,4 @@ function UnlinkedMemberTasksState() {
   );
 }
 
-export const metadata: Metadata = { title: "Tasks" };
+export const metadata: Metadata = { title: "My jobs" };

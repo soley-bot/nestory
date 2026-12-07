@@ -18,7 +18,7 @@ describe("buildPropertySummary", () => {
           id: "property-1",
           name: "Central Residence",
           owner: null,
-          property_type: "Serviced Apartment",
+          property_type: "Serviced apartment",
           status: "under_renovation",
         },
         units: [{ status: "occupied" }, { status: "vacant" }],

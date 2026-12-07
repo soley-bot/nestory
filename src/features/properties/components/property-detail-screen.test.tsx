@@ -344,7 +344,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     expect(propertyCard.parentElement?.className).toContain("2xl:grid-cols");
     expect(within(propertyCard).queryByText("Property record is current")).toBeNull();
     expect(within(propertyCard).getByText("Maintenance overdue")).toBeTruthy();
-    expect(within(propertyCard).queryByText("Evidence missing")).toBeNull();
+    expect(within(propertyCard).queryByText("No files yet")).toBeNull();
     expect(within(propertyCard).getByText("Nestory Residence")).toBeTruthy();
     expect(
       within(overviewPanel).queryByRole("heading", { name: "Property context" }),
@@ -440,7 +440,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
   it("renders the terminal accent next action with the accent treatment", () => {
     renderPropertyDetail({ propertyOverride: propertyWithAccentNextAction });
 
-    const nextAction = screen.getByRole("link", { name: "Log maintenance case" });
+    const nextAction = screen.getByRole("link", { name: "Add repair job" });
     expect(nextAction.className).toContain("border-primary");
     expect(nextAction.className).toContain("bg-primary/10");
   });
@@ -522,10 +522,10 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     expect(within(panel).getByRole("heading", { name: "Maintenance" })).toBeTruthy();
     expect(within(panel).getByText("1 open · 0 overdue")).toBeTruthy();
     expect(
-      within(panel).getByRole("link", { name: "New case" }).getAttribute("href"),
+      within(panel).getByRole("link", { name: "New job" }).getAttribute("href"),
     ).toBe("/maintenance?action=create&propertyId=property-1");
     expect(within(panel).queryByRole("link", { name: /View all|Open maintenance/i })).toBeNull();
-    expect(within(panel).queryByRole("heading", { name: "Maintenance cases" })).toBeNull();
+    expect(within(panel).queryByRole("heading", { name: "Repair jobs" })).toBeNull();
 
     const pending = within(panel).getByRole("link", { name: /Kitchen sink repair/ });
     const completed = within(panel).getByRole("link", {
@@ -582,7 +582,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     });
     expect(within(filesPanel).queryByRole("link", { name: "Add property document" })).toBeNull();
     expect(within(filesPanel).getByText("property-insurance.pdf")).toBeTruthy();
-    expect(within(filesPanel).getByRole("heading", { name: "Workflow evidence" })).toBeTruthy();
+    expect(within(filesPanel).getByRole("heading", { name: "Files" })).toBeTruthy();
     expect(within(filesPanel).getByText("Cleaning expense")).toBeTruthy();
     expect(within(filesPanel).getByText("USD 85.00")).toBeTruthy();
     const evidenceLink = within(filesPanel).getByRole("link", {
@@ -600,14 +600,14 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     const uploadDrawer = screen.getByRole("dialog", { name: "Upload document" });
     expect(
       within(uploadDrawer).getByRole("combobox", { name: /^Category/ }).textContent,
-    ).toBe("Property record");
+    ).toBe("Property");
     expect(
       within(uploadDrawer).queryByRole("region", {
         name: "Document link and file limits",
       }),
     ).toBeNull();
     expect(
-      within(uploadDrawer).queryByRole("heading", { name: "Record link" }),
+      within(uploadDrawer).queryByRole("heading", { name: "Link" }),
     ).toBeNull();
     expect(
       within(uploadDrawer).queryByRole("combobox", { name: /^Property/ }),
@@ -740,7 +740,7 @@ const propertyWithMaintenance = buildPropertyDetail({
     id: "property-1",
     name: "Nestory Residence",
     owner: "Jane Owner",
-    property_type: "Serviced Apartment",
+    property_type: "Serviced apartment",
     status: "active",
   },
   recordCounts: {
@@ -810,7 +810,7 @@ const propertyWithFiles = buildPropertyDetail({
     id: "property-1",
     name: "Nestory Residence",
     owner: "Jane Owner",
-    property_type: "Serviced Apartment",
+    property_type: "Serviced apartment",
     status: "active",
   },
   units: [],
@@ -848,9 +848,9 @@ const propertyWithWorkflowAttention: PropertyDetail = {
       tone: "danger",
     },
     {
-      description: "No property evidence or supporting documents are attached yet.",
+      description: "No files yet",
       id: "evidence",
-      label: "Evidence missing",
+      label: "No files yet",
       tone: "warning",
     },
     {
@@ -886,9 +886,9 @@ const propertyWithoutActiveLease: PropertyDetail = {
 const propertyWithAccentNextAction: PropertyDetail = {
   ...property,
   nextAction: {
-    description: "The core record is connected. Review maintenance or add the next case.",
+    description: "Review repair jobs or add a job.",
     href: "/maintenance?action=create&propertyId=property-1",
-    label: "Log maintenance case",
+    label: "Add repair job",
     tone: "accent",
   },
 };

@@ -215,7 +215,7 @@ describe("unit rent authority", () => {
     formData.delete("idempotencyKey");
     formData.set("unitId", unitId);
     formData.set("document", document);
-    formData.set("documentCategory", "Unit record");
+    formData.set("documentCategory", "Unit");
 
     await expect(updateUnitAction({}, formData)).resolves.toEqual({
       message: "Unit updated and file uploaded.",
@@ -231,7 +231,7 @@ describe("unit rent authority", () => {
     expect(rpc.mock.calls[0][1]).not.toHaveProperty("p_idempotency_key");
     expect(createDocumentAction).toHaveBeenCalledTimes(1);
     expect(Object.fromEntries(createDocumentAction.mock.calls[0][1] as FormData)).toEqual({
-      category: "Unit record",
+      category: "Unit",
       document,
       leaseId: "",
       propertyId,

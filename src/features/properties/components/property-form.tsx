@@ -50,9 +50,9 @@ const propertyTypeOptions = [
   { label: "Residential apartment", value: "Residential apartment" },
   { label: "Residential house", value: "Residential house" },
   { label: "Mixed use", value: "Mixed use" },
-  { label: "Serviced Apartment", value: "Serviced Apartment" },
+  { label: "Serviced apartment", value: "Serviced Apartment" },
   { label: "Condo", value: "Condo" },
-  { label: "Renovated Apartment", value: "Renovated Apartment" },
+  { label: "Renovated apartment", value: "Renovated Apartment" },
   { label: "House/Villa", value: "House/Villa" },
 ];
 
@@ -574,7 +574,7 @@ function CreateSuccessActions({ propertyId }: { propertyId: string }) {
           className="inline-flex h-8 items-center rounded-md border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
           href={`/properties/${propertyId}`}
         >
-          Open property record
+          Open property
         </Link>
       </div>
     </div>

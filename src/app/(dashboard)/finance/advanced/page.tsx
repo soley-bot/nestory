@@ -12,7 +12,7 @@ const advancedTools = [
     label: "Chart of Accounts",
   },
   {
-    description: "Inspect the full accounting record when reconciliation requires it.",
+    description: "Inspect the full accounting item when reconciliation requires it.",
     href: "/ledger",
     label: "Ledger",
   },
@@ -41,7 +41,7 @@ export default async function AdvancedFinancePage() {
           canReadFinanceReports={context.capabilities.canReadFinanceReports}
         />
       }
-      title="Advanced finance"
+      title="Petty cash & accounts"
     >
       <div className="workspace-gutter-x grid gap-3 py-4 sm:grid-cols-2 xl:grid-cols-3">
         {advancedTools.map((tool) => (
@@ -64,4 +64,4 @@ export default async function AdvancedFinancePage() {
   );
 }
 
-export const metadata: Metadata = { title: "Advanced finance" };
+export const metadata: Metadata = { title: "Petty cash & accounts" };

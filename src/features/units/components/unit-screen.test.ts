@@ -123,9 +123,9 @@ describe("UnitScreen redesign contract", () => {
     const user = userEvent.setup();
     renderUnits();
     await user.click(screen.getByRole("button", { name: "Filters" }));
-    await user.click(screen.getByRole("combobox", { name: "Filter by operational state" }));
+    await user.click(screen.getByRole("combobox", { name: "Filter by status" }));
     await user.click(screen.getByRole("option", { name: "Vacant" }));
-    await user.click(screen.getByRole("combobox", { name: "Filter by operational state" }));
+    await user.click(screen.getByRole("combobox", { name: "Filter by status" }));
     await user.click(screen.getByRole("option", { name: "All states" }));
     expect(navigation.replace).toHaveBeenLastCalledWith("/units", { scroll: false });
   });
@@ -213,7 +213,7 @@ describe("UnitScreen redesign contract", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
 
     expect(
-      screen.getByRole("combobox", { name: "Filter by operational state" }),
+      screen.getByRole("combobox", { name: "Filter by status" }),
     ).toBeTruthy();
     expect(
       screen.getByRole("combobox", { name: "Filter by lease link" }),
@@ -452,7 +452,7 @@ describe("UnitScreen redesign contract", () => {
 
     const drawer = screen.getByRole("dialog", { name: "Add unit" });
     const operationalState = within(drawer).getByRole("combobox", {
-      name: /Operational state/,
+      name: /Status/,
     });
 
     expect(within(drawer).queryByText("Lease readiness")).toBeNull();

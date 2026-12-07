@@ -37,7 +37,7 @@ describe("AcceptInvitePage", () => {
 
     expect(html).toContain("Access level");
     expect(html).toContain("Access scope");
-    expect(html).toContain("Linked staff record");
+    expect(html).toContain("Linked staff profile");
     expect(html).toContain("Member");
     expect(html).not.toContain("Team Member");
   });
@@ -121,7 +121,7 @@ describe("AcceptInvitePage", () => {
       }),
     );
     expect(html).toContain("Invitation expired");
-    expect(html).toContain("Ask a workspace administrator to renew this invitation.");
+    expect(html).toContain("Ask your manager to renew this invitation.");
     expect(html).toContain("manager@example.com");
     expect(html).not.toContain("<form");
     expect(html).not.toContain("Accept invitation");

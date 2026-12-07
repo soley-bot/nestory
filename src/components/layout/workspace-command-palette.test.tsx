@@ -270,8 +270,9 @@ describe("Workspace command palette results", () => {
     await advanceSearch();
 
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getAllByText("Type at least 2 letters.").length).toBeGreaterThan(0);
     expect(screen.getByRole("status").textContent).toBe(
-      "Type 2 characters to search records",
+      "Type at least 2 letters.",
     );
     expect(screen.queryByText("No results")).toBeNull();
   });
@@ -287,9 +288,9 @@ describe("Workspace command palette results", () => {
     await advanceSearch();
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.queryByRole("option", { name: /Tasks/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /My jobs/ })).toBeNull();
     expect(screen.getByRole("status").textContent).toBe(
-      "Type 2 characters to search records",
+      "Type at least 2 letters.",
     );
     expect(screen.queryByText("No results")).toBeNull();
   });
@@ -304,9 +305,9 @@ describe("Workspace command palette results", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Search or jump" }), {
       target: { value: ">" },
     });
-    expect(screen.getByRole("option", { name: /Tasks/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /My jobs/ })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /Properties/ })).toBeNull();
-    expect(screen.getByRole("option", { name: /Cases/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Repair jobs/ })).toBeTruthy();
 
     fireEvent.change(screen.getByRole("combobox", { name: "Search or jump" }), {
       target: { value: "> prop" },
@@ -376,7 +377,7 @@ describe("Workspace command palette results", () => {
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "dara" } });
     await advanceSearch();
     expect(screen.getByRole("option", { name: /Dara/ })).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain("Some categories are unavailable");
+    expect(screen.getByRole("status").textContent).toContain("Some lists didn't load");
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByRole("link", { name: "People" }).getAttribute("href")).toBe("/people?query=dara");
     expect(dialog.queryByRole("link", { name: "Properties" })).toBeNull();
@@ -409,7 +410,7 @@ describe("Workspace command palette results", () => {
     renderPalette(); openPalette();
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "riverside" } });
     await advanceSearch();
-    expect(screen.getByRole("status").textContent).toContain("Open a register below");
+    expect(screen.getByRole("status").textContent).toContain("Open a list below");
     expect(screen.queryByText("No results")).toBeNull();
   });
 
@@ -545,7 +546,7 @@ describe("Workspace command palette results", () => {
       .fn()
       .mockResolvedValueOnce(jsonResponse({ results: [] }))
       .mockResolvedValueOnce(
-        jsonResponse({ error: "Search unavailable" }, 500),
+        jsonResponse({ error: "Search didn't load" }, 500),
       );
     vi.stubGlobal("fetch", fetchMock);
     renderPalette("operations_member");
@@ -561,16 +562,16 @@ describe("Workspace command palette results", () => {
     expect(screen.getByRole("status").textContent).toContain("No results");
 
     fireEvent.change(input, { target: { value: "tasks" } });
-    expect(screen.getByRole("option", { name: /Tasks/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /My jobs/ })).toBeTruthy();
     await advanceSearch();
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
     });
     expect(screen.getByRole("status").textContent).toContain(
-      "Search unavailable",
+      "Search didn't load",
     );
-    expect(screen.getByRole("option", { name: /Tasks/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /My jobs/ })).toBeTruthy();
   });
 
   it("aborts stale requests and ignores late stale responses", async () => {
@@ -660,20 +661,20 @@ describe("Workspace command palette results", () => {
               label: "Bad relative",
             },
             {
-              href: "/tasks/task-1",
+              href: "/jobs/task-1",
               id: "bad-4",
               kind: "unknown",
               label: "Bad kind",
             },
             {
-              href: "/tasks/task-2",
+              href: "/jobs/task-2",
               id: "bad-5",
               kind: "task",
               label: "Bad meta",
               meta: 3,
             },
             {
-              href: "/tasks/task-oversized",
+              href: "/jobs/task-oversized",
               id: "bad-6",
               kind: "task",
               label: "x".repeat(501),
@@ -777,7 +778,7 @@ describe("Workspace command palette results", () => {
         jsonResponse({
           results: [
             ...Array.from({ length: 20 }, (_, index) => ({
-              href: "/tasks/bad",
+              href: "/jobs/bad",
               id: `bad-${index}`,
               kind: "unknown",
               label: "Invalid",

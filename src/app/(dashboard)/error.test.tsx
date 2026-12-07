@@ -36,9 +36,10 @@ describe("DashboardError", () => {
     render(<DashboardError error={error} reset={reset} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "If you were saving, check the record before submitting again.",
+      "This page didn't load. Try again. If you were saving, check that it saved before you save again.",
     );
     expect(screen.getByRole("alert")).not.toHaveTextContent("Your records were not changed");
+    expect(screen.getByText("This page didn't load", { exact: true })).toBeInTheDocument();
     expect(captureException).toHaveBeenCalledWith(error, {
       tags: {
         boundary: "dashboard",
@@ -61,7 +62,7 @@ describe("DashboardError", () => {
     render(<DashboardError error={error} reset={reset} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Reload the current version. If you were saving, check the record before submitting again.",
+      "Reload the current version. If you were saving, check that it saved before you save again.",
     );
     expect(screen.getByRole("alert")).not.toHaveTextContent("Your records were not changed");
     expect(captureException).not.toHaveBeenCalled();

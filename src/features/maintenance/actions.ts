@@ -175,7 +175,7 @@ const maintenanceSchema = z
     if (data.recurrenceFrequency !== "none" && !data.dueDate) {
       context.addIssue({
         code: "custom",
-        message: "Choose the first due date for recurring work.",
+        message: "Choose the first due date for repeating jobs.",
         path: ["dueDate"],
       });
     }
@@ -202,7 +202,7 @@ export async function createMaintenanceCaseAction(
   const capabilities = getMaintenanceCapabilities(context);
 
   if (!capabilities.canCreateCase) {
-    return { message: "You do not have access to create maintenance cases.", status: "error" };
+    return { message: "You do not have access to create repair jobs.", status: "error" };
   }
 
   const parsed = maintenanceSchema.safeParse(readMaintenanceForm(formData));
@@ -214,7 +214,7 @@ export async function createMaintenanceCaseAction(
   if (parsed.data.status !== "pending" && parsed.data.status !== "scheduled") {
     return {
       fieldErrors: {
-        status: ["New maintenance cases must be pending or scheduled."],
+        status: ["New repair jobs must be pending or scheduled."],
       },
       status: "error",
     };
@@ -258,7 +258,7 @@ export async function createMaintenanceCaseAction(
   });
 
   return {
-    message: "Maintenance case created.",
+    message: "Repair job created.",
     status: "success",
   };
 }
@@ -271,7 +271,7 @@ export async function updateMaintenanceCaseAction(
   const capabilities = getMaintenanceCapabilities(context);
 
   if (!capabilities.canEditCaseStructure) {
-    return { message: "You do not have access to edit maintenance case details.", status: "error" };
+    return { message: "You do not have access to edit repair job details.", status: "error" };
   }
 
   const parsedTaskId = uuidShapeSchema.safeParse(readString(formData, "taskId"));
@@ -279,7 +279,7 @@ export async function updateMaintenanceCaseAction(
 
   if (!parsedTaskId.success) {
     return {
-      fieldErrors: { taskId: ["Choose a maintenance case."] },
+      fieldErrors: { taskId: ["Choose a repair job."] },
       status: "error",
     };
   }
@@ -330,7 +330,7 @@ export async function updateMaintenanceCaseAction(
   });
 
   return {
-    message: "Maintenance case updated.",
+    message: "Repair job updated.",
     status: "success",
   };
 }
@@ -366,7 +366,7 @@ export async function submitMaintenanceCostAction(
     parsed.data.taskId,
   );
   if (!pathContext?.property_id) {
-    return { message: "Maintenance task scope is unavailable.", status: "error" };
+    return { message: "We couldn't find the job. Refresh the list and try again.", status: "error" };
   }
   let evidenceDocumentId: string;
   try {
@@ -433,7 +433,7 @@ export async function updateMaintenanceStatusAction(
   if (!parsedTaskId.success || !parsedStatus.success) {
     return {
       fieldErrors: {
-        taskId: parsedTaskId.success ? undefined : ["Choose a maintenance case."],
+        taskId: parsedTaskId.success ? undefined : ["Choose a repair job."],
         status: parsedStatus.success ? undefined : ["Choose a supported status."],
       },
       status: "error",
@@ -460,7 +460,7 @@ export async function updateMaintenanceStatusAction(
 
   if (!task) {
     return {
-      message: "We could not find that maintenance case.",
+      message: "We could not find that repair job.",
       status: "error",
     };
   }
@@ -547,7 +547,7 @@ export async function archiveMaintenanceCaseAction(
 ): Promise<MaintenanceActionState> {
   return updateMaintenanceArchiveState({
     archived: true,
-    fallbackMessage: "Maintenance case archived.",
+    fallbackMessage: "Repair job archived.",
     formData,
   });
 }
@@ -558,7 +558,7 @@ export async function restoreMaintenanceCaseAction(
 ): Promise<MaintenanceActionState> {
   return updateMaintenanceArchiveState({
     archived: false,
-    fallbackMessage: "Maintenance case restored.",
+    fallbackMessage: "Repair job restored.",
     formData,
   });
 }
@@ -577,7 +577,7 @@ async function updateMaintenanceArchiveState({
 
   if (!capabilities.canArchiveCase) {
     return {
-      message: "Only administrators can archive maintenance cases.",
+      message: "Only administrators can archive repair jobs.",
       status: "error",
     };
   }
@@ -586,7 +586,7 @@ async function updateMaintenanceArchiveState({
 
   if (!parsedTaskId.success) {
     return {
-      fieldErrors: { taskId: ["Choose a maintenance case."] },
+      fieldErrors: { taskId: ["Choose a repair job."] },
       status: "error",
     };
   }
@@ -635,7 +635,7 @@ export async function executeAssignedMaintenanceTaskAction(
   const checklistItemId = readString(formData, "checklistItemId").trim();
 
   if (!capabilities.canExecuteAssignedCase) {
-    return { message: "Only the assigned member can perform this work.", status: "error" };
+    return { message: "Only the assigned staff member can perform this work.", status: "error" };
   }
 
   if (!parsedTaskId.success || !parsedAction.success) {
@@ -813,7 +813,7 @@ export async function reviewMaintenanceCompletionAction(
   return {
     message:
       parsedAction.data === "approve"
-        ? "Completion approved. The maintenance case is complete."
+        ? "Completion approved. The repair job is complete."
         : "Work returned to the assignee with your review note.",
     status: "success",
   };
@@ -898,7 +898,7 @@ function maintenanceActionErrorMessage(message: string) {
   }
 
   if (message.includes("Maintenance task not found")) {
-    return "We could not find that maintenance case.";
+    return "We could not find that repair job.";
   }
 
   if (message.includes("Vendor not found") || message.includes("Vendor/person not found")) {
@@ -917,11 +917,11 @@ function maintenanceActionErrorMessage(message: string) {
     message.includes("Manager can only assign tasks in their branch") ||
     message.includes("Manager can only manage tasks in their branch")
   ) {
-    return "Managers can only manage maintenance cases inside their branch.";
+    return "Managers can only manage repair jobs inside their branch.";
   }
 
   if (message.includes("Not authorized for this maintenance task")) {
-    return "You can only manage maintenance cases inside your assigned branch.";
+    return "You can only manage repair jobs inside your assigned branch.";
   }
 
   if (message.includes("Only submitted maintenance work can be reviewed")) {
@@ -949,15 +949,15 @@ function maintenanceActionErrorMessage(message: string) {
   }
 
   if (message.includes("Maintenance cost document must belong to this task")) {
-    return "Choose a document attached to this maintenance case.";
+    return "Choose a document attached to this repair job.";
   }
 
   if (
     message.includes("violates row-level security") ||
     message.includes("Not authorized")
   ) {
-    return "You do not have access to save this maintenance case.";
+    return "You do not have access to save this repair job.";
   }
 
-  return "We could not save the maintenance case. Please check the fields and try again.";
+  return "We could not save the repair job. Check the fields and try again.";
 }

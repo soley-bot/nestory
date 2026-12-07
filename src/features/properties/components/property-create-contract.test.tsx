@@ -105,7 +105,7 @@ describe("ownerless property form to branch-aware RPC contract", () => {
       });
       expect(requirePermission).toHaveBeenCalledExactlyOnceWith("properties.write");
       expect(createAssetPhotoAction).not.toHaveBeenCalled();
-      expect(screen.getByRole("link", { name: "Open property record" }).getAttribute("href"))
+      expect(screen.getByRole("link", { name: "Open property" }).getAttribute("href"))
         .toBe(`/properties/${propertyId}`);
     },
   );

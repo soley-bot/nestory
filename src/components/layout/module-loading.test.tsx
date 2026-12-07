@@ -20,7 +20,7 @@ describe("ModuleLoading task-first layout", () => {
     "lets AppShell own the %s height while keeping its header inline",
     (kind) => {
       const { container } = render(
-        <ModuleLoading kind={kind} title="Property records" />,
+        <ModuleLoading kind={kind} title="Properties" />,
       );
       const state = container.querySelector(`[data-loading-kind="${kind}"]`)!;
       const titleActions = state.querySelector(
@@ -88,7 +88,7 @@ describe("ModuleLoading task-first layout", () => {
     "keeps the %s variant announced while flattening its live workspace",
     (kind) => {
       const { container } = render(
-        <ModuleLoading kind={kind} title="Property records" />,
+        <ModuleLoading kind={kind} title="Properties" />,
       );
       const state = container.querySelector(`[data-loading-kind="${kind}"]`);
       const workspace = state?.querySelector('[data-slot="loading-workspace"]');
@@ -123,7 +123,7 @@ describe("ModuleLoading task-first layout", () => {
     "renders the %s summary as one inline, unboxed metric group",
     (kind) => {
       const { container } = render(
-        <ModuleLoading kind={kind} title="Property records" />,
+        <ModuleLoading kind={kind} title="Properties" />,
       );
       const summaries = container.querySelectorAll(
         '[data-slot="loading-summary"]',

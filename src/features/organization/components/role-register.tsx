@@ -48,7 +48,7 @@ export function RoleRegister({
         />
       </CardHeader>
       <CardContent className="p-0">
-        <Table scrollRegionLabel="Workspace roles">
+        <Table scrollRegionLabel="App roles">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="px-3">Role</TableHead>

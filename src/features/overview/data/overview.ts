@@ -522,7 +522,7 @@ function buildDashboardSummary({
       actionHref: "/people?status=no_role",
       actionLabel: "Review people",
       detail: `${peopleWithoutRoles.length} people need a tenant, owner, vendor, or staff role before workflow checks are reliable.`,
-      headline: "People records need cleanup first.",
+      headline: "People need cleanup first.",
       tone: "danger" as const,
     };
   }
@@ -541,8 +541,8 @@ function buildDashboardSummary({
     return {
       actionHref: "/units?leaseStatus=missing",
       actionLabel: "Review lease gaps",
-      detail: "Some unit records have no current lease link.",
-      headline: `${leaseGapUnits.length} units need lease record review.`,
+      detail: "Some units have no current lease link.",
+      headline: `${leaseGapUnits.length} units need a lease check.`,
       tone: "warning" as const,
     };
   }
@@ -583,7 +583,7 @@ function buildDashboardSummary({
       actionHref: "/people?status=missing_contact",
       actionLabel: "Review missing contacts",
       detail: `${peopleMissingContacts.length} people are missing usable contact information.`,
-      headline: "Contact records need review.",
+      headline: "Contacts need review.",
       tone: "warning" as const,
     };
   }
@@ -600,7 +600,7 @@ function buildDashboardSummary({
 
   return {
     actionHref: attentionTotal > 0 ? "#focus-now" : "/timeline",
-    actionLabel: attentionTotal > 0 ? "Review records" : "Open timeline",
+    actionLabel: attentionTotal > 0 ? "Review items" : "Open timeline",
     detail:
       attentionTotal > 0
         ? `${attentionTotal} operating checks are open across the portfolio.`
@@ -659,7 +659,7 @@ function buildMetrics({
     },
     {
       helper: "Current month",
-      label: "Ledger net",
+      label: "Money in minus out",
       tone: "neutral",
       value: formatMoneyTotalsDisplay(mtdLedgerRows),
     },
@@ -728,7 +728,7 @@ function buildAttentionItems({
       ? {
           actionLabel: "Review maintenance",
           count: openMaintenanceCount,
-          helper: "Open cases",
+          helper: "Open jobs",
           href: "/maintenance?review=open",
           id: "open-maintenance",
           kind: "urgent-maintenance",
@@ -767,11 +767,11 @@ function buildAttentionItems({
       ? {
           actionLabel: "Link tenants",
           count: missingTenantLeases.length,
-          helper: "No People tenant link",
+          helper: "No tenant",
           href: "/leases?status=current&tenantStatus=missing",
           id: "missing-tenant-links",
           kind: "data-quality",
-          label: "Leases missing tenant link",
+          label: "Leases with no tenant",
           priority: 100,
           tone: "warning",
         }
@@ -784,7 +784,7 @@ function buildAttentionItems({
           href: "/properties?ownerStatus=missing",
           id: "missing-owner-links",
           kind: "data-quality",
-          label: "Properties without owner link",
+          label: "Properties with no owner",
           priority: 110,
           tone: "warning",
         }

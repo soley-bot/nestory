@@ -70,7 +70,7 @@ export function PropertyDetailScreen(props: PropertyDetailScreenProps) {
         <PageHeader title={property.name} description={`${property.code} / ${property.type}`} breadcrumb={
           <PageBreadcrumb current={property.name} items={[{ href: workflowReturnHref(props.returnTo) ?? buildHref("/properties", { tenantPersonId: props.tenantPersonId }), label: "Properties" }]} />
         } />
-        <nav aria-label="Property record navigation" className="flex gap-4 px-4 py-3">
+        <nav aria-label="Property navigation" className="flex gap-4 px-4 py-3">
           <Link href={property.hrefs.account}>Finance</Link>
           <Link href={property.hrefs.timeline}>View history</Link>
         </nav>
@@ -196,7 +196,17 @@ function PropertyDetailScreenContent({
               <Button className="mt-3" onClick={() => setDrawer({ mode: "create-lease", property })}>
                 Create lease for this property
               </Button>
-            ) : <p className="mt-2">Lease creation is unavailable for this property.</p>
+            ) : (
+              <div className="mt-2 space-y-1">
+                <p>{property.isArchived ? "This property is archived. Choose an active property."
+                  : !canCreateLease ? "Ask your manager to add the lease."
+                  : property.propertyDraftLease ? "This property has a draft lease. Open it to continue."
+                  : "This property already has a lease."}</p>
+                {canCreateLease && !property.isArchived && (property.propertyDraftLease ?? property.activeLeases[0]) ? (
+                  <Link className="underline" href={(property.propertyDraftLease ?? property.activeLeases[0]).href}>Open lease</Link>
+                ) : null}
+              </div>
+            )
           ) : property.rentalStructure === "multi_unit" ? (
             <div className="mt-2 flex flex-wrap gap-2">
               {property.unitsList.filter((unit) => !unit.isArchived).map((unit) => (
@@ -204,9 +214,14 @@ function PropertyDetailScreenContent({
                   Unit {unit.unitNumber}
                 </Link>
               ))}
-              {property.unitsList.every((unit) => unit.isArchived) ? <p>No active units are available to select.</p> : null}
+              {property.unitsList.every((unit) => unit.isArchived) ? <p>Add an active unit first.</p> : null}
             </div>
-          ) : <p className="mt-2">Set this property’s rental structure before creating a lease.</p>}
+          ) : <div className="mt-2">
+            <p>You can&apos;t add a lease here yet. First set the rental type.</p>
+            {canWrite && !property.isArchived ? (
+              <Button variant="outline" onClick={() => setDrawer({ mode: "edit", property })}>Edit property</Button>
+            ) : <p>Ask your manager.</p>}
+          </div>}
         </div>
       ) : null}
 
@@ -294,7 +309,7 @@ function PropertyDetailScreenContent({
             <DocumentForm
               fixedPropertyId={drawer.property.id}
               initialValues={{
-                category: "Property record",
+                category: "Property",
                 propertyId: drawer.property.id,
               }}
               mode="create"

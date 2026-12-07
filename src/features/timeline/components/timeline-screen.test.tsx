@@ -52,9 +52,9 @@ describe("TimelineScreen workspace contract", () => {
 
   it.each([
     ["global", "Timeline", "All history"],
-    ["property", "Property Timeline", "Property records"],
-    ["maintenance", "Maintenance Timeline", "Maintenance records"],
-    ["financial", "Financial Timeline", "Financial records"],
+    ["property", "Property Timeline", "Properties"],
+    ["maintenance", "Maintenance Timeline", "Maintenance items"],
+    ["financial", "Financial Timeline", "Financial entries"],
   ] satisfies Array<[TimelineScope, string, string]>) (
     "keeps the %s route scope visible without duplicating the screen",
     (scope, title, scopeLabel) => {
@@ -63,7 +63,7 @@ describe("TimelineScreen workspace contract", () => {
       expect(container.querySelector('[data-slot="workspace-page"]')).not.toBeNull();
       expect(screen.getByRole("heading", { level: 1, name: title })).not.toBeNull();
       expect(screen.getAllByText(scopeLabel)).not.toHaveLength(0);
-      expect(screen.getByRole("toolbar", { name: "Workspace tools" })).not.toBeNull();
+      expect(screen.getByRole("toolbar", { name: "App tools" })).not.toBeNull();
     },
   );
 
@@ -80,7 +80,7 @@ describe("TimelineScreen workspace contract", () => {
       unitId: "unit-1",
     });
 
-    expect(screen.getByRole("textbox", { name: "Search timeline records" })).not.toBeNull();
+    expect(screen.getByRole("textbox", { name: "Search events" })).not.toBeNull();
     const filters = screen.getByRole("button", { name: "Filters (8)" });
     expect(filters.getAttribute("data-variant")).toBe("outline");
     expect(screen.queryByRole("combobox", { name: "Filter by property" })).toBeNull();
@@ -88,8 +88,8 @@ describe("TimelineScreen workspace contract", () => {
     expect(screen.queryByLabelText("Filter timeline from date")).toBeNull();
     expect(screen.queryByLabelText("Filter timeline to date")).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Filter by event type" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Filter by archive state" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Sort timeline records" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Show archived" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Sort events" })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Rows per page" })).toBeNull();
 
     await user.click(filters);
@@ -99,8 +99,8 @@ describe("TimelineScreen workspace contract", () => {
     expect(screen.getByLabelText("Filter timeline from date")).not.toBeNull();
     expect(screen.getByLabelText("Filter timeline to date")).not.toBeNull();
     expect(screen.getByRole("combobox", { name: "Filter by event type" })).not.toBeNull();
-    expect(screen.getByRole("combobox", { name: "Filter by archive state" })).not.toBeNull();
-    expect(screen.getByRole("combobox", { name: "Sort timeline records" })).not.toBeNull();
+    expect(screen.getByRole("combobox", { name: "Show archived" })).not.toBeNull();
+    expect(screen.getByRole("combobox", { name: "Sort events" })).not.toBeNull();
     expect(screen.getByRole("combobox", { name: "Rows per page" })).not.toBeNull();
     expect(
       screen.getByRole("link", { name: "Reset timeline filters" }).getAttribute("href"),
@@ -110,9 +110,9 @@ describe("TimelineScreen workspace contract", () => {
   it("uses the full register width for search and utility filters", () => {
     renderTimeline();
 
-    const toolbar = screen.getByRole("toolbar", { name: "Workspace tools" });
+    const toolbar = screen.getByRole("toolbar", { name: "App tools" });
     const searchForm = screen
-      .getByRole("textbox", { name: "Search timeline records" })
+      .getByRole("textbox", { name: "Search events" })
       .closest("form");
 
     expect(toolbar.className).toContain("w-full");
@@ -132,9 +132,9 @@ describe("TimelineScreen workspace contract", () => {
   });
 
   it("keeps the Records title and breadcrumb while exposing the total only in pagination", () => {
-    renderTimeline(events, {}, { title: "Records" });
+    renderTimeline(events, {}, { title: "Items" });
 
-    expect(screen.getByRole("heading", { level: 1, name: "Records" })).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Items" })).not.toBeNull();
     expect(
       within(screen.getByRole("navigation", { name: "Breadcrumb" }))
         .getByRole("link", { name: "Workspace" })
@@ -142,7 +142,7 @@ describe("TimelineScreen workspace contract", () => {
     ).toBe("/workspace");
     expect(
       within(screen.getByRole("navigation", { name: "Breadcrumb" }))
-        .getByText("Records")
+        .getByText("Items")
         .getAttribute("aria-current"),
     ).toBe("page");
     expect(screen.queryAllByText("2 events")).toHaveLength(0);
@@ -230,7 +230,7 @@ describe("TimelineScreen workspace contract", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
       await user.click(preview);
       expect(screen.getByRole("dialog", { name: "Roof repair timeline quick view" })).not.toBeNull();
-      await user.click(screen.getByRole("button", { name: "Edit timeline record" }));
+      await user.click(screen.getByRole("button", { name: "Edit event" }));
 
       expect(screen.getAllByRole("dialog")).toHaveLength(1);
       expect(screen.getByRole("dialog", { name: "Edit timeline event" })).not.toBeNull();
@@ -279,7 +279,7 @@ describe("TimelineScreen workspace contract", () => {
       fireEvent.click(within(screen.getByRole("region", { name: "Event history" })).getByRole("button"));
 
       const drawer = screen.getByRole("dialog", { name: "Change detail" });
-      const source = within(drawer).getByRole("region", { name: "Source record" });
+      const source = within(drawer).getByRole("region", { name: "Source" });
       const url = new URL(within(source).getByRole("link").getAttribute("href")!, "https://synthetic.invalid");
       expect(url.pathname).toBe(pathname);
       expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -300,9 +300,9 @@ describe("TimelineScreen workspace contract", () => {
     fireEvent.click(screen.getByRole("button", { name: "Preview Roof repair" }));
     fireEvent.click(within(screen.getByRole("region", { name: "Event history" })).getByRole("button"));
     const source = within(screen.getByRole("dialog", { name: "Change detail" }))
-      .getByRole("region", { name: "Source record" });
+      .getByRole("region", { name: "Source" });
     expect(within(source).queryByRole("link")).toBeNull();
-    expect(within(source).getByText("Source record is unavailable or you no longer have access.")).not.toBeNull();
+    expect(within(source).getByText("The source may have been removed or your access changed. Ask your manager.")).not.toBeNull();
   });
 
   it("selects a canonical event link without auto-opening compact Preview", () => {
@@ -343,7 +343,7 @@ describe("TimelineScreen workspace contract", () => {
 
       const inspector = screen.getByRole("dialog", { name: "Roof repair timeline quick view" });
       expect(within(inspector).getByRole("heading", { name: "Roof repair" })).not.toBeNull();
-      for (const action of ["Edit timeline record", "Archive timeline record", "Restore timeline record", "Attach document"]) {
+      for (const action of ["Edit event", "Archive event", "Restore event", "Attach document"]) {
         expect(within(inspector).queryByRole("button", { name: action })).toBeNull();
       }
       const history = new URL(within(inspector).getByRole("link", { name: "Open event history" }).getAttribute("href")!, "https://synthetic.invalid");
@@ -362,8 +362,8 @@ describe("TimelineScreen workspace contract", () => {
       name: "Locked charge timeline quick view",
     });
     expect(within(inspector).getByRole("link", { name: "Open linked ledger entry" })).not.toBeNull();
-    expect(within(inspector).queryByRole("button", { name: "Edit timeline record" })).toBeNull();
-    expect(within(inspector).queryByRole("button", { name: "Archive timeline record" })).toBeNull();
+    expect(within(inspector).queryByRole("button", { name: "Edit event" })).toBeNull();
+    expect(within(inspector).queryByRole("button", { name: "Archive event" })).toBeNull();
     expect(within(inspector).getByRole("button", { name: "Attach document" })).not.toBeNull();
   });
 

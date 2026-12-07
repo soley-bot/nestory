@@ -115,13 +115,13 @@ describe("maintenance workspace redesign contract", () => {
     const context = { generation: 2, status, financial_start_date: "2026-10-01", enforced: true };
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ organizationId: "org-1", context }) })));
     renderMaintenance({ financialGeneration: 1, context });
-    expect(screen.getByRole("heading", { name: "Cases" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Repair jobs" })).toBeTruthy();
     expect(screen.getByText(/Maintenance costs and actions are unavailable/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "New case" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New job" })).toBeNull();
     expect(screen.queryByText("USD 100.00")).toBeNull();
   });
 
-  it.each(["Cases", "Tasks", "Recurring Work", "Inspections", "Work Orders"])(
+  it.each(["Repair jobs", "My jobs", "Repeating jobs", "Inspections", "Work orders"])(
     "announces the %s loading state",
     (title) => {
       render(<ModuleLoading title={title} />);
@@ -131,9 +131,9 @@ describe("maintenance workspace redesign contract", () => {
   );
 
   it.each([
-    ["/maintenance", "Cases", "table"],
-    ["/tasks", "My work", "board"],
-    ["/recurring-tasks", "Recurring work", "routine"],
+    ["/maintenance", "Repair jobs", "table"],
+    ["/tasks", "My jobs", "board"],
+    ["/recurring-tasks", "Repeating jobs", "routine"],
     ["/inspections", "Inspections", "checklist"],
     ["/work-orders", "Work orders", "board"],
   ] as const)(
@@ -143,10 +143,10 @@ describe("maintenance workspace redesign contract", () => {
       renderMaintenance({ surfaceVariant });
 
       const localNavigation = screen.getByRole("navigation", {
-        name: "Maintenance workspace",
+        name: "Repair jobs",
       });
       expect(
-        screen.getAllByRole("navigation", { name: "Maintenance workspace" }),
+        screen.getAllByRole("navigation", { name: "Repair jobs" }),
       ).toHaveLength(1);
       expect(
         within(localNavigation).getByRole("button", { name: currentLabel }),
@@ -172,7 +172,7 @@ describe("maintenance workspace redesign contract", () => {
   it("keeps compact maintenance status, priority, detail access and keyboard Preview", async () => {
     installMatchMedia(390);
     renderMaintenance();
-    const compact = within(screen.getByRole("list", { name: "Maintenance cases" }));
+    const compact = within(screen.getByRole("list", { name: "Repair jobs" }));
     expect(compact.getByRole("link", { name: "Repair sink" })).not.toBeNull();
     expect(compact.getByText("High")).not.toBeNull();
     expect(compact.getByText("Assigned to: Pich")).not.toBeNull();
@@ -182,7 +182,7 @@ describe("maintenance workspace redesign contract", () => {
     await userEvent.keyboard("{Enter}");
     expect(screen.getByRole("dialog", {name:"Repair sink quick view"})).not.toBeNull();
     fireEvent.click(screen.getByRole("button", {name:"Edit"}));
-    expect(screen.getByRole("dialog", {name:"Edit maintenance case"})).not.toBeNull();
+    expect(screen.getByRole("dialog", {name:"Edit repair job"})).not.toBeNull();
     fireEvent.click(screen.getByRole("button", {name:"Close drawer"}));
     await waitFor(() => expect(document.activeElement).toBe(preview));
   });
@@ -258,11 +258,11 @@ describe("maintenance workspace redesign contract", () => {
       },
     });
 
-    expect(screen.getByRole("heading", { name: "Cases" })).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "Repair jobs" })).not.toBeNull();
     expect(screen.getByRole("link", { name: "Open" })).not.toBeNull();
     expect(screen.getByRole("table")).not.toBeNull();
     expect(
-      screen.getByRole("button", { name: "New case" }),
+      screen.getByRole("button", { name: "New job" }),
     ).not.toBeNull();
 
     const filters = screen.getByRole("button", { name: "Filters" });
@@ -285,12 +285,12 @@ describe("maintenance workspace redesign contract", () => {
     installMatchMedia(390);
     renderMaintenance();
     const user = userEvent.setup();
-    const compact = within(screen.getByRole("list", { name: "Maintenance cases" }));
+    const compact = within(screen.getByRole("list", { name: "Repair jobs" }));
     await user.click(compact.getByRole("button", { name: "Preview Repair sink" }));
     await user.click(screen.getByRole("button", { name: "Close quick view" }));
-    const create = screen.getByRole("button", { name: "New case" });
+    const create = screen.getByRole("button", { name: "New job" });
     await user.click(create);
-    expect(screen.getByRole("dialog", { name: "New maintenance case" })).not.toBeNull();
+    expect(screen.getByRole("dialog", { name: "New repair job" })).not.toBeNull();
     await user.click(screen.getByRole("button", { name: "Close drawer" }));
     await new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
     expect(document.activeElement).toBe(create);
@@ -336,7 +336,7 @@ describe("maintenance workspace redesign contract", () => {
 
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(
-      screen.getByRole("dialog", { name: "Edit maintenance case" }),
+      screen.getByRole("dialog", { name: "Edit repair job" }),
     ).not.toBeNull();
     expect(
       screen.queryByRole("dialog", { name: "Repair sink quick view" }),
@@ -368,12 +368,12 @@ describe("maintenance workspace redesign contract", () => {
 
     fireEvent.click(within(screen.getByRole("table")).getAllByRole("row")[1]!);
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
-    fireEvent.click(screen.getByRole("button", { name: "Archive case" }));
+    fireEvent.click(screen.getByRole("button", { name: "Archive job" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(
       "The case could not be archived. Refresh and try again.",
     );
-    expect(screen.getByRole("button", { name: "Archive case" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Archive job" })).not.toBeNull();
   });
 
   it("distinguishes filtered and true empty states with role-correct actions", () => {
@@ -393,7 +393,7 @@ describe("maintenance workspace redesign contract", () => {
     renderMaintenance({ actorRole: "operations_member", cases: [] });
     const emptyState = screen.getByText("No cases yet").closest("section");
     expect(emptyState?.getAttribute("data-kind")).toBe("empty");
-    expect(screen.queryByRole("button", { name: "New case" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New job" })).toBeNull();
   });
 
   it("preserves default status and priority when opening the grouped create form", () => {
@@ -479,7 +479,7 @@ describe("maintenance workspace redesign contract", () => {
   it("retains edited unlocked actual cost after an unrelated validation error and retries the same amount", async () => {
     maintenanceActions.update
       .mockResolvedValueOnce({ status: "error", message: "Check the category.", fieldErrors: { category: ["Enter a category."] } } as never)
-      .mockResolvedValueOnce({ status: "success", message: "Maintenance case saved." } as never);
+      .mockResolvedValueOnce({ status: "success", message: "Repair job saved." } as never);
     const record = makeCase();
     record.formValues.actualCostAmount = 40;
     const onClose = vi.fn();
@@ -555,7 +555,7 @@ describe("maintenance workspace redesign contract", () => {
   it("keeps one primary create action for an authorized true-empty workspace", () => {
     renderMaintenance({ cases: [] });
 
-    expect(screen.getAllByRole("button", { name: "New case" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "New job" })).toHaveLength(1);
     expect(
       screen
         .getByText("No cases yet")
@@ -583,7 +583,7 @@ describe("maintenance workspace redesign contract", () => {
         .getByText("No matching cases")
         .closest("section");
       const recoveryLink = within(emptyState!).getByRole("link", {
-        name: "View all cases",
+        name: "View all jobs",
       });
 
       expect(recoveryLink.getAttribute("href")).toBe("/maintenance?view=list");
@@ -608,7 +608,7 @@ describe("maintenance workspace redesign contract", () => {
     expect(screen.getByRole("button", { name: "List" })).not.toBeNull();
     expect(screen.queryByRole("link", { name: "Board" })).toBeNull();
     expect(
-      screen.queryByRole("group", { name: "Work order display" }),
+      screen.queryByRole("group", { name: "Job display" }),
     ).toBeNull();
   });
 
@@ -739,7 +739,7 @@ describe("maintenance workspace redesign contract", () => {
     expect(screen.getByRole("menuitem", { name: /Board/ })).not.toBeNull();
     expect(screen.getByRole("menuitem", { name: "Calendar" })).not.toBeNull();
     expect(
-      screen.queryByRole("group", { name: "Work order display" }),
+      screen.queryByRole("group", { name: "Job display" }),
     ).toBeNull();
   });
 
@@ -839,11 +839,11 @@ describe("maintenance workspace redesign contract", () => {
 
   it.each([
     ["table", "table", ""],
-    ["board", "group", "Work order display"],
+    ["board", "group", "Job display"],
     ["agenda", "link", "Today"],
     ["checklist", "heading", "Inspection cards"],
     ["routine", "heading", "Routine plan"],
-    ["inbox", "heading", "Triage inbox"],
+    ["inbox", "heading", "New jobs"],
     ["workload", "heading", "Staff workload"],
   ] as const)(
     "keeps the %s surface visible and keyboard-addressable",
@@ -1005,7 +1005,7 @@ describe("maintenance board accessible alternative", () => {
     );
 
     expect(
-      screen.getByRole("table", { name: "Work order list" }),
+      screen.getByRole("table", { name: "Job list" }),
     ).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Board" })).toBeNull();
   });
@@ -1016,7 +1016,7 @@ describe("maintenance board accessible alternative", () => {
       <BoardSurface
         actorMode="coordinator"
         cases={[makeCase()]}
-        emptyLabel="No work orders found."
+        emptyLabel="No jobs found."
         onSelect={vi.fn()}
         selectedTaskId="task-1"
       />,
@@ -1026,7 +1026,7 @@ describe("maintenance board accessible alternative", () => {
     listButton.focus();
     await user.keyboard("{Enter}");
 
-    const table = screen.getByRole("table", { name: "Work order list" });
+    const table = screen.getByRole("table", { name: "Job list" });
     const tableSurface = table.closest(
       '[data-maintenance-surface="board-list"]',
     )!;
@@ -1045,7 +1045,7 @@ describe("maintenance board accessible alternative", () => {
       <BoardSurface
         actorMode="coordinator"
         cases={[makeCase()]}
-        emptyLabel="No work orders found."
+        emptyLabel="No jobs found."
         onStatusChange={vi.fn()}
         onSelect={onSelect}
         selectedTaskId="task-1"
@@ -1078,14 +1078,14 @@ describe("maintenance board accessible alternative", () => {
       <BoardSurface
         actorMode="coordinator"
         cases={[makeCase()]}
-        emptyLabel="No work orders found."
+        emptyLabel="No jobs found."
         onSelect={onSelect}
         selectedTaskId=""
       />,
     );
     await user.click(screen.getByRole("button", { name: "List" }));
     const row = within(
-      screen.getByRole("table", { name: "Work order list" }),
+      screen.getByRole("table", { name: "Job list" }),
     ).getAllByRole("row")[1]!;
     const titleLink = within(row).getByRole("link", { name: "Repair sink" });
 
@@ -1174,8 +1174,8 @@ function renderMaintenance({
         ),
       })}
       cases={cases}
-      createButtonLabel="New case"
-      emptyLabel="No maintenance cases found."
+      createButtonLabel="New job"
+      emptyLabel="No repair jobs found."
       flowLabel="Work queue"
       listLabel="cases"
       pagination={{
@@ -1193,7 +1193,7 @@ function renderMaintenance({
       showCaseViewTabs={showCaseViewTabs}
       summary={makeSummary(cases.length)}
       surfaceVariant={surfaceVariant}
-      title="Cases"
+      title="Repair jobs"
       unitOptions={[]}
       vendorOptions={[]}
       viewQuery={viewQuery}
@@ -1211,7 +1211,7 @@ function renderWorkflowSurface(
     <MaintenanceWorkflowSurface
       actorMode="coordinator"
       cases={cases}
-      emptyLabel="No maintenance cases found."
+      emptyLabel="No repair jobs found."
       month="2026-07"
       onSelect={onSelect}
       pagination={{

@@ -1,5 +1,5 @@
 import { ModuleLoading } from "@/components/layout/module-loading";
 
 export default function Loading() {
-  return <ModuleLoading kind="dashboard" title="Dashboard" />;
+  return <ModuleLoading kind="dashboard" title="Overview" />;
 }

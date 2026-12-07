@@ -20,7 +20,7 @@ describe("FinanceWorkspaceNavigation", () => {
     );
 
     const navigation = screen.getByRole("navigation", {
-      name: "Finance workspace",
+      name: "Finance",
     });
     expect(navigation.className).toContain("md:hidden");
 
@@ -30,7 +30,7 @@ describe("FinanceWorkspaceNavigation", () => {
       "Expenses",
       "Owner accounts",
       "Chart of Accounts",
-      "Advanced",
+      "Petty cash & accounts",
     ]) {
       expect(within(navigation).getByRole("link", { name: label })).toBeTruthy();
     }
@@ -45,10 +45,10 @@ describe("FinanceWorkspaceNavigation", () => {
       "Expenses",
       "Owner accounts",
       "Chart of Accounts",
-      "Advanced",
+      "Petty cash & accounts",
     ]);
     expect(
-      within(navigation).getByRole("link", { name: "Advanced" }).getAttribute(
+      within(navigation).getByRole("link", { name: "Petty cash & accounts" }).getAttribute(
         "aria-current",
       ),
     ).toBe("page");
@@ -61,7 +61,7 @@ describe("FinanceWorkspaceNavigation", () => {
         canReadFinanceReports
       />,
     );
-    const navigation = screen.getByRole("navigation", { name: "Finance workspace" });
+    const navigation = screen.getByRole("navigation", { name: "Finance" });
     expect(within(navigation).getByRole("link", { name: "Reports" })).toBeTruthy();
 
     rerender(
@@ -82,7 +82,7 @@ describe("FinanceWorkspaceNavigation", () => {
     );
 
     const navigation = screen.getByRole("navigation", {
-      name: "Finance workspace",
+      name: "Finance",
     });
     expect(
       within(navigation)
@@ -94,7 +94,7 @@ describe("FinanceWorkspaceNavigation", () => {
       "Expenses",
       "Owner accounts",
       "Chart of Accounts",
-      "Advanced",
+      "Petty cash & accounts",
     ]);
     expect(within(navigation).queryByRole("link", { name: "Petty cash" })).toBeNull();
   });

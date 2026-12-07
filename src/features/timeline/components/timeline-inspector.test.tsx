@@ -12,7 +12,7 @@ describe("TimelineInspector source records", () => {
   it("shows exact sources, archived status, and a controlled unavailable origin", () => {
     render(<TimelineInspector event={makeEvent()} />);
 
-    expect(screen.getByRole("heading", { name: "Source records" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Sources" })).toBeVisible();
     expect(
       screen.getByRole("link", { name: "Open Maintenance source Leaking pipe" }),
     ).toHaveAttribute(
@@ -20,9 +20,9 @@ describe("TimelineInspector source records", () => {
       "/maintenance?archiveState=all&taskId=77777777-7777-4777-8777-777777777777",
     );
     expect(screen.getByText("Archived source")).toBeVisible();
-    expect(screen.getByText("Source record unavailable")).toBeVisible();
+    expect(screen.getByText("Source missing. Check the history.")).toBeVisible();
     expect(
-      screen.getByText("Source record is unavailable or you no longer have access."),
+      screen.getByText("The source may have been removed or your access changed. Ask your manager."),
     ).toBeVisible();
   });
 
@@ -30,7 +30,7 @@ describe("TimelineInspector source records", () => {
     render(<TimelineInspector event={{ ...makeEvent(), sources: [] }} />);
 
     expect(
-      screen.queryByRole("heading", { name: "Source records" }),
+      screen.queryByRole("heading", { name: "Sources" }),
     ).not.toBeInTheDocument();
   });
 });
@@ -76,7 +76,7 @@ function makeEvent(): TimelineEvent {
       {
         availability: "unavailable",
         entityType: "petty_cash_entry",
-        label: "Source record unavailable",
+        label: "Source missing. Check the history.",
         moduleLabel: "Petty Cash",
       },
     ],

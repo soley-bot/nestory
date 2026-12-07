@@ -5,7 +5,7 @@ import { LocalWorkspaceNav } from "@/components/layout/local-workspace-nav";
 const financeDestinations = {
   advanced: {
     href: "/finance/advanced",
-    label: "Advanced",
+    label: "Petty cash & accounts",
     route: "/finance/advanced",
   },
   balances: {
@@ -82,7 +82,7 @@ export function FinanceWorkspaceNavigation({
         href: destination.href,
         label: destination.label,
       }))}
-      label="Finance workspace"
+      label="Finance"
     />
   );
 }

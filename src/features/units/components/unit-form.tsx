@@ -50,7 +50,7 @@ export function UnitForm({
         // A lost response may follow a committed transaction. Keep this draft
         // and its original key mounted so retry reaches the same receipt.
         return {
-          message: "We could not confirm the save. Keep this form open and retry the same details to check or complete it safely.",
+          message: "Not sure it saved. Press Save again; it won't make a copy.",
           status: "error",
         };
       }
@@ -143,7 +143,7 @@ export function UnitForm({
 
           <RecordField
             error={state.fieldErrors?.operationalState?.[0]}
-            label="Operational state"
+            label="Status"
             name="operationalState"
             required={!operationalStateLocked}
           >
@@ -153,7 +153,7 @@ export function UnitForm({
               </ReadOnlyValue>
             ) : (
               <SelectControl
-                ariaLabel="Operational state"
+                ariaLabel="Status"
                 defaultValue={defaults.operationalState}
                 name="operationalState"
                 options={UNIT_OPERATIONAL_STATE_OPTIONS}
@@ -206,7 +206,7 @@ export function UnitForm({
         <div className="grid gap-4 sm:grid-cols-3">
           <RecordField
             error={state.fieldErrors?.sizeSqm?.[0]}
-            label="Size sqm"
+            label="Size (m²)"
             name="sizeSqm"
           >
             <NumberInput

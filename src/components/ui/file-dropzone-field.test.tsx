@@ -11,8 +11,8 @@ it("clears a previous attachment and blocks submission when a replacement drop c
   vi.stubGlobal("DataTransfer", undefined);
   try {
     const onFile = vi.fn();
-    render(<form><FileDropzoneField aria-label="Evidence" accept={DOCUMENT_FILE_ACCEPT} name="document" onFile={onFile} /></form>);
-    const input = screen.getByLabelText("Evidence") as HTMLInputElement;
+    render(<form><FileDropzoneField aria-label="Files" accept={DOCUMENT_FILE_ACCEPT} name="document" onFile={onFile} /></form>);
+    const input = screen.getByLabelText("Files") as HTMLInputElement;
     await user.upload(input, new File(["previous"], "previous.pdf", {type: "application/pdf"}));
     const file = new File(["replacement"], "replacement.pdf", {type: "application/pdf"});
     fireEvent.drop(screen.getByRole("button", {name: "previous.pdf"}), {dataTransfer: {files: [file], items: [{kind: "file", type: file.type, getAsFile: () => file}], types: ["Files"]}});
@@ -25,8 +25,8 @@ it("clears a previous attachment and blocks submission when a replacement drop c
 
 it("preserves an existing attachment when the native picker is opened and cancelled", async () => {
   const user = userEvent.setup();
-  render(<form><FileDropzoneField aria-label="Evidence" accept={DOCUMENT_FILE_ACCEPT} name="document" /></form>);
-  const input = screen.getByLabelText("Evidence") as HTMLInputElement;
+  render(<form><FileDropzoneField aria-label="Files" accept={DOCUMENT_FILE_ACCEPT} name="document" /></form>);
+  const input = screen.getByLabelText("Files") as HTMLInputElement;
   const file = new File(["previous"], "previous.pdf", {type: "application/pdf"});
   await user.upload(input, file);
   await user.click(screen.getByRole("button", {name: "previous.pdf"}));
@@ -37,7 +37,7 @@ it("preserves an existing attachment when the native picker is opened and cancel
 
 it("ignores drops inside a disabled fieldset", async () => {
   const onFile = vi.fn();
-  render(<fieldset disabled><FileDropzoneField aria-label="Evidence" accept={DOCUMENT_FILE_ACCEPT} onFile={onFile} /></fieldset>);
+  render(<fieldset disabled><FileDropzoneField aria-label="Files" accept={DOCUMENT_FILE_ACCEPT} onFile={onFile} /></fieldset>);
   const file = new File(["pdf"], "test.pdf", {type: "application/pdf"});
   fireEvent.drop(screen.getByRole("button", {name: "Drop file here or browse"}), {dataTransfer: {files: [file], items: [{kind: "file", type: file.type, getAsFile: () => file}], types: ["Files"]}});
   await new Promise(resolve => setTimeout(resolve, 0));
@@ -49,8 +49,8 @@ it("blocks oversized uploads before submission and recovers after a valid select
   const onFile = vi.fn();
   const onReject = vi.fn();
   const onClear = vi.fn();
-  render(<form><FileDropzoneField aria-label="Evidence" accept={DOCUMENT_FILE_ACCEPT} name="document" onFile={onFile} onReject={onReject} onClear={onClear} /></form>);
-  const input = screen.getByLabelText("Evidence") as HTMLInputElement;
+  render(<form><FileDropzoneField aria-label="Files" accept={DOCUMENT_FILE_ACCEPT} name="document" onFile={onFile} onReject={onReject} onClear={onClear} /></form>);
+  const input = screen.getByLabelText("Files") as HTMLInputElement;
   const oversized = new File([new Uint8Array(4 * 1024 * 1024 + 1)], "large.pdf", { type: "application/pdf" });
   fireEvent.change(input, { target: { files: [oversized] } });
   await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("4 MB"));
@@ -71,7 +71,7 @@ it("reports when the browser cannot attach a dropped file to the form", async ()
   const onFile = vi.fn();
   vi.stubGlobal("DataTransfer", undefined);
   try {
-    const { container } = render(<form><FileDropzoneField aria-label="Evidence" accept={DOCUMENT_FILE_ACCEPT}
+    const { container } = render(<form><FileDropzoneField aria-label="Files" accept={DOCUMENT_FILE_ACCEPT}
       name="document" onFile={onFile} required /></form>);
     const file = new File(["pdf"], "dropped.pdf", { type: "application/pdf" });
     fireEvent.drop(screen.getByRole("button", { name: "Drop file here or browse" }), {

@@ -38,9 +38,7 @@ export function WorkspacePrivilegedStepUpGate({
           <ShieldCheck aria-hidden="true" className="text-primary" size={20} />
           <h1 className="mt-3 text-lg font-semibold">Verify this session</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Confirm the code sent to your account email before reopening this
-            workspace. Your in-progress form is preserved, and you do not need
-            to sign out or enter your password again.
+            Confirm the code sent to your account email before reopening this app. Your in-progress form is preserved, and you do not need to sign out or enter your password again.
           </p>
           <PrivilegedEmailStepUp status={status} />
           <div className="mt-5 border-t border-border pt-4">

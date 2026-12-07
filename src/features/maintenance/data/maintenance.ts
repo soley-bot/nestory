@@ -1383,7 +1383,7 @@ function toMaintenanceCase({
     reminderTime: normalizeTime(task.reminder_time),
     requestId: task.tenant_request_id,
     status,
-    statusLabel: status === "ready_for_review" ? "Ready for review" : formatStoredLabel(status),
+    statusLabel: status === "ready_for_review" ? "Waiting for manager check" : status === "blocked" ? "On hold" : formatStoredLabel(status),
     statusTone: getStatusTone(status),
     timelineEventId: task.timeline_event_id ?? undefined,
     title: task.title,

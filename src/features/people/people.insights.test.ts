@@ -158,7 +158,7 @@ describe("people insights", () => {
         "Roles",
         "Contact",
         "Linked context",
-        "Evidence",
+        "Files",
         "Next action",
       ]);
       expect(report.rows.every((row) => row.href === `/people/${row.id}`)).toBe(
@@ -169,7 +169,7 @@ describe("people insights", () => {
         expect(report.rows[0]).toMatchObject({
           nextActionHref: `/settings/access?personId=${staff.id}`,
         });
-        expect(report.rows[0]?.cells.linked).toBe("No workspace access");
+        expect(report.rows[0]?.cells.linked).toBe("No app access");
       }
     },
   );

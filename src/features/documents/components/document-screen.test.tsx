@@ -82,7 +82,7 @@ describe("DocumentScreen workspace contract", () => {
   it("explains recovery even when the active list is empty", () => {
     renderDocuments([]);
     expect(screen.getByText(/To find archived documents, choose Archived/)).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "Archive state" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Show archived" })).toBeTruthy();
   });
 
   it("opens supported archive recovery with the keyboard and cancels without a write", async () => {
@@ -95,7 +95,7 @@ describe("DocumentScreen workspace contract", () => {
     await user.keyboard("{Enter}");
     await user.click(screen.getByRole("button", { name: "Restore" }));
     expect(screen.getByRole("dialog", { name: "Restore document" })).toBeTruthy();
-    expect(screen.getByText("Restoring returns this document to active evidence lists.")).toBeTruthy();
+    expect(screen.getByText("Restoring shows this file again.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog", { name: "Restore document" })).toBeNull();
     expect(documentActions.restoreDocumentAction).not.toHaveBeenCalled();
@@ -103,9 +103,9 @@ describe("DocumentScreen workspace contract", () => {
 
   it("uses the established document lifecycle vocabulary", () => {
     expect(DOCUMENT_ARCHIVE_OPTIONS).toEqual([
-      { label: "Active records", value: "active" },
+      { label: "Active items", value: "active" },
       { label: "Archived", value: "archived" },
-      { label: "All records", value: "all" },
+      { label: "All items", value: "all" },
     ]);
   });
 
@@ -156,7 +156,7 @@ describe("DocumentScreen workspace contract", () => {
     const rows = within(table).getAllByRole("row").slice(1);
 
     expect(container.querySelector('[data-slot="workspace-page"]')).not.toBeNull();
-    expect(screen.getByRole("toolbar", { name: "Workspace tools" })).not.toBeNull();
+    expect(screen.getByRole("toolbar", { name: "App tools" })).not.toBeNull();
     expect(table.className).toContain("text-sm");
     expect(table.querySelector("thead")?.className).toContain("text-xs");
     expect(rows.filter((row) => row.getAttribute("aria-selected") === "true")).toHaveLength(0);
@@ -259,7 +259,7 @@ describe("DocumentScreen workspace contract", () => {
     const category = within(form).getByRole("combobox", {
       name: /Category/,
     });
-    expect(category.textContent).toContain("Property record");
+    expect(category.textContent).toContain("Property");
     expect(within(form).queryByRole("textbox", { name: /Category/ })).toBeNull();
   });
 

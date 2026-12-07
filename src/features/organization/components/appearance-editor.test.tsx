@@ -88,7 +88,7 @@ describe("AppearanceEditor", () => {
     );
 
     expect(
-      screen.getByText("For your personal display, use Display theme in the workspace header."),
+      screen.getByText("For your personal display, use Display theme in the app header."),
     ).toBeTruthy();
     expect(screen.queryByText(/Shared across the organization/)).toBeNull();
   });

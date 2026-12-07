@@ -104,7 +104,7 @@ export function PeopleTable({
                       {getContextHeader(roleContext)}
                     </th>
                     <th className="px-1.5 py-2.5 font-semibold">
-                      {roleContext === "staff" ? "Workspace Access" : "Status"}
+                      {roleContext === "staff" ? "App access" : "Status"}
                     </th>
                   </tr>
                 ) : (
@@ -267,7 +267,7 @@ function PersonCard({
         {roleContext === "staff" ? (
           <div className="mt-3 border-t border-border pt-3">
             <p className="mb-1.5 text-xs font-medium text-muted-foreground">
-              Workspace Access
+              App access
             </p>
             {canManageWorkspaceAccess(person) && accessStatus ? (
               <WorkspaceAccessStatus
@@ -285,7 +285,7 @@ function PersonCard({
           href={`/people/${person.id}`}
           prefetch={false}
         >
-          Open record
+          Open details
           <ArrowUpRight aria-hidden="true" className="size-3.5" />
         </Link>
       </div>
@@ -381,7 +381,7 @@ function StatusCell({ person }: { person: PeopleSummary }) {
 function WorkspaceAccessUnavailable() {
   return (
     <p className="text-xs font-medium text-muted-foreground">
-      Workspace access unavailable
+      App access details didn&apos;t load. Refresh the page.
     </p>
   );
 }
@@ -461,7 +461,7 @@ function CardMetric({ label, value }: { label: string; value: string }) {
 }
 
 function getLinkedLabel(person: PeopleSummary) {
-  return getPeopleLinkedLabel(person) ?? "No linked records";
+  return getPeopleLinkedLabel(person) ?? "No linked items";
 }
 
 function getContextValue(person: PeopleSummary, roleContext?: PersonRoleValue) {

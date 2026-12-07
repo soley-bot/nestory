@@ -268,7 +268,7 @@ function UnitOverviewPanel({
             moneyValue={unit.rentDisplay}
             value={unit.rentLabel}
           />
-          <Detail label="Ledger net" moneyValue={unit.ledgerNetDisplay} />
+          <Detail label="Money in minus out" moneyValue={unit.ledgerNetDisplay} />
         </dl>
       </section>
 
@@ -370,9 +370,9 @@ function UnitLeasePanel({
 
     const explanation =
       unit.readiness.operational === "maintenance"
-        ? "Unavailable while this unit is in maintenance."
+        ? "This unit is under repair."
         : unit.readiness.operational === "inactive"
-          ? "Unavailable while this unit is inactive."
+          ? "This unit is inactive. Choose an active unit."
           : "No current lease.";
 
     return (
@@ -439,7 +439,7 @@ function UnitFinancePanel({
   return (
     <>
       <nav
-        aria-label="Unit finance workspace"
+        aria-label="Unit finances"
         className="flex flex-wrap gap-2 border-b border-border pb-3"
       >
         <Link
@@ -534,7 +534,7 @@ function UnitMaintenancePanel({
             </span>
             {onNewMaintenanceCase ? (
               <ActionButton icon={<Plus size={14} />} onClick={onNewMaintenanceCase}>
-                New case
+                New job
               </ActionButton>
             ) : null}
           </>
@@ -543,7 +543,7 @@ function UnitMaintenancePanel({
       />
       <div className="divide-y divide-border">
         {unit.recentMaintenanceCases.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">No maintenance cases.</p>
+          <p className="py-6 text-sm text-muted-foreground">No repair jobs.</p>
         ) : null}
         {unit.recentMaintenanceCases.map((maintenanceCase) => (
           <MaintenanceRow
@@ -619,7 +619,7 @@ function UnitRecordNavigation({
   unitId: string;
 }) {
   return (
-    <nav aria-label="Unit record sections" className="overflow-x-auto border-b border-border">
+    <nav aria-label="Unit sections" className="overflow-x-auto border-b border-border">
       <div className="flex min-w-max items-center gap-1" role="tablist">
         {unitRecordSections.map((item) => {
           const href = buildUnitRecordHref({
@@ -799,7 +799,7 @@ function MaintenanceRow({
 }) {
   return (
     <button
-      aria-label={`Review ${maintenanceCase.title} maintenance case`}
+      aria-label={`Review ${maintenanceCase.title} repair job`}
       className="block w-full py-3 text-left text-sm transition-colors hover:bg-muted/60"
       onClick={onOpen}
       type="button"

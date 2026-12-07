@@ -77,28 +77,28 @@ export const peopleReportOptions: Array<{
 }> = [
   {
     description:
-      "Directory quality, role assignment, contact readiness, evidence, and next actions.",
+      "Directory quality, role assignment, contact readiness, files, and next actions.",
     href: "/people",
     kind: "relationship-readiness",
     title: "Relationship Readiness",
   },
   {
     description:
-      "Tenants with contact, active lease links, evidence, and renewal follow-up context.",
+      "Tenants with contact, active lease links, files, and renewal follow-up context.",
     href: "/tenants",
     kind: "tenant-readiness",
     title: "Tenant Readiness",
   },
   {
     description:
-      "Owners with property links, communication readiness, evidence, and report preparation cues.",
+      "Owners with property links, communication readiness, files, and report preparation cues.",
     href: "/owners",
     kind: "owner-readiness",
     title: "Owner Readiness",
   },
   {
     description:
-      "Vendor profiles, preferred status, service coverage, evidence, and maintenance linkage cues.",
+      "Vendor profiles, preferred status, service coverage, files, and maintenance linkage cues.",
     href: "/vendors",
     kind: "vendor-activity",
     title: "Vendor Activity",
@@ -177,7 +177,7 @@ export function buildPeopleInsightsFromCounts({
       {
         helper:
           activeCount === totalCount
-            ? "Active directory records"
+            ? "Active profiles"
             : `${activeCount} visible active`,
         href: "/people",
         label: "People",
@@ -233,7 +233,7 @@ export function buildPeopleInsightsFromCounts({
       },
       {
         count: staff.count,
-        helper: "Contact-ready staff records",
+        helper: "Contact-ready staff profiles",
         href: "/staff",
         label: "Staff readiness",
         readyCount: staff.readyCount,
@@ -259,7 +259,7 @@ export function buildPeopleAttentionQueuesFromCounts({
   const queues: PeopleAttentionQueue[] = [
     {
       count: missingContactCount,
-      description: "People records without a usable email or phone.",
+      description: "People without a usable email or phone.",
       href: "/people?status=missing_contact",
       id: "missing-contact",
       label: "Missing contact",
@@ -267,7 +267,7 @@ export function buildPeopleAttentionQueuesFromCounts({
     },
     {
       count: missingRoleCount,
-      description: "Records that cannot drive workflows until a role is set.",
+      description: "Items that cannot drive workflows until a role is set.",
       href: "/people?status=no_role",
       id: "missing-role",
       label: "No role",
@@ -277,16 +277,16 @@ export function buildPeopleAttentionQueuesFromCounts({
   if (missingEvidenceCount !== undefined) {
     queues.push({
       count: missingEvidenceCount,
-      description: "Records without linked documents or evidence.",
+      description: "People with no files.",
       href: "/people",
       id: "missing-evidence",
-      label: "Evidence gaps",
+      label: "Missing files",
       tone: missingEvidenceCount > 0 ? "warning" : "success",
     });
   }
   queues.push({
     count: vendorReviewCount,
-    description: "Vendor records missing contact or service profile context.",
+    description: "Vendors missing contact or service profile context.",
     href: "/vendors",
     id: "vendor-review",
     label: "Vendor review",
@@ -320,11 +320,11 @@ export function buildPeopleTrustedReport({
       { key: "roles", label: "Roles" },
       { key: "contact", label: "Contact" },
       { key: "linked", label: "Linked context" },
-      { key: "evidence", label: "Evidence" },
+      { key: "evidence", label: "Files" },
       { key: "next", label: "Next action" },
     ],
     description: option.description,
-    emptyDescription: "No people records match this report.",
+    emptyDescription: "No people match this report.",
     emptyTitle: "No people rows",
     exportFilenameBase: `people-${slugifyReportPart(option.title)}`,
     generatedAt,
@@ -365,26 +365,26 @@ export function buildPeopleTrustedReport({
     scopeLabel: option.title,
     summary: [
       {
-        detail: "People records included in this export window.",
+        detail: "People included in this export window.",
         label: "Visible rows",
         sourceCount: people.length,
         value: `${people.length} of ${totalCount}`,
       },
       {
-        detail: "Records without usable email or phone.",
+        detail: "Items without usable email or phone.",
         label: "Missing contact",
         sourceCount: insights.attentionQueues[0]?.count ?? 0,
         value: String(insights.attentionQueues[0]?.count ?? 0),
       },
       {
-        detail: "Records without active tenant, owner, vendor, or staff role.",
+        detail: "Items without active tenant, owner, vendor, or staff role.",
         label: "No role",
         sourceCount: insights.attentionQueues[1]?.count ?? 0,
         value: String(insights.attentionQueues[1]?.count ?? 0),
       },
       {
-        detail: "Records without linked evidence documents.",
-        label: "Evidence gaps",
+        detail: "People with no files.",
+        label: "Missing files",
         sourceCount: insights.attentionQueues[2]?.count ?? 0,
         value: String(insights.attentionQueues[2]?.count ?? 0),
       },
@@ -528,12 +528,12 @@ function getReadinessLabel(
     return "Vendor profile required";
   }
   if (kind === "staff-access") return getStaffAccessLabel(access);
-  if (person.recordCounts.documents === 0) return "Evidence required";
+  if (person.recordCounts.documents === 0) return "Files needed";
   return "Ready";
 }
 
 function getStaffAccessLabel(access?: OrganizationPersonAccessStatus) {
-  if (!access || access.state === "no_access") return "No workspace access";
+  if (!access || access.state === "no_access") return "No app access";
   if (access.state === "invitation_pending") return "Invitation pending";
   if (access.state === "delivery_failed") return "Invite delivery failed";
   if (access.state === "expired") return "Invitation expired";
@@ -578,8 +578,8 @@ function getReportAction(
             access?.state === "expired"
           ? "Review invitation"
           : access?.state === "active_workspace_access"
-            ? "Manage workspace access"
-            : "Grant workspace access",
+            ? "Change app access"
+            : "Give app access",
   };
 }
 

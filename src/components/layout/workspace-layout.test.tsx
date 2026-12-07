@@ -278,13 +278,13 @@ describe("shared workspace anatomy", () => {
           <button type="button">Keep focus</button>
           <LocalWorkspaceNav
             items={[
-              { href: "/maintenance", label: "Cases" },
-              { href: "/tasks", label: "My work" },
-              { href: "/recurring-tasks", label: "Recurring work" },
+              { href: "/maintenance", label: "Repair jobs" },
+              { href: "/tasks", label: "My jobs" },
+              { href: "/recurring-tasks", label: "Repeating jobs" },
               { href: "/inspections", label: "Inspections" },
               { active: true, href: "/work-orders", label: "Work orders" },
             ]}
-            label="Maintenance workspace"
+            label="Repair jobs"
           />
         </>,
       );
@@ -310,7 +310,7 @@ describe("shared workspace anatomy", () => {
     );
 
     expect(screen.getAllByRole("toolbar")).toHaveLength(1);
-    expect(screen.getByRole("toolbar", { name: "Workspace tools" })).not.toBeNull();
+    expect(screen.getByRole("toolbar", { name: "App tools" })).not.toBeNull();
 
     const page = screen.getByText("Property list").closest(
       '[data-slot="workspace-page"]',
@@ -340,7 +340,7 @@ describe("shared workspace anatomy", () => {
 
     expect(screen.getByRole("heading", { name: "People" }).closest("header")?.className)
       .toContain("workspace-gutter-x");
-    expect(screen.getByRole("toolbar", { name: "Workspace tools" }).className)
+    expect(screen.getByRole("toolbar", { name: "App tools" }).className)
       .toContain("workspace-gutter-x");
   });
 
@@ -409,7 +409,7 @@ describe("shared workspace anatomy", () => {
       controls?.contains(screen.getByRole("navigation", { name: "Lease views" })),
     ).toBe(true);
 
-    const toolbar = screen.getByRole("toolbar", { name: "Workspace tools" });
+    const toolbar = screen.getByRole("toolbar", { name: "App tools" });
     expect(within(toolbar).getByRole("button", { name: "Filter leases" })).toBeTruthy();
     expect(controls?.contains(toolbar)).toBe(true);
     expect(screen.getAllByRole("toolbar")).toHaveLength(1);

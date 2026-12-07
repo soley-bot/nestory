@@ -129,7 +129,7 @@ describe("timeline recent activity server boundary", () => {
     })];
     const data = await getTimelineScreenData("org-1", undefined, { permissionKeys, scope: "property" });
     expect(data.recentChanges).toHaveLength(1);
-    expect(data.recentChanges[0]).toMatchObject({ recordLabel: "Source record unavailable", details: [], href: undefined });
+    expect(data.recentChanges[0]).toMatchObject({ recordLabel: "Source missing. Check the history.", details: [], href: undefined });
     const serialized = JSON.stringify(data);
     for (const privateValue of ["987654", "123456", "PRIVATE_CURRENCY", "PRIVATE_NESTED_VALUE", "Private lease event"]) {
       expect(serialized).not.toContain(privateValue);

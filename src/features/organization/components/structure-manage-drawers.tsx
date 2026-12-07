@@ -59,7 +59,7 @@ export function BranchManageDrawer({
       setStatus(result.kind === "saved" ? "saved" : "error");
     } catch {
       setUncertain(true);
-      setMessage("We could not confirm whether the change was saved. Reload the workspace to check the latest record before trying again.");
+      setMessage("We could not confirm whether the change was saved. Reload the app to check the latest record before trying again.");
       setStatus("error");
     }
   };
@@ -74,7 +74,7 @@ export function BranchManageDrawer({
       setStatus(result.kind === "saved" ? "saved" : "error");
     } catch {
       setUncertain(true);
-      setMessage("We could not confirm whether the change was saved. Reload the workspace to check the latest record before trying again.");
+      setMessage("We could not confirm whether the change was saved. Reload the app to check the latest record before trying again.");
       setStatus("error");
     }
   };
@@ -116,7 +116,7 @@ export function BranchManageDrawer({
           </Button>
         </div>
 
-        {uncertain ? <Button className="mx-5 mb-3" onClick={() => window.location.reload()} type="button" variant="outline">Reload workspace</Button> : null}
+        {uncertain ? <Button className="mx-5 mb-3" onClick={() => window.location.reload()} type="button" variant="outline">Reload app</Button> : null}
         <DraftActionBar
           describedBy="branch-manage-impact"
           disabledReason={uncertain ? "Reload to check the saved record." : archived ? "Restore this branch before editing." : undefined}
@@ -173,7 +173,7 @@ export function TeamManageDrawer({
       setStatus(result.kind === "saved" ? "saved" : "error");
     } catch {
       setUncertain(true);
-      setMessage("We could not confirm whether the change was saved. Reload the workspace to check the latest record before trying again.");
+      setMessage("We could not confirm whether the change was saved. Reload the app to check the latest record before trying again.");
       setStatus("error");
     }
   };
@@ -188,7 +188,7 @@ export function TeamManageDrawer({
       setStatus(result.kind === "saved" ? "saved" : "error");
     } catch {
       setUncertain(true);
-      setMessage("We could not confirm whether the change was saved. Reload the workspace to check the latest record before trying again.");
+      setMessage("We could not confirm whether the change was saved. Reload the app to check the latest record before trying again.");
       setStatus("error");
     }
   };
@@ -221,7 +221,7 @@ export function TeamManageDrawer({
               { label: "Current state", value: archived ? "Archived" : "Active" },
               { label: "Access changes", value: "None" },
             ]}
-            summary="Archiving keeps this team and its historical label. Workspace access and people stay unchanged."
+            summary="Archiving keeps this team and its historical label. App access and people stay unchanged."
             title="Team impact"
             variant="inline"
           />
@@ -230,7 +230,7 @@ export function TeamManageDrawer({
           </Button>
         </div>
 
-        {uncertain ? <Button className="mx-5 mb-3" onClick={() => window.location.reload()} type="button" variant="outline">Reload workspace</Button> : null}
+        {uncertain ? <Button className="mx-5 mb-3" onClick={() => window.location.reload()} type="button" variant="outline">Reload app</Button> : null}
         <DraftActionBar describedBy="team-manage-impact" disabledReason={uncertain ? "Reload to check the saved record." : archived ? "Restore this team before editing." : undefined} onDiscard={discard} onSave={() => void save()} saveLabel="Save" status={status} statusMessage={message} />
       </div>
     </SideDrawer>

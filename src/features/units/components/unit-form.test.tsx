@@ -61,7 +61,7 @@ it("retains the same creation key and physical draft across a lost Server Action
   fireEvent.submit(form);
   expect(createUnitAction).toHaveBeenCalledTimes(1);
   await act(async () => { firstResponse.reject(new Error("synthetic lost response")); });
-  await screen.findByText(/Keep this form open and retry the same details/);
+  await screen.findByText(/Not sure it saved. Press Save again/);
   expect(Object.fromEntries(new FormData(form))).toEqual(submittedDraft);
   expect(form.querySelector("fieldset")?.disabled).toBe(false);
   expect(props.onClose).not.toHaveBeenCalled();

@@ -44,14 +44,14 @@ describe("AppShell Shadcn dashboard block", () => {
   it("renders the eight admin destinations in the official sidebar menu", () => {
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
     expect(screen.getByRole("button", { name: "Expand Finance navigation" })).toBeTruthy();
-    for (const label of ["Dashboard", "Properties", "People", "Maintenance", "Records", "Reports", "Settings"]) {
+    for (const label of ["Overview", "Properties", "People", "Maintenance", "Files & history", "Reports", "Settings"]) {
       expect(screen.getByRole("link", { name: new RegExp(label) })).toBeTruthy();
     }
   });
 
   it("uses the dashboard block quick-create action", () => {
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
-    expect(screen.getByRole("link", { name: "Quick Create" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Quick create" }).getAttribute("href")).toBe(
       "/properties?action=create",
     );
   });
@@ -59,7 +59,7 @@ describe("AppShell Shadcn dashboard block", () => {
   it("exposes deep Finance, Maintenance, and Records destinations from desktop domain groups", () => {
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
 
-    for (const domain of ["Finance", "Maintenance", "Records"]) {
+    for (const domain of ["Finance", "Maintenance", "Files & history"]) {
       fireEvent.click(
         screen.getByRole("button", { name: `Expand ${domain} navigation` }),
       );
@@ -70,10 +70,10 @@ describe("AppShell Shadcn dashboard block", () => {
       "Rent & collections",
       "Expenses",
       "Owner accounts",
-      "Advanced",
-      "Cases",
-      "My work",
-      "Recurring work",
+      "Petty cash & accounts",
+      "Repair jobs",
+      "My jobs",
+      "Repeating jobs",
       "Inspections",
       "Work orders",
       "Timeline",
@@ -96,11 +96,11 @@ describe("AppShell Shadcn dashboard block", () => {
       "Rent & collections",
       "Expenses",
       "Owner accounts",
-      "Advanced",
+      "Petty cash & accounts",
     ]);
   });
 
-  it("groups the Properties and People registers without repeating their domain labels", () => {
+  it("names the Properties and People links after their pages", () => {
     navigation.pathname = "/overview";
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
 
@@ -111,10 +111,10 @@ describe("AppShell Shadcn dashboard block", () => {
     }
 
     for (const label of [
-      "Register",
+      "Properties",
       "Units",
       "Leases",
-      "Directory",
+      "People",
       "Tenants",
       "Owners",
       "Vendors",
@@ -131,8 +131,8 @@ describe("AppShell Shadcn dashboard block", () => {
     navigation.pathname = "/properties";
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
 
-    const properties = screen.getByRole("link", { name: "Properties" });
-    const register = screen.getByRole("link", { name: "Register" });
+    const properties = screen.getByRole("link", { name: "Properties menu" });
+    const register = screen.getByRole("link", { name: "Properties" });
 
     expect(properties.closest('[data-active="true"]')).toBeNull();
     expect(properties.getAttribute("aria-current")).toBeNull();
@@ -153,7 +153,7 @@ describe("AppShell Shadcn dashboard block", () => {
     );
 
     expect(screen.getByRole("link", { name: "Portfolio review" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Advanced" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Petty cash & accounts" })).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", { name: "Expand Properties navigation" }),
     );
@@ -161,7 +161,7 @@ describe("AppShell Shadcn dashboard block", () => {
       screen.getByRole("link", { name: "Leases" }).getAttribute("href"),
     ).toBe("/leases");
     expect(screen.queryByRole("link", { name: "Rent policy" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Cases" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Repair jobs" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Timeline" })).toBeNull();
   });
 
@@ -181,7 +181,7 @@ describe("AppShell Shadcn dashboard block", () => {
     expect(screen.getByRole("link", { name: "Rent & collections" }).getAttribute("href")).toBe("/rent-income");
     expect(screen.getByRole("link", { name: "Expenses" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Owner accounts" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Advanced" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Petty cash & accounts" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Petty cash" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Ledger" })).toBeNull();
     fireEvent.click(
@@ -210,8 +210,8 @@ describe("AppShell Shadcn dashboard block", () => {
     navigation.pathname = "/tasks";
     render(<AppShell permissionKeys={["maintenance.view", "maintenance.complete"]} roleKind="custom" roleName="Caretaker"><div>Workspace content</div></AppShell>);
 
-    expect(screen.getByRole("link", { name: "My work" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Cases" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "My jobs" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Repair jobs" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Work orders" })).toBeNull();
   });
 
@@ -225,20 +225,20 @@ describe("AppShell Shadcn dashboard block", () => {
         .getAttribute("aria-expanded"),
     ).toBe("true");
     expect(
-      screen.getByRole("link", { name: "Advanced" }).getAttribute("aria-current"),
+      screen.getByRole("link", { name: "Petty cash & accounts" }).getAttribute("aria-current"),
     ).toBe("page");
   });
 
   it("marks only Advanced current on its finance subroute", () => {
     navigation.pathname = "/finance/advanced";
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
-    expect(screen.getByRole("link", { name: "Advanced" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Petty cash & accounts" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Portfolio review" }).getAttribute("aria-current")).toBeNull();
   });
 
   it.each([
-    ["/maintenance", "Cases"],
-    ["/recurring-tasks", "Recurring work"],
+    ["/maintenance", "Repair jobs"],
+    ["/recurring-tasks", "Repeating jobs"],
     ["/inspections", "Inspections"],
     ["/work-orders", "Work orders"],
   ])("keeps Maintenance management navigation active on %s", (pathname, child) => {
@@ -274,8 +274,8 @@ describe("AppShell Shadcn dashboard block", () => {
   it("marks the matching child active without duplicating the group selected state", () => {
     navigation.pathname = "/people/person-1";
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
-    const people = screen.getByRole("link", { name: "People" });
-    const directory = screen.getByRole("link", { name: "Directory" });
+    const people = screen.getByRole("link", { name: "People menu" });
+    const directory = screen.getByRole("link", { name: "People" });
 
     expect(people.closest('[data-active="true"]')).toBeNull();
     expect(people.getAttribute("aria-current")).toBeNull();
@@ -313,7 +313,7 @@ describe("AppShell Shadcn dashboard block", () => {
       );
       expect(screen.queryByRole("link", { name: /Maintenance/ })).toBeNull();
       expect(screen.queryByRole("link", { name: /Settings/ })).toBeNull();
-      expect(screen.queryByRole("link", { name: "Quick Create" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Quick create" })).toBeNull();
     },
   );
 
@@ -324,7 +324,7 @@ describe("AppShell Shadcn dashboard block", () => {
     expect(screen.getByRole("link", { name: "Maintenance" }).getAttribute("href")).toBe(
       "/maintenance",
     );
-    expect(screen.getByRole("link", { name: "Cases" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Repair jobs" })).toBeTruthy();
   });
 
   it("keeps global search and routed content inside the sidebar inset", () => {

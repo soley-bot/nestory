@@ -10,7 +10,7 @@ describe("NoAccessPage", () => {
     const html = renderToStaticMarkup(await NoAccessPage({}));
 
     expect(html).toContain("workspace administrator");
-    expect(html).toContain("Workspace Access");
+    expect(html).toContain("App access");
     expect(html).not.toContain("Users &amp; Roles");
   });
 
@@ -39,7 +39,7 @@ describe("NoAccessPage", () => {
     );
 
     expect(html).toContain('href="/workspace"');
-    expect(html).toContain("Back to your workspace");
+    expect(html).toContain("Back to your app");
   });
 
   it("ignores an unrecognized reason rather than trusting it", async () => {

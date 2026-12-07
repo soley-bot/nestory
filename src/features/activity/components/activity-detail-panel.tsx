@@ -37,13 +37,13 @@ export function ActivityDetailPanel({ change, onNavigate }: ActivityDetailPanelP
       </div>
 
       <section
-        aria-label="Source record"
+        aria-label="Source"
         className="rounded-md border border-border px-3 py-3"
       >
         {target?.href ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground">
-              Opens the operational record that produced this audit entry.
+              Opens the item that produced this audit entry.
             </p>
             <Link
               className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium text-primary transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -56,7 +56,7 @@ export function ActivityDetailPanel({ change, onNavigate }: ActivityDetailPanelP
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Source record is unavailable or you no longer have access.
+            The source may have been removed or your access changed. Ask your manager.
           </p>
         )}
       </section>

@@ -131,7 +131,7 @@ describe("UnitDetailScreen focused operating record", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Lease" }));
     expect(screen.queryByRole("button", { name: "Create draft lease" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Maintenance" }));
-    expect(screen.queryByRole("button", { name: "New case" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New job" })).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -194,14 +194,14 @@ describe("UnitDetailScreen focused operating record", () => {
     expect(within(summary).getAllByRole("term")).toHaveLength(3);
     expect(within(summary).getByText("Tenant")).toBeTruthy();
     expect(within(summary).getByText("Monthly rent")).toBeTruthy();
-    expect(within(summary).getByText("Ledger net")).toBeTruthy();
+    expect(within(summary).getByText("Money in minus out")).toBeTruthy();
     expect(within(panel).getByRole("region", { name: "Unit attention" })).toBeTruthy();
     expect(within(panel).queryByText("Status needs review")).toBeNull();
     expect(within(panel).queryByText(/unit status is not occupied/i)).toBeNull();
-    expect(within(panel).getByText("Evidence missing")).toBeTruthy();
+    expect(within(panel).getByText("No files yet")).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "Review overdue issue" })).toBeTruthy();
     expect(within(panel).queryByRole("heading", { name: "Unit context" })).toBeNull();
-    expect(within(panel).queryByRole("heading", { name: "Record quality" })).toBeNull();
+    expect(within(panel).queryByRole("heading", { name: "Details to check" })).toBeNull();
     expect(within(panel).queryByText(/recent profile changes/i)).toBeNull();
     expect(within(panel).queryByText(/ledger \/ .* timeline/i)).toBeNull();
     expect(within(panel).getByText(/3 bedrooms · 2 bathrooms/)).toBeTruthy();
@@ -228,7 +228,7 @@ describe("UnitDetailScreen focused operating record", () => {
     expect(form.querySelector<HTMLInputElement>('input[name="unitId"]')?.value).toBe(
       "unit-1",
     );
-    expect(within(drawer).queryByRole("heading", { name: "Record link" })).toBeNull();
+    expect(within(drawer).queryByRole("heading", { name: "Link" })).toBeNull();
     expect(within(drawer).queryByRole("combobox", { name: /^Property/ })).toBeNull();
   });
 
@@ -254,11 +254,11 @@ describe("UnitDetailScreen focused operating record", () => {
     renderUnitDetail({ initialSection: "maintenance" });
 
     const panel = screen.getByRole("tabpanel", { name: "Maintenance" });
-    expect(within(panel).queryByRole("link", { name: "New case" })).toBeNull();
+    expect(within(panel).queryByRole("link", { name: "New job" })).toBeNull();
 
-    fireEvent.click(within(panel).getByRole("button", { name: "New case" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "New job" }));
 
-    const drawer = screen.getByRole("dialog", { name: "New maintenance case" });
+    const drawer = screen.getByRole("dialog", { name: "New repair job" });
     await waitFor(() => expect(drawer.querySelector("form")).toBeTruthy());
     expect(drawer.querySelector("form")).toBeTruthy();
     expect(within(drawer).getByRole("combobox", { name: /^Property/ }).textContent).toContain(
@@ -276,11 +276,11 @@ describe("UnitDetailScreen focused operating record", () => {
     const panel = screen.getByRole("tabpanel", { name: "Maintenance" });
     fireEvent.click(
       within(panel).getByRole("button", {
-        name: "Review Kitchen sink repair maintenance case",
+        name: "Review Kitchen sink repair repair job",
       }),
     );
 
-    const drawer = screen.getByRole("dialog", { name: "Maintenance case" });
+    const drawer = screen.getByRole("dialog", { name: "Repair job" });
     expect(within(drawer).getByText("Kitchen sink repair")).toBeTruthy();
     expect(within(drawer).getByRole("link", { name: "Open in Maintenance" })).toBeTruthy();
   });
@@ -360,7 +360,7 @@ describe("UnitDetailScreen focused operating record", () => {
     const panel = screen.getByRole("tabpanel", { name: "Lease" });
     expect(within(panel).queryByRole("button", { name: "Add lease" })).toBeNull();
     expect(within(panel).getByText("Unavailable while this unit is in maintenance.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Log maintenance case" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Add repair job" })).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Add lease" })).toBeNull();
   });
 

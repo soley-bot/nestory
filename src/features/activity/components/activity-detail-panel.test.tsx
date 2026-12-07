@@ -15,7 +15,7 @@ describe("ActivityDetailPanel", () => {
         change={buildChange({
           href: "/rent-income?archiveState=all&incomeItemId=income-1",
           target: {
-            actionLabel: "Open Rent & Income record",
+            actionLabel: "Open rent details",
             entityLabel: "Rent & Income",
             focusMode: "exact",
             href: "/rent-income?archiveState=all&incomeItemId=income-1",
@@ -29,14 +29,14 @@ describe("ActivityDetailPanel", () => {
     expect(screen.getByText("USD 0")).toBeVisible();
     expect(screen.getByText("USD 500")).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "Open Rent & Income record" }),
+      screen.getByRole("link", { name: "Open rent details" }),
     ).toHaveAttribute(
       "href",
       "/rent-income?archiveState=all&incomeItemId=income-1",
     );
     expect(
       screen.getByText(
-        "Opens the operational record that produced this audit entry.",
+        "Opens the item that produced this audit entry.",
       ),
     ).toBeVisible();
   });
@@ -47,7 +47,7 @@ describe("ActivityDetailPanel", () => {
         change={buildChange({
           href: undefined,
           target: {
-            actionLabel: "Source unavailable",
+            actionLabel: "Source missing. Check the history.",
             entityLabel: "Unknown",
             focusMode: "unavailable",
             recordLabel: "Retained audit detail",
@@ -58,7 +58,7 @@ describe("ActivityDetailPanel", () => {
 
     expect(
       screen.getByText(
-        "Source record is unavailable or you no longer have access.",
+        "The source may have been removed or your access changed. Ask your manager.",
       ),
     ).toBeVisible();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
@@ -83,7 +83,7 @@ function buildChange(overrides: Partial<RecentChange>): RecentChange {
     id: "activity-1",
     recordLabel: "John Smith",
     target: {
-      actionLabel: "Open Rent & Income record",
+      actionLabel: "Open rent details",
       entityLabel: "Rent & Income",
       focusMode: "exact",
       href: "/rent-income?archiveState=all&incomeItemId=income-1",

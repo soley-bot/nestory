@@ -24,7 +24,7 @@ vi.mock("@/features/maintenance/components/maintenance-screen", () => ({
   MaintenanceScreen: () => <div>Maintenance queue</div>,
 }));
 
-import TasksPage from "@/app/(dashboard)/tasks/page";
+import TasksPage from "@/app/(dashboard)/jobs/page";
 
 describe("TasksPage", () => {
   beforeEach(() => {

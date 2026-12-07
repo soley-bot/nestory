@@ -30,8 +30,8 @@ describe("permission-first AppShell navigation", () => {
   ])("makes only permitted Records destinations discoverable for $permissions", ({ permissions, paths }) => {
     render(<AppShell permissionKeys={permissions as PermissionKey[]} roleKind="custom" roleName="Scoped reader"><div>Content</div></AppShell>);
     const nav = screen.getByRole("navigation", { name: "Global navigation" });
-    expect(within(nav).getByRole("link", { name: "Records" }).getAttribute("href")).toBe(paths[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Expand Records navigation" }));
+    expect(within(nav).getByRole("link", { name: "Items" }).getAttribute("href")).toBe(paths[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Expand Files & history navigation" }));
     const recordPaths = ["/timeline", "/property-timeline", "/maintenance-timeline", "/financial-timeline", "/documents", "/import"];
     for (const path of recordPaths) {
       expect(nav.querySelector(`a[href="${path}"]`) !== null).toBe(paths.includes(path));
@@ -40,14 +40,14 @@ describe("permission-first AppShell navigation", () => {
 
   it.each([{ permissions: [] }, { permissions: ["people.view"] }, { permissions: ["leases.view"] }])("omits Records without a matching read permission: $permissions", ({ permissions }) => {
     render(<AppShell permissionKeys={permissions as PermissionKey[]} roleKind="custom" roleName="Other reader"><div>Content</div></AppShell>);
-    expect(screen.queryByRole("link", { name: "Records" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Items" })).toBeNull();
   });
 
   it("retains all Records destinations for Super Admin", () => {
     navigation.pathname = "/documents";
     render(<AppShell roleKind="super_admin"><div>Content</div></AppShell>);
     const nav = screen.getByRole("navigation", { name: "Global navigation" });
-    expect(within(nav).getByRole("link", { name: "Records" }).getAttribute("href")).toBe("/timeline");
+    expect(within(nav).getByRole("link", { name: "Items" }).getAttribute("href")).toBe("/timeline");
     for (const path of ["/timeline", "/property-timeline", "/maintenance-timeline", "/financial-timeline", "/documents", "/import"]) {
       expect(nav.querySelector(`a[href="${path}"]`)).not.toBeNull();
     }
@@ -91,9 +91,9 @@ describe("permission-first AppShell navigation", () => {
     expect(screen.queryByRole("link", { name: /Properties/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /People/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Settings/ })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Quick Create" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Quick create" })).toBeNull();
     expect(screen.getByText("Finance Contributor")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Advanced" }).getAttribute("href")).toBe("/finance/advanced");
+    expect(screen.getByRole("link", { name: "Petty cash & accounts" }).getAttribute("href")).toBe("/finance/advanced");
   });
 
   it("keeps Advanced navigation available to Finance controllers", () => {
@@ -107,7 +107,7 @@ describe("permission-first AppShell navigation", () => {
       </AppShell>,
     );
 
-    expect(screen.getByRole("link", { name: "Advanced" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Petty cash & accounts" })).toBeTruthy();
   });
 
   it("exposes permission-filtered workspace search to an ordinary role", () => {
@@ -122,7 +122,7 @@ describe("permission-first AppShell navigation", () => {
     );
 
     expect(screen.getByRole("button", { name: "Search or jump" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Advanced" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Petty cash & accounts" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Rent & collections" })).toBeNull();
   });
 

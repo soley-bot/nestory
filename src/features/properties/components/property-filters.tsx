@@ -44,12 +44,12 @@ const statusFilterOptions = [
 
 const ownerFilterOptions = [
   { label: "All owner links", value: "all" },
-  { label: "Missing owner link", value: "missing" },
+  { label: "No owner", value: "missing" },
 ] satisfies SelectOption[];
 
 const netFilterOptions = [
   { label: "All net results", value: "all" },
-  { label: "Negative net income", value: "negative" },
+  { label: "Losing money", value: "negative" },
 ] satisfies SelectOption[];
 
 const leaseFilterOptions = [
@@ -59,9 +59,9 @@ const leaseFilterOptions = [
 ] satisfies SelectOption[];
 
 const archiveFilterOptions = [
-  { label: "Active records", value: "active" },
+  { label: "Active items", value: "active" },
   { label: "Archived", value: "archived" },
-  { label: "All records", value: "all" },
+  { label: "All items", value: "all" },
 ] satisfies SelectOption[];
 
 const reviewFilterOptions = [
@@ -200,7 +200,7 @@ export function PropertyFilters({
                   </div>
 
                   <div className="space-y-3 p-3">
-                    <FilterSection title="Record state">
+                    <FilterSection title="Show archived">
                       <FilterField label="Status">
                         <SelectControl
                           ariaLabel="Filter by status"
@@ -215,7 +215,7 @@ export function PropertyFilters({
 
                       <FilterField label="Archive">
                         <SelectControl
-                          ariaLabel="Filter by archive state"
+                          ariaLabel="Show archived"
                           className={compactSelectClassName}
                           onValueChange={(value) =>
                             replaceParam("archiveState", value, "active")
@@ -226,10 +226,10 @@ export function PropertyFilters({
                       </FilterField>
                     </FilterSection>
 
-                    <FilterSection title="Operational review">
-                      <FilterField label="Owner link">
+                    <FilterSection title="Needs work">
+                      <FilterField label="Owner">
                         <SelectControl
-                          ariaLabel="Filter by owner link"
+                          ariaLabel="Filter by owner"
                           className={compactSelectClassName}
                           onValueChange={(value) =>
                             replaceParam("ownerStatus", value, "all")
@@ -239,9 +239,9 @@ export function PropertyFilters({
                         />
                       </FilterField>
 
-                      <FilterField label="Lease health">
+                      <FilterField label="Lease">
                         <SelectControl
-                          ariaLabel="Filter by lease health"
+                          ariaLabel="Filter by lease"
                           className={compactSelectClassName}
                           onValueChange={(value) =>
                             replaceParam("leaseStatus", value, "all")
@@ -251,7 +251,7 @@ export function PropertyFilters({
                         />
                       </FilterField>
 
-                      <FilterField label="Record details">
+                      <FilterField label="Details">
                         <SelectControl
                           ariaLabel="Filter by review need"
                           className={compactSelectClassName}
@@ -263,7 +263,7 @@ export function PropertyFilters({
                         />
                       </FilterField>
 
-                      <FilterField label="Net result">
+                      <FilterField label="Losing money">
                         <SelectControl
                           ariaLabel="Filter by net income"
                           className={compactSelectClassName}
@@ -276,7 +276,7 @@ export function PropertyFilters({
                       </FilterField>
                     </FilterSection>
 
-                    <FilterSection title="Table setup">
+                    <FilterSection title="Sort & rows">
                       <FilterField label="Sort">
                         <SelectControl
                           ariaLabel="Sort properties"

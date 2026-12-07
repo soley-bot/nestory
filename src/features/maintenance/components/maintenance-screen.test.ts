@@ -46,8 +46,8 @@ describe("maintenance screen report links", () => {
       "Pending",
       "Scheduled",
       "In progress",
-      "Blocked",
-      "Ready for review",
+      "On hold",
+      "Waiting for manager check",
       "Completed",
       "Cancelled",
     ]);
@@ -89,9 +89,9 @@ describe("maintenance screen report links", () => {
   });
 
   it.each([
-    ["/maintenance", "Cases"],
-    ["/tasks", "My work"],
-    ["/recurring-tasks", "Recurring work"],
+    ["/maintenance", "Repair jobs"],
+    ["/tasks", "My jobs"],
+    ["/recurring-tasks", "Repeating jobs"],
     ["/inspections", "Inspections"],
     ["/work-orders", "Work orders"],
   ])("maps %s to exactly one local maintenance destination", (pathname, label) => {

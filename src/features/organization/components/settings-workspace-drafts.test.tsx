@@ -599,7 +599,7 @@ describe("SettingsWorkspace drafts", () => {
       screen.getByText("Only administrators can add organization structure."),
     ).not.toBeNull();
 
-    await user.type(name, "Blocked");
+    await user.type(name, "On hold");
     expect((name as HTMLInputElement).value).toBe("");
     expect(createBranchAction).not.toHaveBeenCalled();
   });

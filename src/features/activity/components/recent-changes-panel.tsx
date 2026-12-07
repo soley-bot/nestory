@@ -64,7 +64,7 @@ export function RecentChangesPanel({
               >
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-foreground [overflow-wrap:anywhere]">
-                    {recordDisplayLabel(change.recordLabel, "Record unavailable")}
+                    {recordDisplayLabel(change.recordLabel, "Item missing. Check the filters.")}
                   </span>
                   <span className="mt-1 block text-xs text-muted-foreground">
                     {change.entityLabel} · Recorded {formatAuditTimestamp(change.createdAt, timeZone)}

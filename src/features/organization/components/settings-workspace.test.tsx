@@ -169,7 +169,7 @@ describe("SettingsWorkspace navigation and layout", () => {
     expect(
       (
         screen.getByRole("textbox", {
-          name: "Workspace name",
+          name: "App name",
         }) as HTMLInputElement
       ).value,
     ).toBe("Nestory Test");
@@ -179,10 +179,10 @@ describe("SettingsWorkspace navigation and layout", () => {
     expect(within(content).getByText("Teams")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
     expect(
-      screen.getByRole("textbox", { name: "Workspace name" }),
+      screen.getByRole("textbox", { name: "App name" }),
     ).not.toBeNull();
-    expect(screen.getByText("Workspace currency")).not.toBeNull();
-    expect(screen.getByText("Workspace time zone")).not.toBeNull();
+    expect(screen.getByText("App currency")).not.toBeNull();
+    expect(screen.getByText("App time zone")).not.toBeNull();
     expect(screen.getByText("USD")).not.toBeNull();
     expect(screen.getByText("UTC")).not.toBeNull();
     expect(screen.getByText("Not editable in Settings")).not.toBeNull();
@@ -193,7 +193,7 @@ describe("SettingsWorkspace navigation and layout", () => {
 
     expect(
       screen.getByText(
-        "Teams do not change workspace access.",
+        "Teams do not change app access.",
       ),
     ).not.toBeNull();
     expect(

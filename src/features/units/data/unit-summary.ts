@@ -462,7 +462,7 @@ function isImageDocument(document: UnitDocumentRecord) {
 
 function getDocumentLinkedRecordLabel(document: UnitDocumentRecord) {
   if (document.task_id) {
-    return "Maintenance case";
+    return "Repair job";
   }
 
   if (document.ledger_entry_id) {
@@ -477,7 +477,7 @@ function getDocumentLinkedRecordLabel(document: UnitDocumentRecord) {
     return "Lease";
   }
 
-  return "Unit evidence";
+  return "Unit files";
 }
 
 function getDocumentLinkedRecordHref(document: UnitDocumentRecord) {
@@ -613,7 +613,7 @@ function buildUnitHealthIndicators({
 
   if (activeLease && tenantLinks.length > 0) {
     indicators.push({
-      description: "The lease tenant is backed by a People record.",
+      description: "The lease tenant is backed by a People.",
       id: "tenant",
       label: "Tenant linked",
       tone: "success",
@@ -622,7 +622,7 @@ function buildUnitHealthIndicators({
     indicators.push({
       description: "The active lease still needs a durable tenant/person link.",
       id: "tenant",
-      label: "Tenant link missing",
+      label: "No tenant",
       tone: "warning",
     });
   }
@@ -674,11 +674,11 @@ function buildUnitHealthIndicators({
           } overdue.`
         : (counts.openMaintenanceCases ?? 0) > 0
           ? `${counts.openMaintenanceCases} open maintenance ${
-              counts.openMaintenanceCases === 1 ? "case" : "cases"
+              counts.openMaintenanceCases === 1 ? "job" : "jobs"
             } need follow-up.`
           : maintenanceCases.length > 0
-            ? "No open maintenance cases are currently blocking the unit."
-            : "No maintenance cases are linked to this unit yet.",
+            ? "No open repair jobs are currently blocking the unit."
+            : "No repair jobs are linked to this unit yet.",
     id: "open-maintenance",
     label:
       (counts.overdueMaintenanceCases ?? 0) > 0
@@ -697,10 +697,10 @@ function buildUnitHealthIndicators({
   indicators.push({
     description:
       counts.documents > 0
-        ? "Documents or receipts are attached to this unit record."
+        ? "Documents or receipts are attached to this unit."
         : "No unit-scoped documents or receipts are attached yet.",
     id: "evidence",
-    label: counts.documents > 0 ? "Evidence attached" : "Evidence missing",
+    label: counts.documents > 0 ? "Files added" : "No files yet",
     tone: counts.documents > 0 ? "success" : "warning",
   });
 
@@ -745,7 +745,7 @@ function buildUnitRepairAction({
           ? `Unit ${unitNumber} is in maintenance. Log the repair, inspection, or completion work before leasing.`
           : `Unit ${unitNumber} is inactive. Record the operational work required before leasing.`,
       href: hrefs.addMaintenanceCase,
-      label: "Log maintenance case",
+      label: "Add repair job",
       tone: readiness.operational === "inactive" ? "danger" : "warning",
     };
   }
@@ -823,9 +823,9 @@ function buildUnitRepairAction({
 
   if (counts.documents === 0) {
     return {
-      description: "Attach lease, receipt, inspection, or repair evidence to this unit.",
+      description: "Add a lease, receipt, inspection report, or repair file.",
       href: hrefs.addDocument,
-      label: "Attach evidence",
+      label: "Add file",
       tone: "warning",
     };
   }
@@ -843,9 +843,9 @@ function buildUnitRepairAction({
   }
 
   return {
-    description: "No open maintenance case is visible for this unit yet.",
+    description: "No open repair job is visible for this unit yet.",
     href: hrefs.addMaintenanceCase,
-    label: "Log maintenance case",
+    label: "Add repair job",
     tone: "accent",
   };
 }
@@ -950,7 +950,7 @@ function toMaintenanceContext(
     priorityLabel: formatStoredLabel(maintenanceCase.priority),
     statusLabel:
       status === "ready_for_review"
-        ? "Ready for review"
+        ? "Waiting for manager check"
         : formatStoredLabel(maintenanceCase.status),
     statusTone:
       status === "completed"

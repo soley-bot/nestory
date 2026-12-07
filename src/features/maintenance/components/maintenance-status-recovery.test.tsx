@@ -337,7 +337,7 @@ function makeMaintenanceStatusScreen(cases: MaintenanceCase[]) {
       staffOptions={[]}
       summary={makeSummary()}
       surfaceVariant="board"
-      title="Cases"
+      title="Repair jobs"
       unitOptions={[]}
       vendorOptions={[]}
       viewQuery={viewQuery}
