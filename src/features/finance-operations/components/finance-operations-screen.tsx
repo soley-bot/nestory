@@ -2635,8 +2635,7 @@ function InvoiceDetails({
       />
       {canReviewPaidRent && invoice.paymentStatus === "paid" && invoice.collectionRoute === "through_ips" &&
         !invoice.generationSource && invoice.billingPeriodStart.slice(0, 7) < businessDate.slice(0, 7) &&
-        invoice.lines.length === 1 && invoice.lines[0].lineType === "other" &&
-        invoice.lines[0].label.trim().toLowerCase() === "rental income" ? (
+        invoice.lines.length === 1 && invoice.lines[0].lineType === "other" ? (
           <PaidLeaseRentControl key={invoice.id} invoiceId={invoice.id} onSuccess={onVoidSuccess} />
         ) : null}
       {pdf.publicationStatus === "published" && pdf.publishedAt ? (

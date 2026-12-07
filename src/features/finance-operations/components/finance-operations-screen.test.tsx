@@ -4508,6 +4508,23 @@ describe("FinanceOperationsScreen", () => {
     expect(screen.queryByRole("button", { name: "Create receipt again" })).toBeNull();
   });
 
+  it("offers the checked rent review for a paid manual charge with a custom label", () => {
+    const input = data();
+    const invoice = tenantInvoice();
+    invoice.generationSource = null;
+    invoice.paymentStatus = "paid";
+    invoice.collectionRoute = "through_ips";
+    invoice.balanceDue = 0;
+    invoice.lines = [{ ...invoice.lines[0], balanceDue: 0, lineType: "other", label: "Rent In October" }];
+    input.tenantInvoices = [invoice];
+    render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canCorrectFinance: true })}
+      canGeneratePastRent rentBusinessDate="2026-12-07" initialInvoiceId={invoice.id} selectedTenantInvoice={invoice}
+      organizationName="IPS" view="rent" />);
+    const dialog = within(screen.getByRole("dialog", { name: "Invoice details" }));
+    expect(dialog.getByRole("button", { name: "Review as monthly rent" })).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: "Confirm monthly rent" })).toBeNull();
+  });
+
   it("omits correction and routine action groups when a voided invoice has no reversible settlement", async () => {
     const input = data();
     const invoice = tenantInvoice();
