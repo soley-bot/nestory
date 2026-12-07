@@ -318,7 +318,7 @@ describe("toRecentChange", () => {
       href: "/rent-income?archiveState=all&incomeItemId=dddddddd-dddd-4ddd-8ddd-dddddddddddd",
       recordLabel: "John Smith",
       target: {
-        actionLabel: "Open Rent & Income record",
+        actionLabel: "Open rent details",
         focusMode: "exact",
       },
     });
@@ -342,7 +342,7 @@ describe("toRecentChange", () => {
       href: "/bills-expenses?archiveState=all&expenseItemId=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
       recordLabel: "maintenance",
       target: {
-        actionLabel: "Open Bills & Expenses record",
+        actionLabel: "Open expense",
         focusMode: "exact",
       },
     });
@@ -580,7 +580,7 @@ describe("toRecentChange", () => {
 
     expect(change.href).toBeUndefined();
     expect(change.target).toMatchObject({
-      actionLabel: "Source unavailable",
+      actionLabel: "Source missing. Check the history.",
       focusMode: "unavailable",
       recordLabel: "Retained audit detail",
     });

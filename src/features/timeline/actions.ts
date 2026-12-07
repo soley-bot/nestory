@@ -428,7 +428,7 @@ export async function attachTimelineDocumentAction(
 
   if (uploadError) {
     return {
-      message: "We could not upload the document. Please try again.",
+      message: "We could not upload the document. Try again.",
       status: "error",
     };
   }
@@ -461,7 +461,7 @@ export async function attachTimelineDocumentAction(
     await removeUnregisteredDocumentObject(supabase, storagePath);
 
     return {
-      message: "We could not save the document record. Please try again.",
+      message: "We could not save the document. Try again.",
       status: "error",
     };
   }
@@ -525,7 +525,7 @@ function revalidateTimelinePaths({
 
 function timelineActionErrorMessage(message: string) {
   if (message.includes("Financial month is locked")) {
-    return "This month is locked. Unlock it before changing this record.";
+    return "This month is locked. Unlock it before changing this item.";
   }
 
   if (message.includes("restored from ledger")) {
@@ -536,5 +536,5 @@ function timelineActionErrorMessage(message: string) {
     return "This timeline event is linked to a ledger entry. Edit or archive it from Ledger.";
   }
 
-  return "We could not save the timeline event. Please check the fields and try again.";
+  return "We could not save the timeline event. Check the fields and try again.";
 }

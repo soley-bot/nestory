@@ -152,9 +152,9 @@ function InboxSurface({
     <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
       <section className="space-y-2">
         <SectionTitle
-          detail="Newest intake first"
+          detail="Newest jobs first"
           icon={<ClipboardCheck size={15} />}
-          title="Triage inbox"
+          title="New jobs"
         />
         <SurfaceList emptyLabel={emptyLabel}>
           {cases.map((maintenanceCase) => (
@@ -170,7 +170,7 @@ function InboxSurface({
       <aside className="rounded-md border border-border bg-card">
         <div className="border-b border-border px-3 py-2">
           <p className="text-xs font-medium uppercase tracking-[0] text-muted-foreground">
-            Needs triage
+            New
           </p>
           <p className="mt-0.5 text-sm font-semibold">
             {attentionCases.length} urgent{" "}

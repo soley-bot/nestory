@@ -70,9 +70,9 @@ import { getDocumentPermission } from "@/features/documents/document-authority";
 const initialState: DocumentActionState = {};
 
 export const DOCUMENT_ARCHIVE_OPTIONS = [
-  { label: "Active records", value: "active" },
+  { label: "Active items", value: "active" },
   { label: "Archived", value: "archived" },
-  { label: "All records", value: "all" },
+  { label: "All items", value: "all" },
 ];
 
 type DrawerState =
@@ -148,7 +148,7 @@ export function DocumentScreen({
     records: documents,
     selectedRecordId: selectedDocumentId,
   });
-  const reviewContext = getDocumentReviewContext(viewQuery, {
+  const reviewContext = getDocumentReviewContext(viewQuery, documents, propertyOptions, unitOptions, {
     hasFocusedDocument: Boolean(focusedDocument),
     hasFocusedDocumentIntent: Boolean(initialDocumentId),
   });
@@ -217,7 +217,7 @@ export function DocumentScreen({
           body={
             hasFilters
               ? "The current filters return no documents."
-              : "Upload the first file to this evidence library."
+              : "Upload your first file."
           }
           className="h-full"
           kind={hasFilters ? "filtered" : "empty"}
@@ -268,7 +268,7 @@ export function DocumentScreen({
           </Button>
         ) : undefined
       }
-      breadcrumbItems={[{ href: "/timeline", label: "Records" }]}
+      breadcrumbItems={[{ href: "/timeline", label: "Items" }]}
       context={`${pagination.totalCount} ${pagination.totalCount === 1 ? "document" : "documents"}`}
       contextHref="/documents"
       title="Documents"
@@ -283,8 +283,8 @@ export function DocumentScreen({
       <div className="flex min-w-0 flex-col">
         <p className="px-4 pt-3 text-sm text-muted-foreground sm:px-6">
           {viewQuery.archiveState === "active"
-            ? "To find archived documents, choose Archived in Archive state. Archiving hides documents from active evidence lists without deleting the files."
-            : "Archived documents are hidden from active evidence lists. Open an archived document and choose Restore to return it to active lists when you have permission."}
+            ? "Archived files are hidden, not deleted. You can restore them."
+            : "Archived files are hidden, not deleted. You can restore them."}
         </p>
         {statusMessage ? (
           <div className="shrink-0 px-4 pt-3 sm:px-6">
@@ -408,7 +408,7 @@ function DocumentFilters({
         submitLabel="Search documents"
       />
       <SelectControl
-        ariaLabel="Archive state"
+        ariaLabel="Show archived"
         onValueChange={(value) => replaceParam("archiveState", value, "active")}
         options={DOCUMENT_ARCHIVE_OPTIONS}
         value={viewQuery.archiveState}
@@ -444,7 +444,7 @@ function DocumentFilters({
 type DocumentReviewContext = {
   countLabel: string;
   description: string;
-  nextStep: string;
+  nextStep?: string;
 };
 
 type FocusedDocumentState = {
@@ -465,7 +465,7 @@ function DocumentReviewStrip({
         <p className="min-w-0 whitespace-normal [overflow-wrap:anywhere] font-medium text-foreground">
           {count} {count === 1 ? "document" : "documents"} {context.countLabel}
         </p>
-        <p className="text-muted-foreground">{context.nextStep}</p>
+        {context.nextStep ? <p className="text-muted-foreground">{context.nextStep}</p> : null}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
         {context.description}
@@ -544,9 +544,9 @@ function DocumentTable({
                   </Link>
                   <p
                     className="mt-0.5 whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground"
-                    title={document.category}
+                    title={documentCategoryLabel(document.category)}
                   >
-                    {document.category}
+                    {documentCategoryLabel(document.category)}
                   </p>
                   {document.isArchived ? (
                     <Badge className="mt-1 px-2 text-xs" tone="warning">
@@ -634,7 +634,7 @@ function DocumentInspector({
             <h2 className="mt-3 break-words text-base font-semibold">
               {document.fileName}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">{document.category}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{documentCategoryLabel(document.category)}</p>
           </div>
           <FileText className="shrink-0 text-muted-foreground" size={18} />
         </div>
@@ -790,7 +790,7 @@ export function DocumentForm({
       ) : null}
       {defaults.leaseId || defaults.taskId ? (
         <p className="text-sm text-muted-foreground">
-          {defaults.leaseId ? "Linked to this lease." : "Linked to this maintenance case."}
+          {defaults.leaseId ? "Linked to this lease." : "Linked to this repair job."}
         </p>
       ) : null}
       {fixedUnitId ? (
@@ -837,7 +837,7 @@ export function DocumentForm({
       </FormSection>
 
       {fixedPropertyId ? null : (
-        <FormSection title="Record link">
+        <FormSection title="Link">
           <RecordField
             error={state.fieldErrors?.propertyId?.[0]}
             label="Property"
@@ -917,12 +917,12 @@ function DocumentArchivePanel({
       <div className="flex-1 space-y-4 px-4 py-5 sm:px-5">
         <div className="rounded-md border border-border bg-muted px-3 py-3">
           <p className="text-sm font-medium">{document.fileName}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{document.category}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{documentCategoryLabel(document.category)}</p>
         </div>
         <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
           {mode === "archive"
-            ? "Archiving hides this document from active evidence lists without deleting the file. To recover it later, choose Archived in Archive state, open the document, then choose Restore."
-            : "Restoring returns this document to active evidence lists."}
+            ? "Archived files are hidden, not deleted. You can restore them."
+            : "Restoring shows this file again."}
         </p>
         {state.message ? (
           <p
@@ -1022,13 +1022,13 @@ function DocumentLinkedRecords({
   return (
     <div className="rounded-md border border-border bg-muted/70 px-3 py-2.5">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="whitespace-normal [overflow-wrap:anywhere] font-semibold">Linked records</p>
+        <p className="whitespace-normal [overflow-wrap:anywhere] font-semibold">Linked items</p>
         <Badge tone={records.length > 0 ? "success" : "warning"}>
           {records.length > 0 ? `${records.length} linked` : "No links"}
         </Badge>
       </div>
       {records.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No operational record is linked.</p>
+        <p className="text-sm text-muted-foreground">Nothing linked yet.</p>
       ) : (
         <div className="space-y-1.5">
           {records.map((record) => (
@@ -1061,13 +1061,16 @@ function getDocumentAttentionItem(items: DocumentSummary["riskIndicators"]) {
 
 function getDocumentReviewContext(
   viewQuery: DocumentViewQuery,
+  documents: DocumentSummary[],
+  properties: DocumentPropertyOption[],
+  units: DocumentUnitOption[],
   focusedState: FocusedDocumentState,
 ): DocumentReviewContext | null {
   if (focusedState.hasFocusedDocument) {
     return {
       countLabel: "in this document view",
       description:
-        "Opened from an exact document link with archived records included.",
+        "Opened from an exact document link with archived items included.",
       nextStep: "The focused document is selected for preview review.",
     };
   }
@@ -1083,33 +1086,29 @@ function getDocumentReviewContext(
 
   if (viewQuery.taskId !== "all") {
     return {
-      countLabel: "linked to this maintenance case",
-      description: "Opened from a maintenance evidence link.",
-      nextStep: "Upload or review evidence for the selected case.",
+      countLabel: "linked to this repair job",
+      description: `Files for ${documents.find((file) => file.formValues.taskId === viewQuery.taskId)?.linkedRecords.find((link) => link.type === "Maintenance")?.label ?? "this job"}`,
     };
   }
 
   if (viewQuery.leaseId !== "all") {
     return {
       countLabel: "linked to this lease",
-      description: "Opened from a lease evidence link.",
-      nextStep: "Upload or review evidence for the selected lease.",
+      description: `Files for ${documents.find((file) => file.formValues.leaseId === viewQuery.leaseId)?.linkedRecords.find((link) => link.type === "Lease")?.label ?? "this lease"}`,
     };
   }
 
   if (viewQuery.unitId !== "all") {
     return {
       countLabel: "linked to this unit",
-      description: "Opened from a unit evidence link.",
-      nextStep: "Upload or review evidence for the selected unit.",
+      description: `Files for ${units.find((item) => item.id === viewQuery.unitId)?.label ?? "this unit"}`,
     };
   }
 
   if (viewQuery.propertyId !== "all") {
     return {
       countLabel: "linked to this property",
-      description: "Opened from a property evidence link.",
-      nextStep: "Upload or review evidence for the selected property.",
+      description: `Files for ${properties.find((item) => item.id === viewQuery.propertyId)?.label ?? "this property"}`,
     };
   }
 
@@ -1191,11 +1190,17 @@ function getDrawerDescription(drawer: DrawerState) {
   }
 
   return drawer.mode === "archive"
-    ? "Hide this evidence from active views without deleting the file."
-    : "Return this evidence to active document views.";
+    ? "Archived files are hidden, not deleted. You can restore them."
+    : "Show this file again.";
 }
+function documentCategoryLabel(category: string) {
+  if (category === "Property record") return "Property";
+  if (category === "Unit record") return "Unit";
+  return category;
+}
+
 const DOCUMENT_CATEGORY_OPTIONS = [
-  { label: "Property record", value: "Property record" },
+  { label: "Property", value: "Property record" },
   { label: "Ownership", value: "Ownership" },
   { label: "Insurance", value: "Insurance" },
   { label: "Contract", value: "Contract" },

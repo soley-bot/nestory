@@ -50,7 +50,7 @@ describe("PersonDetailScreen", () => {
     ).toBe("/people");
 
     const navigation = screen.getByRole("navigation", {
-      name: "Person record sections",
+      name: "Person sections",
     });
     expect(
       within(navigation)
@@ -78,10 +78,10 @@ describe("PersonDetailScreen", () => {
         .getAttribute("aria-selected"),
     ).toBe("true");
     expect(
-      screen.getByRole("heading", { name: "Linked records" }),
+      screen.getByRole("heading", { name: "Linked items" }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("heading", { name: "Related evidence" }),
+      screen.getByRole("heading", { name: "Files" }),
     ).toBeTruthy();
     expect(
       screen.getByRole("heading", { name: "Recent activity" }),
@@ -97,7 +97,7 @@ describe("PersonDetailScreen", () => {
           description:
             "No related lease, property, or unit documents are attached yet.",
           id: "documents",
-          label: "Evidence missing",
+          label: "No files yet",
           tone: "warning",
         },
       ],
@@ -116,16 +116,16 @@ describe("PersonDetailScreen", () => {
       screen.getByRole("link", { name: "People" }).getAttribute("href"),
     ).toBe("/people");
     expect(
-      screen.queryByRole("navigation", { name: "Person record sections" }),
+      screen.queryByRole("navigation", { name: "Person sections" }),
     ).toBeNull();
-    expect(screen.queryByText("Evidence missing")).toBeNull();
+    expect(screen.queryByText("No files yet")).toBeNull();
     expect(screen.queryByText("Linked", { selector: "dt" })).toBeNull();
     expect(
-      screen.getByRole("heading", { name: "Workspace Access" }),
+      screen.getByRole("heading", { name: "App access" }),
     ).toBeTruthy();
     expect(
       screen.getByRole("link", {
-        name: "Grant workspace access for Mara Sovan",
+        name: "Give app access for Mara Sovan",
       }),
     ).toBeTruthy();
   });
@@ -133,7 +133,7 @@ describe("PersonDetailScreen", () => {
   it("uses uncontained tabs and mounts only the selected panel", () => {
     const { container } = render(<PersonDetailScreen person={person} />);
     const navigation = screen.getByRole("navigation", {
-      name: "Person record sections",
+      name: "Person sections",
     });
 
     expect(navigation.getAttribute("data-slot")).toBe("person-record-tabs");
@@ -261,11 +261,11 @@ describe("PersonDetailScreen", () => {
     expect(drawer.className).toContain("sm:max-w-md");
     expect(
       within(drawer).getByText(
-        /end or cancel it from the lease record first/i,
+        /end this tenant's lease first/i,
       ),
     ).toBeTruthy();
     expect(
-      within(drawer).getByRole("link", { name: "Review lease" }),
+      within(drawer).getByRole("link", { name: "Open lease" }),
     ).toBeTruthy();
     expect(within(drawer).queryByText(/lifecycle evidence/i)).toBeNull();
     expect(
@@ -340,7 +340,7 @@ describe("PersonDetailScreen", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Archive Dara Tenant?" });
     expect(
-      within(dialog).getByRole("link", { name: "Review lease" }),
+      within(dialog).getByRole("link", { name: "Open lease" }),
     ).toBeTruthy();
     expect(
       within(dialog).queryByRole("button", { name: "Archive tenant" }),
@@ -371,10 +371,10 @@ describe("PersonDetailScreen", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Archive Dara Tenant?" });
     expect(
-      within(dialog).getByText(/end or cancel each lease/i),
+      within(dialog).getByText("End this tenant's lease first."),
     ).toBeTruthy();
     expect(
-      within(dialog).getAllByRole("link", { name: /Review lease/ }),
+      within(dialog).getAllByRole("link", { name: /Open lease/ }),
     ).toHaveLength(2);
     expect(
       within(dialog).queryByRole("button", {
@@ -403,9 +403,9 @@ describe("PersonDetailScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 
     const dialog = screen.getByRole("dialog", { name: "Archive Dara Tenant?" });
-    expect(within(dialog).queryByText(/end or cancel each lease/i)).toBeNull();
+    expect(within(dialog).queryByRole("link", { name: "Open lease 2" })).toBeNull();
     expect(
-      within(dialog).getByRole("link", { name: "Review lease" }),
+      within(dialog).getByRole("link", { name: "Open lease" }),
     ).toBeTruthy();
     expect(
       within(dialog).queryByRole("button", { name: "Archive tenant" }),
@@ -432,7 +432,7 @@ describe("PersonDetailScreen", () => {
     [
       { primaryAction: "grant_access", state: "no_access" },
       "No access",
-      "Grant workspace access",
+      "Give app access",
       "/settings/access?personId=person-1",
     ],
     [
@@ -494,7 +494,7 @@ describe("PersonDetailScreen", () => {
         state: "active_workspace_access",
       },
       "Active access",
-      "Manage workspace access",
+      "Change app access",
       "/settings/access?personId=person-1&memberId=membership-1",
     ],
   ] as Array<[OrganizationPersonAccessStatus, string, string, string]>)(
@@ -513,11 +513,11 @@ describe("PersonDetailScreen", () => {
       );
 
       expect(
-        screen.getByRole("heading", { name: "Workspace Access" }),
+        screen.getByRole("heading", { name: "App access" }),
       ).toBeTruthy();
       expect(
         screen.getByText(
-          "Staff records describe operational people. Workspace Access controls who can sign in.",
+          "Staff profiles describe operational people. App access controls who can sign in.",
         ),
       ).toBeTruthy();
       expect(screen.getByText(stateLabel)).toBeTruthy();
@@ -555,7 +555,7 @@ describe("PersonDetailScreen", () => {
     );
 
     expect(
-      screen.queryByRole("heading", { name: "Workspace Access" }),
+      screen.queryByRole("heading", { name: "App access" }),
     ).toBeNull();
   });
 

@@ -76,7 +76,7 @@ describe("PageHelp", () => {
     expect(screen.getByRole("dialog", { name: "Deposits" })).toBeDefined();
     expect(route.pathname).toBe("/leases/example");
     await user.click(screen.getByText("Does recording a refund send money?"));
-    expect(screen.getByText(/it does not transfer money/).closest("details")?.open).toBe(true);
+    expect(screen.getByText(/only adds it to the deposit history/).closest("details")?.open).toBe(true);
     expect(document.activeElement?.closest("[role=dialog]")).not.toBeNull();
   });
 
@@ -113,7 +113,7 @@ describe("page help coverage", () => {
     await user.click(screen.getByRole("button", { name: "Help with this page" }));
     const dialog = screen.getByRole("dialog", { name: "Property setup" });
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
-    expect(within(dialog).getByText(/Select or create the owner/)).toBeTruthy();
+    expect(within(dialog).getByText(/Choose the owner, property, and space or unit/)).toBeTruthy();
     expect(within(dialog).queryByText(/Use the search and filters/)).toBeNull();
     expect(getPageHelp("/properties")?.title).toBe("Properties");
     expect(getPageHelp("/properties/example")?.title).toBe("Properties");

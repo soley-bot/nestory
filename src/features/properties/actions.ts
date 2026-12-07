@@ -269,7 +269,7 @@ export async function createPropertyAction(
         branchId: [
           context.isSuperAdmin
             ? "Choose a branch."
-            : "Your branch access is unavailable.",
+            : "We couldn't confirm your branch access. Ask your manager.",
         ],
       },
       status: "error",
@@ -652,10 +652,10 @@ function propertyActionErrorMessage(message: string) {
   }
 
   if (message.includes("Ownership replacement would create an empty interval")) {
-    return "Choose a later ownership start date or correct the never-effective owner record first.";
+    return "Choose a later ownership start date or correct the never-effective owner first.";
   }
 
-  return "We could not save the property. Please check the fields and try again.";
+  return "We could not save the property. Check the fields and try again.";
 }
 
 function propertyRentalStructureErrorMessage(message: string) {

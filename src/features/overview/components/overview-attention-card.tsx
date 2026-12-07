@@ -58,7 +58,7 @@ export function OverviewAttentionCard({
         <DialogHeader>
           <DialogTitle>Needs attention</DialogTitle>
           <DialogDescription>
-            Open operating checks for this workspace.
+            Open items that need attention.
           </DialogDescription>
         </DialogHeader>
         {items.length > 0 ? (

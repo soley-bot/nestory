@@ -40,7 +40,7 @@ const RESULT_GROUPS = [
   { kinds: ["unit"], label: "Units" },
   { kinds: ["person"], label: "People" },
   { kinds: ["lease"], label: "Leases" },
-  { kinds: ["maintenance", "task"], label: "Tasks & cases" },
+  { kinds: ["maintenance", "task"], label: "Repair jobs" },
   { kinds: ["document"], label: "Documents" },
   { kinds: ["action"], label: "Pages" },
 ] as const satisfies readonly {
@@ -80,7 +80,7 @@ const RESULT_KIND_PRESENTATION: Record<
   action: { icon: LayoutGrid, label: "Page" },
   document: { icon: FileText, label: "Document" },
   lease: { icon: FileKey2, label: "Lease" },
-  maintenance: { icon: Wrench, label: "Case" },
+  maintenance: { icon: Wrench, label: "Job" },
   person: { icon: UserRound, label: "Person" },
   property: { icon: Building2, label: "Property" },
   task: { icon: CheckSquare2, label: "Task" },
@@ -318,7 +318,7 @@ export function WorkspaceCommandPalette({
         );
 
         if (!response.ok) {
-          throw new Error("Search unavailable");
+          throw new Error("Search didn't load");
         }
 
         const payload: unknown = await response.json();
@@ -433,11 +433,11 @@ export function WorkspaceCommandPalette({
     entityState.query === normalizedQuery &&
     searchState === "success" &&
     entityState.partial
-      ? "Some categories are unavailable. Showing available matches."
+      ? "Some lists didn't load. Try searching again."
       : entityState.query === normalizedQuery &&
           searchState === "success" &&
           entityState.limited
-        ? "Top matches shown. Open a register below to keep searching."
+        ? "Open a list below to see more."
         : getStatusMessage({
             availableResultCount,
             isPageMode,
@@ -457,7 +457,7 @@ export function WorkspaceCommandPalette({
         type="button"
       >
         <Search aria-hidden="true" size={16} />
-        <span className="hidden text-xs sm:inline">Search records…</span>
+        <span className="hidden text-xs sm:inline">Search…</span>
         <kbd aria-hidden="true" className="ml-3 hidden text-[10px] lg:inline">
           Ctrl K
         </kbd>
@@ -647,21 +647,21 @@ export function WorkspaceCommandPalette({
                     <div className="px-4 py-9 text-center">
                       <p className="text-sm font-medium text-foreground">
                         {searchState === "loading"
-                          ? "Searching records…"
+                          ? "Searching items…"
                           : searchState === "error"
-                            ? "Search unavailable"
+                            ? "Search didn't load"
                             : normalizedQuery
                               ? statusMessage
-                              : "Find a workspace record"}
+                              : "Search properties, tenants, units…"}
                       </p>
                       <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
                         {searchState === "error"
                           ? "Check your connection and try again."
                           : isShortRecordQuery
-                            ? "Add one more character to search workspace records."
+                            ? "Type at least 2 letters."
                             : normalizedQuery
                               ? "Try a name, property code, address, unit, email or phone."
-                              : "Search across properties, units, people, leases, tasks, and documents."}
+                              : "Search properties, units, people, leases, jobs, and files."}
                       </p>
                     </div>
                   ) : null}
@@ -670,8 +670,7 @@ export function WorkspaceCommandPalette({
                 {isRecordQuery && registerScopes.length > 0 ? (
                   <div className="shrink-0 border-t border-border px-4 py-2">
                     <p className="text-xs text-muted-foreground">
-                      Search within a register · use its filters for archived
-                      records
+                      Open a list and use its filters to find archived items.
                     </p>
                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                       {registerScopes.map((scope) => {
@@ -691,8 +690,8 @@ export function WorkspaceCommandPalette({
                         const label =
                           scope === "tasks"
                             ? assignmentOnly
-                              ? "Tasks"
-                              : "Cases"
+                              ? "My jobs"
+                              : "Repair jobs"
                             : scope.charAt(0).toUpperCase() + scope.slice(1);
                         return (
                           <a
@@ -1014,15 +1013,15 @@ function getStatusMessage({
   searchState: SearchState;
 }) {
   if (searchState === "loading") {
-    return "Searching records…";
+    return "Searching items…";
   }
 
   if (searchState === "error") {
-    return "Search unavailable. Try again.";
+    return "Search didn't load. Try again.";
   }
 
   if (isShortQuery) {
-    return "Type 2 characters to search records";
+    return "Type at least 2 letters.";
   }
 
   if (!query.trim()) {

@@ -60,12 +60,12 @@ describe("resolveRecentChangeTargets", () => {
     });
     expect(changes[1]).toMatchObject({
       href: undefined,
-      recordLabel: "Source record unavailable",
+      recordLabel: "Source missing. Check the history.",
       target: {
-        actionLabel: "Source unavailable",
+        actionLabel: "Source missing. Check the history.",
         focusMode: "unavailable",
         href: undefined,
-        recordLabel: "Source record unavailable",
+        recordLabel: "Source missing. Check the history.",
       },
     });
     expect(changes[1].target?.recordLabel).not.toContain(

@@ -318,8 +318,8 @@ describe("invitation recovery and pending protection", () => {
     await user.type(within(dialog).getByLabelText("Staff name"), "Niran Boon");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(within(dialog).getByRole("button", { name: "Send invitation" }));
-    expect(await within(dialog).findByText(/could not confirm whether the Staff record was saved/)).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Reload workspace" })).toBeTruthy();
+    expect(await within(dialog).findByText(/could not confirm whether the Staff profile was saved/)).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Reload app" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Send invitation" })).toHaveProperty("disabled", true);
     expect(inviteMember).not.toHaveBeenCalled();
     await user.keyboard("{Escape}");

@@ -12,7 +12,7 @@ export function PeopleScreenSkeleton({
       aria-busy="true"
       className="lg:flex lg:flex-col"
     >
-      <span className="sr-only">Loading people records</span>
+      <span className="sr-only">Loading people</span>
       <PageHeader
         actions={
           <>

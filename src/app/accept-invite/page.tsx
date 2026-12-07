@@ -65,7 +65,7 @@ export default async function AcceptInvitePage({
           className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
           href="/workspace"
         >
-          Open workspace
+          Open app
         </Link>
       ) : null}
 
@@ -73,8 +73,8 @@ export default async function AcceptInvitePage({
         <div className="space-y-4 text-sm leading-6 text-muted-foreground">
           <InvitationSummary invitation={invitation} />
           <p>{invitation.state === "expired"
-            ? "Ask a workspace administrator to renew this invitation."
-            : "Ask a workspace administrator to send a new invitation."}</p>
+            ? "Ask your manager to renew this invitation."
+            : "Ask your manager to send a new invitation."}</p>
         </div>
       ) : null}
     </AuthPageShell>
@@ -91,13 +91,13 @@ function InvitationSummary({
 }) {
   return (
     <dl className="grid gap-3 rounded-md border border-border bg-muted p-4 text-sm">
-      <SummaryRow label="Workspace" value={invitation.organizationName} />
+      <SummaryRow label="Navigation" value={invitation.organizationName} />
       <SummaryRow
         label="Access level"
         value={formatWorkspaceAccessRole(invitation.role)}
       />
       <SummaryRow label="Access scope" value={invitation.scopeName} />
-      {invitation.staffName ? <SummaryRow label="Linked staff record" value={invitation.staffName} /> : null}
+      {invitation.staffName ? <SummaryRow label="Linked staff profile" value={invitation.staffName} /> : null}
       <SummaryRow label="Account" value={invitation.accountEmail ?? "Verified invited email"} />
     </dl>
   );

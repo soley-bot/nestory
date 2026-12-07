@@ -59,9 +59,9 @@ export function getMaintenanceWorkflowState(
       currentOwnerLabel: "Manager review",
       isWaitingOnCurrentActor: actor.workflowMode !== "assigned",
       latestReviewInstruction,
-      nextActionLabel: isMember ? "Waiting for review" : "Review completion",
+      nextActionLabel: isMember ? "Waiting for manager check" : "Review completion",
       nextHandoffLabel: "Approve completion or return the work with instructions",
-      stageLabel: isMember ? "Waiting for review" : "Ready for review",
+      stageLabel: isMember ? "Waiting for manager check" : "Waiting for manager check",
     };
   }
 
@@ -126,8 +126,8 @@ export function getMaintenanceWorkflowState(
     latestReviewInstruction,
     nextActionLabel: getOperationalNextAction(maintenanceCase.status, isMember),
     nextHandoffLabel: unassigned
-      ? "Assign the work to a branch member"
-      : "Member submits finished work for manager review",
+      ? "Assign the work to branch staff"
+      : "Assigned staff submit finished work for manager review",
     stageLabel,
   };
 }
@@ -224,7 +224,7 @@ export function getLatestMaintenanceReviewInstruction(
 
 function getOperationalStageLabel(status: MaintenanceStatus) {
   if (status === "in_progress") return "In progress";
-  if (status === "blocked") return "Blocked";
+  if (status === "blocked") return "On hold";
   if (status === "scheduled") return "Scheduled";
   return "Pending";
 }

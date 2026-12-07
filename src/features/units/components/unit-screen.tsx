@@ -1,5 +1,7 @@
 "use client";
 
+import { MoneyHiddenMessage } from "@/components/ui/money-hidden-message";
+
 import { useEffect, useMemo, useState } from "react";
 import { FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 import Link from "next/link";
@@ -45,9 +47,9 @@ export function UnitScreen(props: UnitScreenProps) {
   const tenantPersonId = useSearchParams().get("tenantPersonId");
   return (
     <FinancialReportBoundary expectedGeneration={props.financialGeneration} fallback={
-      <WorkspacePage title="Units" context="Unit records" contextHref="/units">
-        <p className="px-4 py-3 text-sm">Financial amounts and filters need a refresh before they can be used.</p>
-        <nav aria-label="Unit records" className="flex flex-col gap-2 px-4 pb-4">
+      <WorkspacePage title="Units" context="Units" contextHref="/units">
+        <MoneyHiddenMessage />
+        <nav aria-label="Units" className="flex flex-col gap-2 px-4 pb-4">
           {props.units.map((unit) => <Link key={unit.id} href={buildHref(`/units/${unit.id}`, { tenantPersonId })}>{unit.propertyCode} / Unit {unit.unitNumber}</Link>)}
         </nav>
       </WorkspacePage>
@@ -198,7 +200,7 @@ function UnitScreenContent({
             ) : null}
         </>
       }
-      context={`${pagination.totalCount} ${pagination.totalCount === 1 ? "record" : "records"}`}
+      context={`${pagination.totalCount} ${pagination.totalCount === 1 ? "unit" : "units"}`}
       contextHref="/units"
       headerClassName="w-full lg:!px-3"
       title="Units"

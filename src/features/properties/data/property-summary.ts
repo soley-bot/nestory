@@ -137,7 +137,7 @@ export function buildPropertySummary({
     status: formatPropertyStatus(property.status),
     statusTone: getPropertyStatusTone(status),
     thumbnailUrl,
-    type: property.property_type,
+    type: property.property_type.replace(/^(Serviced|Renovated) Apartment$/, "$1 apartment"),
     unitSummary:
       units.length === 0 ? "Property-only" : `${occupiedUnits}/${units.length} occupied`,
     units: units.length,

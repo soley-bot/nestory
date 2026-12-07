@@ -66,7 +66,7 @@ export function getUnitRecordReturnLink(sourceTaskId?: string) {
         archiveState: "all",
         taskId: sourceTaskId,
       }),
-      label: "Back to case",
+      label: "Back to job",
     };
   }
 

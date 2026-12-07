@@ -452,7 +452,7 @@ describe("buildUnitDetail next action", () => {
         }).repairAction,
       ).toMatchObject({
         href: "/maintenance?action=create&propertyId=property-1&unitId=unit-1",
-        label: "Log maintenance case",
+        label: "Add repair job",
       });
     },
   );
@@ -485,7 +485,7 @@ describe("buildUnitDetail next action", () => {
       href: "/leases/draft-lease-1",
       label: "Continue draft",
     });
-    expect(maintenance.repairAction.label).toBe("Log maintenance case");
+    expect(maintenance.repairAction.label).toBe("Add repair job");
   });
 
   it("opens scoped upload when unit evidence is missing", () => {
@@ -507,7 +507,7 @@ describe("buildUnitDetail next action", () => {
       }).repairAction,
     ).toMatchObject({
       href: "/documents?action=create&category=Unit&propertyId=property-1&unitId=unit-1",
-      label: "Attach evidence",
+      label: "Add file",
       tone: "warning",
     });
   });

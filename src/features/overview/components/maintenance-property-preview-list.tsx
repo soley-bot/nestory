@@ -80,7 +80,7 @@ export function MaintenancePropertyPreviewList({
             </div>
             <section className="border-t border-border">
               <div className="px-4 py-3">
-                <h3 className="text-sm font-semibold">Current cases</h3>
+                <h3 className="text-sm font-semibold">Current jobs</h3>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Highest priority work appears first.
                 </p>
@@ -141,10 +141,10 @@ function prioritySummary(row: OverviewMaintenancePoint) {
 
 function modalFacts(row: OverviewMaintenancePoint): Array<[string, string]> {
   return [
-    ["Open cases", String(row.openCount)],
+    ["Open jobs", String(row.openCount)],
     ["Overdue", String(row.overdueCount)],
     ["High priority", String(row.urgentCount)],
-    ["Blocked", String(row.blockedCount)],
+    ["On hold", String(row.blockedCount)],
   ];
 }
 

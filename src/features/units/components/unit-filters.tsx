@@ -138,9 +138,9 @@ export function UnitFilters({
                       />
                     </FilterField>
 
-                    <FilterField label="Operational state">
+                    <FilterField label="Status">
                       <SelectControl
-                        ariaLabel="Filter by operational state"
+                        ariaLabel="Filter by status"
                         className={compactSelectClassName}
                         onValueChange={(value) =>
                           replaceParam("status", value, "all")
@@ -174,7 +174,7 @@ export function UnitFilters({
 
                     <FilterField label="Archive">
                       <SelectControl
-                        ariaLabel="Filter by archive state"
+                        ariaLabel="Show archived"
                         className={compactSelectClassName}
                         onValueChange={(value) =>
                           replaceParam(
@@ -184,9 +184,9 @@ export function UnitFilters({
                           )
                         }
                         options={[
-                          { label: "Active records", value: "active" },
+                          { label: "Active items", value: "active" },
                           { label: "Archived", value: "archived" },
-                          { label: "All records", value: "all" },
+                          { label: "All items", value: "all" },
                         ]}
                         value={selectedQuery.archiveState}
                       />
@@ -204,7 +204,7 @@ export function UnitFilters({
                           { label: "Unit", value: "unit_asc" },
                           { label: "Occupancy", value: "status_asc" },
                           { label: "Rent", value: "rent_desc" },
-                          { label: "Ledger net", value: "net_desc" },
+                          { label: "Money in minus out", value: "net_desc" },
                         ]}
                         value={selectedQuery.sort}
                       />

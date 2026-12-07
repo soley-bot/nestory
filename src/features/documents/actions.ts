@@ -61,7 +61,7 @@ const metadataSchema = z
     if (data.taskId && !z.uuid().safeParse(data.taskId).success) {
       context.addIssue({
         code: "custom",
-        message: "Choose a valid maintenance case.",
+        message: "Choose a valid repair job.",
         path: ["taskId"],
       });
     }
@@ -200,7 +200,7 @@ export async function createDocumentAction(
 
   if (uploadError) {
     return {
-      message: "We could not upload the document. Please try again.",
+      message: "We could not upload the document. Try again.",
       status: "error",
     };
   }
@@ -223,7 +223,7 @@ export async function createDocumentAction(
     await removeUnregisteredDocumentObject(supabase, storagePath);
 
     return {
-      message: "We could not save the document record. Please try again.",
+      message: "We could not save the document. Try again.",
       status: "error",
     };
   }
@@ -390,7 +390,7 @@ export async function updateDocumentAction(
 
     if (uploadError) {
       return {
-        message: "We could not upload the replacement file. Please try again.",
+        message: "We could not upload the replacement file. Try again.",
         status: "error",
       };
     }
@@ -424,7 +424,7 @@ export async function updateDocumentAction(
       return {
         message: replacementError
           ? documentActionErrorMessage(replacementError.message)
-          : "We could not save the replacement document. Please try again.",
+          : "We could not save the replacement document. Try again.",
         status: "error",
       };
     }
@@ -746,7 +746,7 @@ async function validateDocumentLink({
 
     if (taskResult.error || !taskResult.data) {
       return {
-        fieldErrors: { taskId: ["Choose an active maintenance case."] },
+        fieldErrors: { taskId: ["Choose an active repair job."] },
         status: "error",
       };
     }
@@ -754,7 +754,7 @@ async function validateDocumentLink({
     if (taskResult.data.property_id !== propertyId) {
       return {
         fieldErrors: {
-          taskId: ["Choose a maintenance case under the selected property."],
+          taskId: ["Choose a repair job under the selected property."],
         },
         status: "error",
       };
@@ -879,5 +879,5 @@ function documentActionErrorMessage(message: string) {
     return "You do not have access to save this document.";
   }
 
-  return "We could not save the document. Please check the fields and try again.";
+  return "We could not save the document. Check the fields and try again.";
 }

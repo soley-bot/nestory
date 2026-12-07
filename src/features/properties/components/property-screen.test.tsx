@@ -206,8 +206,8 @@ describe("PropertyScreen redesign contract", () => {
     expect(screen.getByRole("option", { name: "Residential apartment" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Residential house" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Mixed use" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Serviced Apartment" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Renovated Apartment" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Serviced apartment" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Renovated apartment" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "House/Villa" })).toBeTruthy();
     const condo = screen.getByRole("option", { name: "Condo" });
     expect(condo).toBeTruthy();
@@ -427,7 +427,7 @@ describe("PropertyScreen redesign contract", () => {
     const breadcrumb = within(pageTools).getByRole("navigation", {
       name: "Breadcrumb",
     });
-    expect(within(breadcrumb).getByRole("link", { name: "Workspace" }).getAttribute("href")).toBe(
+    expect(within(breadcrumb).getByRole("link", { name: "Navigation" }).getAttribute("href")).toBe(
       "/overview",
     );
     expect(within(breadcrumb).getByText("Properties").getAttribute("aria-current")).toBe(
@@ -503,10 +503,10 @@ describe("PropertyScreen redesign contract", () => {
       screen.getByRole("combobox", { name: "Filter by status" }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("combobox", { name: "Filter by owner link" }),
+      screen.getByRole("combobox", { name: "Filter by owner" }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("combobox", { name: "Filter by lease health" }),
+      screen.getByRole("combobox", { name: "Filter by lease" }),
     ).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Rows per page" })).toBeTruthy();
   });

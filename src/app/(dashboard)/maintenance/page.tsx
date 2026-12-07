@@ -42,22 +42,22 @@ export default async function MaintenancePage({
       branchOptions={data.branchOptions}
       capabilities={capabilities}
       cases={data.cases}
-      createButtonLabel="New case"
+      createButtonLabel="New job"
       emptyLabel={routeConfig.emptyLabel}
       flowLabel={routeConfig.flowLabel}
       initialTaskId={initialTaskId}
-      listLabel="cases"
+      listLabel="jobs"
       pagination={data.pagination}
       propertyOptions={data.propertyOptions}
       queueCounts={data.queueCounts}
-      recordLabel="case"
+      recordLabel="job"
       staffOptions={data.staffOptions}
       showCaseViewTabs
       showReviewTabs={routeConfig.showReviewTabs}
       showScopeSummary={routeConfig.showScopeSummary}
       summary={data.summary}
       surfaceVariant={routeConfig.surfaceVariant}
-      title="Cases"
+      title="Repair jobs"
       unitOptions={data.unitOptions}
       vendorOptions={data.vendorOptions}
       viewQuery={viewQuery}
@@ -104,7 +104,7 @@ function getCasesRouteConfig(viewQuery: MaintenanceViewQuery): {
 } {
   if (viewQuery.view === "list") {
     return {
-      emptyLabel: "No maintenance cases found.",
+      emptyLabel: "No repair jobs found.",
       flowLabel: "Work queue",
       showReviewTabs: false,
       showScopeSummary: false,
@@ -114,7 +114,7 @@ function getCasesRouteConfig(viewQuery: MaintenanceViewQuery): {
 
   if (viewQuery.view === "board") {
     return {
-      emptyLabel: "No work orders found.",
+      emptyLabel: "No jobs found.",
       flowLabel: "Execution queue",
       showReviewTabs: true,
       showScopeSummary: true,
@@ -134,7 +134,7 @@ function getCasesRouteConfig(viewQuery: MaintenanceViewQuery): {
 
   if (viewQuery.view === "templates") {
     return {
-      emptyLabel: "No recurring maintenance found.",
+      emptyLabel: "No repeating jobs found.",
       flowLabel: "Preventive maintenance",
       showReviewTabs: true,
       showScopeSummary: true,
@@ -143,7 +143,7 @@ function getCasesRouteConfig(viewQuery: MaintenanceViewQuery): {
   }
 
   return {
-    emptyLabel: "No maintenance cases found.",
+    emptyLabel: "No repair jobs found.",
     flowLabel: "Work queue",
     showReviewTabs: false,
     showScopeSummary: false,
@@ -151,4 +151,4 @@ function getCasesRouteConfig(viewQuery: MaintenanceViewQuery): {
   };
 }
 
-export const metadata: Metadata = { title: "Maintenance" };
+export const metadata: Metadata = { title: "Repair jobs" };

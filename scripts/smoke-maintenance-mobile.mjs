@@ -19,13 +19,13 @@ if (!email || !password) {
 }
 
 const routeMatrix = [
-  { active: "Cases", heading: "Cases", label: "cases-list", path: "/maintenance", primary: "New case", surface: "table" },
-  { active: "Cases", heading: "Cases", label: "cases-board", path: "/maintenance?view=board", primary: "New case", surface: "board" },
-  { active: "Cases", heading: "Cases", label: "cases-calendar", path: "/maintenance?view=calendar", primary: "New case", surface: "calendar" },
-  { active: "My work", heading: "Tasks", label: "tasks", path: "/tasks", primary: "New task", surface: "board" },
-  { active: "Recurring work", heading: "Recurring Work", label: "recurring-work", path: "/recurring-tasks", primary: "New recurring task", surface: "routine" },
+  { active: "Repair jobs", heading: "Repair jobs", label: "cases-list", path: "/maintenance", primary: "New job", surface: "table" },
+  { active: "Repair jobs", heading: "Repair jobs", label: "cases-board", path: "/maintenance?view=board", primary: "New job", surface: "board" },
+  { active: "Repair jobs", heading: "Repair jobs", label: "cases-calendar", path: "/maintenance?view=calendar", primary: "New job", surface: "calendar" },
+  { active: "My jobs", heading: "My jobs", label: "tasks", path: "/tasks", primary: "New job", surface: "board" },
+  { active: "Repeating jobs", heading: "Repeating jobs", label: "recurring-work", path: "/recurring-tasks", primary: "New repeating job", surface: "routine" },
   { active: "Inspections", heading: "Inspections", label: "inspections", path: "/inspections", primary: "New inspection", surface: "checklist" },
-  { active: "Work orders", heading: "Work Orders", label: "work-orders", path: "/work-orders", primary: "New work order", surface: "board" },
+  { active: "Work orders", heading: "Work orders", label: "work-orders", path: "/work-orders", primary: "New job", surface: "board" },
 ];
 const matrixViewports = MAINTENANCE_CAPTURE_VIEWPORTS;
 const maintenanceViewports = [
@@ -155,7 +155,7 @@ try {
 
   for (const viewport of maintenanceViewports) {
     await openRoute(routeMatrix[0], viewport);
-    const primary = page.getByRole("button", { name: "New case", exact: true });
+    const primary = page.getByRole("button", { name: "New job", exact: true });
     const measurement = await measureLayout(`maintenance-${viewport.width}`, {
       primary,
       table: page.getByRole("table"),
@@ -268,7 +268,7 @@ async function openRoute(route, viewport) {
   await page.getByRole("heading", { level: 1, name: route.heading }).waitFor();
   await page
     .getByRole("navigation", {
-      name: viewport.width < 768 ? "Maintenance workspace" : "Global navigation",
+      name: viewport.width < 768 ? "Repair jobs" : "Global navigation",
     })
     .waitFor();
 }
@@ -292,7 +292,7 @@ async function waitForRecordFocus(recordTriggerId) {
 async function getWorkspaceContractFailures(route, viewport, primary) {
   const failures = [];
   const label = `${route.label}-${viewport.width}`;
-  const localNavs = page.getByRole("navigation", { name: "Maintenance workspace" });
+  const localNavs = page.getByRole("navigation", { name: "Repair jobs" });
   const globalNavs = page.getByRole("navigation", { name: "Global navigation" });
   const expectedSurfaces = page.locator(
     `[data-maintenance-surface="${route.surface}"]`,
@@ -371,7 +371,7 @@ async function verifyMaintenanceListInteractions() {
   const measurements = [];
   const primary = page
     .locator("button")
-    .filter({ hasText: /^New case$/ })
+    .filter({ hasText: /^New job$/ })
     .first();
   const filtersButton = page.getByRole("button", { name: /^Filters/ });
 
@@ -406,7 +406,7 @@ async function verifyMaintenanceListInteractions() {
 
   await primary.click();
   const createDrawer = page.getByRole("dialog", {
-    name: "New maintenance case",
+    name: "New repair job",
     exact: true,
   });
   await createDrawer.waitFor();
@@ -424,7 +424,7 @@ async function verifyMaintenanceListInteractions() {
   await createDrawer.waitFor({ state: "hidden" });
 
   if (!(await primary.evaluate((element) => element === document.activeElement))) {
-    failures.push("Create drawer did not return focus to New case.");
+    failures.push("Create drawer did not return focus to New job.");
   }
 
   return { failures, measurements };

@@ -793,7 +793,7 @@ function toMaintenanceContext(
     id: maintenanceCase.id,
     statusLabel:
       status === "ready_for_review"
-        ? "Ready for review"
+        ? "Waiting for manager check"
         : formatStatusLabel(maintenanceCase.status),
     statusTone:
       status === "completed"
@@ -977,7 +977,7 @@ function buildPropertyHealthIndicators({
   } else if (activeLeases.length > 0) {
     indicators.push({
       description: `${activeLeases.length} active lease ${
-        activeLeases.length === 1 ? "record is" : "records are"
+        activeLeases.length === 1 ? "lease is" : "leases are"
       } connected.`,
       id: "leases",
       label: "Lease coverage",
@@ -1016,11 +1016,11 @@ function buildPropertyHealthIndicators({
           } overdue.`
         : (counts.openMaintenanceCases ?? 0) > 0
           ? `${counts.openMaintenanceCases} open maintenance ${
-              counts.openMaintenanceCases === 1 ? "case" : "cases"
+              counts.openMaintenanceCases === 1 ? "job" : "jobs"
             } need follow-up.`
           : maintenanceCases.length > 0
-            ? "No open maintenance cases are currently blocking this property."
-            : "No maintenance cases are linked to this property yet.",
+            ? "No open repair jobs are currently blocking this property."
+            : "No repair jobs are linked to this property yet.",
     id: "open-maintenance",
     label:
       (counts.overdueMaintenanceCases ?? 0) > 0
@@ -1039,10 +1039,10 @@ function buildPropertyHealthIndicators({
   indicators.push({
     description:
       counts.documents > 0
-        ? "Evidence or supporting documents are attached."
-        : "No property evidence or supporting documents are attached yet.",
+        ? "Files added"
+        : "No files yet",
     id: "evidence",
-    label: counts.documents > 0 ? "Evidence attached" : "Evidence missing",
+    label: counts.documents > 0 ? "Files added" : "No files yet",
     tone: counts.documents > 0 ? "success" : "warning",
   });
 
@@ -1091,7 +1091,7 @@ function buildPropertyNextAction({
 
   if (activeUnitCount === 0) {
     return {
-      description: "Create the first unit so leases, ledger rows, and evidence can drill down.",
+      description: "Add a unit to link its leases, transactions, and files.",
       href: hrefs.addUnit,
       label: "Add first unit",
       tone: "warning",
@@ -1158,9 +1158,9 @@ function buildPropertyNextAction({
   }
 
   return {
-    description: "The core record is connected. Review maintenance or add the next case.",
+    description: "Review repair jobs or add a job.",
     href: hrefs.addMaintenanceCase,
-    label: "Log maintenance case",
+    label: "Add repair job",
     tone: "accent",
   };
 }
@@ -1187,7 +1187,7 @@ function sumLedgerUsd(entries: PropertyDetailLedgerTotalRecord[]) {
 
 function getDocumentLinkedRecordLabel(document: PropertyDetailDocumentRecord) {
   if (document.task_id) {
-    return "Maintenance case";
+    return "Repair job";
   }
 
   if (document.ledger_entry_id) {
@@ -1203,10 +1203,10 @@ function getDocumentLinkedRecordLabel(document: PropertyDetailDocumentRecord) {
   }
 
   if (document.unit_id) {
-    return "Unit evidence";
+    return "Unit files";
   }
 
-  return "Property evidence";
+  return "Property files";
 }
 
 function getDocumentLinkedRecordHref(document: PropertyDetailDocumentRecord) {

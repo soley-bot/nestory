@@ -78,7 +78,7 @@ describe("AccountScreen", () => {
       "Nestory Test",
       "Admin",
       "Organization-wide",
-      "Full workspace and settings access.",
+      "Full app and settings access.",
       "Active session",
     ]) {
       expect(html).toContain(value);
@@ -117,7 +117,7 @@ describe("AccountScreen", () => {
     expect(html).toContain("Your access");
     expect(html).toContain("Assigned work");
     expect(html).not.toContain("Signing out ends this browser session.");
-    expect(html).not.toContain("Workspace Access");
+    expect(html).not.toContain("App access");
     expect(html).toContain("Set or change password");
     expect(html).toContain('href="/forgot-password"');
     expect(html).not.toContain("Delete account");
@@ -153,7 +153,7 @@ describe("AccountScreen", () => {
 
     expect(html).toContain('href="/settings/access"');
     expect(html).toContain("Organization-wide");
-    expect(html).toContain("Workspace Access");
+    expect(html).toContain("App access");
     expect(html).toContain("Admin");
   });
 
@@ -174,7 +174,7 @@ describe("AccountScreen", () => {
     expect(html).toContain("Caretaker");
     expect(html).toContain("PP - Phnom Penh");
     expect(html).toContain("Access within the assigned branch.");
-    expect(html).not.toContain("Workspace Access");
+    expect(html).not.toContain("App access");
   });
 });
 

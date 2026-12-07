@@ -253,5 +253,5 @@ function getRelationshipLabel(person: PeopleSummary) {
     return person.linked.vendorProfile.label;
   }
 
-  return "No linked records";
+  return "No linked items";
 }

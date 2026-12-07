@@ -58,7 +58,7 @@ export function getWorkspaceAccessPresentation(
     case "active_workspace_access":
       params.set("memberId", status.membershipId);
       return {
-        actionLabel: "Manage workspace access",
+        actionLabel: "Change app access",
         detail: `${formatWorkspaceAccessRole(status.role)} / ${status.scopeLabel}`,
         href: `/settings/access?${params.toString()}`,
         stateLabel: "Active access",
@@ -95,8 +95,8 @@ export function getWorkspaceAccessPresentation(
       };
     case "no_access":
       return {
-        actionLabel: "Grant workspace access",
-        detail: "Operational Staff record only.",
+        actionLabel: "Give app access",
+        detail: "No app login",
         href: `/settings/access?${params.toString()}`,
         stateLabel: "No access",
         tone: "neutral",

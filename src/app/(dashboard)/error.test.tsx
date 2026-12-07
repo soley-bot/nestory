@@ -27,6 +27,12 @@ describe("DashboardError", () => {
     vi.restoreAllMocks();
   });
 
+  it("names the page failure and gives a safe retry instruction", () => {
+    render(<DashboardError error={new Error("load failed")} reset={vi.fn()} />);
+    expect(screen.getByText("This page didn't load", { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("If you were saving, check that it saved before you save again.");
+  });
+
   it("reports the failure and preserves the retry action", async () => {
     const error = Object.assign(new Error("dashboard exploded"), {
       digest: "dashboard-digest",
@@ -36,7 +42,7 @@ describe("DashboardError", () => {
     render(<DashboardError error={error} reset={reset} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "If you were saving, check the record before submitting again.",
+      "This page didn't load. Try again. If you were saving, check that it saved before you save again.",
     );
     expect(screen.getByRole("alert")).not.toHaveTextContent("Your records were not changed");
     expect(captureException).toHaveBeenCalledWith(error, {
@@ -61,7 +67,7 @@ describe("DashboardError", () => {
     render(<DashboardError error={error} reset={reset} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Reload the current version. If you were saving, check the record before submitting again.",
+      "Reload the current version. If you were saving, check that it saved before you save again.",
     );
     expect(screen.getByRole("alert")).not.toHaveTextContent("Your records were not changed");
     expect(captureException).not.toHaveBeenCalled();

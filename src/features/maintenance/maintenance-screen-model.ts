@@ -8,8 +8,8 @@ export const MAINTENANCE_STATUS_OPTIONS: Array<{
   { label: "Pending", value: "pending" },
   { label: "Scheduled", value: "scheduled" },
   { label: "In progress", value: "in_progress" },
-  { label: "Blocked", value: "blocked" },
-  { label: "Ready for review", value: "ready_for_review" },
+  { label: "On hold", value: "blocked" },
+  { label: "Waiting for manager check", value: "ready_for_review" },
   { label: "Completed", value: "completed" },
   { label: "Cancelled", value: "cancelled" },
 ];
@@ -41,9 +41,9 @@ export const MAINTENANCE_ATTENTION_FILTER_OPTIONS: SelectControlOption[] = [
 ];
 
 const maintenanceWorkspaceRoutes = [
-  { href: "/maintenance", label: "Cases" },
-  { href: "/tasks", label: "My work" },
-  { href: "/recurring-tasks", label: "Recurring work" },
+  { href: "/maintenance", label: "Repair jobs" },
+  { href: "/tasks", label: "My jobs" },
+  { href: "/recurring-tasks", label: "Repeating jobs" },
   { href: "/inspections", label: "Inspections" },
   { href: "/work-orders", label: "Work orders" },
 ] as const;

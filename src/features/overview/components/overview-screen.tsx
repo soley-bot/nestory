@@ -58,7 +58,7 @@ function EmptyWorkspaceOnboarding({ data }: { data: OverviewScreenData }) {
       <section data-slot="empty-workspace-onboarding">
         <header className="border-b border-border pb-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Start with your operating records.</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Add your first property.</h1>
             <PageHelp />
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">Create the first property, then import units, people, and leases.</p>
@@ -68,7 +68,7 @@ function EmptyWorkspaceOnboarding({ data }: { data: OverviewScreenData }) {
           <div className="grid border-b border-border md:grid-cols-2 md:divide-x md:divide-border xl:border-b-0">
             <section className="border-b border-border py-5 md:border-b-0 md:pr-6">
               <h2 className="text-sm font-semibold">Setup plan</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Build the property shell before adding its linked operating records.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Build the property shell before adding its linked details.</p>
               <Link className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90" href="/properties?action=create">Add first property <ArrowRight size={14} /></Link>
             </section>
             <section className="py-5 md:pl-6">
@@ -80,7 +80,7 @@ function EmptyWorkspaceOnboarding({ data }: { data: OverviewScreenData }) {
           </div>
 
           <aside className="border-t border-border py-5 xl:border-l xl:border-t-0 xl:pl-6">
-            <h2 className="text-sm font-semibold">Workspace counts</h2>
+            <h2 className="text-sm font-semibold">App counts</h2>
             <dl className="mt-2 divide-y divide-border text-sm">
               <Count label="Properties" value={data.workspaceSetup.propertyCount} />
               <Count label="Units" value={data.workspaceSetup.unitCount} />

@@ -84,14 +84,14 @@ export function TimelineFilters({
     <div className="w-full min-w-0">
       <div className="flex min-w-0 items-center gap-2 text-sm">
         <SearchCombo
-          ariaLabel="Search timeline records"
+          ariaLabel="Search events"
           disabled={isPending}
           onQueryChange={search.onQueryChange}
           onCompositionChange={search.onCompositionChange}
           onSubmit={search.onSubmit}
           placeholder="Search property, unit, owner, title or notes"
           query={query}
-          submitLabel="Search timeline records"
+          submitLabel="Search events"
         />
 
         <FilterPopover
@@ -167,21 +167,21 @@ export function TimelineFilters({
             />
 
             <SelectControl
-              ariaLabel="Filter by archive state"
+              ariaLabel="Show archived"
               className={compactSelectClassName}
               onValueChange={(value) =>
                 replaceParam("archiveState", value, "active")
               }
               options={[
-                { label: "Active records", value: "active" },
+                { label: "Active items", value: "active" },
                 { label: "Archived", value: "archived" },
-                { label: "All records", value: "all" },
+                { label: "All items", value: "all" },
               ]}
               value={viewQuery.archiveState}
             />
 
             <SelectControl
-              ariaLabel="Sort timeline records"
+              ariaLabel="Sort events"
               className={compactSelectClassName}
               onValueChange={(value) =>
                 replaceParam("sort", value, DEFAULT_TIMELINE_SORT)
