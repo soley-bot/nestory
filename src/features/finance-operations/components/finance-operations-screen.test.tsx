@@ -5505,7 +5505,7 @@ it("verifies an invoice outside the filtered page before allowing a manual charg
   const user = userEvent.setup();
   const financialContext = { generation: 3, status: "open" as const, financial_start_date: "2026-10-01", enforced: true };
   vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, json: async () => ({ organizationId: "org", context: financialContext }) } as Response);
-  let resolveInvoice!: (value: { id: string; invoiceNumber: string; dueDate: string }) => void;
+  let resolveInvoice!: (value: { id: string; invoiceNumber: string; dueDate: string; hasRentLine: boolean }) => void;
   manualChargeContextMock.load.mockReturnValueOnce(new Promise(resolve => { resolveInvoice = resolve; }));
   const input = data();
   input.tenantInvoices = [];
@@ -5525,10 +5525,42 @@ it("verifies an invoice outside the filtered page before allowing a manual charg
   expect(dialog.querySelector('input[name="dueDate"]')).toBeNull();
   expect(manualChargeContextMock.load).toHaveBeenLastCalledWith({ leaseId: "lease-1", billingPeriod: getBusinessDateValue().slice(0, 7) }, expect.any(FormData));
   expect(manualChargeContextMock.load.mock.lastCall?.[1].get("__financialGeneration")).toBe("3");
-  resolveInvoice({ id: "outside-page-paid", invoiceNumber: "OLD-PAID-INVOICE", dueDate: "2099-12-25" });
+  resolveInvoice({ id: "outside-page-paid", invoiceNumber: "OLD-PAID-INVOICE", dueDate: "2099-12-25", hasRentLine: true });
   await waitFor(() => expect(within(dialog).getByRole("button", { name: "Bill tenant" })).toHaveProperty("disabled", false));
   const dueDate = dialog.querySelector<HTMLInputElement>('input[name="dueDate"]');
   expect(dueDate?.type).toBe("hidden");
   expect(dueDate?.value).toBe("2099-12-25");
   expect(within(dialog).getByText(/OLD-PAID-INVOICE/)).toBeTruthy();
+});
+
+it("sends rent to a rent bill instead of saving it as another charge", async () => {
+  const user = userEvent.setup();
+  const month = getBusinessDateValue().slice(0, 7);
+  const scope = { id: "property-1", kind: "property" as const, label: "Riverside", propertyId: "property-1", propertyLabel: "Riverside" };
+  const input = data();
+  input.tenantInvoices = [];
+  const view = render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordPayments: true })}
+    organizationName="IPS" view="transactions" scope={scope} />);
+  await user.click(screen.getByRole("button", { name: "Add charge" }));
+  let dialog = screen.getByRole("dialog");
+  expect(dialog.querySelector<HTMLInputElement>('input[name="categoryAccountId"]')?.value).toBe("account-income-rent");
+  const warning = within(dialog).getByRole("alert");
+  expect(warning.textContent).toContain("has no rent bill for");
+  expect(warning.textContent).toContain("For another charge, choose another category.");
+  expect(within(warning).getByRole("link", { name: "Open lease rent" }).getAttribute("href")).toBe("/leases/lease-1?section=rent");
+  expect(within(dialog).getByRole("button", { name: "Bill tenant" })).toHaveProperty("disabled", true);
+  await user.click(within(dialog).getByRole("combobox", { name: "Category" }));
+  await user.click(screen.getByRole("option", { name: "Other tenant income" }));
+  expect(within(dialog).queryByRole("alert")).toBeNull();
+  expect(within(dialog).getByRole("button", { name: "Bill tenant" })).toHaveProperty("disabled", false);
+  view.unmount();
+
+  input.tenantInvoices = [{ ...tenantInvoice(), billingPeriodStart: `${month}-01`, billingPeriodEnd: `${month}-28` }];
+  render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordPayments: true })}
+    organizationName="IPS" view="transactions" scope={scope} />);
+  await user.click(screen.getByRole("button", { name: "Add charge" }));
+  dialog = screen.getByRole("dialog");
+  expect(dialog.querySelector<HTMLInputElement>('input[name="categoryAccountId"]')?.value).toBe("account-income-rent");
+  expect(within(dialog).queryByRole("alert")).toBeNull();
+  expect(within(dialog).getByRole("button", { name: "Bill tenant" })).toHaveProperty("disabled", false);
 });

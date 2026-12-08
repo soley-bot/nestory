@@ -14,7 +14,7 @@ import { formatMoney } from "@/lib/money/format";
 import { postBulkRentAction, previewBulkRentAction } from "../actions";
 import { bulkRentChunkSize, type BulkRentOutcome, type BulkRentRow, type ReadyRent } from "../bulk-rent";
 
-export function BulkRentControl({ property, initialMonth, leaseId }: { property: string | null; initialMonth?: string; leaseId?: string }) {
+export function BulkRentControl({ property, initialMonth, leaseId, collectorLabel, onGenerated, onOpenChange }: { property: string | null; initialMonth?: string; leaseId?: string; collectorLabel: string; onGenerated?: () => void; onOpenChange?: (open: boolean) => void }) {
   const { getBusinessMonthValue } = useBusinessDate();
   const latest = getPreviousBusinessMonthValue(getBusinessMonthValue());
   const session = useFinancialWriteContext();
@@ -31,6 +31,7 @@ export function BulkRentControl({ property, initialMonth, leaseId }: { property:
   const [error, setError] = useState("");
   const loadId = useRef(0);
   const posting = useRef(false);
+  const attempted = useRef(false);
   const label = formatLeaseMonth(month + "-01", "long");
   const ready = rows.filter((row): row is ReadyRent => row.status === "ready");
   const picked = ready.filter(row => selected.has(row.leaseId));
@@ -101,13 +102,25 @@ export function BulkRentControl({ property, initialMonth, leaseId }: { property:
     } finally {
       posting.current = false;
       setPhase("results");
+      // Bills may have been created even when a later batch failed. The caller
+      // is told when the results are closed, so a refresh cannot hide them.
+      attempted.current = true;
+    }
+  }
+
+  function close() {
+    setOpen(false);
+    onOpenChange?.(false);
+    if (attempted.current) {
+      attempted.current = false;
+      onGenerated?.();
     }
   }
 
   return <>
-    <Button type="button" variant="outline" disabled={!available} onClick={() => { setOpen(true); void review(initialMonth ?? latest); }}>Generate past rent</Button>
+    <Button type="button" variant="outline" disabled={!available} onClick={() => { setOpen(true); onOpenChange?.(true); void review(initialMonth ?? latest); }}>Generate past rent</Button>
     <Modal open={open} title={phase === "confirm" ? "Confirm past rent invoices" : phase === "results" ? "Rent generation results" : "Generate past rent"}
-      onClose={() => { if (!posting.current) { ++loadId.current; setOpen(false); } }}>
+      onClose={() => { if (!posting.current) { ++loadId.current; close(); } }}>
       <div className="space-y-4 p-4 text-sm">
         {phase === "select" ? <>
           <label className="block max-w-56 space-y-1 font-medium">Rental month
@@ -124,7 +137,7 @@ export function BulkRentControl({ property, initialMonth, leaseId }: { property:
                 {visible.map(row => <label key={row.leaseId} className="flex cursor-pointer items-start gap-3 p-3">
                   <input type="checkbox" className="mt-1" checked={selected.has(row.leaseId)} onChange={event => select([row],event.target.checked)}
                     aria-label={`Select ${row.property} ${row.unit ?? ""} ${row.tenant}`} />
-                  <LeaseDetails row={row} />
+                  <LeaseDetails collectorLabel={collectorLabel} row={row} />
                 </label>)}
                 {!visible.length && <p className="p-3">No matching leases.</p>}
               </div>
@@ -143,7 +156,7 @@ export function BulkRentControl({ property, initialMonth, leaseId }: { property:
           <p>Check these leases against any rent already billed outside Nestory. Rent will appear in {label}.{fees > 0 && ` Linked management fees are dated ${formatDate(month + "-01")}.`}</p>
           {picked[0] && sameIssueDate &&
             <p>Invoices issued and due <strong>{formatDate(picked[0].issueDate)}</strong></p>}
-          <ul className="max-h-64 divide-y overflow-y-auto rounded-md border">{picked.map(row => <li className="p-3" key={row.leaseId}><LeaseDetails row={row} />
+          <ul className="max-h-64 divide-y overflow-y-auto rounded-md border">{picked.map(row => <li className="p-3" key={row.leaseId}><LeaseDetails collectorLabel={collectorLabel} row={row} />
             {!sameIssueDate && <p>Issued and due {formatDate(row.issueDate)}</p>}</li>)}</ul>
         </>}
         {phase === "select" && ready.length > 0 &&
@@ -164,7 +177,7 @@ export function BulkRentControl({ property, initialMonth, leaseId }: { property:
               {result.invoiceId ? <Link className="underline" href={`/rent-income?invoiceId=${result.invoiceId}`}>{result.message}</Link> : result.message}</li>;
           })}</ul>
           <div className="flex gap-2"><Button type="button" variant="outline" disabled={!available} onClick={() => void review(month)}>Review month again</Button>
-            <Button type="button" onClick={() => setOpen(false)}>Done</Button></div>
+            <Button type="button" onClick={close}>Done</Button></div>
         </>}
         {error && <p role="alert">{error}</p>}
       </div>
@@ -172,7 +185,7 @@ export function BulkRentControl({ property, initialMonth, leaseId }: { property:
   </>;
 }
 
-function LeaseDetails({ row }: { row: ReadyRent }) {
+function LeaseDetails({ row, collectorLabel }: { row: ReadyRent; collectorLabel: string }) {
   return <div className="grid min-w-0 flex-1 gap-x-3 sm:grid-cols-[1fr_auto]">
     <div><strong>{row.property}{row.unit && ` · ${row.unit}`}</strong>
       <p>{row.tenant}{row.recipient !== row.tenant && ` · Bill to ${row.recipient}`}</p>
@@ -180,6 +193,6 @@ function LeaseDetails({ row }: { row: ReadyRent }) {
       {row.note && <p className="text-muted-foreground">{row.note}</p>}
     </div>
     <div className="sm:text-right"><strong>Rent {formatMoney(row.rent)}</strong><p>Fee {formatMoney(row.fee)}</p>
-      <p className="text-xs text-muted-foreground">Collected by {row.route === "through_ips" ? "Pilot" : "owner"}</p></div>
+      <p className="text-xs text-muted-foreground">Collected by {row.route === "through_ips" ? collectorLabel : "owner"}</p></div>
   </div>;
 }
