@@ -600,6 +600,7 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
               leases={props.leases.filter(lease => !visibleActionModal.transactionScope || lease.propertyId === visibleActionModal.transactionScope.propertyId && (visibleActionModal.transactionScope.kind !== "unit" || lease.unitId === visibleActionModal.transactionScope.id))}
               onClose={closeModal}
               onSuccess={onActionSuccess}
+              organizationName={props.organizationName}
               scope={visibleActionModal.transactionScope ?? props.scope}
             />
           ) : visibleActionModal.mode === "rent-recovery" ? (
@@ -839,7 +840,7 @@ function getScreen(
       actions: props.canRecordPayments ? (
           <>
             {props.canGeneratePastRent && !scope && !props.hideRentUnitList && !props.initialRentLeaseId && !props.initialBillingLeaseId
-              ? <BulkRentControl key={props.selectedPropertyId ?? "portfolio"} property={props.selectedPropertyId ?? null} /> : null}
+              ? <BulkRentControl key={props.selectedPropertyId ?? "portfolio"} collectorLabel={getOrganizationShortLabel(props.organizationName)} property={props.selectedPropertyId ?? null} /> : null}
             {manualRent && props.canRetryCurrentRent && (!props.initialRentLeaseId || focusedLease) ? <Button variant="outline" onClick={() => openModal({ mode: "rent-recovery", lease: focusedLease ?? scopedLease })}>Generate rent invoice</Button> : null}
             {!props.initialRentLeaseId ? (
               <Button
@@ -3982,9 +3983,11 @@ function ManualTenantChargeForm({
   leases,
   onClose,
   onSuccess,
+  organizationName,
   scope,
 }: {
   canGeneratePastRent?: boolean;
+  organizationName: string;
   selectedMonth?: string;
   invoicesArePaginated?: boolean;
   leaseChargeAccounts: FinanceOperationsData["leaseChargeAccounts"];
@@ -4124,7 +4127,7 @@ function ManualTenantChargeForm({
           <p>Rent needs its own rent bill, or the owner statement will show it as missing. Create the rent bill first. For another charge, choose another category.</p>
           <div className="flex flex-wrap items-center gap-2">
             {canUsePastRentTool
-              ? <BulkRentControl initialMonth={billingPeriod} property={selectedLease.propertyId} leaseId={selectedLease.id} />
+              ? <BulkRentControl collectorLabel={getOrganizationShortLabel(organizationName)} initialMonth={billingPeriod} property={selectedLease.propertyId} leaseId={selectedLease.id} />
               : null}
             <Link className="font-medium underline" href={`/leases/${encodeURIComponent(selectedLease.id)}?section=rent`}>Open lease rent</Link>
           </div>
