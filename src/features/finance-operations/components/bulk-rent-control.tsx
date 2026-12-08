@@ -14,7 +14,7 @@ import { formatMoney } from "@/lib/money/format";
 import { postBulkRentAction, previewBulkRentAction } from "../actions";
 import { bulkRentChunkSize, type BulkRentOutcome, type BulkRentRow, type ReadyRent } from "../bulk-rent";
 
-export function BulkRentControl({ property, initialMonth, leaseId, collectorLabel }: { property: string | null; initialMonth?: string; leaseId?: string; collectorLabel: string }) {
+export function BulkRentControl({ property, initialMonth, leaseId, collectorLabel, onGenerated }: { property: string | null; initialMonth?: string; leaseId?: string; collectorLabel: string; onGenerated?: () => void }) {
   const { getBusinessMonthValue } = useBusinessDate();
   const latest = getPreviousBusinessMonthValue(getBusinessMonthValue());
   const session = useFinancialWriteContext();
@@ -101,6 +101,9 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
     } finally {
       posting.current = false;
       setPhase("results");
+      // Bills may have been created even when a later batch failed, so let the
+      // caller re-check anything that depends on this month's rent bills.
+      onGenerated?.();
     }
   }
 

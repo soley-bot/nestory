@@ -52,8 +52,9 @@ it("opens past rent for the selected lease even when two leases share the same d
   vi.mocked(previewBulkRentAction).mockResolvedValue({ data: [
     { ...ready[0], unit: "A-01" }, { ...ready[1], unit: "A-01" },
   ] });
+  const onGenerated = vi.fn();
   render(<BusinessDateProvider businessDate="2026-11-26" serverTime="2026-11-26T12:00:00Z" timeZone="UTC">
-    <BulkRentControl collectorLabel="IPS" property="property-1" initialMonth="2026-10" leaseId={ready[1].leaseId} />
+    <BulkRentControl collectorLabel="IPS" property="property-1" initialMonth="2026-10" leaseId={ready[1].leaseId} onGenerated={onGenerated} />
   </BusinessDateProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Generate past rent" }));
   await screen.findByText("1 ready to invoice · 0 already invoiced · 0 to review");
@@ -61,9 +62,11 @@ it("opens past rent for the selected lease even when two leases share the same d
   expect(screen.queryByLabelText("Select River apartments A-01 Tenant 1")).toBeNull();
   fireEvent.click(screen.getByLabelText("Select River apartments A-01 Tenant 2"));
   fireEvent.click(screen.getByRole("button", { name: "Review selected invoices" }));
+  expect(onGenerated).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Generate 1 invoice" }));
   await screen.findByText(/1 generated/);
   expect(vi.mocked(postBulkRentAction).mock.calls[0][2]).toEqual([{ id: ready[1].leaseId, token: ready[1].token }]);
+  expect(onGenerated).toHaveBeenCalledTimes(1);
 });
 
 it("allows a partial month to be selected individually and directs an uncertain outcome back through review", async () => {

@@ -4127,7 +4127,7 @@ function ManualTenantChargeForm({
           <p>Rent needs its own rent bill, or the owner statement will show it as missing. Create the rent bill first. For another charge, choose another category.</p>
           <div className="flex flex-wrap items-center gap-2">
             {canUsePastRentTool
-              ? <BulkRentControl collectorLabel={getOrganizationShortLabel(organizationName)} initialMonth={billingPeriod} property={selectedLease.propertyId} leaseId={selectedLease.id} />
+              ? <BulkRentControl collectorLabel={getOrganizationShortLabel(organizationName)} initialMonth={billingPeriod} property={selectedLease.propertyId} leaseId={selectedLease.id} onGenerated={invoiceContext.retry} />
               : null}
             <Link className="font-medium underline" href={`/leases/${encodeURIComponent(selectedLease.id)}?section=rent`}>Open lease rent</Link>
           </div>
