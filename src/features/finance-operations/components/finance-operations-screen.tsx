@@ -4048,6 +4048,9 @@ function ManualTenantChargeForm({
     selectedLease && rentalIncomeAccountId && categoryAccountId === rentalIncomeAccountId
       && invoiceContext.ready && !monthHasRentBill,
   );
+  // Generating the rent bill clears the guard below. Keep the tool mounted
+  // while its dialog is open so the results are not removed mid-read.
+  const [pastRentToolOpen, setPastRentToolOpen] = useState(false);
   const rentMonthLabel = formatLeaseMonth(billingPeriod + "-01", "long");
   const canUsePastRentTool = Boolean(canGeneratePastRent && selectedLease && billingPeriod < getBusinessMonthValue());
 
@@ -4121,13 +4124,13 @@ function ManualTenantChargeForm({
         </Field>
       )}
 
-      {rentBelongsOnRentBill && selectedLease ? (
+      {(rentBelongsOnRentBill || pastRentToolOpen) && selectedLease ? (
         <div role="alert" className="space-y-2 rounded-md border border-border p-3 text-sm">
           <p className="font-medium">{selectedLease.unitLabel} has no rent bill for {rentMonthLabel}.</p>
           <p>Rent needs its own rent bill, or the owner statement will show it as missing. Create the rent bill first. For another charge, choose another category.</p>
           <div className="flex flex-wrap items-center gap-2">
-            {canUsePastRentTool
-              ? <BulkRentControl collectorLabel={getOrganizationShortLabel(organizationName)} initialMonth={billingPeriod} property={selectedLease.propertyId} leaseId={selectedLease.id} onGenerated={invoiceContext.retry} />
+            {canUsePastRentTool || pastRentToolOpen
+              ? <BulkRentControl collectorLabel={getOrganizationShortLabel(organizationName)} initialMonth={billingPeriod} property={selectedLease.propertyId} leaseId={selectedLease.id} onGenerated={invoiceContext.retry} onOpenChange={setPastRentToolOpen} />
               : null}
             <Link className="font-medium underline" href={`/leases/${encodeURIComponent(selectedLease.id)}?section=rent`}>Open lease rent</Link>
           </div>

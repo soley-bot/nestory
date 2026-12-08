@@ -14,7 +14,7 @@ import { formatMoney } from "@/lib/money/format";
 import { postBulkRentAction, previewBulkRentAction } from "../actions";
 import { bulkRentChunkSize, type BulkRentOutcome, type BulkRentRow, type ReadyRent } from "../bulk-rent";
 
-export function BulkRentControl({ property, initialMonth, leaseId, collectorLabel, onGenerated }: { property: string | null; initialMonth?: string; leaseId?: string; collectorLabel: string; onGenerated?: () => void }) {
+export function BulkRentControl({ property, initialMonth, leaseId, collectorLabel, onGenerated, onOpenChange }: { property: string | null; initialMonth?: string; leaseId?: string; collectorLabel: string; onGenerated?: () => void; onOpenChange?: (open: boolean) => void }) {
   const { getBusinessMonthValue } = useBusinessDate();
   const latest = getPreviousBusinessMonthValue(getBusinessMonthValue());
   const session = useFinancialWriteContext();
@@ -110,6 +110,7 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
 
   function close() {
     setOpen(false);
+    onOpenChange?.(false);
     if (attempted.current) {
       attempted.current = false;
       onGenerated?.();
@@ -117,7 +118,7 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
   }
 
   return <>
-    <Button type="button" variant="outline" disabled={!available} onClick={() => { setOpen(true); void review(initialMonth ?? latest); }}>Generate past rent</Button>
+    <Button type="button" variant="outline" disabled={!available} onClick={() => { setOpen(true); onOpenChange?.(true); void review(initialMonth ?? latest); }}>Generate past rent</Button>
     <Modal open={open} title={phase === "confirm" ? "Confirm past rent invoices" : phase === "results" ? "Rent generation results" : "Generate past rent"}
       onClose={() => { if (!posting.current) { ++loadId.current; close(); } }}>
       <div className="space-y-4 p-4 text-sm">
