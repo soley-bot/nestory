@@ -31,6 +31,7 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
   const [error, setError] = useState("");
   const loadId = useRef(0);
   const posting = useRef(false);
+  const attempted = useRef(false);
   const label = formatLeaseMonth(month + "-01", "long");
   const ready = rows.filter((row): row is ReadyRent => row.status === "ready");
   const picked = ready.filter(row => selected.has(row.leaseId));
@@ -101,8 +102,16 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
     } finally {
       posting.current = false;
       setPhase("results");
-      // Bills may have been created even when a later batch failed, so let the
-      // caller re-check anything that depends on this month's rent bills.
+      // Bills may have been created even when a later batch failed. The caller
+      // is told when the results are closed, so a refresh cannot hide them.
+      attempted.current = true;
+    }
+  }
+
+  function close() {
+    setOpen(false);
+    if (attempted.current) {
+      attempted.current = false;
       onGenerated?.();
     }
   }
@@ -110,7 +119,7 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
   return <>
     <Button type="button" variant="outline" disabled={!available} onClick={() => { setOpen(true); void review(initialMonth ?? latest); }}>Generate past rent</Button>
     <Modal open={open} title={phase === "confirm" ? "Confirm past rent invoices" : phase === "results" ? "Rent generation results" : "Generate past rent"}
-      onClose={() => { if (!posting.current) { ++loadId.current; setOpen(false); } }}>
+      onClose={() => { if (!posting.current) { ++loadId.current; close(); } }}>
       <div className="space-y-4 p-4 text-sm">
         {phase === "select" ? <>
           <label className="block max-w-56 space-y-1 font-medium">Rental month
@@ -167,7 +176,7 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
               {result.invoiceId ? <Link className="underline" href={`/rent-income?invoiceId=${result.invoiceId}`}>{result.message}</Link> : result.message}</li>;
           })}</ul>
           <div className="flex gap-2"><Button type="button" variant="outline" disabled={!available} onClick={() => void review(month)}>Review month again</Button>
-            <Button type="button" onClick={() => setOpen(false)}>Done</Button></div>
+            <Button type="button" onClick={close}>Done</Button></div>
         </>}
         {error && <p role="alert">{error}</p>}
       </div>

@@ -66,6 +66,9 @@ it("opens past rent for the selected lease even when two leases share the same d
   fireEvent.click(screen.getByRole("button", { name: "Generate 1 invoice" }));
   await screen.findByText(/1 generated/);
   expect(vi.mocked(postBulkRentAction).mock.calls[0][2]).toEqual([{ id: ready[1].leaseId, token: ready[1].token }]);
+  // The caller is only told once the results are closed, so they stay readable.
+  expect(onGenerated).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
   expect(onGenerated).toHaveBeenCalledTimes(1);
 });
 
