@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { OWNER_BALANCE_COMPONENTS } from "@/features/owner-balances/owner-balance.types";
+import { startingBalancesApproved } from "@/features/owner-close/owner-close-preparation";
 import { OwnerBalanceLedger, OwnerSourceResolution } from "@/features/owner-balances/components/owner-balance-ledger";
 import { OwnerStatementsReport } from "@/features/owner-balances/components/owner-statements-report";
 import { isStatementReportEnabled } from "@/features/owner-balances/statement-report-enabled";
@@ -35,6 +35,7 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
   const originReportHref = reportReturnHref(first(query.returnTo));
   const showStatementUnits = context.organizationId === PILOT_ORGANIZATION_ID && !originReportHref
     && selectedView === "statements" && first(query.manage) !== "1";
+  const includeStatementUnits = showStatementUnits || (context.organizationId === PILOT_ORGANIZATION_ID && selectedView === "statements");
   const requestedUnitId = showStatementUnits ? first(query.unitId) : undefined;
   const registerPage = positiveInteger(first(query.page)) ?? 1;
   const periodStart = `${selectedMonth}-01`;
@@ -45,7 +46,7 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
     periodStart,
     propertyId: requestedPropertyId,
     registerPage,
-    ...(showStatementUnits ? { includeArchivedUnits: true } : {}),
+    ...(includeStatementUnits ? { includeArchivedUnits: true } : {}),
   });
   const selectedUnit = requestedUnitId ? requestedData.unitOptions?.find(unit => unit.id === requestedUnitId
     && (!requestedPropertyId || unit.propertyId === requestedPropertyId)) : undefined;
@@ -83,37 +84,51 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
         periodStart,
         propertyId: selectedPropertyId,
         registerPage,
-        ...(showStatementUnits ? { includeArchivedUnits: true } : {}),
+        ...(includeStatementUnits ? { includeArchivedUnits: true } : {}),
       })
     : requestedData;
-  const accountReturnHref = withReportReturn(`/balances?${new URLSearchParams({ month: selectedMonth, view: selectedView, ...(first(query.manage) === "1" ? { manage: "1" } : {}), propertyId: selectedPropertyId ?? "", ownerPersonId: selectedOwnerPersonId ?? "" })}`, originReportHref);
+  const statementFilters = new URLSearchParams({ view: "statements", month: selectedMonth });
+  if (selectedPropertyId) statementFilters.set("propertyId", selectedPropertyId);
+  if (selectedOwnerPersonId) statementFilters.set("ownerPersonId", selectedOwnerPersonId);
+  if (selectedUnit) statementFilters.set("unitId", selectedUnit.id);
+  if (registerPage > 1) statementFilters.set("page", String(registerPage));
+  if (first(query.reportType)) statementFilters.set("reportType", first(query.reportType)!);
+  const statementReturnHref = `/balances?${statementFilters}`;
+  const accountReturnHref = withReportReturn(`/balances?${new URLSearchParams({ month: selectedMonth, view: selectedView, ...(first(query.manage) === "1" ? { manage: "1" } : {}), ...(validUuid(first(query.unitId)) ? { unitId: first(query.unitId)! } : {}), propertyId: selectedPropertyId ?? "", ownerPersonId: selectedOwnerPersonId ?? "" })}`, originReportHref);
   const showReport = !originReportHref && isStatementReportEnabled(context) && selectedView === "statements" && first(query.manage) !== "1";
   const renderReport = (workflow?: ReactNode) => (
-    <OwnerStatementsReport workflow={workflow} key={`${selectedMonth}:${selectedPropertyId}:${selectedOwnerPersonId}:${selectedUnit?.id}:${registerPage}:${first(query.reportType)}`}
+    <OwnerStatementsReport returnHref={statementReturnHref} workflow={workflow} key={`${selectedMonth}:${selectedPropertyId}:${selectedOwnerPersonId}:${selectedUnit?.id}:${registerPage}:${first(query.reportType)}`}
       enableUnitFilter={showStatementUnits} selectedUnitId={selectedUnit?.id}
       canPrepareDraft={context.organizationId === PILOT_ORGANIZATION_ID && context.capabilities.canOperateFinance && context.capabilities.canCloseOwnerMonth}
       data={data} month={selectedMonth} reportType={["summary", "detail"].includes(first(query.reportType) ?? "") ? first(query.reportType) : "all"}
       selectedOwnerPersonId={selectedOwnerPersonId} selectedPropertyId={selectedPropertyId} />
   );
-  if (showReport && (!selectedPropertyId || !selectedOwnerPersonId || selectedUnit)) return renderReport();
+  const onlyAccount = showReport && selectedPropertyId && data.accountTotal === 1 ? data.accounts[0] : undefined;
+  const workflowOwner = selectedOwnerPersonId ?? onlyAccount?.ownerPersonId;
+  if (showReport && (!selectedPropertyId || !workflowOwner)) return renderReport();
+  const workflowData = onlyAccount && !selectedOwnerPersonId
+    ? await getOwnerBalanceData({ currency: "USD", ownerPersonId: workflowOwner, propertyId: selectedPropertyId,
+        periodStart, periodEnd: periodStart, includeArchivedUnits: true })
+    : data;
+  const workflowReturnHref = showReport ? statementReturnHref : accountReturnHref;
   const [openingData, closeData] = await Promise.all([
     getOpeningBalanceAuthorityData({
       currency: "USD",
       effectiveDate: periodStart,
-      ownerPersonId: selectedOwnerPersonId,
+      ownerPersonId: workflowOwner,
       propertyId: selectedPropertyId,
     }),
     getOwnerCloseData({
       currency: "USD",
       monthStart: periodStart,
-      ownerPersonId: selectedOwnerPersonId,
+      ownerPersonId: workflowOwner,
       propertyId: selectedPropertyId,
     }),
   ]);
   const carryoverMonth = context.organizationId === PILOT_ORGANIZATION_ID && context.capabilities.canRequestOwnerOpeningBalanceCorrection &&
-    selectedOwnerPersonId && selectedPropertyId &&
+    workflowOwner && selectedPropertyId &&
     (await getFinancialWriteContext(context.organizationId)).financial_start_date === periodStart;
-  const candidates = carryoverMonth ? data.sources : [];
+  const candidates = carryoverMonth ? workflowData.sources : [];
   const reversed = new Set(candidates.map(source => source.reversalOfAllocationSetId).filter(Boolean));
   const carryovers = candidates.filter(source => source.sourceType === "owner_contribution" &&
     source.eventDate === periodStart && source.unitId && !reversed.has(source.allocationSetId) &&
@@ -122,8 +137,8 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
   const openingAuthority = (
         <OpeningBalanceScreen
           organizationName={context.organizationName}
-          key={`${selectedPropertyId}:${selectedOwnerPersonId}:${selectedMonth}`}
-          returnTo={accountReturnHref}
+          key={`${selectedPropertyId}:${workflowOwner}:${selectedMonth}`}
+          returnTo={workflowReturnHref}
           actorUserId={context.userId}
           canReview={context.capabilities.canReviewOwnerOpeningBalance}
           canSubmitCorrection={context.capabilities.canRequestOwnerOpeningBalanceCorrection}
@@ -134,36 +149,27 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
           ownerOptions={data.ownerOptions}
           propertyOptions={data.propertyOptions}
           selectedMonth={selectedMonth}
-          selectedOwnerPersonId={selectedOwnerPersonId}
+          selectedOwnerPersonId={workflowOwner}
           selectedPropertyId={selectedPropertyId}
         />
   );
-  const openingGroup = openingData.groups.find(group =>
-    group.propertyId === selectedPropertyId && group.ownerPersonId === selectedOwnerPersonId &&
-    group.effectiveDate === periodStart
-  );
-  const startingBalancesApproved = !!openingGroup && OWNER_BALANCE_COMPONENTS.every(component => {
-    const balance = openingGroup.components.find(record => record.component === component);
-    return balance?.authority.state === "known" && Boolean(balance.currentAuthorityEntryId) &&
-      !balance.requests.some(request => request.status === "submitted");
-  });
-
   const closingAuthority = (
     <OwnerCloseScreen
-      key={`${selectedPropertyId}:${selectedOwnerPersonId}:${periodStart}`}
+      unitOptions={workflowData.unitOptions} returnTo={workflowReturnHref}
+      key={`${selectedPropertyId}:${workflowOwner}:${periodStart}`}
       canClose={context.capabilities.canCloseOwnerMonth}
       canLockMonth={context.capabilities.canLockFinancialMonth}
-      startingBalancesApproved={startingBalancesApproved}
+      startingBalancesApproved={startingBalancesApproved(openingData.groups, periodStart, selectedPropertyId, workflowOwner)}
       openingAuthority={openingAuthority}
-      sourceAuthority={<OwnerSourceResolution returnTo={accountReturnHref} data={data} canAllocate={context.capabilities.canOperateFinance} canResolveOwnership={context.permissionKeys.has("properties.view") && context.permissionKeys.has("properties.write")} />}
+      sourceAuthority={<OwnerSourceResolution returnTo={workflowReturnHref} data={workflowData} canAllocate={context.capabilities.canOperateFinance} canResolveOwnership={context.permissionKeys.has("properties.view") && context.permissionKeys.has("properties.write")} />}
       canPublish={context.capabilities.canPublishOwnerStatement}
       canReopen={context.capabilities.canReopenOwnerMonth}
       organizationName={context.organizationName}
-      periodIsStale={data.periods.some(period => period.monthStart === periodStart && period.status === "stale")}
+      periodIsStale={workflowData.periods.some(period => period.monthStart === periodStart && period.status === "stale")}
       draftPreparation={context.organizationId === PILOT_ORGANIZATION_ID ? context.capabilities.canOperateFinance && context.capabilities.canCloseOwnerMonth : undefined}
       data={closeData}
       monthStart={periodStart}
-      ownerPersonId={selectedOwnerPersonId}
+      ownerPersonId={workflowOwner}
       propertyId={selectedPropertyId}
       presentation={showReport ? "embedded" : selectedView === "statements" ? "statements" : "close"}
     />

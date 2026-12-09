@@ -86,6 +86,31 @@ describe("statement report read authority",()=>{
    expect(report?.stale).toBe(pending);
    expect(mocks.balance).not.toHaveBeenCalled();
  });
+ it.each([true, false])("uses the saved calculation cutoff and excludes later movements; complete history %s", async complete => {
+   const cutoff = "2026-10-02T04:00:00Z";
+   const query = {
+     select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), lte: vi.fn().mockReturnThis(),
+     order: vi.fn().mockReturnThis(), maybeSingle: vi.fn().mockResolvedValue({ data: { generated_at: cutoff }, error: null }),
+     range: vi.fn().mockResolvedValue({ data: complete ? [{ id: "original" }] : [], count: complete ? 1 : 0, error: null }),
+   };
+   mocks.client.mockResolvedValue({ from: () => query });
+   mocks.close.mockResolvedValue({ publications: [], series: null, readiness: { blockers: [{ code: "source_allocation_incomplete" }] } });
+   const movements = ["original", "later"].map(id => ({ id, component: "ips_held_owner_cash", signedAmount: "100.00" }));
+   mocks.balance.mockResolvedValue({ periods: [{ id: "calc", monthStart: "2026-09-01", status: "stale", inputHash: "saved",
+     inputWatermark: "sources=1;movements=1;month=2026-09-01", components: [
+       { component: "ips_held_owner_cash", openingAmount: "100.00", closingAmount: "200.00" }] }],
+     sources: [{ eventDate: "2026-09-02", sourceType: "owner_contribution", movements }],
+     queue: [{ allocationState: "pending" }] });
+   const [row] = await readStatementReports([scope]);
+   expect(row.failed).toBe(false);
+   expect(row.task?.title).toBe("Review unassigned transactions");
+   expect(query.lte).toHaveBeenCalledWith("created_at", cutoff);
+   if (complete) {
+     expect(row.statement).toMatchObject({ stale: true, published: false, artifacts: [],
+       cash: { openingCents: 10000, closingCents: 20000 } });
+     expect(row.statement?.cash.transactions).toHaveLength(1);
+   } else expect(row.statement).toBeNull();
+ });
  it("rejects an oversized batch before any reads",async()=>{await expect(readStatementReports(Array(13).fill(scope))).rejects.toThrow("at most twelve");expect(mocks.close).not.toHaveBeenCalled();});
  it("preserves known unit attribution on a reconciled draft",async()=>{mocks.balance.mockResolvedValue({periods:[{monthStart:"2026-09-01",status:"ready",components:[{component:"ips_held_owner_cash",openingAmount:"100.00",closingAmount:"200.00"}]}],sources:[{unitLabel:"Unit 101",eventDate:"2026-09-02",sourceType:"owner_contribution",movements:[{id:"movement",component:"ips_held_owner_cash",signedAmount:"100.00"}]}]});const result=await readStatementReport(scope);expect(result?.unitLabels?.[1]).toBe("Unit 101");expect(result?.cash.closingCents).toBe(20000);});
  it("keeps the report disabled outside Pilot",async()=>{mocks.context.mockResolvedValue({organizationId:"org",organizationSlug:"live"});await expect(readStatementReport(scope)).rejects.toThrow("not enabled");expect(mocks.close).not.toHaveBeenCalled();});

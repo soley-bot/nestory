@@ -1,5 +1,7 @@
 import { EvidenceFileField } from "@/features/owner-balances/components/owner-operation-inputs";
 import { FinancialReportBoundary, FinancialReportLink } from "@/lib/finance/financial-write-provider";
+import { buildLeaseRecordHref } from "@/features/leases/lease-detail-route";
+import { withReportReturn } from "@/features/reports/report-return";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { calculateReportMonthAction } from "@/features/reports/remediation-actions";
@@ -12,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { SelectControl } from "@/components/ui/select-control";
 import { formatDate } from "@/lib/dates/format";
 import { PrepareStatementDraft } from "./prepare-statement-draft";
-import { isCalculationCheck, ownerStatementStep, preparationTask, type StatementStep } from "@/features/owner-close/owner-close-preparation";
+import { isCalculationCheck, isRentCheck, ownerStatementStep, preparationTask, statementStepTitle, type StatementStep } from "@/features/owner-close/owner-close-preparation";
 import {
   closeReportMonthAction,
   publishReportStatementAction,
@@ -32,6 +34,8 @@ import type {
 
 type OwnerCloseScreenProps = {
   organizationName?: string;
+  unitOptions?: { id: string; label: string }[];
+  returnTo?: string;
   periodIsStale?: boolean;
   draftPreparation?: boolean;
   canClose: boolean;
@@ -49,7 +53,7 @@ type OwnerCloseScreenProps = {
 };
 
 export function OwnerCloseScreen({
-  organizationName = "the company",
+  organizationName = "the company", unitOptions = [], returnTo,
   periodIsStale = false,
   draftPreparation,
   canClose,
@@ -127,7 +131,7 @@ export function OwnerCloseScreen({
         <>
           {presentation !== "embedded" && <SavedStatements data={data} compact={presentation === "statements"} periodIsStale={periodIsStale || step.kind === "changedClosed"} />}
 
-          <ReadinessCard data={data} step={step} organizationName={organizationName}
+          <ReadinessCard unitOptions={unitOptions} returnTo={returnTo} data={data} step={step} organizationName={organizationName}
             canClose={canClose} canLockMonth={canLockMonth} canPublish={canPublish} draftPreparation={draftPreparation}
             openingAuthority={openingAuthority} sourceAuthority={sourceAuthority} reopenForm={reopenForm}
             monthStart={monthStart} propertyId={propertyId!} ownerPersonId={ownerPersonId!}>
@@ -328,12 +332,14 @@ function PublicationStep({ step, canPublish }: { step: Extract<StatementStep, { 
 }
 
 function ReadinessCard({
-  children,
+  children, unitOptions, returnTo,
   step, organizationName, canPublish, draftPreparation, reopenForm,
   data,
   canClose, canLockMonth, openingAuthority, sourceAuthority, monthStart, propertyId, ownerPersonId,
 }: {
   children?: ReactNode;
+  unitOptions: { id: string; label: string }[];
+  returnTo?: string;
   step: StatementStep;
   organizationName: string;
   canPublish: boolean;
@@ -350,12 +356,9 @@ function ReadinessCard({
 }) {
   const readiness = data.readiness!;
   const blocker = step.kind === "check" ? step.blocker : null;
-  const task = blocker ? preparationTask(blocker.code) : null;
-  const headings = {
-    calculateApprovedBalances: "Calculate month again",
-    prepare: "Prepare draft", close: "Close month", publish: "Publish statement",
-    resume: "Finish saving statement files", closed: "Owner month closed", changedClosed: "Calculate month again",
-  };
+  const task = blocker ? preparationTask(blocker.code, monthStart) : null;
+  const rentCheck = blocker && isRentCheck(blocker.code);
+  const recordHref = withReportReturn(`/balances?${new URLSearchParams({ view: "summary", month: monthStart.slice(0, 7), propertyId, ownerPersonId })}`, returnTo);
   const previousMonth = blocker ? earlierMonthHref(blocker, monthStart, propertyId, ownerPersonId) : undefined;
   return (
     <article
@@ -364,7 +367,7 @@ function ReadinessCard({
     >
       <div>
         {step.kind !== "closed" ? <p className="mb-1 text-sm text-muted-foreground">Next step</p> : null}
-        <h3 className="font-semibold">{step.kind === "check" ? task?.title : headings[step.kind]}</h3>
+        <h3 className="font-semibold">{statementStepTitle(step, monthStart)}</h3>
       </div>
 
       <div className="space-y-3 text-sm">
@@ -390,19 +393,27 @@ function ReadinessCard({
           !data.publications.some(item => item.revisionId === data.series?.currentClosedRevisionId && !item.supersededByPublicationId) &&
           <><p>Recheck this month before publishing.</p><RecheckReport /></>}
         {blocker && <>
-          {task && <p className="max-w-prose text-muted-foreground">{task.description}</p>}
-          {blocker.code === "financial_month_not_locked" ? (
+          {task && !rentCheck && <p className="max-w-prose text-muted-foreground">{task.description}</p>}
+          {rentCheck ? (
+            <UnitChecks blockers={[...readiness.blockers, ...(data.publicationReadiness?.blockers ?? [])].filter(item => isRentCheck(item.code))} {...{ unitOptions, monthStart, returnTo, recordHref }} />
+          ) : blocker.code === "financial_month_not_locked" ? (
             canLockMonth ? <LockReportMonth month={monthStart.slice(0, 7)} /> : <p>Ask a finance admin to lock this month.</p>
           ) : isCalculationCheck(blocker.code) ? (
             canClose ? <CalculateMonthForm again={blocker.code === "owner_balance_period_stale"} monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} /> : <p>Ask a finance admin to calculate this month.</p>
           ) : ["pending_owner_opening_or_correction", "opening_component_unknown"].includes(blocker.code) && openingAuthority ? (
             <ReportRemediation label="Review starting balances">{openingAuthority}</ReportRemediation>
           ) : blocker.code === "source_allocation_incomplete" && sourceAuthority ? (
-            <ReportRemediation label="Review transactions">{sourceAuthority}</ReportRemediation>
+            <ReportRemediation label="Review unassigned transactions">{sourceAuthority}</ReportRemediation>
+          ) : ["owner_balance_period_already_closed", "owner_statement_revision_not_current"].includes(blocker.code) && data.revisions.length ? (
+            <Link className="font-medium underline" href="#owner-close-history-heading">View past versions</Link>
           ) : previousMonth ? (
-            <Link className="font-medium underline underline-offset-4" href={previousMonth}>Review earlier month</Link>
+            <Link className="font-medium underline underline-offset-4" href={withReportReturn(previousMonth, returnTo)}>Review earlier month</Link>
           ) : blocker.code === "owner_close_reopen_required" ? null : (
-            <RecheckReport />
+            <>
+              {task?.reviewRecords || typeof blocker.unit_id === "string" || typeof blocker.lease_id === "string"
+                ? <UnitChecks blockers={[blocker]} {...{ unitOptions, monthStart, returnTo, recordHref }} /> : null}
+              <RecheckReport />
+            </>
           )}
         </>}
       </div>
@@ -419,6 +430,31 @@ function ReadinessCard({
       />
     </article>
   );
+}
+
+function UnitChecks({ blockers, unitOptions, monthStart, returnTo, recordHref }: {
+  blockers: OwnerCloseBlocker[]; unitOptions: { id: string; label: string }[]; monthStart: string;
+  returnTo?: string; recordHref: string;
+}) {
+  const byUnit = new Map<string, OwnerCloseBlocker[]>();
+  for (const item of blockers) {
+    const key = String(item.unit_id ?? item.lease_id ?? item.code);
+    const group = byUnit.get(key) ?? [];
+    if (!group.some(other => other.lease_id === item.lease_id && other.code === item.code)) group.push(item);
+    byUnit.set(key, group);
+  }
+  return <ul className="space-y-2">{[...byUnit].map(([key, checks]) => <li key={key}>
+    <strong>{unitOptions.find(unit => unit.id === key)?.label ?? (checks[0].unit_id ? `Unit ${key}` : "Owner account")}</strong>
+    {checks.map((item, index) => {
+      const lease = typeof item.lease_id === "string" ? item.lease_id : undefined;
+      const unit = typeof item.unit_id === "string" ? item.unit_id : undefined;
+      const href = lease ? buildLeaseRecordHref({ leaseId: lease, section: "rent", returnTo })
+        : unit ? withReportReturn(`/units/${encodeURIComponent(unit)}/finance`, returnTo) : recordHref;
+      return <div key={index}>{isRentCheck(item.code) && <p>{preparationTask(item.code, monthStart).description}</p>}
+        <Link className="font-medium underline" href={href}>{lease ? "Review lease rent" : "Review transactions"}</Link>
+      </div>;
+    })}
+  </li>)}</ul>;
 }
 
 function BalanceBreakdown({ data, organizationName, open = false }: { data: OwnerCloseData; organizationName: string; open?: boolean }) {

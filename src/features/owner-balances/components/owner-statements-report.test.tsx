@@ -93,7 +93,32 @@ describe("owner statement report",()=>{
     rerender(<OwnerStatementsReport {...props} workflow={<button>Calculate month again</button>} />);
     expect(screen.getByRole("button", { name: "Calculate month again" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Calculate month again" })).toBeNull();
-    expect(screen.queryByText(/ready/i)).toBeNull();
+    expect(screen.getByText("This month is not ready yet")).toBeTruthy();
+  });
+
+  it("explains the missing unit statement and links to the first task with a return to All owners", async () => {
+    const back = "/balances?view=statements&month=2026-10&propertyId=property&unitId=seven";
+    read.mockImplementation(async scopes => scopes.map((scope: object) => ({ scope, statement: null, failed: false,
+      task: { title: "Review unassigned transactions", changed: true } })));
+    render(<OwnerStatementsReport data={data} month="2026-10" selectedPropertyId="property" selectedUnitId="seven" returnHref={back} />);
+    expect(await screen.findByText("This month is not ready yet")).toBeTruthy();
+    expect(screen.getByText("New transactions were added after this month was calculated.")).toBeTruthy();
+    const row = within(screen.getByRole("region", { name: "Owner One statement" }));
+    const [action] = row.getAllByRole("link");
+    expect(action.textContent).toBe("Review unassigned transactions");
+    expect(Object.fromEntries(new URL(action.getAttribute("href")!, "http://localhost").searchParams))
+      .toMatchObject({ manage: "1", month: "2026-10", unitId: "seven", ownerPersonId: "owner", returnTo: back });
+    expect(row.queryByText("Calculate month again")).toBeNull();
+  });
+
+  it("shows the old draft amounts with a warning and no download controls", async () => {
+    const draft = { ...statement, published: false, stale: true, statementNumber: "Draft", property: { id: "property" } };
+    read.mockImplementation(async scopes => scopes.map((scope: object) => ({ scope, statement: draft, failed: false })));
+    render(<OwnerStatementsReport data={data} month="2026-09" selectedOwnerPersonId="owner" selectedPropertyId="property" />);
+    expect(await screen.findByText("This month changed. The numbers below are old. Update the month to see new numbers.")).toBeTruthy();
+    expect(screen.getAllByText("$125.00").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /PDF|Excel/ })).toBeNull();
   });
 
   it.each(["focus", "visibilitychange"])("preserves the Reopen reason through a %s refresh", async event => {
