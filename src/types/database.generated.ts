@@ -11701,6 +11701,17 @@ export type Database = {
         }
         Returns: Json
       }
+      correct_unpaid_rent_bill_collection_route: {
+        Args: {
+          p_expected_route: string
+          p_idempotency_key: string
+          p_invoice_id: string
+          p_new_route: string
+          p_organization_id: string
+          p_reason: string
+        }
+        Returns: Json
+      }
       create_asset_photo: {
         Args: {
           p_caption?: string
