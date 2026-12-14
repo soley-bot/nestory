@@ -16,8 +16,10 @@ DECLARE
   a text := 'AND continuation.id=p_expected_billing_term_id AND continuation.renewed_from_billing_term_id IS NOT NULL';
 BEGIN
   d := pg_get_functiondef('app_private.generate_simple_lease_rent_invoice(uuid,uuid,date,date,text,uuid,uuid)'::regprocedure);
-  IF (length(d) - length(replace(d, a, ''))) / length(a) <> 1 THEN
-    RAISE EXCEPTION 'renewal_start_day_predecessor_changed';
+  -- The expired-predecessor branch was added to every term-segment query,
+  -- so the anchor appears more than once; change each copy.
+  IF strpos(d, a) = 0 THEN
+    RAISE EXCEPTION 'renewal_start_day_predecessor_changed' USING DETAIL = 'anchor not found in generate_simple_lease_rent_invoice';
   END IF;
   d := replace(d, a,
     'AND p_expected_billing_term_id IN (continuation.id,continuation.renewed_from_billing_term_id) AND continuation.renewed_from_billing_term_id IS NOT NULL');
