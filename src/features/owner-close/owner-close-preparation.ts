@@ -41,17 +41,35 @@ export function ownerStatementStep(
     checks.unshift({ code: "owner_balance_period_stale" });
   }
   const blocker = checks.sort((a, b) => preparationPriority(a.code) - preparationPriority(b.code))[0];
-  if (pilotDraft && !changed && !readiness.periodId && !series &&
-      checks.some(item => item.code === "owner_balance_period_missing") &&
-      checks.every(item => isCalculationCheck(item.code) || ["financial_month_not_locked", "source_allocation_incomplete"].includes(item.code))) {
-    return { kind: "prepare" };
-  }
+  if (pilotDraft && canPrepareDraft(checks)) return { kind: "prepare" };
   if (blocker?.code === "opening_component_unknown" && startingBalancesApproved === true &&
       !checks.some(check => check.code === "pending_owner_opening_or_correction")) {
     return { kind: "calculateApprovedBalances" };
   }
   if (blocker) return { kind: "check", blocker };
   return readiness.isReady ? { kind: "close" } : { kind: "check", blocker: { code: "owner_close_readiness_unavailable" } };
+}
+
+// "Prepare draft" assigns every pending transaction and calculates the month in
+// one database command. It is the right step whenever the month only needs that
+// work, including months that were calculated before and have since changed.
+// Anything else (missing rent, starting balances, earlier months) stays a check.
+function canPrepareDraft(checks: OwnerCloseBlocker[]): boolean {
+  const draftWork = (code: string) => isCalculationCheck(code) || code === "source_allocation_incomplete";
+  return checks.some(item => draftWork(item.code)) &&
+    checks.every(item => draftWork(item.code) || item.code === "financial_month_not_locked") &&
+    checks.every(item => item.code !== "source_allocation_incomplete" || hasOnlyPendingSources(item));
+}
+
+// The draft command assigns only sources still waiting to be assigned. A source in
+// any other state needs a person, so the manual review stays the next step.
+function hasOnlyPendingSources(blocker: OwnerCloseBlocker): boolean {
+  const detail = blocker.detail;
+  const sources = Array.isArray(blocker.sources) ? blocker.sources
+    : detail && typeof detail === "object" && Array.isArray((detail as { sources?: unknown }).sources)
+      ? (detail as { sources: unknown[] }).sources : null;
+  return !sources || sources.every(source =>
+    !!source && typeof source === "object" && (source as { state?: unknown }).state === "pending");
 }
 
 export function isCalculationCheck(code: string): boolean {

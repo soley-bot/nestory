@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { preparationTask } from "./owner-close-preparation";
+import { ownerStatementStep, preparationTask } from "./owner-close-preparation";
+import type { OwnerCloseBlocker, OwnerCloseData } from "./owner-close.types";
 
 describe("owner month and publication checks", () => {
   it.each([
@@ -37,5 +38,36 @@ describe("owner month and publication checks", () => {
     const task = preparationTask(code, "2026-10-01");
     expect(task.title).toBe(title);
     expect(task.title + " " + task.description).not.toMatch(/\b(period|allocation|stale)\b/i);
+  });
+});
+
+describe("Pilot draft preparation", () => {
+  const month = (blockers: OwnerCloseBlocker[], periodId: string | null = "october-period") => ({
+    readiness: { periodId, seriesState: null, isReady: blockers.length === 0, blockers, components: [], inputHash: null, inputWatermark: null },
+    publicationReadiness: null, series: null, revisions: [], publications: [],
+  }) as unknown as OwnerCloseData;
+  const pending = { code: "source_allocation_incomplete", sources: [{ state: "pending" }] };
+
+  it("prepares a month that was calculated before and has new transactions", () => {
+    expect(ownerStatementStep(month([pending, { code: "financial_month_not_locked" }]), false, true).kind).toBe("prepare");
+    expect(ownerStatementStep(month([{ code: "source_allocation_incomplete", detail: { sources: [{ state: "pending" }] } }]), false, true).kind).toBe("prepare");
+  });
+
+  it("prepares a changed month instead of calculating it without assigning", () => {
+    expect(ownerStatementStep(month([{ code: "financial_month_not_locked" }]), true, true).kind).toBe("prepare");
+    expect(ownerStatementStep(month([{ code: "owner_balance_period_missing" }], null), false, true).kind).toBe("prepare");
+  });
+
+  it("keeps other checks and the lock as their own steps", () => {
+    expect(ownerStatementStep(month([{ code: "financial_month_not_locked" }]), false, true))
+      .toEqual({ kind: "check", blocker: { code: "financial_month_not_locked" } });
+    expect(ownerStatementStep(month([pending, { code: "monthly_rent_invoice_missing" }]), false, true).kind).toBe("check");
+    expect(ownerStatementStep(month([{ code: "source_allocation_incomplete", sources: [{ state: "needs_review" }] }]), false, true))
+      .toMatchObject({ kind: "check", blocker: { code: "source_allocation_incomplete" } });
+    expect(ownerStatementStep(month([]), false, true).kind).toBe("close");
+  });
+
+  it("leaves other workspaces on the manual steps", () => {
+    expect(ownerStatementStep(month([pending]), false, false).kind).toBe("check");
   });
 });

@@ -29,7 +29,7 @@ vi.mock("@/features/owner-close/data/owner-close", () => ({
   getOwnerCloseData: mocks.closeData,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("@/features/reports/remediation-actions", () => ({ calculateReportMonthAction: vi.fn() }));
+vi.mock("@/features/reports/remediation-actions", () => ({ calculateReportMonthAction: vi.fn(), prepareReportDraftAction: vi.fn() }));
 vi.mock("@/features/owner-close/components/owner-close-screen", async importOriginal => {
   const { OwnerCloseScreen } = await importOriginal<typeof import("@/features/owner-close/components/owner-close-screen")>();
   return {
@@ -158,7 +158,9 @@ describe("BalancesPage opening balance integration", () => {
       isReady: false, components: [], blockers: [{ code: "owner_balance_period_stale" }, { code: "source_allocation_incomplete" }] } });
     render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements", month: "2026-10", propertyId, unitId: unit.id }) }));
     const report = within(screen.getByTestId("statement-report"));
-    expect(report.getByRole("button", { name: "Review unassigned transactions" })).toBeTruthy();
+    // Pilot assigns pending transactions and recalculates in one step.
+    expect(report.getByRole("button", { name: "Prepare draft" })).toBeTruthy();
+    expect(report.queryByRole("button", { name: "Review unassigned transactions" })).toBeNull();
     expect(report.queryByRole("button", { name: "Calculate month again" })).toBeNull();
     expect(mocks.closeData).toHaveBeenCalledWith(expect.objectContaining({ propertyId, ownerPersonId: ownerId, monthStart: "2026-10-01" }));
   });
