@@ -35,6 +35,42 @@ const publicationId = "00000000-0000-4000-8000-000000000019";
 const amount = canonicalizeSignedOwnerOpeningAmount;
 
 describe("OwnerCloseScreen", () => {
+  it("names each affected unit and opens its lease rent with the report filters intact", () => {
+    const data = closedData();
+    data.series = null;
+    const blockers = [
+      { code: "monthly_rent_invoice_missing", unit_id: "eight", lease_id: "lease-eight" },
+      { code: "monthly_rent_invoice_missing", unit_id: "seven", lease_id: "lease-seven" },
+    ];
+    data.readiness = { ...data.readiness!, seriesState: null, blockers };
+    const back = "/balances?view=statements&month=2026-10&unitId=seven";
+    render(<OwnerCloseScreen data={data} monthStart="2026-10-01" canClose canReopen={false}
+      ownerPersonId={ownerId} propertyId={propertyId} returnTo={back}
+      unitOptions={[{ id: "eight", label: "BELLAVITA #8F-D2" }, { id: "seven", label: "BELLAVITA #7F-D2" }]} />);
+    const card = within(screen.getByTestId("owner-close-readiness"));
+    expect(card.getByRole("heading", { name: "Review missing rent" })).toBeTruthy();
+    expect(card.queryByText(/Ask Finance/i)).toBeNull();
+    expect(card.getAllByRole("listitem")).toHaveLength(2);
+    for (const [unit, lease] of [["8", "lease-eight"], ["7", "lease-seven"]]) {
+      const row = within(card.getByText(`BELLAVITA #${unit}F-D2`).closest("li")!);
+      expect(row.getByText("October rent for this unit is missing.")).toBeTruthy();
+      const url = new URL(row.getByRole("link", { name: "Review lease rent" }).getAttribute("href")!, "http://localhost");
+      expect(url.pathname).toBe(`/leases/${lease}`);
+      expect(Object.fromEntries(url.searchParams)).toEqual({ section: "rent", returnTo: back });
+    }
+  });
+
+  it("keeps the named unit and its records available for an unfamiliar check", () => {
+    const data = closedData();
+    data.series = null;
+    data.readiness = { ...data.readiness!, seriesState: null, blockers: [{ code: "future_check", unit_id: "eight" }] };
+    render(<OwnerCloseScreen data={data} monthStart="2026-10-01" canClose canReopen={false}
+      ownerPersonId={ownerId} propertyId={propertyId} unitOptions={[{ id: "eight", label: "BELLAVITA #8F-D2" }]} />);
+    const card = within(screen.getByTestId("owner-close-readiness"));
+    expect(card.getByText("BELLAVITA #8F-D2")).toBeTruthy();
+    expect(card.getByRole("link", { name: "Review transactions" }).getAttribute("href")).toBe("/units/eight/finance");
+  });
+
   it("offers one scoped calculation after starting balances are approved", async () => {
     const data = closedData();
     data.series = null;
@@ -182,7 +218,7 @@ describe("OwnerCloseScreen", () => {
       sourceAuthority={<><button type="button">Assign reviewed transaction</button><AuditDetails entries={[{ label: "Source fingerprint", value: "synthetic-transaction-fingerprint" }]} /></>} /></AuditDetailsProvider>);
 
     const preparation = within(screen.getByTestId("owner-close-readiness"));
-    expect(preparation.getAllByRole("button").map(button => button.textContent)).toEqual(["Review transactions"]);
+    expect(preparation.getAllByRole("button").map(button => button.textContent)).toEqual(["Review unassigned transactions"]);
     expect(preparation.getByRole("heading", { name: "Review unassigned transactions" })).toBeTruthy();
     expect(preparation.queryByRole("list", { name: "Statement preparation steps" })).toBeNull();
     expect(preparation.queryByText(/Step \d of \d|Waiting/)).toBeNull();
@@ -190,7 +226,7 @@ describe("OwnerCloseScreen", () => {
     expect(preparation.queryByText("Series state")).toBeNull();
     expect(preparation.getByText("View balance breakdown").closest("details")?.open).toBe(false);
 
-    fireEvent.click(preparation.getByRole("button", { name: "Review transactions" }));
+    fireEvent.click(preparation.getByRole("button", { name: "Review unassigned transactions" }));
     expect(preparation.getByRole("button", { name: "Assign reviewed transaction" })).toBeTruthy();
     expect(preparation.queryByRole("button", { name: "Calculate month" })).toBeNull();
     expect(preparation.queryByText("Audit details")).toBeNull();
