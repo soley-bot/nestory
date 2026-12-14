@@ -8,6 +8,7 @@ CREATE TEMP TABLE route_scope (
   org uuid DEFAULT 'c0110000-0000-4000-8000-000000000001',
   property uuid DEFAULT gen_random_uuid(), unit uuid DEFAULT gen_random_uuid(),
   person uuid DEFAULT gen_random_uuid(), invoice uuid DEFAULT gen_random_uuid(),
+  lease uuid DEFAULT gen_random_uuid(), term uuid DEFAULT gen_random_uuid(),
   month_start date DEFAULT (date_trunc('month',current_date)-interval '2 months')::date
 );
 INSERT INTO route_scope(scenario,route) VALUES
@@ -24,10 +25,17 @@ INSERT INTO public.properties(id,organization_id,name,code,property_type)
 SELECT property,org,'Route fixture','ROUTE-'||property,'apartment' FROM route_scope;
 INSERT INTO public.units(id,organization_id,property_id,unit_number) SELECT unit,org,property,'Synthetic 1303' FROM route_scope;
 INSERT INTO public.people(id,organization_id,display_name) SELECT person,org,'Synthetic person' FROM route_scope;
+-- The bill's lease and billing term must exist: PostgreSQL rechecks the foreign
+-- keys of a row that is updated in the transaction that inserted it.
+INSERT INTO public.leases(id,organization_id,property_id,primary_tenant_person_id) SELECT lease,org,property,person FROM route_scope;
+INSERT INTO public.lease_billing_terms(id,organization_id,lease_id,property_id,effective_from,effective_to,confirmed_by,
+ collection_route,management_fee_mode,management_fee_value,billing_recipient_kind,billing_recipient_person_id)
+SELECT term,org,lease,property,month_start,(month_start+interval '1 year')::date,'c0110000-0000-4000-8000-000000000011',
+ route,'percentage',10,'individual',person FROM route_scope;
 INSERT INTO public.tenant_invoices(id,organization_id,invoice_number,property_id,unit_id,lease_id,billing_term_id,
  billing_period_start,billing_period_end,issue_date,due_date,collection_route,recipient_kind,recipient_person_id,recipient_label,
  total_amount,lifecycle,voided_at,voided_by)
-SELECT invoice,org,'ROUTE-'||invoice,property,unit,gen_random_uuid(),gen_random_uuid(),
+SELECT invoice,org,'ROUTE-'||invoice,property,unit,lease,term,
  month_start,(month_start+interval '1 month - 1 day')::date,month_start,month_start,route,'individual',person,'Synthetic tenant',1300,
  CASE WHEN scenario='void' THEN 'void' ELSE 'issued' END,
  CASE WHEN scenario='void' THEN now() END,
