@@ -938,8 +938,6 @@ function getScreen(
           <CostFileImport
             canPostExpense={props.canPostExpense ?? Boolean(props.canSubmitExpense && props.canReviewExpense && props.canApproveOwnExpense)}
             expenseAccounts={props.expenseAccounts}
-            expenseMonth={props.expenseMonth}
-            expenseSubmissions={props.expenseSubmissions}
             payFromAccounts={props.expenseEntryOptions?.payFromAccounts ?? props.payFromAccounts}
             peopleOptions={props.peopleOptions}
             propertyOptions={props.expenseEntryOptions?.propertyOptions ?? props.propertyOptions}

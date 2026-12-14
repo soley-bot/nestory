@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePickerField } from "@/components/ui/date-picker-field";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import { findConfiguredAccountId } from "@/features/finance-accounts/finance-acc
 import { formatDate } from "@/lib/dates/format";
 import { useFinancialFormData, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 import { formatMoney } from "@/lib/money/format";
-import { submitExpenseAction } from "../actions";
+import { previewCostFileAction, submitExpenseAction } from "../actions";
 import type { FinanceOperationsData } from "../finance-operations.types";
 import {
   costLinesTotal, groupCostExpenses, planCostImport, readCostSheet,
@@ -21,15 +21,14 @@ import {
 import { maxWorkbookFileBytes, readWorkbook } from "../monthly-file/read-xlsx";
 
 type CostFileImportProps = Pick<FinanceOperationsData,
-  "expenseAccounts" | "expenseSubmissions" | "payFromAccounts" | "peopleOptions" | "propertyOptions" | "unitOptions"> & {
+  "expenseAccounts" | "payFromAccounts" | "peopleOptions" | "propertyOptions" | "unitOptions"> & {
   canPostExpense: boolean;
-  expenseMonth?: string;
 };
 
 type GroupResult = { group: CostExpenseGroup; message: string; ok: boolean };
 
 export function CostFileImport({
-  canPostExpense, expenseAccounts, expenseMonth, expenseSubmissions, payFromAccounts, peopleOptions, propertyOptions, unitOptions,
+  canPostExpense, expenseAccounts, payFromAccounts, peopleOptions, propertyOptions, unitOptions,
 }: CostFileImportProps) {
   const router = useRouter();
   const session = useFinancialWriteContext();
@@ -53,13 +52,20 @@ export function CostFileImport({
   const posting = useRef(false);
 
   const vendors = useMemo(() => peopleOptions.filter((person) => person.roles?.includes("vendor")), [peopleOptions]);
-  const existing = useMemo<ExistingCostLine[]>(() => expenseSubmissions
-    .filter((expense) => (expense.status === "approved" || expense.status === "submitted") && !expense.cancelledAt)
-    .flatMap((expense) => expense.lines?.length
-      ? expense.lines.map((line) => ({ amount: line.amount, date: expense.date, propertyId: line.propertyId, unitId: line.unitId }))
-      : [{ amount: expense.internalCost, date: expense.date, propertyId: expense.propertyId, unitId: expense.unitId }]),
-  [expenseSubmissions]);
-  const planned = useMemo(() => date
+  const [inBooks, setInBooks] = useState<{ date: string; lines: ExistingCostLine[] } | null>(null);
+
+  useEffect(() => {
+    if (!open || !date || !sheetLines.length) return;
+    let current = true;
+    void previewCostFileAction(date).then((response) => {
+      if (!current) return;
+      if ("error" in response) setError(response.error); else setInBooks({ date, lines: response.data });
+    }).catch(() => { if (current) setError("The costs in Nestory could not be loaded. Try again."); });
+    return () => { current = false; };
+  }, [date, open, sheetLines]);
+
+  const existing = inBooks?.date === date ? inBooks.lines : null;
+  const planned = useMemo(() => date && existing
     ? planCostImport(sheetLines, { categories: expenseAccounts, existing, properties: propertyOptions, units: unitOptions, vendors }, date)
       .map((line) => ({ ...line, categoryAccountId: categories.get(line.rowNumber) ?? line.categoryAccountId }))
     : [],
@@ -69,13 +75,14 @@ export function CostFileImport({
   const already = planned.filter((line) => line.status === "already");
   const notCosts = planned.filter((line) => line.status === "not_cost");
   const toCheck = planned.filter((line) => line.status === "review");
-  const monthLoaded = !!date && expenseMonth === date.slice(0, 7);
+  const loaded = !!date && !!existing;
   const account = sharedAccounts.find((option) => option.id === payFromAccountId);
-  const canSend = available && monthLoaded && picked.length > 0 && !!account && (!canPostExpense || confirmedAccount);
+  const canSend = available && loaded && picked.length > 0 && !!account && (!canPostExpense || confirmedAccount);
 
   async function chooseFile(file: File | undefined) {
     setError("");
     setSheetLines([]);
+    setInBooks(null);
     setSkipped(new Set());
     setCategories(new Map());
     setFileName("");
@@ -96,11 +103,7 @@ export function CostFileImport({
   function chooseDate(value: string) {
     setDate(value);
     setConfirmedAccount(false);
-    if (!value || value.slice(0, 7) === expenseMonth) return;
-    // Load that month's expenses so lines already in Nestory can be found.
-    const params = new URLSearchParams(window.location.search);
-    params.set("expenseMonth", value.slice(0, 7));
-    router.replace(`/bills-expenses?${params.toString()}`, { scroll: false });
+    setError("");
   }
 
   async function send() {
@@ -136,6 +139,7 @@ export function CostFileImport({
       setError("The connection was interrupted. Close this window and open the file again to see what was saved.");
     } finally {
       posting.current = false;
+      setInBooks(null);
       setPhase("results");
       router.refresh();
     }
@@ -168,9 +172,9 @@ export function CostFileImport({
             <label className="block max-w-56 space-y-1 font-medium">2. Paid date for all lines
               <DatePickerField name="costFilePaidDate" ariaLabel="Paid date for all lines" defaultValue={date} onValueChange={chooseDate} required />
             </label>
-            {date && !monthLoaded && <p role="status">Checking what is already in Nestory…</p>}
+            {date && !loaded && !error && <p role="status">Checking what is already in Nestory…</p>}
           </>}
-          {date && monthLoaded && <>
+          {loaded && <>
             <p role="status">
               {ready.length} ready · {already.length} already in Nestory · {notCosts.length} not costs · {toCheck.length} to check
             </p>

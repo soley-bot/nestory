@@ -2,12 +2,11 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { strToU8, zipSync } from "fflate";
 import { afterEach, expect, it, vi } from "vitest";
-import { submitExpenseAction } from "../actions";
+import { previewCostFileAction, submitExpenseAction } from "../actions";
 import { CostFileImport } from "./cost-file-import";
 
-const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace }) }));
-vi.mock("../actions", () => ({ submitExpenseAction: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("../actions", () => ({ previewCostFileAction: vi.fn(), submitExpenseAction: vi.fn() }));
 vi.mock("@/lib/finance/financial-write-provider", () => ({
   useFinancialWriteContext: () => ({ context: { status: "open" }, invalid: false }),
   useFinancialFormData: () => () => { const form = new FormData(); form.set("__financialGeneration", "8"); return form; },
@@ -45,11 +44,6 @@ function renderImport(canPostExpense: boolean) {
   return render(<CostFileImport
     canPostExpense={canPostExpense}
     expenseAccounts={[category("cat-clean", "Cleaning"), category("cat-other", "Other expenses"), category("cat-util", "Utilities")]}
-    expenseMonth="2026-11"
-    expenseSubmissions={[{
-      id: "e1", status: "approved", date: "2026-11-02", internalCost: 18, propertyId: "p1", unitId: "u1",
-      lines: [{ amount: 18, propertyId: "p1", unitId: "u1" }],
-    } as never]}
     payFromAccounts={[{ id: "bank", displayName: "Operating account", propertyId: null } as never]}
     peopleOptions={[{ id: "v-pat", label: "Pat", roles: ["vendor"] }, { id: "v-general", label: "General Supplier", roles: ["vendor"] }] as never}
     propertyOptions={[{ id: "p1", label: "House — PM-0001" }]}
@@ -58,18 +52,19 @@ function renderImport(canPostExpense: boolean) {
 }
 
 async function openFile() {
+  vi.mocked(previewCostFileAction).mockResolvedValue({ data: [{ amount: 18, date: "2026-11-02", propertyId: "p1", unitId: "u1" }] });
   fireEvent.click(screen.getByRole("button", { name: "Add costs from Excel" }));
   fireEvent.change(screen.getByLabelText("Monthly Excel file"), { target: { files: [monthlyFile()] } });
   await screen.findByText(/November\.xlsx · 4 lines/);
   fireEvent.change(screen.getByLabelText("Paid date for all lines"), { target: { value: "2026-11-02" } });
   await screen.findByText("1 ready · 1 already in Nestory · 1 not costs · 1 to check");
+  expect(previewCostFileAction).toHaveBeenCalledWith("2026-11-02");
 }
 
 it("shows what will be added and posts only the ready lines after the account is confirmed", async () => {
   vi.mocked(submitExpenseAction).mockResolvedValue({ status: "success" } as never);
   renderImport(true);
   await openFile();
-  expect(replace).not.toHaveBeenCalled();
   const post = screen.getByRole("button", { name: "Post 1 cost" }) as HTMLButtonElement;
   expect(post.disabled).toBe(true);
   fireEvent.click(screen.getByLabelText(/These costs were paid from Operating account/));
@@ -98,13 +93,14 @@ it("sends for review when the user cannot post, and reports lines that were not 
   expect(screen.getByRole("alert").textContent).toContain("The month is locked. Rows 3.");
 });
 
-it("loads the month of the paid date before it compares with Nestory", async () => {
+it("does not offer to post until it knows what is already in Nestory", async () => {
+  vi.mocked(previewCostFileAction).mockResolvedValue({ error: "The costs in Nestory could not be loaded. Try again." });
   renderImport(true);
   fireEvent.click(screen.getByRole("button", { name: "Add costs from Excel" }));
   fireEvent.change(screen.getByLabelText("Monthly Excel file"), { target: { files: [monthlyFile()] } });
   await screen.findByText(/November\.xlsx · 4 lines/);
   fireEvent.change(screen.getByLabelText("Paid date for all lines"), { target: { value: "2026-12-02" } });
-  expect(replace).toHaveBeenCalledWith("/bills-expenses?expenseMonth=2026-12", { scroll: false });
-  expect(screen.getByText("Checking what is already in Nestory…")).toBeTruthy();
+  expect((await screen.findByRole("alert")).textContent).toBe("The costs in Nestory could not be loaded. Try again.");
+  expect(previewCostFileAction).toHaveBeenCalledWith("2026-12-02");
   expect(screen.queryByRole("button", { name: /Post/ })).toBeNull();
 });

@@ -6,6 +6,7 @@ import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { transactionCommandError } from "./transaction-delete";
 import { bulkRentMonth, bulkRentOutcome, bulkRentProperty, bulkRentRow, bulkRentSelection,
   type BulkRentOutcome, type BulkRentResponse, type BulkRentRow, type BulkRentSelection } from "./bulk-rent";
+import type { ExistingCostLine } from "./monthly-file/cost-sheet";
 import type { RentFileBill } from "./monthly-file/rent-sheet";
 
 import { retainExpenseEvidence } from "./retain-expense-evidence";
@@ -56,6 +57,7 @@ import {
 // PostgreSQL accepts UUID-shaped identifiers regardless of their version nibble.
 // The seeded demo records intentionally use deterministic, non-v4 UUIDs.
 const rentFileBillLimit = 1000;
+const costFileLineLimit = 2000;
 const uuid = z
   .string()
   .regex(
@@ -492,6 +494,27 @@ function bulkRentError(message: string) {
   if (message.includes("bulk_rent_choose_past_month")) return "Choose a completed rental month.";
   if (message.includes("bulk_rent_forbidden")) return "Sign in as a Pilot Super Admin to generate past rent.";
   return financialWriteError(message) ?? "Could not verify the billing records. Review the month again before retrying.";
+}
+
+/** Read-only: cost lines already in the books on one paid date, so a file line is not added twice. */
+export async function previewCostFileAction(paidDate: string): Promise<{ data: ExistingCostLine[] } | { error: string }> {
+  const context = await requireFinanceSubmissionContext();
+  if (!date.safeParse(paidDate).success) return { error: "Choose a valid date." };
+  const supabase = await createSupabaseServerClient();
+  const [posted, waiting] = await Promise.all([
+    supabase.from("finance_expense_items").select("amount, property_id, unit_id")
+      .eq("organization_id", context.organizationId).eq("paid_date", paidDate).is("archived_at", null).limit(costFileLineLimit + 1),
+    supabase.from("expense_submissions").select("internal_cost_amount, property_id, unit_id")
+      .eq("organization_id", context.organizationId).eq("expense_date", paidDate).eq("status", "submitted").limit(costFileLineLimit + 1),
+  ]);
+  if (posted.error || waiting.error) return { error: "The costs in Nestory could not be loaded. Try again." };
+  if (posted.data.length > costFileLineLimit || waiting.data.length > costFileLineLimit) return { error: "This date has too many costs for one file." };
+  return {
+    data: [
+      ...posted.data.map((row) => ({ amount: Number(row.amount), date: paidDate, propertyId: row.property_id, unitId: row.unit_id })),
+      ...waiting.data.map((row) => ({ amount: Number(row.internal_cost_amount), date: paidDate, propertyId: row.property_id, unitId: row.unit_id })),
+    ],
+  };
 }
 
 /** Read-only: the rent bills of one month, for matching the lines of the monthly Excel file. */
