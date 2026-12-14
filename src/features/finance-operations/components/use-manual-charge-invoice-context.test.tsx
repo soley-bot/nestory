@@ -7,7 +7,7 @@ import { loadManualChargeInvoiceContext } from "../manual-charge-invoice-context
 import { useManualChargeInvoiceContext } from "./use-manual-charge-invoice-context";
 vi.mock("../manual-charge-invoice-context", () => ({ loadManualChargeInvoiceContext: vi.fn() }));
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.unstubAllGlobals(); });
-const invoice = { id: "off-page", invoiceNumber: "OFF-PAGE", dueDate: "2026-09-25" };
+const invoice = { id: "off-page", invoiceNumber: "OFF-PAGE", dueDate: "2026-09-25", hasRentLine: true };
 it("blocks submission through pending and failed reads, and allows an explicit retry", async () => {
   vi.mocked(loadManualChargeInvoiceContext).mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(invoice);
   const { result } = renderHook(() => useManualChargeInvoiceContext(true, "lease-1", "2026-09"));
