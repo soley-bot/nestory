@@ -29,5 +29,7 @@ describe("readWorkbook", () => {
     expect(() => readWorkbook(strToU8("not a zip file"))).toThrow("workbook_unreadable");
     expect(() => readWorkbook(zipSync({ "readme.txt": strToU8("hello") }))).toThrow("workbook_unreadable");
     expect(() => readWorkbook(new Uint8Array(maxWorkbookFileBytes + 1))).toThrow("workbook_too_large");
+    expect(() => readWorkbook(workbook('<row r="5001"><c r="A5001"><v>1</v></c></row>'))).toThrow("workbook_too_large");
+    expect(readWorkbook(workbook('<row r="1"><c r="A1"><v>1</v></c></row><row r="5001"><c r="A5001" s="3"/></row>'))[0].rows).toEqual([[1]]);
   });
 });

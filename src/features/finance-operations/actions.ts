@@ -500,23 +500,29 @@ function bulkRentError(message: string) {
 }
 
 /** Read-only: cost lines already in the books on one paid date, so a file line is not added twice. */
-export async function previewCostFileAction(paidDate: string): Promise<{ data: ExistingCostLine[] } | { error: string }> {
+export async function previewCostFileAction(paidDate: string): Promise<{ data: ExistingCostLine[]; revision: number } | { error: string }> {
   const context = await requireFinanceSubmissionContext();
   if (!date.safeParse(paidDate).success) return { error: "Choose a valid date." };
   const supabase = await createSupabaseServerClient();
-  const [posted, waiting] = await Promise.all([
+  const [posted, waiting, removed, closed] = await Promise.all([
     supabase.from("finance_expense_items").select("amount, property_id, unit_id")
       .eq("organization_id", context.organizationId).eq("paid_date", paidDate).is("archived_at", null).limit(costFileLineLimit + 1),
     supabase.from("expense_submissions").select("internal_cost_amount, property_id, unit_id")
       .eq("organization_id", context.organizationId).eq("expense_date", paidDate).eq("status", "submitted").limit(costFileLineLimit + 1),
+    supabase.from("finance_expense_items").select("id", { count: "exact", head: true })
+      .eq("organization_id", context.organizationId).eq("paid_date", paidDate).not("archived_at", "is", null),
+    supabase.from("expense_submissions").select("id", { count: "exact", head: true })
+      .eq("organization_id", context.organizationId).eq("expense_date", paidDate).not("status", "in", "(submitted,approved)"),
   ]);
-  if (posted.error || waiting.error) return { error: "The costs in Nestory could not be loaded. Try again." };
+  if (posted.error || waiting.error || removed.error || closed.error || removed.count === null || closed.count === null) return { error: "The costs in Nestory could not be loaded. Try again." };
   if (posted.data.length > costFileLineLimit || waiting.data.length > costFileLineLimit) return { error: "This date has too many costs for one file." };
   return {
     data: [
       ...posted.data.map((row) => ({ amount: Number(row.amount), date: paidDate, propertyId: row.property_id, unitId: row.unit_id })),
       ...waiting.data.map((row) => ({ amount: Number(row.internal_cost_amount), date: paidDate, propertyId: row.property_id, unitId: row.unit_id })),
     ],
+    // Grows when a cost on this date is rejected, cancelled or removed, so the same file lines can be sent again.
+    revision: removed.count + closed.count,
   };
 }
 

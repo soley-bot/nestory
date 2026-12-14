@@ -52,14 +52,14 @@ export function CostFileImport({
   const posting = useRef(false);
 
   const vendors = useMemo(() => peopleOptions.filter((person) => person.roles?.includes("vendor")), [peopleOptions]);
-  const [inBooks, setInBooks] = useState<{ date: string; lines: ExistingCostLine[] } | null>(null);
+  const [inBooks, setInBooks] = useState<{ date: string; lines: ExistingCostLine[]; revision: number } | null>(null);
 
   useEffect(() => {
     if (!open || !date || !sheetLines.length) return;
     let current = true;
     void previewCostFileAction(date).then((response) => {
       if (!current) return;
-      if ("error" in response) setError(response.error); else setInBooks({ date, lines: response.data });
+      if ("error" in response) setError(response.error); else setInBooks({ date, lines: response.data, revision: response.revision });
     }).catch(() => { if (current) setError("The costs in Nestory could not be loaded. Try again."); });
     return () => { current = false; };
   }, [date, open, sheetLines]);
@@ -113,7 +113,7 @@ export function CostFileImport({
     setResults([]);
     setError("");
     try {
-      for (const group of groupCostExpenses(picked, date)) {
+      for (const group of groupCostExpenses(picked, date, inBooks?.revision ?? 0)) {
         const form = makeIntent();
         form.set("expenseIntent", canPostExpense ? "post" : "review");
         form.set("expenseDate", date);

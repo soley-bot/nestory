@@ -217,8 +217,10 @@ function hash(value: string) {
 /**
  * Groups the chosen lines into expenses of one payee each. The key depends only
  * on the date and the lines, so sending the same group twice posts it once.
+ * The revision counts rejected and removed costs on that date, as the server
+ * reports it, so a group that was rejected can be sent again as a new expense.
  */
-export function groupCostExpenses(lines: readonly PlannedCostLine[], date: string): CostExpenseGroup[] {
+export function groupCostExpenses(lines: readonly PlannedCostLine[], date: string, revision = 0): CostExpenseGroup[] {
   const byPayee = new Map<string, PlannedCostLine[]>();
   for (const line of lines) {
     const key = line.payee.mode === "person" ? `person:${line.payee.personId}` : `external:${plain(line.payee.label)}`;
@@ -231,7 +233,7 @@ export function groupCostExpenses(lines: readonly PlannedCostLine[], date: strin
       const identity = chunk.map((line) =>
         [line.rowNumber, line.propertyId, line.unitId ?? "", line.categoryAccountId, line.amount, line.description].join("|"));
       groups.push({
-        idempotencyKey: `cost-file-${date}-${hash([date, payeeKey, ...identity].join("\n"))}`,
+        idempotencyKey: `cost-file-${date}-${hash([date, payeeKey, ...identity].join("\n"))}${revision ? `-${revision}` : ""}`,
         lines: chunk,
         payee: chunk[0].payee,
         total: money(chunk.reduce((sum, line) => sum + cents(line.amount), 0)),

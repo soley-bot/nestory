@@ -37,7 +37,12 @@ function readSheet(xml: string, sharedStrings: string[]) {
   const rows: WorkbookCell[][] = [];
   for (const rowMatch of xml.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
     const rowIndex = Number(attribute(rowMatch[1], "r") ?? rows.length + 1) - 1;
-    if (!Number.isInteger(rowIndex) || rowIndex < 0 || rowIndex >= maxSheetRows) continue;
+    if (!Number.isInteger(rowIndex) || rowIndex < 0) continue;
+    if (rowIndex >= maxSheetRows) {
+      // A filled row past the limit must stop the import. Reading only the rows before it would look complete.
+      if (/<(v|t)\b/.test(rowMatch[2])) throw new Error("workbook_too_large");
+      continue;
+    }
     const row: WorkbookCell[] = [];
     for (const cellMatch of rowMatch[2].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const reference = attribute(cellMatch[1], "r");

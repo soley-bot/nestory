@@ -52,7 +52,7 @@ function renderImport(canPostExpense: boolean) {
 }
 
 async function openFile() {
-  vi.mocked(previewCostFileAction).mockResolvedValue({ data: [{ amount: 18, date: "2026-11-02", propertyId: "p1", unitId: "u1" }] });
+  vi.mocked(previewCostFileAction).mockResolvedValue({ data: [{ amount: 18, date: "2026-11-02", propertyId: "p1", unitId: "u1" }], revision: 2 });
   fireEvent.click(screen.getByRole("button", { name: "Add costs from Excel" }));
   fireEvent.change(screen.getByLabelText("Monthly Excel file"), { target: { files: [monthlyFile()] } });
   await screen.findByText(/November\.xlsx · 4 lines/);
@@ -76,7 +76,7 @@ it("shows what will be added and posts only the ready lines after the account is
     __financialGeneration: "8", confirmedPayFromAccountId: "bank", expenseDate: "2026-11-02", expenseIntent: "post",
     payeeMode: "person", payeePersonId: "v-pat", payFromAccountId: "bank", reference: "From Excel file November.xlsx", responsibility: "owner",
   });
-  expect(String(form.get("idempotencyKey"))).toMatch(/^cost-file-2026-11-02-[0-9a-f]{16}$/);
+  expect(String(form.get("idempotencyKey"))).toMatch(/^cost-file-2026-11-02-[0-9a-f]{16}-2$/);
   expect(JSON.parse(String(form.get("lines")))).toEqual([{
     amount: "40.00", categoryAccountId: "cat-clean", description: "Salary cleaning in Oct", internalMarkupAmount: "0",
     ownerCashAmount: null, propertyId: "p1", tenantInvoiceId: null, unitId: "u1",
