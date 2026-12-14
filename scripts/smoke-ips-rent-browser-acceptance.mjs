@@ -109,12 +109,12 @@ try {
   );
 
   await withBalanceActor(actors.superAdmin, async (page) => {
-    await page.getByText("Ready to close owner month · revision 1", { exact: true }).waitFor();
-    const close = formByButton(page, "Close owner month");
+    await page.getByRole("heading", { name: "Close month", exact: true }).waitFor();
+    const close = formByButton(page, "Close month");
     await close.getByLabel("Close reason").fill(
       "Track 5 rent-to-statement browser acceptance",
     );
-    await close.getByRole("button", { name: "Close owner month" }).click();
+    await close.getByRole("button", { name: "Close month" }).click();
     await waitForDb(
       "owner close",
       `SELECT count(*) = 1 FROM public.owner_close_revisions AS revision
@@ -126,8 +126,8 @@ try {
          AND revision.revision_number = 1 AND revision.status = 'closed';`,
     );
     await page.reload({ waitUntil: "networkidle" });
-    await page.getByText("Ready to publish the owner statement", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "Publish owner statement" }).click();
+    await page.getByText("Publish statement", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Publish" }).click();
     await waitForDb(
       "owner statement publication",
       `SELECT count(*) = 1 AND max(artifact_count) = 2

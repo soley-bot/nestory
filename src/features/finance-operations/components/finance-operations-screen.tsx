@@ -56,6 +56,7 @@ import { getPreviousBusinessMonthValue } from "@/lib/dates/business-date";
 import type { CommercialDocumentLink, CurrentLeaseRentStatus, ExpenseSubmissionSummary, FinanceLease, FinanceOperationsActionState, FinanceOperationsData, OwnerInvoiceSummary, PropertyAccountEntry, PropertyFinancePosition, RentGenerationException, RentUnitTarget, TenantInvoiceSettlement, TenantInvoiceSummary } from "@/features/finance-operations/finance-operations.types";
 import { categoryLabel, expenseStatusPresentation, formatEvidenceSize, getInvoiceStatusPresentation, maintenanceStatusLabel } from "@/features/finance-operations/finance-operations-view-model";
 import { OwnerContributionControl } from "@/features/owner-balances/components/owner-cash-controls";
+import { ownerComponentLabel } from "@/features/owner-balances/owner-balance.types";
 import { TransactionWorkspace } from "./transaction-workspace";
 import { TransactionRowActions } from "./transaction-row-actions";
 import { AccountEntryActions } from "./account-entry-actions";
@@ -599,6 +600,7 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
               leases={props.leases.filter(lease => !visibleActionModal.transactionScope || lease.propertyId === visibleActionModal.transactionScope.propertyId && (visibleActionModal.transactionScope.kind !== "unit" || lease.unitId === visibleActionModal.transactionScope.id))}
               onClose={closeModal}
               onSuccess={onActionSuccess}
+              organizationName={props.organizationName}
               scope={visibleActionModal.transactionScope ?? props.scope}
             />
           ) : visibleActionModal.mode === "rent-recovery" ? (
@@ -775,6 +777,7 @@ function getScreen(
       title: "Transactions",
       toolbar: undefined,
       body: <TransactionWorkspace
+        organizationName={props.organizationName}
         data={props}
         scope={{ propertyId: scope.propertyId, unitId: scope.kind === "unit" ? scope.id : undefined }}
         canReadReports={props.canReadFinanceReports ?? false}
@@ -837,7 +840,7 @@ function getScreen(
       actions: props.canRecordPayments ? (
           <>
             {props.canGeneratePastRent && !scope && !props.hideRentUnitList && !props.initialRentLeaseId && !props.initialBillingLeaseId
-              ? <BulkRentControl key={props.selectedPropertyId ?? "portfolio"} property={props.selectedPropertyId ?? null} /> : null}
+              ? <BulkRentControl key={props.selectedPropertyId ?? "portfolio"} collectorLabel={getOrganizationShortLabel(props.organizationName)} property={props.selectedPropertyId ?? null} /> : null}
             {manualRent && props.canRetryCurrentRent && (!props.initialRentLeaseId || focusedLease) ? <Button variant="outline" onClick={() => openModal({ mode: "rent-recovery", lease: focusedLease ?? scopedLease })}>Generate rent invoice</Button> : null}
             {!props.initialRentLeaseId ? (
               <Button
@@ -980,6 +983,7 @@ function getScreen(
       actions: undefined,
       body: (
         <BalancesView
+          organizationName={props.organizationName}
           canRecordOwnerCash={props.canRecordOwnerCash}
           invoices={props.tenantInvoices.filter(isVisibleTenantInvoice)}
           openingAuthority={props.openingAuthority}
@@ -1005,6 +1009,7 @@ function getScreen(
       actions: undefined,
       body: (
         <PropertyAccountView
+          organizationName={props.organizationName}
           activityIsRecent={props.accountActivityIsRecent}
           units={props.unitOptions}
           canRecoverOwnerDistribution={props.isSuperAdmin}
@@ -2305,12 +2310,14 @@ function ExpenseSubmissionTable({
 }
 
 function BalancesView({
+  organizationName,
   invoices,
   openingAuthority,
   openModal,
   ownerInvoices,
   positions,
 }: {
+  organizationName: string;
   canRecordOwnerCash: boolean;
   invoices: TenantInvoiceSummary[];
   openingAuthority?: ReactNode;
@@ -2385,7 +2392,7 @@ function BalancesView({
                 <thead className="bg-[var(--table-header-bg)]">
                   <tr>
                     <Th>Property / owner</Th>
-                    <Th align="right">Cash collected</Th>
+                    <Th align="right">{ownerComponentLabel("ips_held_owner_cash", organizationName)}</Th>
                     <Th align="right">Available</Th>
                     <Th align="right">Action</Th>
                   </tr>
@@ -3166,7 +3173,7 @@ function OwnerBalanceDetails({
       <DefinitionRows
         rows={[
           [
-            `Cash collected by ${getOrganizationShortLabel(organizationName)}`,
+            ownerComponentLabel("ips_held_owner_cash", organizationName),
             <Money amount={position.cashHeldByIps} key="cash-collected" />,
           ],
           [
@@ -3181,7 +3188,7 @@ function OwnerBalanceDetails({
             <Money amount={position.runningBalance} key="owner-balance" />,
           ],
           [
-            "Owner reimbursement due",
+            ownerComponentLabel("owner_due_to_ips", organizationName),
             <Money amount={position.ownerOwesIps} key="owner-reimbursement" />,
           ],
         ]}
@@ -3213,6 +3220,7 @@ function OwnerBalanceDetails({
 }
 
 function PropertyAccountView({
+  organizationName,
   activityIsRecent,
   units,
   canRecoverOwnerDistribution,
@@ -3223,6 +3231,7 @@ function PropertyAccountView({
   onRecordWithdrawal,
   position,
 }: {
+  organizationName: string;
   activityIsRecent?: boolean;
   units: FinanceOperationsData["unitOptions"];
   getSourceAction: (entry: PropertyAccountEntry) => { label: string; onSelect?: () => void; href?: string } | undefined;
@@ -3272,11 +3281,11 @@ function PropertyAccountView({
       </section>
       {position.ownerOwesIps > 0 ? (
         <div
-          aria-label="Owner amount due"
+          aria-label={ownerComponentLabel("owner_due_to_ips", organizationName)}
           className="mb-4 flex flex-wrap items-center justify-between gap-2 border-y border-warning/30 bg-warning-soft/20 px-3 py-2 text-sm"
           role="status"
         >
-          <span className="font-medium text-warning">Owner amount due</span>
+          <span className="font-medium text-warning">{ownerComponentLabel("owner_due_to_ips", organizationName)}</span>
           <span className="font-semibold tabular-nums text-foreground">
             <Money amount={position.ownerOwesIps} />
           </span>
@@ -3974,9 +3983,11 @@ function ManualTenantChargeForm({
   leases,
   onClose,
   onSuccess,
+  organizationName,
   scope,
 }: {
   canGeneratePastRent?: boolean;
+  organizationName: string;
   selectedMonth?: string;
   invoicesArePaginated?: boolean;
   leaseChargeAccounts: FinanceOperationsData["leaseChargeAccounts"];
@@ -4025,6 +4036,23 @@ function ManualTenantChargeForm({
       invoice.billingPeriodStart.slice(0, 7) === billingPeriod &&
       invoice.paymentStatus !== "voided",
   );
+  // Staff reach for this form to bill rent. A rent charge saved here is not
+  // counted as the month's rent, so the owner statement later reports it missing.
+  const rentalIncomeAccountId = selectedLease
+    ? findConfiguredAccountId(matchingLeaseChargeAccounts, "rental_income", selectedLease.propertyId)
+    : undefined;
+  const monthHasRentBill = invoicesArePaginated
+    ? Boolean(invoiceContext.invoice?.hasRentLine)
+    : Boolean(existingInvoice && "lines" in existingInvoice && existingInvoice.lines.some((line) => line.lineType === "rent"));
+  const rentBelongsOnRentBill = Boolean(
+    selectedLease && rentalIncomeAccountId && categoryAccountId === rentalIncomeAccountId
+      && invoiceContext.ready && !monthHasRentBill,
+  );
+  // Generating the rent bill clears the guard below. Keep the tool mounted
+  // while its dialog is open so the results are not removed mid-read.
+  const [pastRentToolOpen, setPastRentToolOpen] = useState(false);
+  const rentMonthLabel = formatLeaseMonth(billingPeriod + "-01", "long");
+  const canUsePastRentTool = Boolean(canGeneratePastRent && selectedLease && billingPeriod < getBusinessMonthValue());
 
   return (
     <FinancialForm
@@ -4037,7 +4065,7 @@ function ManualTenantChargeForm({
         setCategoryAccountId(submittedCategoryAccountIdRef.current);
       }}
       onSubmit={(event) => {
-        if (!invoiceContext.ready) { event.preventDefault(); return; }
+        if (!invoiceContext.ready || rentBelongsOnRentBill) { event.preventDefault(); return; }
         submittedCategoryAccountIdRef.current = categoryAccountId;
       }}
     >
@@ -4096,13 +4124,18 @@ function ManualTenantChargeForm({
         </Field>
       )}
 
-      {canGeneratePastRent && selectedLease && billingPeriod < getBusinessMonthValue() &&
-        categoryAccountId === findConfiguredAccountId(matchingLeaseChargeAccounts, "rental_income", selectedLease.propertyId) ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
-            <p className="text-sm">Billing monthly rent for {formatLeaseMonth(billingPeriod + "-01", "long")}? Use the lease rate and its management fee.</p>
-            <BulkRentControl initialMonth={billingPeriod} property={selectedLease.propertyId} leaseId={selectedLease.id} />
+      {(rentBelongsOnRentBill || pastRentToolOpen) && selectedLease ? (
+        <div role="alert" className="space-y-2 rounded-md border border-border p-3 text-sm">
+          <p className="font-medium">{selectedLease.unitLabel} has no rent bill for {rentMonthLabel}.</p>
+          <p>Rent needs its own rent bill, or the owner statement will show it as missing. Create the rent bill first. For another charge, choose another category.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {canUsePastRentTool || pastRentToolOpen
+              ? <BulkRentControl collectorLabel={getOrganizationShortLabel(organizationName)} initialMonth={billingPeriod} property={selectedLease.propertyId} leaseId={selectedLease.id} onGenerated={invoiceContext.retry} onOpenChange={setPastRentToolOpen} />
+              : null}
+            <Link className="font-medium underline" href={`/leases/${encodeURIComponent(selectedLease.id)}?section=rent`}>Open lease rent</Link>
           </div>
-        ) : null}
+        </div>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Category">
           <SelectControl
@@ -4178,7 +4211,7 @@ function ManualTenantChargeForm({
         <FinancialFormCancel onClick={onClose} type="button" variant="outline">
           Cancel
         </FinancialFormCancel>
-        <SubmitButton label="Bill tenant" disabled={!invoiceContext.ready} />
+        <SubmitButton label="Bill tenant" disabled={!invoiceContext.ready || rentBelongsOnRentBill} />
       </FormFooter>
     </FinancialForm>
   );

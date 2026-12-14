@@ -1,7 +1,8 @@
 /* @vitest-environment jsdom */
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OWNER_BALANCE_COMPONENTS } from "@/features/owner-balances/owner-balance.types";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 
 afterEach(cleanup);
@@ -27,19 +28,25 @@ vi.mock("@/features/owner-balances/data/opening-balances", () => ({
 vi.mock("@/features/owner-close/data/owner-close", () => ({
   getOwnerCloseData: mocks.closeData,
 }));
-vi.mock("@/features/owner-close/components/owner-close-screen", () => ({
-  OwnerCloseScreen: (props: Record<string, unknown>) => (
-    <div
-      data-can-close={String(props.canClose)}
-      data-can-reopen={String(props.canReopen)}
-      data-presentation={String(props.presentation)}
-      data-has-source-authority={String(Boolean(props.sourceAuthority))}
-      data-testid="owner-close-authority"
-    >
-      Close owner month
-    </div>
-  ),
-}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/features/reports/remediation-actions", () => ({ calculateReportMonthAction: vi.fn() }));
+vi.mock("@/features/owner-close/components/owner-close-screen", async importOriginal => {
+  const { OwnerCloseScreen } = await importOriginal<typeof import("@/features/owner-close/components/owner-close-screen")>();
+  return {
+    OwnerCloseScreen: (props: React.ComponentProps<typeof OwnerCloseScreen>) => (
+      <div
+        data-period-stale={String(props.periodIsStale)}
+        data-can-close={String(props.canClose)}
+        data-can-reopen={String(props.canReopen)}
+        data-presentation={String(props.presentation)}
+        data-has-source-authority={String(Boolean(props.sourceAuthority))}
+        data-testid="owner-close-authority"
+      >
+        <OwnerCloseScreen {...props} />
+      </div>
+    ),
+  };
+});
 vi.mock("@/features/owner-balances/components/opening-balance-screen", () => ({
   OpeningBalanceScreen: (props: Record<string, unknown>) => (
     <div data-can-review={String(props.canReview)} data-carryovers={JSON.stringify(props.carryovers)} data-testid="opening-authority">
@@ -82,9 +89,9 @@ vi.mock("@/features/owner-balances/components/owner-balance-ledger", () => ({
 import BalancesPage from "./page";
 
 vi.mock("@/features/owner-balances/components/owner-statements-report", () => ({
-  OwnerStatementsReport: (props: { selectedUnitId?: string; selectedPropertyId?: string; enableUnitFilter?: boolean }) =>
+  OwnerStatementsReport: (props: { workflow?: React.ReactNode; selectedUnitId?: string; selectedPropertyId?: string; enableUnitFilter?: boolean }) =>
     <div data-testid="statement-report" data-unit={props.selectedUnitId} data-property={props.selectedPropertyId}
-      data-unit-filter={String(props.enableUnitFilter)}>Owner statement report</div>,
+      data-unit-filter={String(props.enableUnitFilter)}>Owner statement report{props.workflow}</div>,
 }));
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
@@ -152,6 +159,72 @@ describe("BalancesPage opening balance integration", () => {
     render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements" }) }));
     expect(screen.getByTestId("authoritative-ledger")).toBeTruthy();
     expect(screen.queryByTestId("statement-report")).toBeNull();
+  });
+
+  it("passes the selected ledger month's freshness to preparation inside the property report", async () => {
+    const context = await mocks.requireFinanceContext();
+    mocks.requireFinanceContext.mockResolvedValue({ ...context, organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
+    mocks.financialContext.mockResolvedValue({ financial_start_date: "2026-08-01" });
+    const data = await mocks.balanceData();
+    mocks.balanceData.mockResolvedValue({ ...data, periods: [{ monthStart: "2026-08-01", status: "stale" }] });
+    render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements", month: "2026-08", propertyId, ownerPersonId: ownerId }) }));
+    const workflow = screen.getByTestId("owner-close-authority");
+    expect(screen.getByTestId("statement-report").contains(workflow)).toBe(true);
+    expect(workflow.getAttribute("data-period-stale")).toBe("true");
+    expect(workflow.getAttribute("data-presentation")).toBe("embedded");
+  });
+
+  const missing = { hasEntry: false, requests: [] };
+  const rejected = { hasEntry: false, requests: [{ status: "rejected" }] };
+  const approved = { hasEntry: true, requests: [{ status: "approved" }] };
+  const submitted = { hasEntry: false, requests: [{ status: "submitted" }] };
+  const pendingCorrection = { hasEntry: true, requests: [...submitted.requests, ...approved.requests] };
+  const allApproved = [approved, approved, approved, approved];
+
+  it.each([
+    { scenario: "no groups", balances: null, calculate: false },
+    { scenario: "no requests", balances: [missing, missing, missing, missing], calculate: false },
+    { scenario: "only rejected requests", balances: [rejected, rejected, rejected, rejected], calculate: false },
+    { scenario: "three approved entries", balances: [approved, approved, approved, missing], calculate: false },
+    { scenario: "approved requests without entries", balances: allApproved.map(() => ({ ...approved, hasEntry: false })), calculate: false },
+    { scenario: "four approved entries", balances: allApproved, calculate: true },
+    { scenario: "one submitted starting balance", balances: [approved, approved, approved, submitted], calculate: false },
+    { scenario: "a submitted correction to an approved entry", balances: [approved, approved, approved, pendingCorrection], calculate: false },
+  ])("offers the correct starting-balance action for $scenario", async ({ balances, calculate }) => {
+    const monthStart = "2026-08-01";
+    const context = await mocks.requireFinanceContext();
+    mocks.requireFinanceContext.mockResolvedValue({ ...context, organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
+    mocks.financialContext.mockResolvedValue({ financial_start_date: monthStart });
+    const group = (states: typeof allApproved) => ({
+      propertyId, ownerPersonId: ownerId, effectiveDate: monthStart,
+      components: OWNER_BALANCE_COMPONENTS.map((component, index) => ({
+        component,
+        currentAuthorityEntryId: states[index].hasEntry ? component + "-entry" : null,
+        authority: { state: states[index].hasEntry ? "known" : "unknown" },
+        requests: states[index].requests,
+      })),
+    });
+    const other = group(allApproved);
+    mocks.openingData.mockResolvedValue({ groups: balances ? [
+      { ...other, effectiveDate: "2026-07-01" }, { ...other, propertyId: "other-property" },
+      { ...other, ownerPersonId: "other-owner" }, group(balances),
+    ] : [] });
+    const close = await mocks.closeData();
+    mocks.closeData.mockResolvedValue({ ...close, publications: [], readiness: {
+      blockers: [{ code: "opening_component_unknown" }], components: [], isReady: false, seriesState: null,
+    } });
+    render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements", month: "2026-08", propertyId, ownerPersonId: ownerId }) }));
+    const card = within(screen.getByTestId("owner-close-readiness"));
+    const button = card.getByRole("button");
+    if (calculate) {
+      expect(button.textContent).toBe("Calculate month again");
+      expect(Object.fromEntries(new FormData(button.closest("form")!))).toMatchObject({ propertyId, ownerPersonId: ownerId, monthStart });
+    } else {
+      expect(button.textContent).toBe("Review starting balances");
+      fireEvent.click(button);
+      expect(card.getByTestId("opening-authority").closest("[hidden]")).toBeNull();
+      expect(card.queryByRole("button", { name: /calculate month/i })).toBeNull();
+    }
   });
 
   it("keeps Pilot remediation links on the management screen", async () => {

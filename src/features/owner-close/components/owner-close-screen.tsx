@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SelectControl } from "@/components/ui/select-control";
 import { formatDate } from "@/lib/dates/format";
-import { isCalculationCheck, preparationPriority, preparationTask } from "@/features/owner-close/owner-close-preparation";
+import { PrepareStatementDraft } from "./prepare-statement-draft";
+import { isCalculationCheck, ownerStatementStep, preparationTask, type StatementStep } from "@/features/owner-close/owner-close-preparation";
 import {
   closeReportMonthAction,
   publishReportStatementAction,
@@ -20,17 +21,19 @@ import {
   resumeReportStatementAction,
 } from "@/features/reports/remediation-actions";
 import {
-  OWNER_BALANCE_COMPONENT_LABELS,
+  ownerComponentLabel,
   OWNER_BALANCE_COMPONENTS,
 } from "@/features/owner-balances/owner-balance.types";
 import type {
   OwnerCloseBlocker,
   OwnerCloseData,
   OwnerCloseLine,
-  OwnerCloseSeriesState,
 } from "@/features/owner-close/owner-close.types";
 
 type OwnerCloseScreenProps = {
+  organizationName?: string;
+  periodIsStale?: boolean;
+  draftPreparation?: boolean;
   canClose: boolean;
   canPublish?: boolean;
   canReopen: boolean;
@@ -38,13 +41,17 @@ type OwnerCloseScreenProps = {
   monthStart: string;
   ownerPersonId?: string;
   propertyId?: string;
-  presentation?: "close" | "statements";
+  presentation?: "close" | "statements" | "embedded";
   canLockMonth?: boolean;
+  startingBalancesApproved?: boolean;
   openingAuthority?: ReactNode;
   sourceAuthority?: ReactNode;
 };
 
 export function OwnerCloseScreen({
+  organizationName = "the company",
+  periodIsStale = false,
+  draftPreparation,
   canClose,
   canPublish = false,
   canReopen,
@@ -54,6 +61,7 @@ export function OwnerCloseScreen({
   propertyId,
   presentation = "close",
   canLockMonth = false,
+  startingBalancesApproved,
   openingAuthority,
   sourceAuthority,
 }: OwnerCloseScreenProps) {
@@ -62,48 +70,68 @@ export function OwnerCloseScreen({
     (revision) => revision.status === "preparing",
   );
   const closeRevisionNumber = preparingRevision?.revisionNumber ?? 1;
-  const scopeIsCloseReady = data.readiness?.isReady === true &&
-    isCloseableSeriesState(data.series?.state);
-  const mayClose = hasExactScope && canClose && scopeIsCloseReady;
-  const mayReopen = canReopen && data.series !== null &&
-    (data.series.state === "closed" || data.series.state === "stale") &&
-    !data.publicationReadiness?.blockers.some(blocker => blocker.code === "owner_statement_artifacts_incomplete");
+  const step = data.readiness && ownerStatementStep(
+    data, periodIsStale, draftPreparation !== undefined, startingBalancesApproved,
+  );
+  const canReopenClosed = canReopen && data.series && (data.series.state === "closed" || data.series.state === "stale") && step?.kind !== "resume";
+  const reopenForm = canReopenClosed ? (
+    <ReportActionForm
+      action={reopenReportMonthAction}
+      successMessage="Month reopened for correction. Rechecking readiness."
+      className="grid gap-3 rounded-lg border border-warning/30 bg-warning-soft/50 p-4 md:grid-cols-[1fr_auto]"
+    >
+      <input name="seriesId" type="hidden" value={data.series!.id} />
+      <input
+        name="idempotencyKey"
+        type="hidden"
+        value={`owner-reopen-${randomUUID()}`}
+      />
+      <label className="grid gap-1 text-sm font-medium">
+        Reopen reason
+        <Input
+          className="h-10"
+          minLength={3}
+          name="reopenReason"
+          required
+        />
+      </label>
+      <Button
+        className="h-10 self-end px-4"
+        type="submit"
+        variant="outline"
+      >
+        Reopen month
+      </Button>
+    </ReportActionForm>
+  ) : null;
 
   return (
-    <section aria-labelledby="owner-close-heading" className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-label={presentation === "embedded" ? "Statement preparation" : undefined} aria-labelledby={presentation === "embedded" ? undefined : "owner-close-heading"} className="space-y-4">
+      {presentation !== "embedded" && <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold" id="owner-close-heading">
           {presentation === "statements" ? "Official owner statements" : "Close owner month"}
         </h2>
-        <RecheckReport />
         {presentation === "close" ? (
           <p className="text-sm text-muted-foreground">
             Close the selected owner month only after every balance and source check passes.
           </p>
         ) : null}
-      </header>
+      </header>}
 
       <FinancialReportBoundary expectedGeneration={data.financialGeneration}>
-      {!hasExactScope || !data.readiness ? (
+      {!hasExactScope || !step ? (
         <div className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
           Select an exact property and owner assignment to inspect close readiness.
         </div>
       ) : (
         <>
-          {presentation === "statements" ? (
-            <PublicationAuthority canPublish={canPublish} data={data} compact />
-          ) : null}
+          {presentation !== "embedded" && <SavedStatements data={data} compact={presentation === "statements"} periodIsStale={periodIsStale || step.kind === "changedClosed"} />}
 
-          <StatementDisclosure
-            enabled={presentation === "statements" && (data.publications ?? []).length > 0}
-            label="Prepare or correct a statement"
-          >
-            <ReadinessCard data={data} closeRevisionNumber={closeRevisionNumber}
-              canClose={canClose} canLockMonth={canLockMonth}
-              openingAuthority={openingAuthority} sourceAuthority={sourceAuthority}
-              monthStart={monthStart} propertyId={propertyId!} ownerPersonId={ownerPersonId!}>
-
-            {mayClose ? (
+          <ReadinessCard data={data} step={step} organizationName={organizationName}
+            canClose={canClose} canLockMonth={canLockMonth} canPublish={canPublish} draftPreparation={draftPreparation}
+            openingAuthority={openingAuthority} sourceAuthority={sourceAuthority} reopenForm={reopenForm}
+            monthStart={monthStart} propertyId={propertyId!} ownerPersonId={ownerPersonId!}>
+            {step.kind === "close" && canClose ? (
               <ReportActionForm
                 action={closeReportMonthAction}
                 successMessage="Owner month closed. Rechecking statement readiness."
@@ -131,57 +159,24 @@ export function OwnerCloseScreen({
                   className="h-10 self-end px-4"
                   type="submit"
                 >
-                  Close owner month
+                  Close month
                 </Button>
               </ReportActionForm>
             ) : null}
-            </ReadinessCard>
+          </ReadinessCard>
 
-            {mayReopen ? (
-              <ReportRemediation label="Prepare a corrected statement">
-              <ReportActionForm
-                action={reopenReportMonthAction}
-                successMessage="Month reopened for correction. Rechecking readiness."
-                className="grid gap-3 rounded-lg border border-warning/30 bg-warning-soft/50 p-4 md:grid-cols-[1fr_auto]"
-              >
-                <input name="seriesId" type="hidden" value={data.series!.id} />
-                <input
-                  name="idempotencyKey"
-                  type="hidden"
-                  value={`owner-reopen-${randomUUID()}`}
-                />
-                <label className="grid gap-1 text-sm font-medium">
-                  Reopen reason
-                  <Input
-                    className="h-10"
-                    minLength={3}
-                    name="reopenReason"
-                    required
-                  />
-                </label>
-                <Button
-                  className="h-10 self-end px-4"
-                  type="submit"
-                  variant="outline"
-                >
-                  Reopen month
-                </Button>
-              </ReportActionForm>
-              </ReportRemediation>
-            ) : null}
-
-            {canReopen && preparingRevision ? (
-              <CorrectionForm monthStart={monthStart} revisionId={preparingRevision.id} />
-            ) : null}
-          </StatementDisclosure>
-
-          {presentation !== "statements" ? (
-            <PublicationAuthority canPublish={canPublish} data={data} />
+          {reopenForm && step.kind !== "changedClosed" ? (
+            <ReportRemediation label="Prepare a corrected statement">{reopenForm}</ReportRemediation>
+          ) : null}
+          {canReopen && preparingRevision ? (
+            <ReportRemediation label="Record a correction">
+              <CorrectionForm organizationName={organizationName} monthStart={monthStart} revisionId={preparingRevision.id} />
+            </ReportRemediation>
           ) : null}
 
           {data.revisions.length > 0 ? (
-            <StatementDisclosure enabled={presentation === "statements"} label="Revision history and source details">
-              <RevisionHistory data={data} />
+            <StatementDisclosure enabled={presentation !== "close"} label="Past versions and details">
+              <RevisionHistory data={data} organizationName={organizationName} />
             </StatementDisclosure>
           ) : null}
         </>
@@ -208,18 +203,13 @@ function StatementDisclosure({ children, enabled, label, open = false }: {
   );
 }
 
-function PublicationAuthority({
-  canPublish,
-  data,
-  compact = false,
-}: {
-  canPublish: boolean;
+function SavedStatements({ data, compact, periodIsStale }: {
   data: OwnerCloseData;
-  compact?: boolean;
+  compact: boolean;
+  periodIsStale: boolean;
 }) {
-  const readiness = data.publicationReadiness;
   const publications = data.publications ?? [];
-  if (compact && publications.length === 0 && !readiness) return null;
+  if (compact && publications.length === 0) return null;
   return (
     <section aria-label={compact ? "Saved statements" : undefined} aria-labelledby={compact ? undefined : "owner-statement-publication-heading"} className="space-y-3">
       {!compact ? (
@@ -242,7 +232,7 @@ function PublicationAuthority({
           {publications.map((publication) => {
             const filesComplete = publication.artifacts.some((artifact) => artifact.format === "pdf") &&
               publication.artifacts.some((artifact) => artifact.format === "xlsx");
-            const needsReview = data.series?.state !== "closed" ||
+            const needsReview = periodIsStale || data.series?.state !== "closed" ||
               data.series?.currentClosedRevisionId !== publication.revisionId;
             const superseded = Boolean(publication.supersededByPublicationId);
             const status = superseded ? "Superseded" : !filesComplete ? "Files incomplete" : needsReview ? "Needs review" : "Current";
@@ -289,81 +279,66 @@ function PublicationAuthority({
         </div>
       )}
 
-      {canPublish && readiness?.isReady ? (
-        <ReportActionForm
-          action={publishReportStatementAction}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-success/30 bg-success-soft/50 p-4"
-        >
-          <input name="revisionId" type="hidden" value={readiness.revisionId} />
-          <input
-            name="idempotencyKey"
-            type="hidden"
-            value={`owner-statement-${readiness.revisionId}-${randomUUID()}`}
-          />
-          <div>
-            <p className="font-semibold">Ready to publish the owner statement</p>
-            <p className="text-sm text-muted-foreground">
-              Publishing assigns a permanent statement number and saves both file formats.
-            </p>
-          </div>
-          <Button
-            className="h-10 px-4"
-            type="submit"
-          >
-            Publish owner statement
-          </Button>
-        </ReportActionForm>
-      ) : canPublish &&
-        readiness?.existingPublicationId &&
-        readiness.blockers.some((blocker) =>
-          blocker.code === "owner_statement_artifacts_incomplete"
-        ) ? (
-        <ReportActionForm
-          action={resumeReportStatementAction}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-soft/50 p-4"
-        >
-          <input name="publicationId" type="hidden" value={readiness.existingPublicationId} />
-          <input
-            name="idempotencyKey"
-            type="hidden"
-            value={`owner-statement-resume-${readiness.existingPublicationId}-${randomUUID()}`}
-          />
-          <div>
-            <p className="font-semibold">Publication incomplete</p>
-            <p className="text-sm text-muted-foreground">
-              Resume checks the saved files and creates only the missing format.
-            </p>
-          </div>
-          <Button
-            className="h-10 px-4"
-            type="submit"
-          >
-            Resume owner statement
-          </Button>
-        </ReportActionForm>
-      ) : readiness && readiness.blockers.some(blocker => blocker.code !== "owner_statement_already_published") ? (
-        <div className="rounded-2xl border border-border/80 bg-card p-4 text-sm">
-          <p className="font-semibold">Publication blocked</p>
-          <ul className="mt-2 space-y-1 text-muted-foreground">
-            {[...new Set(readiness.blockers.filter(blocker => blocker.code !== "owner_statement_already_published").map(blockerLabel))].map((label) => (
-              <li key={label}>{label}</li>
-            ))}
-          </ul>
-          {!canPublish ? <p className="mt-2">A staff member with statement-publication permission must complete publication.</p> : null}
-        </div>
-      ) : readiness?.isReady && !canPublish ? <p className="text-sm">Ready for a staff member with statement-publication permission to publish.</p> : null}
     </section>
+  );
+}
+
+function PublicationStep({ step, canPublish }: { step: Extract<StatementStep, { kind: "publish" | "resume" }>; canPublish: boolean }) {
+  if (!canPublish) return <p>Ask a finance admin to publish this month.</p>;
+  if (step.kind === "resume") return (
+    <ReportActionForm
+      action={resumeReportStatementAction}
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-soft/50 p-4"
+    >
+      <input name="publicationId" type="hidden" value={step.publicationId} />
+      <input
+        name="idempotencyKey"
+        type="hidden"
+        value={`owner-statement-resume-${step.publicationId}-${randomUUID()}`}
+      />
+      <p>Finish saving the missing statement file.</p>
+      <Button
+        className="h-10 px-4"
+        type="submit"
+      >
+        Resume owner statement
+      </Button>
+    </ReportActionForm>
+  );
+  return (
+    <ReportActionForm
+      action={publishReportStatementAction}
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-success/30 bg-success-soft/50 p-4"
+    >
+      <input name="revisionId" type="hidden" value={step.revisionId} />
+      <input
+        name="idempotencyKey"
+        type="hidden"
+        value={`owner-statement-${step.revisionId}-${randomUUID()}`}
+      />
+      <p>Save the numbered PDF and Excel files.</p>
+      <Button
+        className="h-10 px-4"
+        type="submit"
+      >
+        Publish
+      </Button>
+    </ReportActionForm>
   );
 }
 
 function ReadinessCard({
   children,
-  closeRevisionNumber,
+  step, organizationName, canPublish, draftPreparation, reopenForm,
   data,
   canClose, canLockMonth, openingAuthority, sourceAuthority, monthStart, propertyId, ownerPersonId,
 }: {
   children?: ReactNode;
-  closeRevisionNumber: number;
+  step: StatementStep;
+  organizationName: string;
+  canPublish: boolean;
+  draftPreparation?: boolean;
+  reopenForm?: ReactNode;
   data: OwnerCloseData;
   canClose: boolean;
   canLockMonth: boolean;
@@ -374,14 +349,13 @@ function ReadinessCard({
   ownerPersonId: string;
 }) {
   const readiness = data.readiness!;
-  const scopeIsCloseReady = readiness.isReady &&
-    isCloseableSeriesState(data.series?.state);
-  const blockers = readiness.blockers
-    .filter(blocker => !(data.series?.state === "closed" && ["owner_close_reopen_required", "owner_balance_period_already_closed"].includes(blocker.code)))
-    .toSorted((a, b) => preparationPriority(a.code) - preparationPriority(b.code));
-  const blocker = blockers[0] ?? (!scopeIsCloseReady && isCloseableSeriesState(data.series?.state)
-    ? { code: "owner_close_readiness_unavailable" } : null);
+  const blocker = step.kind === "check" ? step.blocker : null;
   const task = blocker ? preparationTask(blocker.code) : null;
+  const headings = {
+    calculateApprovedBalances: "Calculate month again",
+    prepare: "Prepare draft", close: "Close month", publish: "Publish statement",
+    resume: "Finish saving statement files", closed: "Owner month closed", changedClosed: "Calculate month again",
+  };
   const previousMonth = blocker ? earlierMonthHref(blocker, monthStart, propertyId, ownerPersonId) : undefined;
   return (
     <article
@@ -389,47 +363,56 @@ function ReadinessCard({
       data-testid="owner-close-readiness"
     >
       <div>
-        {blocker || scopeIsCloseReady ? <p className="mb-1 text-sm text-muted-foreground">Next action</p> : null}
-        <h3 className="font-semibold">
-          {task ? task.title : scopeIsCloseReady
-            ? `Ready to close owner month · revision ${closeRevisionNumber}`
-            : data.series?.state === "closed" ? "Owner month closed"
-            : data.series?.state === "stale" ? "Closed month has changed"
-            : "Prepare this statement"}
-        </h3>
+        {step.kind !== "closed" ? <p className="mb-1 text-sm text-muted-foreground">Next step</p> : null}
+        <h3 className="font-semibold">{step.kind === "check" ? task?.title : headings[step.kind]}</h3>
       </div>
 
-      {blocker || scopeIsCloseReady ? (
-        <div className="space-y-3 text-sm">
-          {task ? <p className="max-w-prose text-muted-foreground">{task.description}</p> : null}
-          {!blocker ? (
-            <>
-              <p className="max-w-prose text-muted-foreground">Review the balances below, then close this owner month. Publishing the statement is next.</p>
-              <BalanceBreakdown data={data} open />
-              {children ?? <p>A staff member with Finance close-period permission must close this owner month.</p>}
+      <div className="space-y-3 text-sm">
+        {step.kind === "prepare" && (draftPreparation
+          ? <PrepareStatementDraft monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} />
+          : <p>Ask a finance admin to prepare this draft.</p>)}
+        {step.kind === "calculateApprovedBalances" && (canClose
+          ? <>
+              <p>Starting balances are approved. Calculate the month again.</p>
+              <CalculateMonthForm again monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} />
             </>
-          ) : blocker.code === "financial_month_not_locked" ? (
-            canLockMonth ? <LockReportMonth month={monthStart.slice(0, 7)} /> : <p>A staff member with Finance close-period permission must lock this month.</p>
+          : <p>Ask a finance admin to calculate this month.</p>)}
+        {step.kind === "close" && <>
+          <p>Review the balances before closing this month.</p>
+          <BalanceBreakdown data={data} organizationName={organizationName} open />
+          {children ?? <p>Ask a finance admin to close this month.</p>}
+        </>}
+        {(step.kind === "publish" || step.kind === "resume") && <PublicationStep step={step} canPublish={canPublish} />}
+        {step.kind === "changedClosed" && (reopenForm
+          ? <><p>Reopen this month before calculating it again.</p>{reopenForm}</>
+          : <p>Ask a finance admin to reopen this month.</p>)}
+        {step.kind === "closed" && !data.publicationReadiness?.existingPublicationId &&
+          !data.publications.some(item => item.revisionId === data.series?.currentClosedRevisionId && !item.supersededByPublicationId) &&
+          <><p>Recheck this month before publishing.</p><RecheckReport /></>}
+        {blocker && <>
+          {task && <p className="max-w-prose text-muted-foreground">{task.description}</p>}
+          {blocker.code === "financial_month_not_locked" ? (
+            canLockMonth ? <LockReportMonth month={monthStart.slice(0, 7)} /> : <p>Ask a finance admin to lock this month.</p>
           ) : isCalculationCheck(blocker.code) ? (
-            canClose ? <CalculateMonthForm monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} /> : <p>A staff member with Finance close-period permission must calculate this month.</p>
+            canClose ? <CalculateMonthForm again={blocker.code === "owner_balance_period_stale"} monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} /> : <p>Ask a finance admin to calculate this month.</p>
           ) : ["pending_owner_opening_or_correction", "opening_component_unknown"].includes(blocker.code) && openingAuthority ? (
-            <ReportRemediation label="Review starting balances">{openingAuthority}{canClose && blocker.code === "opening_component_unknown" ? <CalculateMonthForm monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} /> : null}</ReportRemediation>
+            <ReportRemediation label="Review starting balances">{openingAuthority}</ReportRemediation>
           ) : blocker.code === "source_allocation_incomplete" && sourceAuthority ? (
-            <ReportRemediation label="Review transactions">{sourceAuthority}{canClose ? <div className="space-y-2"><p className="text-sm text-muted-foreground">After assigning the transactions, calculate the month to update these checks.</p><CalculateMonthForm monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} /></div> : null}</ReportRemediation>
+            <ReportRemediation label="Review transactions">{sourceAuthority}</ReportRemediation>
           ) : previousMonth ? (
             <Link className="font-medium underline underline-offset-4" href={previousMonth}>Review earlier month</Link>
           ) : blocker.code === "owner_close_reopen_required" ? null : (
             <RecheckReport />
           )}
-        </div>
-      ) : null}
-
-      {!scopeIsCloseReady ? <BalanceBreakdown data={data} /> : null}
+        </>}
+      </div>
+      {step.kind !== "close" && <BalanceBreakdown data={data} organizationName={organizationName} />}
       <AuditDetails
         label="Technical details"
         entries={[
           { label: "Series state", value: data.series?.state ?? readiness.seriesState ?? "not started" },
-          ...blockers.flatMap((item, index) => blockerAuditEntries(item).map(entry => ({ ...entry, label: `Check ${index + 1}: ${entry.label}` }))),
+          ...readiness.blockers.flatMap((item, index) => blockerAuditEntries(item).map(entry => ({ ...entry, label: `Check ${index + 1}: ${entry.label}` }))),
+          ...(data.publicationReadiness?.blockers ?? []).flatMap((item, index) => blockerAuditEntries(item).map(entry => ({ ...entry, label: `Publication check ${index + 1}: ${entry.label}` }))),
           { label: "Input watermark", value: readiness.inputWatermark },
           { label: "Input hash", value: readiness.inputHash },
         ]}
@@ -438,7 +421,7 @@ function ReadinessCard({
   );
 }
 
-function BalanceBreakdown({ data, open = false }: { data: OwnerCloseData; open?: boolean }) {
+function BalanceBreakdown({ data, organizationName, open = false }: { data: OwnerCloseData; organizationName: string; open?: boolean }) {
   const readiness = data.readiness!;
   if (readiness.components.length !== 4) return null;
   return (
@@ -449,15 +432,15 @@ function BalanceBreakdown({ data, open = false }: { data: OwnerCloseData; open?:
           <thead className="bg-[var(--table-header-bg)] text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-4 py-2" scope="col">Component</th>
-              <th className="px-4 py-2 text-right" scope="col">Opening</th>
-              <th className="px-4 py-2 text-right" scope="col">Movement</th>
-              <th className="px-4 py-2 text-right" scope="col">Closing</th>
+              <th className="px-4 py-2 text-right" scope="col">Starting balance</th>
+              <th className="px-4 py-2 text-right" scope="col">Activity</th>
+              <th className="px-4 py-2 text-right" scope="col">Closing balance</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
             {readiness.components.map((component) => (
               <tr key={component.component}>
-                <th className="px-4 py-2.5 font-medium" scope="row">{OWNER_BALANCE_COMPONENT_LABELS[component.component]}</th>
+                <th className="px-4 py-2.5 font-medium" scope="row">{ownerComponentLabel(component.component, organizationName)}</th>
                 <td className="px-4 py-2.5 text-right tabular-nums">{formatExactMoney(component.openingAmount)}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums">{formatExactMoney(component.movementAmount)}</td>
                 <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatExactMoney(component.closingAmount)}</td>
@@ -470,18 +453,14 @@ function BalanceBreakdown({ data, open = false }: { data: OwnerCloseData; open?:
   );
 }
 
-function isCloseableSeriesState(state: OwnerCloseSeriesState | undefined) {
-  return state === undefined || state === "open" || state === "preparing";
-}
-
-function CalculateMonthForm({ monthStart, propertyId, ownerPersonId }: { monthStart: string; propertyId: string; ownerPersonId: string }) {
+function CalculateMonthForm({ monthStart, propertyId, ownerPersonId, again }: { monthStart: string; propertyId: string; ownerPersonId: string; again: boolean }) {
   return <ReportActionForm action={calculateReportMonthAction} newCommandLabel="Start a new calculation" successMessage="Calculation finished. Rechecking the next step.">
     <input type="hidden" name="propertyId" value={propertyId} />
     <input type="hidden" name="ownerPersonId" value={ownerPersonId} />
     <input type="hidden" name="monthStart" value={monthStart} />
     <input type="hidden" name="currency" value="USD" />
     <input type="hidden" name="idempotencyKey" value={`owner-period-${randomUUID()}`} />
-    <Button size="sm" type="submit">Calculate month</Button>
+    <Button size="sm" type="submit">{again ? "Calculate month again" : "Calculate month"}</Button>
   </ReportActionForm>;
 }
 
@@ -497,11 +476,13 @@ function earlierMonthHref(blocker: OwnerCloseBlocker, monthStart: string, proper
 }
 
 function CorrectionForm({
+  organizationName,
   monthStart,
   revisionId,
 }: {
   monthStart: string;
   revisionId: string;
+  organizationName: string;
 }) {
   return (
     <ReportActionForm
@@ -528,7 +509,7 @@ function CorrectionForm({
           className="h-10"
           name="component"
           options={OWNER_BALANCE_COMPONENTS.map((component) => ({
-            label: OWNER_BALANCE_COMPONENT_LABELS[component],
+            label: ownerComponentLabel(component, organizationName),
             value: component,
           }))}
         />
@@ -573,11 +554,11 @@ function CorrectionForm({
   );
 }
 
-function RevisionHistory({ data }: { data: OwnerCloseData }) {
+function RevisionHistory({ data, organizationName }: { data: OwnerCloseData; organizationName: string }) {
   return (
     <section aria-labelledby="owner-close-history-heading" className="space-y-3">
       <div>
-        <h3 className="font-semibold" id="owner-close-history-heading">Revision history</h3>
+        <h3 className="font-semibold" id="owner-close-history-heading">Past versions</h3>
         <p className="text-sm text-muted-foreground">
           Closed revisions remain unchanged after a reopen or correction.
         </p>
@@ -616,7 +597,7 @@ function RevisionHistory({ data }: { data: OwnerCloseData }) {
             </p>
           ) : (
             <div className="divide-y divide-border/60">
-              {revision.lines.map((line) => <FrozenLine key={line.id} line={line} />)}
+              {revision.lines.map((line) => <FrozenLine organizationName={organizationName} key={line.id} line={line} />)}
             </div>
           )}
         </article>
@@ -628,7 +609,7 @@ function RevisionHistory({ data }: { data: OwnerCloseData }) {
             {data.corrections.map((correction) => (
               <li key={correction.id}>
                 <p className="font-medium">
-                  {correction.effectiveDate} - {OWNER_BALANCE_COMPONENT_LABELS[correction.component]} - {formatExactMoney(correction.signedAmount)}
+                  {correction.effectiveDate} - {ownerComponentLabel(correction.component, organizationName)} - {formatExactMoney(correction.signedAmount)}
                 </p>
                 <p>{correction.reason} - {correction.sourceReference}</p>
                 <AuditDetails entries={[{ label: "Evidence fingerprint", value: correction.evidenceSha256 }]} />
@@ -641,7 +622,7 @@ function RevisionHistory({ data }: { data: OwnerCloseData }) {
   );
 }
 
-function FrozenLine({ line }: { line: OwnerCloseLine }) {
+function FrozenLine({ line, organizationName }: { line: OwnerCloseLine; organizationName: string }) {
   return (
     <details className="px-4 py-3">
       <summary className="cursor-pointer list-none">
@@ -650,7 +631,7 @@ function FrozenLine({ line }: { line: OwnerCloseLine }) {
           <span className="tabular-nums">{line.businessDate} - {formatExactMoney(line.signedAmount)}</span>
         </div>
         <p className="text-xs text-muted-foreground">
-          {line.component ? OWNER_BALANCE_COMPONENT_LABELS[line.component] : "Balance activity"}
+          {line.component ? ownerComponentLabel(line.component, organizationName) : "Balance activity"}
         </p>
       </summary>
       <ul className="mt-2 space-y-2 border-l border-border pl-3 text-xs">
@@ -668,28 +649,6 @@ function FrozenLine({ line }: { line: OwnerCloseLine }) {
       </ul>
     </details>
   );
-}
-
-function blockerLabel(blocker: OwnerCloseBlocker) {
-  if (blocker.code === "owner_close_reopen_required") {
-    return "Reopen is required before another close";
-  }
-  if (blocker.code === "financial_month_not_locked") return "Financial month is not locked";
-  if (blocker.code === "owner_balance_period_missing") return "Owner balance period is missing";
-  if (blocker.code === "owner_balance_period_stale") return "Owner balance month must be recalculated";
-  if (blocker.code === "pending_owner_opening_or_correction") return "Opening balance review is pending";
-  if (blocker.code === "source_allocation_incomplete") return "A transaction has not been assigned to the owner balance";
-  if (blocker.code === "opening_component_unknown") return "Starting balances are not complete";
-  if (blocker.code === "pending_financial_idempotency") return "A financial update is still pending";
-  if (["prior_period_not_closed", "prior_period_not_ready", "prior_period_missing", "prior_period_continuity_broken"].includes(blocker.code)) return "The previous month needs preparation";
-  if (blocker.code === "earlier_dependent_period_stale") return "An earlier month has changed";
-  if (blocker.code === "source_fingerprint_changed") return "Recorded source activity has changed";
-  if (blocker.code === "source_evidence_unreadable") return "Source evidence could not be read";
-  if (blocker.code === "opening_evidence_integrity_changed") return "Opening balance evidence has changed";
-  if (blocker.code === "owner_statement_artifacts_incomplete") return "Saved statement files are incomplete";
-  if (blocker.code === "owner_statement_revision_not_closed") return "Close the owner month before publishing";
-  if (blocker.code === "owner_statement_revision_not_current") return "The current closed revision must be published";
-  return "This month needs review";
 }
 
 function blockerAuditEntries(blocker: OwnerCloseBlocker) {

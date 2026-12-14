@@ -7,12 +7,21 @@ export const OWNER_BALANCE_COMPONENTS = [
 
 export type OwnerBalanceComponent = (typeof OWNER_BALANCE_COMPONENTS)[number];
 
-export const OWNER_BALANCE_COMPONENT_LABELS: Record<OwnerBalanceComponent, string> = {
-  ips_held_owner_cash: "IPS-held owner cash",
-  owner_due_to_ips: "Owner due to IPS",
-  ips_due_to_owner: "IPS due to owner",
-  security_deposit_custody: "Security-deposit custody",
-};
+export function ownerComponentLabel(
+  component: OwnerBalanceComponent,
+  organizationName: string,
+) {
+  if (component === "ips_held_owner_cash") {
+    return `Owner funds held by ${organizationName}`;
+  }
+  if (component === "owner_due_to_ips") {
+    return `Owner owes ${organizationName}`;
+  }
+  if (component === "ips_due_to_owner") {
+    return `${organizationName} owes owner`;
+  }
+  return "Security deposits held";
+}
 
 declare const canonicalOwnerBalanceAmount: unique symbol;
 export type CanonicalOwnerBalanceAmount = string & {

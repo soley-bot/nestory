@@ -6,7 +6,7 @@ import type { FinanceOperationsData } from "../finance-operations.types";
 vi.mock("@/lib/dates/business-date", () => ({getBusinessMonthValue: () => "2026-09"}));
 afterEach(cleanup);
 const data: FinanceOperationsData = { tenantInvoices: [], accountEntries: [], expenseSubmissions: [], positions: [], leases: [], expenseAccounts: [], financeCategories: [], leaseChargeAccounts: [], leaseDepositAccounts: [], ownerInvoices: [], payFromAccounts: [], peopleOptions: [], propertyOptions: [], reconciliationSources: [], rentGenerationExceptions: [], unitOptions: [] };
-const callbacks = {onOpenInvoice: vi.fn(),onOpenExpense: vi.fn(),renderAccountActions: () => null};
+const callbacks = {organizationName: "IPS", onOpenInvoice: vi.fn(),onOpenExpense: vi.fn(),renderAccountActions: () => null};
 describe("TransactionWorkspace", () => {
   it("shows a clear filtered empty state and hides unauthorized reports and mutations", () => {
     render(<TransactionWorkspace data={data} scope={{propertyId:"property-a"}} canReadReports={false} {...callbacks} />);
@@ -25,6 +25,6 @@ describe("TransactionWorkspace", () => {
     fireEvent.click(screen.getByText("Reports"));
     expect(screen.getByRole("link",{name:"P&L PDF"}).getAttribute("href")).toContain("month=2026-09&propertyId=property-a&unitId=unit-a");
     expect(screen.getByRole("link",{name:"Owner statement (property)"})).not.toBeNull();
-    expect(screen.queryByText("Owner cash held · current")).toBeNull();
+    expect(screen.queryByText("Owner funds held by IPS · current")).toBeNull();
   });
 });

@@ -173,10 +173,10 @@ try {
       phase("next month regenerated");
       await page.reload({ waitUntil: "networkidle" });
       await assertPeriodTable(page, nextMonthStart, {
-        "IPS due to owner": "USD 200.50",
-        "IPS-held owner cash": "USD 1,980.25",
-        "Owner due to IPS": "USD 0.00",
-        "Security-deposit custody": "USD 870.00",
+        " owes owner": "USD 200.50",
+        "Owner funds held by": "USD 1,980.25",
+        "Owner owes": "USD 0.00",
+        "Security deposits held": "USD 870.00",
       });
       phase("exact two-month balances");
 
@@ -213,10 +213,10 @@ try {
     async (page) => {
       await page.getByText("Owner component transfer", { exact: true }).first().waitFor();
       await assertPeriodTable(page, nextMonthStart, {
-        "IPS due to owner": "USD 0.00",
-        "IPS-held owner cash": "USD 500.00",
-        "Owner due to IPS": "USD 102.80",
-        "Security-deposit custody": "USD 0.00",
+        " owes owner": "USD 0.00",
+        "Owner funds held by": "USD 500.00",
+        "Owner owes": "USD 102.80",
+        "Security deposits held": "USD 0.00",
       });
       assert.equal(
         await page.getByRole("button", { name: "Transfer balance" }).count(),
@@ -373,10 +373,10 @@ async function loadBalanceScope(page, scope) {
 async function assertOpeningComponentsVisible(page) {
   const region = page.getByRole("region", { name: "Opening balance components" });
   const expected = {
-    "IPS due to owner": "$240.50",
-    "IPS-held owner cash": "$1250.00",
-    "Owner due to IPS": "$0.00",
-    "Security-deposit custody": "$800.00",
+    " owes owner": "$240.50",
+    "Owner funds held by": "$1250.00",
+    "Owner owes": "$0.00",
+    "Security deposits held": "$800.00",
   };
   for (const [component, amount] of Object.entries(expected)) {
     const row = region.getByRole("row").filter({ hasText: component });

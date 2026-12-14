@@ -32,6 +32,7 @@ import {
 } from "@/features/owner-balances/lifecycle-form-actions";
 import {
   OWNER_BALANCE_COMPONENTS,
+  ownerComponentLabel,
   type OwnerAccountRegisterRecord,
   type OwnerBalanceData,
   type OwnerEventAllocationQueueRecord,
@@ -1015,7 +1016,7 @@ function PropertyAccountLedger({
               role="region"
             >
               <PropertyAccountMetric
-                label={`Cash collected by ${organizationName}`}
+                label={ownerComponentLabel("ips_held_owner_cash", organizationName)}
                 value={
                   data.withdrawalCapacity
                     ? formatExactMoney(
@@ -1058,14 +1059,14 @@ function PropertyAccountLedger({
                     <dl className="flex flex-wrap gap-x-5 gap-y-1 pb-1 text-sm">
                       {ownerDueToNestory !== "0.00" ? (
                         <PropertyAccountObligation
-                          label={`Owner owes ${organizationName}`}
+                          label={ownerComponentLabel("owner_due_to_ips", organizationName)}
                           tone="danger"
                           value={ownerDueToNestory}
                         />
                       ) : null}
                       {nestoryDueToOwner !== "0.00" ? (
                         <PropertyAccountObligation
-                          label="Owner reimbursement due"
+                          label={ownerComponentLabel("ips_due_to_owner", organizationName)}
                           tone="warning"
                           value={nestoryDueToOwner}
                         />
@@ -1150,7 +1151,7 @@ function PropertyAccountLedger({
                               {source.sourceType === "owner_distribution" && !data.sources.some(item => item.reversalOfAllocationSetId === source.allocationSetId) ? <OwnerDistributionDateControl canCorrectFinance={canCorrect} propertyId={propertyId} withdrawalId={source.sourceLineId} originalDate={source.eventDate} amount={source.allocatedGrossSignedAmount.replace(/^-/, "")} /> : null}
                             </td>
                             <td className="px-3 py-2 text-muted-foreground">
-                              {propertyAccountImpactLabel(source)}
+                              {propertyAccountImpactLabel(source, organizationName)}
                             </td>
                             <td
                               className={`px-3 py-2 text-right font-semibold tabular-nums ${propertyAccountAmountTone(source)}`}
@@ -1275,22 +1276,19 @@ function propertyAccountSourceLabel(sourceType: string) {
 
 function propertyAccountImpactLabel(
   source: OwnerBalanceData["sources"][number],
+  organizationName: string,
 ) {
   if (source.sourceType === "owner_direct_rent_receipt")
     return "Collected by owner";
   if (source.sourceType === "reversal" && source.movements.length === 0) {
     return "Owner collection correction";
   }
-  const component = source.movements[0]?.component;
-  const amount = source.movements[0]?.signedAmount;
-  if (component === "ips_held_owner_cash") {
-    return amount?.startsWith("-") ? "Paid from Nestory" : "Held by Nestory";
+  const movement = source.movements[0];
+  if (movement) {
+    if (movement.signedAmount.startsWith("-") && movement.component === "ips_held_owner_cash") return `Paid from ${organizationName}`;
+    if (movement.signedAmount.startsWith("-") && movement.component === "owner_due_to_ips") return "Paid by owner";
+    return ownerComponentLabel(movement.component, organizationName);
   }
-  if (component === "owner_due_to_ips") {
-    return amount?.startsWith("-") ? "Paid by owner" : "Owner owes Nestory";
-  }
-  if (component === "ips_due_to_owner") return "Nestory owes owner";
-  if (component === "security_deposit_custody") return "Deposit custody";
   return "Recorded activity";
 }
 
@@ -1856,22 +1854,6 @@ function periodStatusLabel(status: OwnerAccountRegisterRecord["periodStatus"]) {
   if (status === "closed") return "Month closed";
   if (status === "ready") return "Calculated";
   return "Not calculated";
-}
-
-function ownerComponentLabel(
-  component: (typeof OWNER_BALANCE_COMPONENTS)[number],
-  organizationName: string,
-) {
-  if (component === "ips_held_owner_cash") {
-    return `Owner funds held by ${organizationName}`;
-  }
-  if (component === "owner_due_to_ips") {
-    return `Owner owes ${organizationName}`;
-  }
-  if (component === "ips_due_to_owner") {
-    return "Owner reimbursement due";
-  }
-  return "Security deposits held";
 }
 
 function auditEntries(

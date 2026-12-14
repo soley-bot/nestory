@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { OWNER_BALANCE_COMPONENTS } from "@/features/owner-balances/owner-balance.types";
 import { OwnerBalanceLedger, OwnerSourceResolution } from "@/features/owner-balances/components/owner-balance-ledger";
 import { OwnerStatementsReport } from "@/features/owner-balances/components/owner-statements-report";
 import { isStatementReportEnabled } from "@/features/owner-balances/statement-report-enabled";
@@ -85,13 +87,15 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
       })
     : requestedData;
   const accountReturnHref = withReportReturn(`/balances?${new URLSearchParams({ month: selectedMonth, view: selectedView, ...(first(query.manage) === "1" ? { manage: "1" } : {}), propertyId: selectedPropertyId ?? "", ownerPersonId: selectedOwnerPersonId ?? "" })}`, originReportHref);
-  if (!originReportHref && isStatementReportEnabled(context) && selectedView === "statements" && first(query.manage) !== "1") {
-    return <OwnerStatementsReport key={`${selectedMonth}:${selectedPropertyId}:${selectedOwnerPersonId}:${selectedUnit?.id}:${registerPage}:${first(query.reportType)}`}
+  const showReport = !originReportHref && isStatementReportEnabled(context) && selectedView === "statements" && first(query.manage) !== "1";
+  const renderReport = (workflow?: ReactNode) => (
+    <OwnerStatementsReport workflow={workflow} key={`${selectedMonth}:${selectedPropertyId}:${selectedOwnerPersonId}:${selectedUnit?.id}:${registerPage}:${first(query.reportType)}`}
       enableUnitFilter={showStatementUnits} selectedUnitId={selectedUnit?.id}
       canPrepareDraft={context.organizationId === PILOT_ORGANIZATION_ID && context.capabilities.canOperateFinance && context.capabilities.canCloseOwnerMonth}
       data={data} month={selectedMonth} reportType={["summary", "detail"].includes(first(query.reportType) ?? "") ? first(query.reportType) : "all"}
-      selectedOwnerPersonId={selectedOwnerPersonId} selectedPropertyId={selectedPropertyId} />;
-  }
+      selectedOwnerPersonId={selectedOwnerPersonId} selectedPropertyId={selectedPropertyId} />
+  );
+  if (showReport && (!selectedPropertyId || !selectedOwnerPersonId || selectedUnit)) return renderReport();
   const [openingData, closeData] = await Promise.all([
     getOpeningBalanceAuthorityData({
       currency: "USD",
@@ -117,6 +121,7 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
     .map(source => ({ id: source.sourceLineId, label: source.unitLabel ?? "Unit", amount: source.grossSignedAmount, fingerprint: source.sourceFingerprint }));
   const openingAuthority = (
         <OpeningBalanceScreen
+          organizationName={context.organizationName}
           key={`${selectedPropertyId}:${selectedOwnerPersonId}:${selectedMonth}`}
           returnTo={accountReturnHref}
           actorUserId={context.userId}
@@ -133,6 +138,37 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
           selectedPropertyId={selectedPropertyId}
         />
   );
+  const openingGroup = openingData.groups.find(group =>
+    group.propertyId === selectedPropertyId && group.ownerPersonId === selectedOwnerPersonId &&
+    group.effectiveDate === periodStart
+  );
+  const startingBalancesApproved = !!openingGroup && OWNER_BALANCE_COMPONENTS.every(component => {
+    const balance = openingGroup.components.find(record => record.component === component);
+    return balance?.authority.state === "known" && Boolean(balance.currentAuthorityEntryId) &&
+      !balance.requests.some(request => request.status === "submitted");
+  });
+
+  const closingAuthority = (
+    <OwnerCloseScreen
+      key={`${selectedPropertyId}:${selectedOwnerPersonId}:${periodStart}`}
+      canClose={context.capabilities.canCloseOwnerMonth}
+      canLockMonth={context.capabilities.canLockFinancialMonth}
+      startingBalancesApproved={startingBalancesApproved}
+      openingAuthority={openingAuthority}
+      sourceAuthority={<OwnerSourceResolution returnTo={accountReturnHref} data={data} canAllocate={context.capabilities.canOperateFinance} canResolveOwnership={context.permissionKeys.has("properties.view") && context.permissionKeys.has("properties.write")} />}
+      canPublish={context.capabilities.canPublishOwnerStatement}
+      canReopen={context.capabilities.canReopenOwnerMonth}
+      organizationName={context.organizationName}
+      periodIsStale={data.periods.some(period => period.monthStart === periodStart && period.status === "stale")}
+      draftPreparation={context.organizationId === PILOT_ORGANIZATION_ID ? context.capabilities.canOperateFinance && context.capabilities.canCloseOwnerMonth : undefined}
+      data={closeData}
+      monthStart={periodStart}
+      ownerPersonId={selectedOwnerPersonId}
+      propertyId={selectedPropertyId}
+      presentation={showReport ? "embedded" : selectedView === "statements" ? "statements" : "close"}
+    />
+  );
+  if (showReport) return renderReport(closingAuthority);
   return (
     <>
     <ReportReturnNavigation returnTo={originReportHref} />
@@ -148,22 +184,7 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
         context.permissionKeys.has("properties.write")
       }
       canViewPropertyRecords={context.permissionKeys.has("properties.view")}
-      closingAuthority={
-        <OwnerCloseScreen
-          key={`${selectedPropertyId}:${selectedOwnerPersonId}:${periodStart}`}
-          canClose={context.capabilities.canCloseOwnerMonth}
-          canLockMonth={context.capabilities.canLockFinancialMonth}
-          openingAuthority={openingAuthority}
-          sourceAuthority={<OwnerSourceResolution returnTo={accountReturnHref} data={data} canAllocate={context.capabilities.canOperateFinance} canResolveOwnership={context.permissionKeys.has("properties.view") && context.permissionKeys.has("properties.write")} />}
-          canPublish={context.capabilities.canPublishOwnerStatement}
-          canReopen={context.capabilities.canReopenOwnerMonth}
-          data={closeData}
-          monthStart={periodStart}
-          ownerPersonId={selectedOwnerPersonId}
-          propertyId={selectedPropertyId}
-          presentation={selectedView === "statements" ? "statements" : "close"}
-        />
-      }
+      closingAuthority={closingAuthority}
       data={data}
       openingAuthority={
         openingAuthority

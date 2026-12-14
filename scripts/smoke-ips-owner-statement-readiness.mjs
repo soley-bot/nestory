@@ -147,19 +147,15 @@ async function balancePage(page) {
   url.searchParams.set("month", monthStart.slice(0, 7));
   url.searchParams.set("view", "statements"); url.searchParams.set("manage", "1");
   await page.goto(url.toString(), { waitUntil: "networkidle" });
-  const preparation = page.locator("details").filter({ has: page.locator("summary").getByText("Prepare or correct a statement", { exact: true }) });
-  if (await preparation.count() && await preparation.getAttribute("open") === null) {
-    await preparation.locator(":scope > summary").click();
-  }
   await page.getByTestId("owner-close-readiness").waitFor();
 }
 async function closeAndPublish(page, revision) {
   await balancePage(page);
-  const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Close owner month", exact: true }) }).first();
+  const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Close month", exact: true }) }).first();
   await form.getByLabel("Close reason").fill(`Synthetic official statement ${runId} revision ${revision}`);
-  await form.getByRole("button", { name: "Close owner month", exact: true }).click();
-  await page.getByRole("button", { name: "Publish owner statement", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Publish owner statement", exact: true }).click();
+  await form.getByRole("button", { name: "Close month", exact: true }).click();
+  await page.getByRole("button", { name: "Publish", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
   const deadline = Date.now() + 60_000;
   let publication;
   while (Date.now() < deadline) {
@@ -298,7 +294,7 @@ try {
   });
   await withActor("finance_member", async page => {
     await balancePage(page); await downloadFromUi(page, first); await downloadFromUi(page, second);
-    for (const name of ["Publish owner statement", "Close owner month", "Reopen month"]) assert.equal(await page.getByRole("button", { name, exact: true }).count(), 0);
+    for (const name of ["Publish", "Close month", "Reopen month"]) assert.equal(await page.getByRole("button", { name, exact: true }).count(), 0);
     phase("Finance Member downloads both formats without mutation controls");
   });
   await withActor("operations_manager", async page => {

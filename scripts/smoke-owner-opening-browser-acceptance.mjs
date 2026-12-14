@@ -26,7 +26,7 @@ const fixturePropertyId = "10000000-0000-0000-0000-000000000001";
 const propertyId = "10000000-0000-0000-0000-000000000002";
 const ownerId = "80000000-0000-0000-0000-000000000005";
 const component = "owner_due_to_ips";
-const componentLabel = "Owner due to IPS";
+const componentLabel = /Owner owes .+/;
 const evidenceHash = "9".repeat(64);
 const openingMonth = dbScalar(
   "SELECT to_char(date_trunc('month', current_date) + interval '1 month', 'YYYY-MM')",
@@ -102,7 +102,7 @@ try {
   await withActor(actors.finance_manager, async (page) => {
     const row = currentComponentRow(page);
     await row.getByRole("button", { name: "Resubmit rejected opening" }).click();
-    const dialog = page.getByRole("dialog", { name: "Request opening correction" });
+    const dialog = page.getByRole("dialog", { name: "Correct starting balance" });
     assert.equal(await dialog.getByLabel("Replacement amount").inputValue(), "0.00");
     assert.equal(
       await dialog.getByLabel("Reason").inputValue(),
@@ -184,7 +184,7 @@ async function withActor(email, run) {
       ),
       scopeForm.getByRole("button", { name: "Apply" }).click(),
     ]);
-    await page.getByText(componentLabel, { exact: true }).waitFor();
+    await page.getByText(componentLabel).waitFor();
     await run(page);
   });
 }
@@ -201,16 +201,16 @@ async function assertEqualTimestampFixtureCurrentLineage() {
       scopeForm.getByRole("button", { name: "Apply" }).click(),
     ]);
 
-    const deposit = page.getByRole("row").filter({ hasText: "Security-deposit custody" });
+    const deposit = page.getByRole("row").filter({ hasText: "Security deposits held" });
     await deposit.getByText("Current — Submitted correction", { exact: true }).waitFor();
     assert.equal(
-      await deposit.getByRole("button", { name: "Request correction" }).count(),
+      await deposit.getByRole("button", { name: "Correct starting balance" }).count(),
       0,
       "pending deposit correction exposed a second correction action",
     );
     await deposit.getByText("Independent review required", { exact: true }).waitFor();
 
-    const zero = page.getByRole("row").filter({ hasText: "Owner due to IPS" });
+    const zero = page.getByRole("row").filter({ hasText: componentLabel });
     await zero.getByText("Current — Approved correction", { exact: true }).waitFor();
     await zero.getByText("Earlier request — Rejected correction", { exact: true }).waitFor();
     assert.equal(
@@ -268,9 +268,9 @@ function currentComponentRow(page) {
 
 async function submitOpening(page, { amount, reason, source }) {
   await currentComponentRow(page)
-    .getByRole("button", { name: "Submit opening balance" })
+    .getByRole("button", { name: "Submit starting balance" })
     .click();
-  await fillOpeningDialog(page, "Submit opening balance", "Opening amount", {
+  await fillOpeningDialog(page, "Submit starting balance", "Starting balance", {
     amount,
     reason,
     source,
@@ -279,9 +279,9 @@ async function submitOpening(page, { amount, reason, source }) {
 
 async function submitCorrection(page, { amount, reason, source }) {
   await currentComponentRow(page)
-    .getByRole("button", { name: "Request correction" })
+    .getByRole("button", { name: "Correct starting balance" })
     .click();
-  await fillOpeningDialog(page, "Request opening correction", "Replacement amount", {
+  await fillOpeningDialog(page, "Correct starting balance", "Replacement amount", {
     amount,
     reason,
     source,
@@ -306,9 +306,9 @@ async function fillEvidenceFingerprint(dialog) {
 }
 
 async function reviewCurrent(page, decision, reason) {
-  const label = decision === "approve" ? "Approve opening balance" : "Reject opening balance";
+  const label = decision === "approve" ? "Approve starting balance" : "Reject starting balance";
   await currentComponentRow(page).getByRole("button", { name: label }).click();
-  const title = decision === "approve" ? "Approve opening balance" : "Reject opening balance";
+  const title = decision === "approve" ? "Approve starting balance" : "Reject starting balance";
   const dialog = page.getByRole("dialog", { name: title });
   await dialog.getByLabel("Review reason").fill(reason);
   await dialog.getByRole("button", { name: decision === "approve" ? "Approve" : "Reject" }).click();

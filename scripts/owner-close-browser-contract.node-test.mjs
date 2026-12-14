@@ -45,12 +45,11 @@ test("owner-close acceptance is retained as one real role and database lifecycle
   );
 
   for (const operatorStep of [
-    "Ready to close owner month · revision 1",
-    "Close owner month",
+    "Close month",
     "Reopen month",
     "Record correction",
     "Generate month",
-    "Close owner month",
+    "Close month",
     "Revision 1 - Closed",
     "Revision 2 - Closed",
   ]) {
