@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { FinancialForm, FinancialReportBoundary, FinancialReportLink, FinancialWriteProvider, useFinancialFormData } from "./financial-write-provider";
+import { BACKGROUND_CHECK_MS, FinancialForm, FinancialReportBoundary, FinancialReportLink, FinancialWriteProvider, useFinancialFormData } from "./financial-write-provider";
 import { FINANCIAL_GENERATION_FIELD, type FinancialWriteContext } from "./financial-write-context";
 const open = { generation: 2, status: "open" as const, financial_start_date: "2026-10-01", enforced: true };
 const fetchContext = vi.fn();
@@ -51,7 +51,7 @@ describe("financial status poll recovery", () => {
     await renderWorkspace();
     expect(screen.queryByText("USD 975.00")).toBeNull();
     await act(async () => {
-      if (trigger === "interval") await vi.advanceTimersByTimeAsync(30_000);
+      if (trigger === "interval") await vi.advanceTimersByTimeAsync(BACKGROUND_CHECK_MS);
       else fireEvent(document, new Event("visibilitychange"));
     });
     expect(fetchContext).toHaveBeenCalledTimes(2);
@@ -110,6 +110,15 @@ describe("original financial form intent", () => {
     expect(new FormData(form).get(FINANCIAL_GENERATION_FIELD)).toBe("2");
     fireEvent.submit(form); expect(submit).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toContain("Reload");
+  });
+  it("checks in the background every 5 minutes, not every 30 seconds", async () => {
+    vi.useFakeTimers();
+    await act(async () => { render(<FinancialWriteProvider context={open} organizationId="org"><span>Workspace</span></FinancialWriteProvider>); });
+    expect(fetchContext).toHaveBeenCalledTimes(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(BACKGROUND_CHECK_MS - 1); });
+    expect(fetchContext).toHaveBeenCalledTimes(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(fetchContext).toHaveBeenCalledTimes(2);
   });
   it("invalidates an old tab when focus finds a different generation", async () => {
     render(<FinancialWriteProvider context={open} organizationId="org"><span>Workspace</span></FinancialWriteProvider>);

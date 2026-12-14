@@ -9,8 +9,8 @@ type FinancialSession = { context: FinancialWriteContext; invalid: boolean; orga
 const FinancialContext = createContext<FinancialSession | null>(null);
 // A financial session only changes on a workspace reset, which is rare. Checking
 // every 30 seconds made each open tab call the server about 120 times an hour.
-const BACKGROUND_CHECK_MS = 5 * 60_000;
-const FOCUS_RECHECK_MS = 60_000;
+// Returning to the tab (focus or visibility) still checks right away.
+export const BACKGROUND_CHECK_MS = 5 * 60_000;
 
 export function FinancialWriteProvider({ children, context, organizationId }: {
   children: ReactNode; context: FinancialWriteContext; organizationId: string;
@@ -21,14 +21,9 @@ export function FinancialWriteProvider({ children, context, organizationId }: {
   useEffect(() => {
     let disposed = false;
     let running = false;
-    let lastCheckedAt = 0;
-    const check = async (force = false) => {
+    const check = async () => {
       if (running || document.visibilityState === "hidden") return;
-      // Each check is a server function call. Focus events fire often, so
-      // re-check at most once a minute unless the timer asks for it.
-      if (!force && Date.now() - lastCheckedAt < FOCUS_RECHECK_MS) return;
       running = true;
-      lastCheckedAt = Date.now();
       try {
         const response = await fetch("/api/workspace/financial-context", { cache: "no-store" });
         if (!response.ok) throw new Error("Financial context unavailable");
@@ -47,8 +42,8 @@ export function FinancialWriteProvider({ children, context, organizationId }: {
     const onVisible = () => { void check(); };
     window.addEventListener("focus", onVisible);
     document.addEventListener("visibilitychange", onVisible);
-    const timer = window.setInterval(() => { void check(true); }, BACKGROUND_CHECK_MS);
-    void check(true);
+    const timer = window.setInterval(onVisible, BACKGROUND_CHECK_MS);
+    void check();
     return () => { disposed = true; clearInterval(timer); window.removeEventListener("focus", onVisible); document.removeEventListener("visibilitychange", onVisible); };
   }, [initial, organizationId]);
   const blocked = invalid || unavailable || initial.status === "frozen" || financialContextKey(context) !== financialContextKey(initial);
