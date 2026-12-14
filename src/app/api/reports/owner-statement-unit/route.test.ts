@@ -26,6 +26,15 @@ beforeEach(() => {
   mocks.xlsx.mockReturnValue(new Uint8Array([2]));
 });
 describe("unit statement export", () => {
+  it.each(["pdf", "xlsx"])("refuses to regenerate a changed draft in either view (%s)", async format => {
+    mocks.read.mockResolvedValue({ stale: true, published: false, unit: { id: scope.unitId }, property: { id: scope.propertyId } });
+    const url = new URL(request({ format }).url);
+    expect((await GET(new Request(url))).status).toBe(409);
+    url.searchParams.delete("unitId");
+    expect((await getProperty(new Request(url))).status).toBe(409);
+    expect(mocks.pdf).not.toHaveBeenCalled();
+    expect(mocks.xlsx).not.toHaveBeenCalled();
+  });
   it.each(["pdf", "xlsx"])("uses verified property cash for the all-units %s only", async format => {
     const property = { id: scope.propertyId, ownerName: "Owner", propertyLabel: "House", details: {} };
     const cash = { closingCents: 124500 };

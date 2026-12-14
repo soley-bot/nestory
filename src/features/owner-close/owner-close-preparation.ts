@@ -1,3 +1,4 @@
+import { OWNER_BALANCE_COMPONENTS, type OwnerOpeningAuthorityGroup } from "@/features/owner-balances/owner-balance.types";
 import type { OwnerCloseBlocker, OwnerCloseData } from "./owner-close.types";
 
 export type StatementStep =
@@ -25,6 +26,9 @@ export function ownerStatementStep(
       return { kind: "resume", publicationId: publication.existingPublicationId };
     }
     if (changed) return { kind: "changedClosed" };
+    const publicationBlocker = publication?.blockers.find(item =>
+      !["owner_statement_already_published", "owner_statement_artifacts_incomplete"].includes(item.code));
+    if (publicationBlocker) return { kind: "check", blocker: publicationBlocker };
     if (series?.state === "closed" && publication?.isReady && !publication.blockers.length &&
         publication.revisionId === series.currentClosedRevisionId) {
       return { kind: "publish", revisionId: publication.revisionId };
@@ -65,7 +69,31 @@ export function preparationPriority(code: string): number {
   return 0;
 }
 
-export function preparationTask(code: string): { title: string; description: string } {
+export function preparationTask(code: string, monthStart?: string): { title: string; description: string; reviewRecords?: boolean } {
+  if (isRentCheck(code)) {
+    const month = monthStart ? new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }).format(new Date(monthStart)) : "Monthly";
+    return code === "monthly_rent_invoice_missing"
+      ? { title: "Review missing rent", description: `${month} rent for this unit is missing.` }
+      : { title: "Review rent bills", description: `This unit has more than one rent bill for ${month}.` };
+  }
+  if (code === "owner_balance_period_blocked") return {
+    title: "Review this owner's balances", reviewRecords: true, description: "Check the starting balance and transactions for this month.",
+  };
+  if (code === "owner_balance_period_already_closed") return {
+    title: "Review the closed month", description: "Open the saved statement for this month.",
+  };
+  if (code === "owner_statement_revision_not_closed") return {
+    title: "Close month", description: "Review the balances before closing this month.",
+  };
+  if (code === "owner_statement_revision_not_current") return {
+    title: "Review the latest statement", description: "Open the latest statement for this owner and month.",
+  };
+  if (code === "owner_statement_already_published") return {
+    title: "Owner month closed", description: "The statement for this month has been published.",
+  };
+  if (code === "owner_statement_artifacts_incomplete") return {
+    title: "Finish saving statement files", description: "Save the remaining statement files.",
+  };
   if (code === "owner_close_readiness_unavailable") return {
     title: "Recheck this owner month",
     description: "This month is not ready to close. Recheck to load the next required action.",
@@ -103,23 +131,46 @@ export function preparationTask(code: string): { title: string; description: str
     description: "Reopen this month before preparing a corrected statement.",
   };
   if (code === "owner_balance_component_reconciliation_failed") return {
-    title: "Review the balance difference",
-    description: "Ask Finance to compare the starting balance and transactions with the closing balance, then correct the difference.",
+    title: "Review the balance difference", reviewRecords: true,
+    description: "Compare the starting balance and transactions with the closing balance.",
   };
   if (code === "owner_balance_component_negative") return {
-    title: "Review the negative balance",
-    description: "Ask Finance to review the affected balance and its transactions before continuing.",
+    title: "Review the negative balance", reviewRecords: true,
+    description: "Check the transactions that brought the balance below zero.",
   };
-  if (code === "unresolved_owner_transfer") return {
-    title: "Resolve the owner transfer",
-    description: "Ask Finance to complete the pending owner transfer, then recheck this month.",
+  if (["unresolved_transfer", "unresolved_owner_transfer"].includes(code)) return {
+    title: "Resolve the owner transfer", reviewRecords: true,
+    description: "Complete the pending owner transfer, then recheck this month.",
   };
   if (["source_fingerprint_changed", "source_evidence_unreadable", "opening_evidence_integrity_changed"].includes(code)) return {
-    title: "Review changed or missing records",
-    description: "Ask Finance to review the affected transaction or starting-balance records, then recheck.",
+    title: "Review changed or missing records", reviewRecords: true,
+    description: "Check the transactions and starting balance, then recheck this month.",
   };
   return {
-    title: "Ask Finance to review this check",
-    description: "Ask Finance or an Admin to review this owner's transactions and balances for the selected month, then recheck.",
+    title: "Review owner transactions", reviewRecords: true,
+    description: "Open the records for this month, then recheck.",
   };
+}
+
+export function isRentCheck(code: string) {
+  return code === "monthly_rent_invoice_missing" || code === "monthly_rent_invoice_ambiguous";
+}
+
+export function statementStepTitle(step: StatementStep, monthStart: string) {
+  if (step.kind === "check") return preparationTask(step.blocker.code, monthStart).title;
+  const titles = {
+    calculateApprovedBalances: "Calculate month again", prepare: "Prepare draft", close: "Close month",
+    publish: "Publish statement", resume: "Finish saving statement files", closed: "Owner month closed",
+    changedClosed: "Calculate month again",
+  };
+  return titles[step.kind];
+}
+
+export function startingBalancesApproved(groups: OwnerOpeningAuthorityGroup[], monthStart: string, propertyId?: string, ownerPersonId?: string) {
+  const group = groups.find(item => item.propertyId === propertyId && item.ownerPersonId === ownerPersonId && item.effectiveDate === monthStart);
+  return !!group && OWNER_BALANCE_COMPONENTS.every(component => {
+    const balance = group.components.find(record => record.component === component);
+    return balance?.authority.state === "known" && Boolean(balance.currentAuthorityEntryId) &&
+      !balance.requests.some(request => request.status === "submitted");
+  });
 }

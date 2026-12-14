@@ -146,6 +146,31 @@ describe("BalancesPage opening balance integration", () => {
     expect(mocks.balanceData).toHaveBeenLastCalledWith(expect.objectContaining({ propertyId, includeArchivedUnits: true }));
   });
 
+  it("opens the single owner's next step for a unit while All owners stays selected", async () => {
+    const context = await mocks.requireFinanceContext();
+    mocks.requireFinanceContext.mockResolvedValue({ ...context, organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
+    mocks.financialContext.mockResolvedValue({ financial_start_date: "2026-10-01" });
+    const data = await mocks.balanceData();
+    const unit = { id: "00000000-0000-4000-8000-000000000009", propertyId, label: "BELLAVITA #7F-D2" };
+    mocks.balanceData.mockResolvedValue({ ...data, accountTotal: 1, accounts: [{ propertyId, ownerPersonId: ownerId }],
+      unitOptions: [unit], periods: [{ monthStart: "2026-10-01", status: "stale" }] });
+    mocks.closeData.mockResolvedValue({ corrections: [], revisions: [], publications: [], readiness: {
+      isReady: false, components: [], blockers: [{ code: "owner_balance_period_stale" }, { code: "source_allocation_incomplete" }] } });
+    render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements", month: "2026-10", propertyId, unitId: unit.id }) }));
+    const report = within(screen.getByTestId("statement-report"));
+    expect(report.getByRole("button", { name: "Review unassigned transactions" })).toBeTruthy();
+    expect(report.queryByRole("button", { name: "Calculate month again" })).toBeNull();
+    expect(mocks.closeData).toHaveBeenCalledWith(expect.objectContaining({ propertyId, ownerPersonId: ownerId, monthStart: "2026-10-01" }));
+  });
+
+  it("returns from managing the month to the selected unit and All owners", async () => {
+    const unitId = "00000000-0000-4000-8000-000000000009";
+    const back = `/balances?view=statements&month=2026-10&propertyId=${propertyId}&unitId=${unitId}`;
+    render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements", manage: "1", month: "2026-10",
+      propertyId, ownerPersonId: ownerId, unitId, returnTo: back }) }));
+    expect(screen.getByRole("link", { name: "Return to report and recheck" }).getAttribute("href")).toBe(back);
+  });
+
   it("keeps an unavailable unit from falling back to a property statement", async () => {
     const context = await mocks.requireFinanceContext();
     mocks.requireFinanceContext.mockResolvedValue({ ...context, organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
