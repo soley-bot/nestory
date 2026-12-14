@@ -22,7 +22,7 @@ import {
 } from "../monthly-file/rent-sheet";
 
 type RentFileImportProps = Pick<FinanceOperationsData, "payFromAccounts" | "propertyOptions" | "unitOptions">;
-type LineResult = { line: PlannedRentLine; message: string; ok: boolean };
+type LineResult = { line: PlannedRentLine; message: string; ok: boolean; receiptMissing: boolean };
 
 export function RentFileImport({ payFromAccounts, propertyOptions, unitOptions }: RentFileImportProps) {
   const router = useRouter();
@@ -105,7 +105,11 @@ export function RentFileImport({ payFromAccounts, propertyOptions, unitOptions }
         form.set("settlementDate", line.settlementDate);
         const state = await recordTenantInvoicePaymentAction({}, form);
         const ok = state.status === "success";
-        setResults((previous) => [...previous, { line, ok, message: ok ? "Recorded" : state.message ?? "Not recorded." }]);
+        // A payment can be saved while its receipt could not be made. That is still a saved payment, with a follow-up.
+        const receiptMissing = ok && (state.publicationStatus === "failed" || !!state.receiptRequiresReview);
+        setResults((previous) => [...previous, {
+          line, ok, receiptMissing, message: ok ? receiptMissing ? state.message ?? "Payment recorded. Receipt unavailable." : "Recorded" : state.message ?? "Not recorded.",
+        }]);
       }
     } catch {
       setError("The connection was interrupted. Close this window and open the file again to see what was recorded.");
@@ -130,6 +134,7 @@ export function RentFileImport({ payFromAccounts, propertyOptions, unitOptions }
 
   const saved = results.filter((result) => result.ok);
   const failed = results.filter((result) => !result.ok);
+  const withoutReceipt = results.filter((result) => result.receiptMissing);
 
   return <>
     <Button type="button" variant="outline" disabled={!available} onClick={() => setOpen(true)}>Add rent from Excel</Button>
@@ -194,7 +199,14 @@ export function RentFileImport({ payFromAccounts, propertyOptions, unitOptions }
           <p role="status">
             {saved.length} {saved.length === 1 ? "payment" : "payments"} recorded · {formatMoney(Number(costLinesTotal(saved.map((result) => result.line))))}
             {failed.length > 0 && ` · ${failed.length} not recorded`}
+            {withoutReceipt.length > 0 && ` · ${withoutReceipt.length} without a receipt`}
           </p>
+          {withoutReceipt.length > 0 && <div>
+            <p className="font-medium">Recorded, but the receipt was not made. Open each bill and make the receipt again.</p>
+            <ul className="max-h-40 divide-y overflow-y-auto rounded-md border">{withoutReceipt.map((result) => <li key={result.line.rowNumber} className="p-3">
+              Row {result.line.rowNumber} · {result.line.code} · {result.line.unitName} · {result.line.invoiceNumber}: {result.message}
+            </li>)}</ul>
+          </div>}
           {failed.length > 0 && <ul className="max-h-72 divide-y overflow-y-auto rounded-md border">{failed.map((result) => <li key={result.line.rowNumber} className="p-3" role="alert">
             Row {result.line.rowNumber} · {result.line.code} · {result.line.unitName} · {formatMoney(Number(result.line.amount))}: {result.message}
           </li>)}</ul>}

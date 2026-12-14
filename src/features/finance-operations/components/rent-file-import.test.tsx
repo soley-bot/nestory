@@ -88,3 +88,12 @@ it("shows the rows that were not recorded and loads the bills again for another 
   expect(screen.getByRole("alert").textContent).toContain("Row 3 · PM-0001 · House St. 65");
   expect(screen.getByRole("alert").textContent).toContain("This month is locked.");
 });
+
+it("says which recorded payments still need a receipt", async () => {
+  vi.mocked(recordTenantInvoicePaymentAction).mockResolvedValue({ status: "success", publicationStatus: "failed", message: "Payment recorded. Receipt unavailable." } as never);
+  await openFile();
+  fireEvent.click(screen.getByLabelText(/This rent was received into Operating account/));
+  fireEvent.click(screen.getByRole("button", { name: "Record 1 payment" }));
+  await screen.findByText(/1 payment recorded .* 1 without a receipt/);
+  expect(screen.getByText(/Row 3 · PM-0001 · House St. 65 · INV-a: Payment recorded. Receipt unavailable./)).toBeTruthy();
+});
