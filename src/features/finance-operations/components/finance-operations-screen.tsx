@@ -51,6 +51,7 @@ import { getRentInvoiceView, isVisibleTenantInvoice, RentInvoiceFilterBar } from
 import { groupPortfolioProperties, isoDayDifference, isFinanceWorkOverdue, matchesReview, PortfolioLink, portfolioHref, PortfolioProperties, workPropertyId, type FinanceWorkItem, type ReviewFilter } from "./portfolio-property-review";
 import { RentUnitList } from "@/features/finance-operations/components/rent-unit-list";
 import { BulkRentControl } from "./bulk-rent-control";
+import { CostFileImport } from "./cost-file-import";
 import { PaidLeaseRentControl } from "./paid-lease-rent-control";
 import { getPreviousBusinessMonthValue } from "@/lib/dates/business-date";
 import type { CommercialDocumentLink, CurrentLeaseRentStatus, ExpenseSubmissionSummary, FinanceLease, FinanceOperationsActionState, FinanceOperationsData, OwnerInvoiceSummary, PropertyAccountEntry, PropertyFinancePosition, RentGenerationException, RentUnitTarget, TenantInvoiceSettlement, TenantInvoiceSummary } from "@/features/finance-operations/finance-operations.types";
@@ -931,6 +932,16 @@ function getScreen(
           >
             <Plus size={15} /> Record property expense
           </Button>
+          <CostFileImport
+            canPostExpense={props.canPostExpense ?? Boolean(props.canSubmitExpense && props.canReviewExpense && props.canApproveOwnExpense)}
+            expenseAccounts={props.expenseAccounts}
+            expenseMonth={props.expenseMonth}
+            expenseSubmissions={props.expenseSubmissions}
+            payFromAccounts={props.expenseEntryOptions?.payFromAccounts ?? props.payFromAccounts}
+            peopleOptions={props.peopleOptions}
+            propertyOptions={props.expenseEntryOptions?.propertyOptions ?? props.propertyOptions}
+            unitOptions={props.expenseEntryOptions?.unitOptions ?? props.unitOptions}
+          />
           <div className="flex flex-col items-end gap-1">
             <Button
               aria-describedby={
