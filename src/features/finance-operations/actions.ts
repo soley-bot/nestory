@@ -540,34 +540,36 @@ export async function previewRentFileAction(month: string): Promise<{ data: Rent
     .order("id").limit(rentFileBillLimit + 1);
   if (invoices.error) return { error: "The rent bills could not be loaded. Try again." };
   if (invoices.data.length > rentFileBillLimit) return { error: "This month has too many bills for one file." };
-  const balanceByInvoice = new Map<string, number>();
+  // Read balance and total from the invoice balance view: it accounts for historical
+  // rent corrections, which keep the original line and add a reversal and a replacement.
+  const balanceByInvoice = new Map<string, { balanceDue: number; totalAmount: number }>();
   const paymentsByInvoice = new Map<string, number>();
   for (let start = 0; start < invoices.data.length; start += 50) {
     const ids = invoices.data.slice(start, start + 50).map((invoice) => invoice.id);
-    const [lines, payments] = await Promise.all([
-      supabase.from("tenant_invoice_line_balances").select("invoice_id, balance_due")
-        .eq("organization_id", context.organizationId).in("invoice_id", ids).limit(fileReadPageLimit),
+    const [balances, payments] = await Promise.all([
+      supabase.from("tenant_invoice_balances").select("id, balance_due, total_amount")
+        .eq("organization_id", context.organizationId).in("id", ids).limit(fileReadPageLimit),
       supabase.from("tenant_invoice_payments").select("invoice_id")
         .eq("organization_id", context.organizationId).in("invoice_id", ids).limit(fileReadPageLimit),
     ]);
-    if (lines.error || payments.error || lines.data.length >= fileReadPageLimit || payments.data.length >= fileReadPageLimit) {
+    if (balances.error || payments.error || balances.data.length >= fileReadPageLimit || payments.data.length >= fileReadPageLimit) {
       return { error: "The rent bills could not be loaded. Try again." };
     }
-    for (const line of lines.data) {
-      if (!line.invoice_id) continue;
-      balanceByInvoice.set(line.invoice_id, (balanceByInvoice.get(line.invoice_id) ?? 0) + Math.round(Number(line.balance_due ?? 0) * 100));
+    for (const balance of balances.data) {
+      if (!balance.id) continue;
+      balanceByInvoice.set(balance.id, { balanceDue: Number(balance.balance_due ?? 0), totalAmount: Number(balance.total_amount ?? 0) });
     }
     for (const payment of payments.data) paymentsByInvoice.set(payment.invoice_id, (paymentsByInvoice.get(payment.invoice_id) ?? 0) + 1);
   }
   return {
     data: invoices.data.map((invoice) => ({
-      balanceDue: (balanceByInvoice.get(invoice.id) ?? 0) / 100,
+      balanceDue: balanceByInvoice.get(invoice.id)?.balanceDue ?? 0,
       collectionRoute: invoice.collection_route === "direct_to_owner" ? "direct_to_owner" : "through_ips",
       id: invoice.id,
       invoiceNumber: invoice.invoice_number,
       paymentCount: paymentsByInvoice.get(invoice.id) ?? 0,
       propertyId: invoice.property_id,
-      totalAmount: Number(invoice.total_amount),
+      totalAmount: balanceByInvoice.get(invoice.id)?.totalAmount ?? Number(invoice.total_amount),
       unitId: invoice.unit_id,
     })),
   };
