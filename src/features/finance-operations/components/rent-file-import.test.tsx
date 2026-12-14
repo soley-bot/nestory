@@ -39,7 +39,7 @@ function monthlyFile() {
 }
 
 const bill = (id: string, unitId: string, totalAmount: number, balanceDue: number) =>
-  ({ balanceDue, collectionRoute: "through_ips" as const, id, invoiceNumber: `INV-${id}`, propertyId: "p1", totalAmount, unitId });
+  ({ balanceDue, collectionRoute: "through_ips" as const, id, invoiceNumber: `INV-${id}`, paymentCount: 0, propertyId: "p1", totalAmount, unitId });
 
 async function openFile() {
   vi.mocked(previewRentFileAction).mockResolvedValue({ data: [bill("a", "u1", 700, 700), bill("b", "u2", 600, 0), bill("c", "u3", 900, 900)] });
@@ -70,7 +70,7 @@ it("records only exact payments, on the first day of the month when the tenant p
   await screen.findByText(/1 payment recorded/);
   expect(recordTenantInvoicePaymentAction).toHaveBeenCalledTimes(1);
   expect(Object.fromEntries(vi.mocked(recordTenantInvoicePaymentAction).mock.calls[0][1])).toEqual({
-    __financialGeneration: "8", amount: "700.00", idempotencyKey: "rent-file-a-2026-11-01-70000", invoiceId: "a",
+    __financialGeneration: "8", amount: "700.00", idempotencyKey: "rent-file-a-2026-11-01-70000-0", invoiceId: "a",
     receivingAccountId: "bank", reference: "Rent collect in Nov 2026 (Excel file) (paid 30 Oct)", settlementDate: "2026-11-01",
   });
 });

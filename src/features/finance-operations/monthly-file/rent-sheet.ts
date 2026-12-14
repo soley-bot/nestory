@@ -18,6 +18,8 @@ export type RentFileBill = {
   collectionRoute: "direct_to_owner" | "through_ips";
   id: string;
   invoiceNumber: string;
+  /** Payments ever recorded on the bill, reversed ones included. */
+  paymentCount: number;
   propertyId: string;
   totalAmount: number;
   unitId: string | null;
@@ -27,6 +29,7 @@ export type PlannedRentLine = RentSheetLine & {
   invoiceId: string | null;
   invoiceNumber: string;
   note: string;
+  paymentCount: number;
   propertyId: string | null;
   /** The date the payment is saved on. Never before the first day of the month. */
   settlementDate: string;
@@ -110,7 +113,7 @@ export function planRentImport(lines: readonly RentSheetLine[], options: RentImp
     const { property, unit } = findPropertyUnit(line.code, line.unitName, options.properties, options.units);
     const early = !!line.paidDate && line.paidDate < monthStart;
     const base = {
-      ...line, invoiceId: null as string | null, invoiceNumber: "", propertyId: property?.id ?? null,
+      ...line, invoiceId: null as string | null, invoiceNumber: "", paymentCount: 0, propertyId: property?.id ?? null,
       settlementDate: early || !line.paidDate ? monthStart : line.paidDate,
     };
     const review = (note: string) => ({ ...base, note, status: "review" as const });
@@ -133,13 +136,13 @@ export function planRentImport(lines: readonly RentSheetLine[], options: RentImp
       const paid = bills.find((item) => Math.round(item.balanceDue * 100) === 0 && Math.round(item.totalAmount * 100) === amount);
       if (paid) {
         used.add(paid.id);
-        return { ...base, invoiceId: paid.id, invoiceNumber: paid.invoiceNumber, note: "This bill is already paid in Nestory.", status: "already" as const };
+        return { ...base, invoiceId: paid.id, invoiceNumber: paid.invoiceNumber, paymentCount: paid.paymentCount, note: "This bill is already paid in Nestory.", status: "already" as const };
       }
       if (!open.length) return review("The bill is already paid in Nestory with another amount. Check it.");
       return review(`The file says ${line.amount}, but ${money(Math.round(open[0].balanceDue * 100))} is open on ${open[0].invoiceNumber}. Record it by hand.`);
     }
     used.add(bill.id);
-    const matched = { ...base, invoiceId: bill.id, invoiceNumber: bill.invoiceNumber };
+    const matched = { ...base, invoiceId: bill.id, invoiceNumber: bill.invoiceNumber, paymentCount: bill.paymentCount };
     if (bill.collectionRoute !== "through_ips") {
       return { ...matched, note: "The owner collects this rent. Use Confirm collection on the bill.", status: "review" as const };
     }
@@ -153,7 +156,11 @@ export function rentPaymentReference(line: PlannedRentLine, note: string) {
   return `${note.trim().slice(0, 160 - early.length)}${early}`.trim();
 }
 
-/** The same row always gives the same key, so sending it twice records one payment. */
+/**
+ * The same row on the same state of the bill gives the same key, so sending it
+ * twice records one payment. After a payment on the bill is reversed, the count
+ * has grown, so the row can be recorded again as a new payment.
+ */
 export function rentPaymentKey(line: PlannedRentLine) {
-  return `rent-file-${line.invoiceId}-${line.settlementDate}-${cents(line.amount)}`;
+  return `rent-file-${line.invoiceId}-${line.settlementDate}-${cents(line.amount)}-${line.paymentCount}`;
 }

@@ -56,8 +56,11 @@ import {
 
 // PostgreSQL accepts UUID-shaped identifiers regardless of their version nibble.
 // The seeded demo records intentionally use deterministic, non-v4 UUIDs.
-const rentFileBillLimit = 1000;
-const costFileLineLimit = 2000;
+// The API returns at most 1000 rows for one request, so every read below asks
+// for fewer than that and treats a full page as "too many", never as complete.
+const rentFileBillLimit = 500;
+const costFileLineLimit = 500;
+const fileReadPageLimit = 1000;
 const uuid = z
   .string()
   .regex(
@@ -532,15 +535,23 @@ export async function previewRentFileAction(month: string): Promise<{ data: Rent
   if (invoices.error) return { error: "The rent bills could not be loaded. Try again." };
   if (invoices.data.length > rentFileBillLimit) return { error: "This month has too many bills for one file." };
   const balanceByInvoice = new Map<string, number>();
-  for (let start = 0; start < invoices.data.length; start += 100) {
-    const lines = await supabase.from("tenant_invoice_line_balances").select("invoice_id, balance_due")
-      .eq("organization_id", context.organizationId)
-      .in("invoice_id", invoices.data.slice(start, start + 100).map((invoice) => invoice.id)).limit(5000);
-    if (lines.error || lines.data.length >= 5000) return { error: "The rent bills could not be loaded. Try again." };
+  const paymentsByInvoice = new Map<string, number>();
+  for (let start = 0; start < invoices.data.length; start += 50) {
+    const ids = invoices.data.slice(start, start + 50).map((invoice) => invoice.id);
+    const [lines, payments] = await Promise.all([
+      supabase.from("tenant_invoice_line_balances").select("invoice_id, balance_due")
+        .eq("organization_id", context.organizationId).in("invoice_id", ids).limit(fileReadPageLimit),
+      supabase.from("tenant_invoice_payments").select("invoice_id")
+        .eq("organization_id", context.organizationId).in("invoice_id", ids).limit(fileReadPageLimit),
+    ]);
+    if (lines.error || payments.error || lines.data.length >= fileReadPageLimit || payments.data.length >= fileReadPageLimit) {
+      return { error: "The rent bills could not be loaded. Try again." };
+    }
     for (const line of lines.data) {
       if (!line.invoice_id) continue;
       balanceByInvoice.set(line.invoice_id, (balanceByInvoice.get(line.invoice_id) ?? 0) + Math.round(Number(line.balance_due ?? 0) * 100));
     }
+    for (const payment of payments.data) paymentsByInvoice.set(payment.invoice_id, (paymentsByInvoice.get(payment.invoice_id) ?? 0) + 1);
   }
   return {
     data: invoices.data.map((invoice) => ({
@@ -548,6 +559,7 @@ export async function previewRentFileAction(month: string): Promise<{ data: Rent
       collectionRoute: invoice.collection_route === "direct_to_owner" ? "direct_to_owner" : "through_ips",
       id: invoice.id,
       invoiceNumber: invoice.invoice_number,
+      paymentCount: paymentsByInvoice.get(invoice.id) ?? 0,
       propertyId: invoice.property_id,
       totalAmount: Number(invoice.total_amount),
       unitId: invoice.unit_id,

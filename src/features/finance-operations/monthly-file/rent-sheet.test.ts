@@ -20,7 +20,7 @@ const sheets = [{
 }];
 const lines = readRentSheet(sheets)!;
 const bill = (id: string, propertyId: string, unitId: string, totalAmount: number, balanceDue: number, collectionRoute: RentFileBill["collectionRoute"] = "through_ips"): RentFileBill =>
-  ({ balanceDue, collectionRoute, id, invoiceNumber: `INV-${id}`, propertyId, totalAmount, unitId });
+  ({ balanceDue, collectionRoute, id, invoiceNumber: `INV-${id}`, paymentCount: 0, propertyId, totalAmount, unitId });
 const options = {
   properties: [{ id: "p1", label: "House — PM-0001" }, { id: "p2", label: "Tower — PM-0002" }, { id: "p3", label: "Villa — PM-0003" }],
   units: [
@@ -49,7 +49,9 @@ describe("monthly rent sheet", () => {
     expect(planned[0]).toMatchObject({ invoiceId: "a", settlementDate: "2026-11-01", note: "Paid 30 Oct. Saved on 1 Nov with a note." });
     expect(rentPaymentReference(planned[0], "Rent collect in Nov 2026")).toBe("Rent collect in Nov 2026 (paid 30 Oct)");
     expect(rentPaymentReference(planned[0], "x".repeat(200))).toHaveLength(160);
-    expect(rentPaymentKey(planned[0])).toBe("rent-file-a-2026-11-01-70000");
+    expect(rentPaymentKey(planned[0])).toBe("rent-file-a-2026-11-01-70000-0");
+    const afterReversal = planRentImport(lines, { ...options, bills: [{ ...options.bills[0], paymentCount: 1 }] }, "2026-11")[0];
+    expect(rentPaymentKey(afterReversal)).toBe("rent-file-a-2026-11-01-70000-1");
     expect(planned[2].note).toBe("The file says 925.00, but 900.00 is open on INV-c. Record it by hand.");
     expect(planned[3].note).toContain("Confirm collection");
     expect(planned[4].note).toContain("No rent bill");
