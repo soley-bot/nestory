@@ -94,6 +94,13 @@ describe("cost sheet import", () => {
     expect(groups[0].idempotencyKey.length).toBeLessThanOrEqual(160);
   });
 
+  it("leaves out repayments, withholdings and transfer corrections", () => {
+    const notes = ["Settle repayment to TS7-45AP in Oct & Nov", "Withholding for Utilities & Cleaning", "Deduct for over transfer in Oct"]
+      .map((detail) => planCostImport([{ ...lines[0], detail }], options, "2026-11-02")[0]);
+    expect(notes.map((line) => line.status)).toEqual(["not_cost", "not_cost", "not_cost"]);
+    expect(notes[0].note).toContain("Repayment");
+  });
+
   it("uses the only unit for a spelling difference, but not for another unit number", () => {
     const single = { ...options, properties: [{ id: "p9", label: "Laurent — PM-0018" }], units: [{ id: "u9", label: "Unit Laurent #44E3 St.15 — PM-0018", propertyId: "p9" }] };
     const line = { ...lines[0], code: "PM-0018" };

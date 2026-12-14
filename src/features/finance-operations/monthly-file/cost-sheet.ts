@@ -110,6 +110,7 @@ function notCostReason(line: CostSheetLine) {
   if (detail.includes("withdraw")) return "Payment to the owner. Record it with Pay owner.";
   if (detail.includes("withholding")) return "Money kept back, not a cost. Ask a finance admin.";
   if (detail.includes("over transfer")) return "Correction of a transfer, not a cost. Ask a finance admin.";
+  if (detail.includes("repayment")) return "Repayment of money, not a cost. Ask a finance admin.";
   return null;
 }
 
