@@ -52,6 +52,7 @@ import { groupPortfolioProperties, isoDayDifference, isFinanceWorkOverdue, match
 import { RentUnitList } from "@/features/finance-operations/components/rent-unit-list";
 import { BulkRentControl } from "./bulk-rent-control";
 import { CostFileImport } from "./cost-file-import";
+import { RentFileImport } from "./rent-file-import";
 import { PaidLeaseRentControl } from "./paid-lease-rent-control";
 import { getPreviousBusinessMonthValue } from "@/lib/dates/business-date";
 import type { CommercialDocumentLink, CurrentLeaseRentStatus, ExpenseSubmissionSummary, FinanceLease, FinanceOperationsActionState, FinanceOperationsData, OwnerInvoiceSummary, PropertyAccountEntry, PropertyFinancePosition, RentGenerationException, RentUnitTarget, TenantInvoiceSettlement, TenantInvoiceSummary } from "@/features/finance-operations/finance-operations.types";
@@ -842,6 +843,8 @@ function getScreen(
           <>
             {props.canGeneratePastRent && !scope && !props.hideRentUnitList && !props.initialRentLeaseId && !props.initialBillingLeaseId
               ? <BulkRentControl key={props.selectedPropertyId ?? "portfolio"} collectorLabel={getOrganizationShortLabel(props.organizationName)} property={props.selectedPropertyId ?? null} /> : null}
+            {!scope && !props.selectedPropertyId && !props.hideRentUnitList && !props.initialRentLeaseId && !props.initialBillingLeaseId
+              ? <RentFileImport payFromAccounts={props.payFromAccounts} propertyOptions={props.propertyOptions} unitOptions={props.unitOptions} /> : null}
             {manualRent && props.canRetryCurrentRent && (!props.initialRentLeaseId || focusedLease) ? <Button variant="outline" onClick={() => openModal({ mode: "rent-recovery", lease: focusedLease ?? scopedLease })}>Generate rent invoice</Button> : null}
             {!props.initialRentLeaseId ? (
               <Button

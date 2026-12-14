@@ -6,6 +6,7 @@ import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { transactionCommandError } from "./transaction-delete";
 import { bulkRentMonth, bulkRentOutcome, bulkRentProperty, bulkRentRow, bulkRentSelection,
   type BulkRentOutcome, type BulkRentResponse, type BulkRentRow, type BulkRentSelection } from "./bulk-rent";
+import type { RentFileBill } from "./monthly-file/rent-sheet";
 
 import { retainExpenseEvidence } from "./retain-expense-evidence";
 import { revalidatePath } from "next/cache";
@@ -54,6 +55,7 @@ import {
 
 // PostgreSQL accepts UUID-shaped identifiers regardless of their version nibble.
 // The seeded demo records intentionally use deterministic, non-v4 UUIDs.
+const rentFileBillLimit = 1000;
 const uuid = z
   .string()
   .regex(
@@ -490,6 +492,44 @@ function bulkRentError(message: string) {
   if (message.includes("bulk_rent_choose_past_month")) return "Choose a completed rental month.";
   if (message.includes("bulk_rent_forbidden")) return "Sign in as a Pilot Super Admin to generate past rent.";
   return financialWriteError(message) ?? "Could not verify the billing records. Review the month again before retrying.";
+}
+
+/** Read-only: the rent bills of one month, for matching the lines of the monthly Excel file. */
+export async function previewRentFileAction(month: string): Promise<{ data: RentFileBill[] } | { error: string }> {
+  const context = await requireFinanceOperationContext();
+  if (!bulkRentMonth.safeParse(month).success) return { error: "Choose a valid month." };
+  const supabase = await createSupabaseServerClient();
+  const [year, monthNumber] = month.split("-").map(Number);
+  const nextMonth = monthNumber === 12 ? `${year + 1}-01-01` : `${year}-${String(monthNumber + 1).padStart(2, "0")}-01`;
+  const invoices = await supabase.from("tenant_invoices")
+    .select("id, invoice_number, property_id, unit_id, collection_route, total_amount")
+    .eq("organization_id", context.organizationId).is("voided_at", null)
+    .gte("billing_period_start", `${month}-01`).lt("billing_period_start", nextMonth)
+    .order("id").limit(rentFileBillLimit + 1);
+  if (invoices.error) return { error: "The rent bills could not be loaded. Try again." };
+  if (invoices.data.length > rentFileBillLimit) return { error: "This month has too many bills for one file." };
+  const balanceByInvoice = new Map<string, number>();
+  for (let start = 0; start < invoices.data.length; start += 100) {
+    const lines = await supabase.from("tenant_invoice_line_balances").select("invoice_id, balance_due")
+      .eq("organization_id", context.organizationId)
+      .in("invoice_id", invoices.data.slice(start, start + 100).map((invoice) => invoice.id)).limit(5000);
+    if (lines.error || lines.data.length >= 5000) return { error: "The rent bills could not be loaded. Try again." };
+    for (const line of lines.data) {
+      if (!line.invoice_id) continue;
+      balanceByInvoice.set(line.invoice_id, (balanceByInvoice.get(line.invoice_id) ?? 0) + Math.round(Number(line.balance_due ?? 0) * 100));
+    }
+  }
+  return {
+    data: invoices.data.map((invoice) => ({
+      balanceDue: (balanceByInvoice.get(invoice.id) ?? 0) / 100,
+      collectionRoute: invoice.collection_route === "direct_to_owner" ? "direct_to_owner" : "through_ips",
+      id: invoice.id,
+      invoiceNumber: invoice.invoice_number,
+      propertyId: invoice.property_id,
+      totalAmount: Number(invoice.total_amount),
+      unitId: invoice.unit_id,
+    })),
+  };
 }
 
 export async function previewBulkRentAction(month: string, property: string | null): Promise<BulkRentResponse<BulkRentRow[]>> {

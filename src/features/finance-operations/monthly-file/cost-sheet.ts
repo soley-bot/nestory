@@ -48,20 +48,20 @@ export type CostExpenseGroup = {
 export const costExpenseLineLimit = 10;
 const fallbackVendorName = "general supplier";
 
-function text(cell: WorkbookCell | undefined) {
+export function text(cell: WorkbookCell | undefined) {
   return cell === null || cell === undefined ? "" : String(cell).replace(/\s+/g, " ").trim();
 }
 
-function plain(value: string) {
+export function plain(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-function cents(value: string) {
+export function cents(value: string) {
   const [whole, fraction = ""] = value.split(".");
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
-function money(minorUnits: number) {
+export function money(minorUnits: number) {
   return `${Math.trunc(minorUnits / 100)}.${String(minorUnits % 100).padStart(2, "0")}`;
 }
 
@@ -139,12 +139,22 @@ function withoutUnitSuffix(detail: string, unitName: string) {
  * A property with one unit accepts a small spelling difference in the unit
  * name, but never a different unit number such as #2012 against #2105.
  */
-function sameUnitNumber(sheetName: string, unitLabel: string) {
+export function sameUnitNumber(sheetName: string, unitLabel: string) {
   const numbers = (value: string) => (value.toLowerCase().match(/#\s*[a-z0-9-]+/g) ?? []).map((item) => item.replace(/\s+/g, ""));
   const wanted = numbers(sheetName);
   if (!wanted.length) return true;
   const found = numbers(unitLabel);
   return wanted.some((item) => found.includes(item));
+}
+
+/** Finds the property by its code at the end of the label, then the unit by name. */
+export function findPropertyUnit(code: string, sheetUnitName: string, properties: readonly FinanceOption[], units: readonly FinanceOption[]) {
+  const property = properties.find((option) => option.label.toUpperCase().endsWith(`— ${code}`));
+  const propertyUnits = property ? units.filter((unit) => unit.propertyId === property.id) : [];
+  const unitName = plain(sheetUnitName);
+  const unit = propertyUnits.find((option) => plain(option.label.replace(/^Unit /, "").replace(/ — [^—]*$/, "")) === unitName)
+    ?? (propertyUnits.length === 1 && sameUnitNumber(sheetUnitName, propertyUnits[0].label) ? propertyUnits[0] : undefined);
+  return { property, unit };
 }
 
 /** Matches every sheet line to Nestory records. Nothing is saved here. */
@@ -157,11 +167,7 @@ export function planCostImport(lines: readonly CostSheetLine[], options: CostImp
   }
   const fallbackVendor = options.vendors.find((vendor) => plain(vendor.label) === fallbackVendorName);
   return lines.map((line) => {
-    const property = options.properties.find((option) => option.label.toUpperCase().endsWith(`— ${line.code}`));
-    const propertyUnits = property ? options.units.filter((unit) => unit.propertyId === property.id) : [];
-    const unitName = plain(line.unitName);
-    const unit = propertyUnits.find((option) => plain(option.label.replace(/^Unit /, "").replace(/ — [^—]*$/, "")) === unitName)
-      ?? (propertyUnits.length === 1 && sameUnitNumber(line.unitName, propertyUnits[0].label) ? propertyUnits[0] : undefined);
+    const { property, unit } = findPropertyUnit(line.code, line.unitName, options.properties, options.units);
     const vendor = line.supplier ? options.vendors.find((option) => plain(option.label) === plain(line.supplier)) : undefined;
     const usedVendor = vendor ?? fallbackVendor;
     const supplierPrefix = !vendor && line.supplier ? `${line.supplier}: ` : "";
