@@ -36,8 +36,13 @@ describe("owner transaction correction action", () => {
     await expect(correctOwnerTransactionAction({ status: "idle" }, form())).rejects.toThrow("Forbidden");
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
-  it.each([["owner_period_closed", "closed"], ["financial_date_before_start", "financial start date"], ["already_reversed", "already"], ["would_underfund_owner_cash", "cash"], ["privileged_email_step_up_required", "Verify your email"]])("explains %s", async (code, message) => {
+  it.each([["owner_period_closed", "closed"], ["financial_date_before_start", "financial start date"], ["already_reversed", "already"], ["would_underfund_owner_cash", "enough money"], ["privileged_email_step_up_required", "Check your email"]])("explains %s", async (code, message) => {
     mocks.rpc.mockResolvedValue({ error: { message: code } });
     expect((await correctOwnerTransactionAction({ status: "idle" }, form())).message).toContain(message);
+  });
+  it("never shows raw database text", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "brand_new_guard_failed: detail" } });
+    const result = await correctOwnerTransactionAction({ status: "idle" }, form());
+    expect(result).toEqual({ status: "error", message: "The change was not saved. Refresh the page and check the entry before you try again." });
   });
 });

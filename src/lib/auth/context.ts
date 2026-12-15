@@ -146,6 +146,18 @@ export async function getWorkspaceMembershipForUser(
   client?: SupabaseServerClient,
   options?: WorkspaceMembershipOptions,
 ): Promise<WorkspaceMembership | null> {
+  const result = await lookupWorkspaceMembership(userId, client, options);
+  return result === LOOKUP_UNAVAILABLE ? null : result;
+}
+
+/** The membership could not be read (database busy or down). Not the same as "no access". */
+const LOOKUP_UNAVAILABLE = Symbol("workspace-membership-unavailable");
+
+async function lookupWorkspaceMembership(
+  userId: string,
+  client?: SupabaseServerClient,
+  options?: WorkspaceMembershipOptions,
+): Promise<WorkspaceMembership | null | typeof LOOKUP_UNAVAILABLE> {
   const membershipOptions = options ?? {
     organizationSlug: await getCurrentOrganizationSlug(),
   };
@@ -166,7 +178,10 @@ export async function getWorkspaceMembershipForUser(
     .limit(1)
     .maybeSingle();
 
-  if (error || !isObject(data)) {
+  if (error) {
+    return LOOKUP_UNAVAILABLE;
+  }
+  if (!isObject(data)) {
     return null;
   }
 
@@ -207,8 +222,10 @@ export async function getWorkspaceMembershipForUser(
       .select("ordinary_access_enabled")
       .eq("organization_id", organizationId)
       .maybeSingle();
+    if (stateError) {
+      return LOOKUP_UNAVAILABLE;
+    }
     if (
-      stateError ||
       !isObject(stateData) ||
       stateData.ordinary_access_enabled !== true
     ) {
@@ -236,7 +253,7 @@ export async function getWorkspaceMembershipForUser(
         .limit(PERMISSION_KEYS.length),
     ]);
     if (branchResult.error || roleResult.error || permissionResult.error) {
-      return null;
+      return LOOKUP_UNAVAILABLE;
     }
 
     const branch = isObject(branchResult.data) ? branchResult.data : null;
@@ -314,10 +331,14 @@ export const requireWorkspaceContext = cache(async () => {
     redirect("/login");
   }
   const organizationSlug = await getCurrentOrganizationSlug();
-  const membership = await getWorkspaceMembershipForUser(user.id, undefined, {
+  const membership = await lookupWorkspaceMembership(user.id, undefined, {
     organizationSlug,
   });
 
+  if (membership === LOOKUP_UNAVAILABLE) {
+    // Fail closed, but say the system is busy instead of "no access".
+    redirect("/no-access?reason=busy");
+  }
   if (!membership) {
     redirect("/no-access");
   }

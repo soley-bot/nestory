@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { financialWriteError } from "@/lib/finance/financial-write-context";
+import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 export const transactionDeleteSchema = z.object({
   kind: z.enum(["distribution", "contribution", "tenant-invoice", "tenant-payment", "owner-collection"]),
@@ -37,18 +37,25 @@ export const transactionUndoLabels: Record<TransactionDeleteEntry["kind"], strin
   distribution: "Reverse distribution",
 };
 
-export function transactionCommandError(message: string) {
-  const sessionError = financialWriteError(message);
-  if (sessionError) return sessionError;
-  if (/privileged_email_step_up_required/.test(message)) return "Verify your email before changing this financial transaction.";
-  if (message === "tenant_payment_owner_allocation_required") return "This rent receipt needs an owner allocation. Review the receipt in Owner accounts before reversing the payment.";
-  if (/Reversal date cannot be before the (original )?payment date/i.test(message)) return "Choose the payment date or a later reversal date.";
-  if (/Reversal date cannot be before the confirmation date/i.test(message)) return "Choose the collection confirmation date or a later reversal date.";
-  if (/forbidden|permission|not authorized/i.test(message)) return "You do not have permission to change this transaction.";
-  if (/closed|month_locked|month is locked/i.test(message)) return "An affected financial month is closed. Reopen it before changing this transaction.";
-  if (/dependent_owner_cash|consumed|held_cash|insufficient|underfund/i.test(message)) return "This money is used by another transaction. Review the related payments before reversing it.";
-  if (/already|not_issued|target_missing/i.test(message)) return "This transaction has already changed. Refresh the list before trying again.";
-  if (/idempotency|sources_changed|serialization/i.test(message)) return "The transaction changed while you were working. Refresh and review it again.";
-  if (/(tenant|owner)_invoice_(has_settlements|settlement_active)/.test(message)) return "This invoice has payments attached. Open its payment history before voiding it.";
-  return "The change could not be confirmed. Refresh the transaction to check its status.";
+/** Messages for the reverse / void buttons. They win over the shared finance catalog. */
+export const transactionCommandRules: readonly FinanceErrorRule[] = [
+  { pattern: /privileged_email_step_up_required/, message: "Verify your email first, then try again." },
+  { codes: ["tenant_payment_owner_allocation_required"],
+    message: "This rent payment is not linked to the owner yet. Open it in Owner accounts first, then reverse the payment." },
+  { pattern: /Reversal date cannot be before the (original )?payment date/i,
+    message: "The reversal date cannot be before the payment date. Choose the payment date or a later day." },
+  { pattern: /Reversal date cannot be before the confirmation date/i,
+    message: "The reversal date cannot be before the day the owner got the rent. Choose that day or a later day." },
+  { pattern: /forbidden|permission|not authorized/i, message: "You do not have permission to change this. Ask a finance admin." },
+  { pattern: /closed|month_locked|month is locked/i, message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
+  { pattern: /dependent_owner_cash|consumed|held_cash|insufficient|underfund/i,
+    message: "This money is already used by a later payment. Check the later payments before you reverse this one." },
+  { pattern: /already|not_issued|target_missing/i, message: "This was already changed. Refresh the page to see it." },
+  { pattern: /idempotency|sources_changed|serialization/i, message: "This changed while you were working. Refresh the page and check it again." },
+  { pattern: /(tenant|owner)_invoice_(has_settlements|settlement_active)/,
+    message: "This invoice has payments. Reverse the payments first, then void the invoice." },
+];
+
+export function transactionCommandError(error: DatabaseErrorLike, where = "transaction_command") {
+  return financeErrorMessage(error, { rules: transactionCommandRules, where });
 }

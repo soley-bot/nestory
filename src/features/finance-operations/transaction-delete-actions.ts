@@ -9,6 +9,8 @@ import { transactionDeleteSchema, transactionCommandError } from "./transaction-
 import { reverseSettlement } from "./rent-receipt-reversal";
 import type { FinanceOperationsActionState } from "./finance-operations.types";
 
+const unconfirmed = "We could not check if this was saved. Refresh the page to see if it changed.";
+
 export async function deleteTransactionAction(_state: FinanceOperationsActionState, formData: FormData): Promise<FinanceOperationsActionState> {
   const parsed = transactionDeleteSchema.safeParse(financialFormValues(formData));
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0].message };
@@ -33,7 +35,7 @@ export async function deleteTransactionAction(_state: FinanceOperationsActionSta
               reason: input.reason,
               idempotencyKey: input.idempotencyKey,
             });
-    if (result.error) return { status: "error", message: transactionCommandError(result.error.message) };
+    if (result.error) return { status: "error", message: transactionCommandError(result.error, `delete_transaction:${input.kind}`) };
     const uuid = z.string().uuid();
     const valid = input.kind === "tenant-payment" || input.kind === "owner-collection"
       ? uuid.safeParse(result.data).success
@@ -42,9 +44,9 @@ export async function deleteTransactionAction(_state: FinanceOperationsActionSta
         : input.kind === "contribution"
           ? z.object({ originalId: z.literal(input.id), reversalId: uuid }).safeParse(result.data).success
           : z.object({ property_withdrawal_id: uuid, reversal_of_id: z.literal(input.id) }).safeParse(result.data).success;
-    if (!valid) return { status: "error", message: "The change could not be confirmed. Refresh the transaction to check its status." };
+    if (!valid) return { status: "error", message: unconfirmed };
   } catch {
-    return { status: "error", message: "The change could not be confirmed. Refresh the transaction to check its status." };
+    return { status: "error", message: unconfirmed };
   }
   revalidatePath(`/properties/${input.propertyId}`, "layout");
   for (const path of ["/units", "/finance", "/rent-income", "/balances", "/reports", "/ledger"]) revalidatePath(path, "layout");
