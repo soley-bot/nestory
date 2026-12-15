@@ -25,7 +25,14 @@ export async function fixTenantPaymentAction(
   formData: FormData,
 ): Promise<PaymentFixActionState> {
   const parsed = paymentFixSchema.safeParse(financialFormValues(formData));
-  if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the form and try again." };
+  if (!parsed.success) {
+    // Keep "old payment already cancelled" so the next Save only records the new one.
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Check the form and try again.",
+      ...(formData.get("oldCancelled") === "1" ? { oldCancelled: true } : {}),
+    };
+  }
   const input = parsed.data;
   const alreadyCancelled = input.oldCancelled === "1";
   const changes = paymentFixChanges(input);

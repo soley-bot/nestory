@@ -117,7 +117,7 @@ function PaymentFixFields({ invoice, onSuccess, settlement }: {
           <DatePickerField ariaLabel={throughIps ? "Received date" : "Confirmed date"} defaultValue={settlement.date} name="settlementDate" onValueChange={setDate} required />
         </Field>
         <Field label="Reference (optional)">
-          <Input name="reference" onChange={event => setReference(event.target.value)} value={reference} />
+          <Input maxLength={160} name="reference" onChange={event => setReference(event.target.value)} value={reference} />
         </Field>
       </div>
       <p className="text-xs text-muted-foreground">Was {formatCalendarDate(settlement.date)} · {formatMoneyDisplay(settlement.amount).primary}{originalReference ? ` · ${originalReference}` : ""}. It stays in the same {throughIps ? "account" : "owner record"} and pays the same charges. The old payment stays in history.</p>

@@ -118,6 +118,12 @@ describe("fix tenant payment", () => {
     });
   });
 
+  it("keeps the old payment marked as cancelled when a retry fails validation", async () => {
+    const result = await fixTenantPaymentAction({}, form({ oldCancelled: "1", reference: "x".repeat(161) }));
+    expect(result).toMatchObject({ status: "error", oldCancelled: true });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
   it("does not share the new payment when only the fix itself shared the old one", async () => {
     mocks.tables.tenant_invoice_payment_allocations = [{ id: "alloc-1", invoice_line_id: "line-rent", amount: "500.00", allocation_order: 1 }];
     mocks.tables.tenant_invoice_lines = [{ id: "line-rent", line_type: "rent" }];
