@@ -8,7 +8,7 @@ import { confirmOwnerCollectionAction, recordTenantInvoicePaymentAction } from "
 import type { FinanceOperationsActionState } from "./finance-operations.types";
 import { paymentFixChanges, paymentFixReason, paymentFixSchema } from "./payment-fix";
 import { transactionCommandError } from "./transaction-delete";
-import { reverseRentReceipt, shareRentReceipt, wasRentReceiptShared } from "./rent-receipt-reversal";
+import { reverseSettlement, shareSettlement, staffSharedLines } from "./rent-receipt-reversal";
 import { correctedAllocations, loadOriginalPayment } from "./payment-fix-source";
 import { z } from "zod";
 
@@ -43,22 +43,22 @@ export async function fixTenantPaymentAction(
   // If staff had already shared the old payment to the owner, cancelling it
   // takes that money back off the owner's account, so share the new one too.
   const cancelKey = `${input.idempotencyKey}:cancel`;
-  const restoreOwnerShare = input.route === "through_ips" && await wasRentReceiptShared(supabase, {
+  const restoreLines = await staffSharedLines(supabase, {
     organizationId: context.organizationId,
-    paymentId: input.settlementId,
+    route: input.route,
+    settlementId: input.settlementId,
     autoKeyPrefix: `${cancelKey}:owner:`,
   });
 
   if (!alreadyCancelled) {
-    const common = {
-      p_organization_id: context.organizationId,
-      p_reason: paymentFixReason(changes),
-      p_reversal_date: input.originalDate,
-      p_idempotency_key: cancelKey,
-    };
-    const { error } = input.route === "through_ips"
-      ? await reverseRentReceipt(supabase, { organizationId: context.organizationId, paymentId: input.settlementId, reversalDate: input.originalDate, reason: common.p_reason, idempotencyKey: common.p_idempotency_key })
-      : await supabase.rpc("reverse_owner_collection_confirmation", { ...common, p_confirmation_id: input.settlementId });
+    const { error } = await reverseSettlement(supabase, {
+      organizationId: context.organizationId,
+      route: input.route,
+      settlementId: input.settlementId,
+      reversalDate: input.originalDate,
+      reason: paymentFixReason(changes),
+      idempotencyKey: cancelKey,
+    });
     if (error) return { status: "error", message: transactionCommandError(error.message) };
   }
 
@@ -85,11 +85,13 @@ export async function fixTenantPaymentAction(
       message: `The old payment is cancelled, but the new one was not saved. ${result.message ?? ""} Check the details and press Save again.`.replace(/\s+/g, " ").trim(),
     };
   }
-  if (restoreOwnerShare && result.paymentId) {
-    const shared = await shareRentReceipt(supabase, {
+  if (restoreLines.size > 0 && result.paymentId) {
+    const shared = await shareSettlement(supabase, {
       organizationId: context.organizationId,
-      paymentId: result.paymentId,
+      route: input.route,
+      settlementId: result.paymentId,
       idempotencyKey: `${input.idempotencyKey}:new`,
+      lineIds: restoreLines,
     });
     if (shared !== "ok") {
       return { ...result, message: "Payment fixed. The owner's share of the new payment was not added. Ask a finance admin to share it in Owner accounts." };
@@ -116,12 +118,14 @@ export async function removeTenantPaymentAction(
   const input = parsed.data;
   const context = await requireFinanceCorrectionContext();
   const supabase = await createSupabaseServerClient(formData);
-  const { error } = input.route === "through_ips"
-    ? await reverseRentReceipt(supabase, { organizationId: context.organizationId, paymentId: input.settlementId, reversalDate: input.reversalDate, reason: input.reason, idempotencyKey: input.idempotencyKey })
-    : await supabase.rpc("reverse_owner_collection_confirmation", {
-        p_organization_id: context.organizationId, p_confirmation_id: input.settlementId,
-        p_reversal_date: input.reversalDate, p_reason: input.reason, p_idempotency_key: input.idempotencyKey,
-      });
+  const { error } = await reverseSettlement(supabase, {
+    organizationId: context.organizationId,
+    route: input.route,
+    settlementId: input.settlementId,
+    reversalDate: input.reversalDate,
+    reason: input.reason,
+    idempotencyKey: input.idempotencyKey,
+  });
   if (error) return { status: "error", message: transactionCommandError(error.message) };
   for (const path of ["/rent-income", "/finance", "/balances", "/leases", "/timeline", "/reports/rent-collections"]) revalidatePath(path);
   revalidatePath("/properties/[propertyId]/finance", "page");
