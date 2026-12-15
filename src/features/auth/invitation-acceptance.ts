@@ -114,7 +114,7 @@ export async function acceptInvitationAction(
   const invitation = (data?.[0] ?? null) as InvitationRow | null;
   if (!lookupError && invitation?.invitation_status === "expired") {
     return {
-      message: "This invitation has expired. Ask a workspace administrator to renew it.",
+      message: "This invitation has expired. Ask your manager to renew it.",
       status: "error",
     };
   }
@@ -167,7 +167,7 @@ export async function acceptInvitationAction(
   );
   if (acceptanceError) {
     return {
-      message: "The invitation could not be accepted. Ask an administrator to resend it.",
+      message: "The invitation could not be accepted. Ask your manager to resend it.",
       status: "error",
     };
   }

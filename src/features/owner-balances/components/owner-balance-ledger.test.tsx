@@ -37,6 +37,32 @@ const allocationSetId = "00000000-0000-4000-8000-000000000006";
 const movementId = "00000000-0000-4000-8000-000000000007";
 
 describe("OwnerBalanceLedger", () => {
+  it.each([false, true])("keeps dated groups of one allocation distinct in account activity (%s)", propertyLayout => {
+    const input = data();
+    const credit = input.sources[0].movements[0];
+    const reversal = { ...input.sources[0], sourceType: "reversal" as const };
+    input.sources = [reversal, { ...reversal, eventDate: "2026-09-20", movements: [
+      credit, { ...credit, id: "offset", signedAmount: "-100.01" as never, reversalOfMovementId: credit.id },
+    ] }];
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = render(<OwnerBalanceLedger canAllocate={false} canCorrect={false} canTransfer={false}
+      data={input} organizationName="IPS" selectedMonth="2026-08" selectedPropertyId={propertyId}
+      selectedOwnerPersonId={ownerId} selectedView="activity"
+      propertyAccount={propertyLayout ? { activityFilter: "all", page: 1, propertyLabel: "Riverside" } : undefined} />);
+    const base = `owner-source-${allocationSetId}`;
+    if (propertyLayout) {
+      expect(container.querySelectorAll(`[id="${base}"]`)).toHaveLength(1);
+      // The property layout sorts newest first and anchors the first occurrence.
+      expect(container.querySelectorAll(`[id="${base}-2026-08-10"]`)).toHaveLength(1);
+      expect(container.querySelector(`[id="${base}"]`)?.textContent).toContain("0.00");
+    } else {
+      expect(screen.getByTestId(base)).toBeTruthy();
+      expect(screen.getByTestId(`${base}-2026-09-20`)).toBeTruthy();
+      expect(screen.getByTestId(`${base}-2026-09-20`).querySelector("summary")?.textContent).toContain("0.00");
+    }
+    expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key|unique.*key/i);
+  });
+
   it("records another contribution only after an explicit new command with a fresh key", async () => {
     const user = userEvent.setup();
     render(<OwnerBalanceLedger canAllocate={false} canCorrect canTransfer={false} data={data()} organizationName="IPS" selectedMonth="2026-08" selectedOwnerPersonId={ownerId} selectedPropertyId={propertyId} />);

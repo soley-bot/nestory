@@ -79,7 +79,7 @@ export function UnitDetailScreen(props: UnitDetailScreenProps) {
             { href: buildHref(`/properties/${unit.propertyId}`, { tenantPersonId }), label: `${unit.propertyCode} / ${unit.propertyName}` },
           ]} />
         } />
-        <nav aria-label="Unit record navigation" className="flex gap-4 px-4 py-3">
+        <nav aria-label="Unit navigation" className="flex gap-4 px-4 py-3">
           {unit.hrefs.lease ? <Link href={unit.hrefs.lease}>Lease</Link> : null}
           <Link href={unit.hrefs.timeline}>View history</Link>
         </nav>
@@ -212,7 +212,19 @@ function UnitDetailScreenContent({
           <p className="font-medium">Create a lease for this tenant in Unit {unit.unitNumber}</p>
           {canCreateLease && !unit.isArchived && unit.readiness.canStartLease ? (
             <Button className="mt-3" onClick={() => setDrawer({ mode: "create-lease", unit })}>Create lease</Button>
-          ) : <p className="mt-2">This unit is unavailable for a new lease.</p>}
+          ) : (
+            <div className="mt-2 space-y-1">
+              <p>{unit.isArchived ? "This unit is archived. Choose an active unit."
+                : !canCreateLease ? "Ask your manager to add the lease."
+                : unit.activeLease ? "This unit already has a lease."
+                : unit.draftLease ? "This unit has a draft lease. Open it to continue."
+                : unit.readiness.operational === "maintenance" ? "This unit is under repair."
+                : "This unit is inactive. Choose an active unit."}</p>
+              {canCreateLease && !unit.isArchived && (unit.hrefs.lease || unit.draftLease) ? (
+                <Link className="underline" href={unit.hrefs.lease ?? `/leases/${unit.draftLease?.id}`}>Open lease</Link>
+              ) : null}
+            </div>
+          )}
         </div>
       ) : null}
 
@@ -431,7 +443,7 @@ function getUnitDrawerTitle(drawer: Exclude<DrawerState, { mode: "edit" }>) {
   }
 
   if (drawer.mode === "create-maintenance") {
-    return "New maintenance case";
+    return "New repair job";
   }
 
   if (drawer.mode === "create-lease") {
@@ -446,5 +458,5 @@ function getUnitDrawerTitle(drawer: Exclude<DrawerState, { mode: "edit" }>) {
     return "Ledger entry";
   }
 
-  return "Maintenance case";
+  return "Repair job";
 }

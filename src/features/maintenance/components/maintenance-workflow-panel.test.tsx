@@ -117,7 +117,7 @@ describe("MaintenanceInspector role-safe workflow", () => {
       name: "Start work",
     });
     expect(consequence.textContent).toContain(
-      "Marks the case in progress. The manager remains responsible.",
+      "The manager starts the job.",
     );
     expect(consequence.textContent).toContain("VendorOffline vendor");
     expect(consequence.textContent).toContain(
@@ -346,15 +346,13 @@ describe("MaintenanceInspector role-safe workflow", () => {
 
     expect(screen.getByRole("button", { name: /submit for review/i })).toBeTruthy();
     const consequence = screen.getByRole("region", {
-      name: "Submit for review consequence",
+      name: "Send to manager",
     });
     expect(consequence.textContent).toContain(
-      "Submission keeps the case open and hands completion review to a manager.",
+      "Your manager checks the finished job.",
     );
     expect(consequence.textContent).toContain("ResponsiblePich");
-    expect(consequence.textContent).toContain(
-      "NotificationWorkspace handoff only",
-    );
+    expect(consequence.textContent).not.toContain("Workspace handoff only");
     expect(screen.queryByText("Completion review")).toBeNull();
   });
 
@@ -368,7 +366,7 @@ describe("MaintenanceInspector role-safe workflow", () => {
           assigneeLabel: "Pich",
           executionMode: "member_assigned",
           status: "ready_for_review",
-          statusLabel: "Ready for review",
+          statusLabel: "Waiting for manager check",
         }}
         onStatusMessage={vi.fn()}
       />,
@@ -376,7 +374,7 @@ describe("MaintenanceInspector role-safe workflow", () => {
 
     expect(
       screen.getByText(
-        "Approval completes the task and closes its request. Returning work reopens execution and records the review note.",
+        "Approve to close the job or return it with a note.",
       ),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /approve completion/i })).toBeTruthy();

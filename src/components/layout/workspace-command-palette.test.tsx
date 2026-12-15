@@ -259,6 +259,16 @@ describe("Workspace command palette access", () => {
 });
 
 describe("Workspace command palette results", () => {
+  it("explains the minimum search length before showing an empty result", () => {
+    renderPalette("operations_member");
+    openPalette();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search or jump" }), {
+      target: { value: "x" },
+    });
+    expect(screen.getByRole("status").textContent).toBe("Type at least 2 letters.");
+    expect(screen.queryByText("No results")).toBeNull();
+  });
+
   it("keeps one-character queries nonterminal and does not fetch records", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -271,7 +281,7 @@ describe("Workspace command palette results", () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getByRole("status").textContent).toBe(
-      "Type 2 characters to search records",
+      "Type at least 2 letters.",
     );
     expect(screen.queryByText("No results")).toBeNull();
   });
@@ -287,9 +297,9 @@ describe("Workspace command palette results", () => {
     await advanceSearch();
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.queryByRole("option", { name: /Tasks/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /My jobs/ })).toBeNull();
     expect(screen.getByRole("status").textContent).toBe(
-      "Type 2 characters to search records",
+      "Type at least 2 letters.",
     );
     expect(screen.queryByText("No results")).toBeNull();
   });
@@ -304,9 +314,9 @@ describe("Workspace command palette results", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Search or jump" }), {
       target: { value: ">" },
     });
-    expect(screen.getByRole("option", { name: /Tasks/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /My jobs/ })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /Properties/ })).toBeNull();
-    expect(screen.getByRole("option", { name: /Cases/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Repair jobs/ })).toBeTruthy();
 
     fireEvent.change(screen.getByRole("combobox", { name: "Search or jump" }), {
       target: { value: "> prop" },
@@ -376,7 +386,7 @@ describe("Workspace command palette results", () => {
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "dara" } });
     await advanceSearch();
     expect(screen.getByRole("option", { name: /Dara/ })).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain("Some categories are unavailable");
+    expect(screen.getByRole("status").textContent).toContain("Some lists didn't load");
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByRole("link", { name: "People" }).getAttribute("href")).toBe("/people?query=dara");
     expect(dialog.queryByRole("link", { name: "Properties" })).toBeNull();
@@ -409,7 +419,7 @@ describe("Workspace command palette results", () => {
     renderPalette(); openPalette();
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "riverside" } });
     await advanceSearch();
-    expect(screen.getByRole("status").textContent).toContain("Open a register below");
+    expect(screen.getByRole("status").textContent).toContain("Open a list below");
     expect(screen.queryByText("No results")).toBeNull();
   });
 
@@ -545,7 +555,7 @@ describe("Workspace command palette results", () => {
       .fn()
       .mockResolvedValueOnce(jsonResponse({ results: [] }))
       .mockResolvedValueOnce(
-        jsonResponse({ error: "Search unavailable" }, 500),
+        jsonResponse({ error: "Search didn't load" }, 500),
       );
     vi.stubGlobal("fetch", fetchMock);
     renderPalette("operations_member");
@@ -561,16 +571,16 @@ describe("Workspace command palette results", () => {
     expect(screen.getByRole("status").textContent).toContain("No results");
 
     fireEvent.change(input, { target: { value: "tasks" } });
-    expect(screen.getByRole("option", { name: /Tasks/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /My jobs/ })).toBeTruthy();
     await advanceSearch();
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
     });
     expect(screen.getByRole("status").textContent).toContain(
-      "Search unavailable",
+      "Search didn't load",
     );
-    expect(screen.getByRole("option", { name: /Tasks/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /My jobs/ })).toBeTruthy();
   });
 
   it("aborts stale requests and ignores late stale responses", async () => {

@@ -48,7 +48,7 @@ describe("TasksPage", () => {
     const html = renderToStaticMarkup(page);
 
     expect(html).toContain("Staff profile link required");
-    expect(html).toContain("Ask an administrator to link your login");
+    expect(html).toContain("Ask your manager to link your login");
     expect(getMaintenanceScreenData).not.toHaveBeenCalled();
     expect(getMaintenanceReminderNotifications).not.toHaveBeenCalled();
   });

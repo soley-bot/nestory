@@ -63,7 +63,7 @@ describe("assembleTimelineSourceReferences", () => {
         {
           availability: "unavailable",
           entityType: "petty_cash_entry",
-          label: "Source record unavailable",
+          label: "Source missing. Check the history.",
           moduleLabel: "Petty Cash",
         },
       ]),
@@ -71,7 +71,7 @@ describe("assembleTimelineSourceReferences", () => {
       {
         availability: "unavailable",
         entityType: "petty_cash_entry",
-        label: "Source record unavailable",
+        label: "Source missing. Check the history.",
         moduleLabel: "Petty Cash",
       },
     ]);
@@ -91,7 +91,7 @@ describe("assembleTimelineSourceReferences", () => {
       {
         availability: "unavailable",
         entityType: "petty_cash_entry",
-        label: "Source record unavailable",
+        label: "Source missing. Check the history.",
         moduleLabel: "Petty Cash",
       },
     ]);
@@ -214,7 +214,7 @@ describe("loadTimelineSourcesByEventId", () => {
     expect(sources.get(eventId)?.[0]).toEqual({
       availability: "unavailable",
       entityType: "petty_cash_entry",
-      label: "Source record unavailable",
+      label: "Source missing. Check the history.",
       moduleLabel: "Petty Cash",
     });
   });

@@ -51,7 +51,7 @@ export const OrganizationIdentityEditor = forwardRef<
   const [copyState, setCopyState] = useState<"copied" | "error" | "idle">("idle");
   const draft = useSettingsDraft<OrganizationIdentityDraft>({
     action: updateOrganizationIdentityAction,
-    errorMessage: "Workspace name not saved",
+    errorMessage: "App name not saved",
     initialValues: { name: organizationName },
     retainValuesAfterSuccess: true,
     savedMessage: "Changes saved",
@@ -104,7 +104,7 @@ export const OrganizationIdentityEditor = forwardRef<
           <div className="max-w-3xl space-y-6 px-5 py-6 sm:px-6">
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor="organization-name">
-                Workspace name
+                App name
               </label>
               <Input
                 aria-describedby={draft.errors.name ? "organization-name-error" : "organization-name-help"}
@@ -131,7 +131,7 @@ export const OrganizationIdentityEditor = forwardRef<
                   <LockKeyhole aria-hidden="true" className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">Workspace address</p>
+                  <p className="text-sm font-medium">App address</p>
                   <p className="mt-0.5 break-all font-mono text-sm text-foreground">{address}</p>
                   <p className="mt-1 text-xs text-muted-foreground">This address cannot be changed.</p>
                 </div>
@@ -142,7 +142,7 @@ export const OrganizationIdentityEditor = forwardRef<
                   variant="outline"
                 >
                   {copyState === "copied" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                  <span className="sr-only">Copy workspace address</span>
+                  <span className="sr-only">Copy app address</span>
                   <span aria-hidden="true">{copyState === "copied" ? "Copied" : "Copy"}</span>
                 </Button>
               </div>
@@ -156,9 +156,9 @@ export const OrganizationIdentityEditor = forwardRef<
                 role="status"
               >
                 {copyState === "copied"
-                  ? "Workspace address copied."
+                  ? "App address copied."
                   : copyState === "error"
-                    ? "Workspace address could not be copied. Select it and copy manually."
+                    ? "App address could not be copied. Select it and copy manually."
                     : null}
               </p>
             </div>
@@ -166,7 +166,7 @@ export const OrganizationIdentityEditor = forwardRef<
             <section className="overflow-hidden rounded-lg border">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/30 px-3 py-2.5">
                 <h3 className="text-sm font-semibold">
-                  Workspace setup
+                  App setup
                 </h3>
                 <span className="text-xs text-muted-foreground">
                   Not editable in Settings
@@ -174,11 +174,11 @@ export const OrganizationIdentityEditor = forwardRef<
               </div>
               <dl className="divide-y divide-border">
                 <SetupRow
-                  label="Workspace currency"
+                  label="App currency"
                   value={workspaceSetup.preferredCurrency}
                 />
                 <SetupRow
-                  label="Workspace time zone"
+                  label="App time zone"
                   value={workspaceSetup.operationalTimezone}
                 />
               </dl>

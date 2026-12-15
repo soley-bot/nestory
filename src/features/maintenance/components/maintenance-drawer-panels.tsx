@@ -33,7 +33,7 @@ export function ArchiveMaintenancePanel({
 
   useEffect(() => {
     if (state.status === "success") {
-      onSuccess(state.message ?? "Maintenance case archived.");
+      onSuccess(state.message ?? "Repair job archived.");
       onClose();
     }
   }, [onClose, onSuccess, state.message, state.status]);
@@ -48,14 +48,13 @@ export function ArchiveMaintenancePanel({
         </div>
         <MaintenancePanelSummary maintenanceCase={maintenanceCase} />
         <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-          This hides the case from active maintenance views while keeping its
-          linked timeline, ledger, and document history available.
+          This hides the job from active maintenance views while keeping its linked timeline, ledger, and document history available.
         </p>
         <PanelMessage state={state} />
       </div>
 
       <PanelFooter
-        confirmLabel={pending ? "Archiving..." : "Archive case"}
+        confirmLabel={pending ? "Archiving..." : "Archive job"}
         icon={<Archive size={15} />}
         onClose={onClose}
         pending={pending}
@@ -76,7 +75,7 @@ export function RestoreMaintenancePanel({
 
   useEffect(() => {
     if (state.status === "success") {
-      onSuccess(state.message ?? "Maintenance case restored.");
+      onSuccess(state.message ?? "Repair job restored.");
       onClose();
     }
   }, [onClose, onSuccess, state.message, state.status]);
@@ -91,13 +90,13 @@ export function RestoreMaintenancePanel({
         </div>
         <MaintenancePanelSummary maintenanceCase={maintenanceCase} />
         <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-          Restoring returns this case to active maintenance lists.
+          Restoring returns this job to active maintenance lists.
         </p>
         <PanelMessage state={state} />
       </div>
 
       <PanelFooter
-        confirmLabel={pending ? "Restoring..." : "Restore case"}
+        confirmLabel={pending ? "Restoring..." : "Restore job"}
         icon={<RotateCcw size={15} />}
         onClose={onClose}
         pending={pending}

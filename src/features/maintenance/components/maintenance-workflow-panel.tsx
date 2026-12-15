@@ -306,7 +306,7 @@ function CoordinatedExecutionPanel({
   }, [onStatusMessage, router, state.message, state.status]);
 
   if (maintenanceCase.status === "completed" || maintenanceCase.status === "cancelled") {
-    return <p className="text-sm text-muted-foreground">This coordinated case is closed.</p>;
+    return <p className="text-sm text-muted-foreground">This coordinated job is closed.</p>;
   }
 
   return (
@@ -321,7 +321,7 @@ function CoordinatedExecutionPanel({
         <ActionConsequence
           maintenanceCase={maintenanceCase}
           notification="No automatic message"
-          text="Marks the case in progress. The manager remains responsible."
+          text="The manager starts the job."
           title="Start work"
         >
           <CoordinatedButton action={action} actionName="start" disabled={pending} taskId={maintenanceCase.id}>
@@ -333,7 +333,7 @@ function CoordinatedExecutionPanel({
         <ActionConsequence
           maintenanceCase={maintenanceCase}
           notification="No automatic message"
-          text="Clears the blocker and marks the case in progress. The manager remains responsible."
+          text="The manager resumes the job."
           title="Resume work"
         >
           <CoordinatedButton action={action} actionName="resume" disabled={pending} taskId={maintenanceCase.id}>
@@ -359,11 +359,12 @@ function CoordinatedExecutionPanel({
             />
             <TransitionConsequence
               maintenanceCase={maintenanceCase}
-              summary="Pauses work and keeps the case open."
-              title="Block work"
+              notification="No automatic message"
+              summary="The job stays open while on hold."
+              title="Put on hold"
             />
             <Button disabled={pending} type="submit">
-              <Pause size={14} /> Mark coordinated work blocked
+              <Pause size={14} /> Put on hold
             </Button>
           </FinancialForm>
           <FinancialForm draftGuard={{ pending, saved: state.status === "success" }} action={action} className="space-y-2 rounded-md border border-border bg-card p-3">
@@ -382,7 +383,8 @@ function CoordinatedExecutionPanel({
             />
             <TransitionConsequence
               maintenanceCase={maintenanceCase}
-              summary="Closes the task and its request. No accounting entry is created."
+              notification="No automatic message"
+              summary="The job closes without an accounting entry."
               title="Complete work"
             />
             <Button disabled={pending} type="submit" variant="default">
@@ -422,11 +424,11 @@ function MemberExecutionPanel({
   }, [onStatusMessage, router, state.message, state.status]);
 
   if (maintenanceCase.status === "ready_for_review") {
-    return <p className="text-sm text-muted-foreground">Your work is submitted. No execution action is required while the manager reviews it.</p>;
+    return <p className="text-sm text-muted-foreground">Sent to your manager. Nothing else to do for now.</p>;
   }
 
   if (maintenanceCase.status === "completed" || maintenanceCase.status === "cancelled") {
-    return <p className="text-sm text-muted-foreground">Your responsibility for this case has ended.</p>;
+    return <p className="text-sm text-muted-foreground">Your responsibility for this job has ended.</p>;
   }
 
   return (
@@ -436,8 +438,8 @@ function MemberExecutionPanel({
         <ActionConsequence
           maintenanceCase={maintenanceCase}
           notification="No automatic message"
-          text="Starting moves the task to in progress and keeps you responsible for execution."
-          title="Start work consequence"
+          text="You start the job."
+          title="Start work"
         >
           <ExecutionButton action={action} actionName="start" disabled={pending} taskId={maintenanceCase.id}>
             <Play size={14} /> Start work
@@ -448,8 +450,8 @@ function MemberExecutionPanel({
         <ActionConsequence
           maintenanceCase={maintenanceCase}
           notification="No automatic message"
-          text="Resuming clears the recorded blocker and returns the task to in progress."
-          title="Resume work consequence"
+          text="You take the job off hold."
+          title="Resume work"
         >
           <ExecutionButton action={action} actionName="resume" disabled={pending} taskId={maintenanceCase.id}>
             <Play size={14} /> Resume work
@@ -484,17 +486,15 @@ function MemberExecutionPanel({
             {state.fieldErrors?.blockedReason?.[0] ? <p className="text-xs text-danger" id={`blockedReason-error-${maintenanceCase.id}`} role="alert">{state.fieldErrors.blockedReason[0]}</p> : null}
             <TransitionConsequence
               maintenanceCase={maintenanceCase}
-              notification="Workspace handoff only"
-              summary="Blocking pauses execution and hands resolution to a manager."
-              title="Block work consequence"
+              summary="The job stops. Your manager will decide what to do."
+              title="Put on hold"
             />
-            <Button disabled={pending} type="submit"><AlertTriangle size={14} /> Mark blocked</Button>
+            <Button disabled={pending} type="submit"><AlertTriangle size={14} /> Put on hold</Button>
           </FinancialForm>
           <ActionConsequence
             maintenanceCase={maintenanceCase}
-            notification="Workspace handoff only"
-            text="Submission keeps the case open and hands completion review to a manager."
-            title="Submit for review consequence"
+            text="Your manager checks the finished job."
+            title="Send to manager"
           >
             <ExecutionButton action={action} actionName="submit_for_review" disabled={pending} taskId={maintenanceCase.id} primary>
               <Send size={14} /> Submit for review
@@ -534,9 +534,8 @@ function CompletionReviewPanel({
       <p className="text-sm font-semibold">Completion review</p>
       <TransitionConsequence
         maintenanceCase={maintenanceCase}
-        notification="Workspace handoff only"
-        summary="Approval completes the task and closes its request. Returning work reopens execution and records the review note."
-        title="Completion review consequence"
+        summary="Approve to close the job or return it with a note."
+        title="Manager check"
       />
       {warnings.length > 0 ? (
         <ul className="space-y-1 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs">
@@ -601,7 +600,7 @@ function ActionConsequence({
 }: {
   children: React.ReactNode;
   maintenanceCase: MaintenanceCase;
-  notification: string;
+  notification?: string;
   text: string;
   title: string;
 }) {
@@ -618,7 +617,7 @@ function ActionConsequence({
 
 function TransitionConsequence({
   maintenanceCase,
-  notification = "No automatic message",
+  notification,
   summary,
   title,
 }: {
@@ -638,7 +637,7 @@ function TransitionConsequence({
 
 function maintenanceConsequenceRows(
   maintenanceCase: MaintenanceCase,
-  notification: string,
+  notification?: string,
 ) {
   return [
     {
@@ -649,6 +648,6 @@ function maintenanceConsequenceRows(
           : "Manager coordination",
     },
     { label: "Vendor", value: maintenanceCase.vendorLabel },
-    { label: "Notification", value: notification },
+    ...(notification ? [{ label: "Notification", value: notification }] : []),
   ];
 }

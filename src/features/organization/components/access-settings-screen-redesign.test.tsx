@@ -115,7 +115,7 @@ describe("AccessSettingsScreen redesigned orchestration", () => {
   it("renders one compact Workspace access header and one primary action", () => {
     renderScreen();
 
-    expect(screen.getByRole("heading", { name: "Workspace access" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "App access" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Add member" })).toHaveLength(1);
     expect(screen.queryByRole("link", { name: "Add Staff" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Invite Staff" })).toBeNull();

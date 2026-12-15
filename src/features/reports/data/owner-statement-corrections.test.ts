@@ -77,4 +77,39 @@ describe("effective owner statement movements", () => {
       "Management fee", "Management fee", "Management fee credit", "Cash in",
     ]);
   });
+
+  it("hides an exact same-day reversal cancellation without changing audit rows or earlier presentation", () => {
+    const model = statement();
+    const reversal = movement(1, "reversal", "70.00");
+    const cancellation = { ...reversal, id: "cancelled-movement", lineNumber: 2, signedAmount: money("-70.00"),
+      sources: [{ ...reversal.sources[0], id: "separate-frozen-line-citation" }] };
+    model.lines = [reversal, cancellation];
+    model.components[0].closingAmount = model.components[0].openingAmount;
+    const auditBefore = JSON.stringify(model.lines);
+    const links = new Map([[statementSourceKey(reversal.sources[0]), movement(3, "owner_invoice_payment", "-70.00").sources[0]]]);
+    expect(ownerStatementCash(model, links)).toMatchObject({ transactions: [], cashInCents: 0, cashOutCents: 0 });
+    expect(ownerStatementCash(model).transactions).toHaveLength(2);
+    expect(JSON.stringify(model.lines)).toBe(auditBefore);
+    expect(() => ownerStatementCash(model, new Map())).toThrow("verify");
+  });
+
+  it.each(["date", "source id", "source key", "amount", "ambiguous group"])(
+    "retains reversal lines with a different %s", difference => {
+      const model = statement();
+      const reversal = movement(1, "reversal", "70.00");
+      const cancellation = { ...reversal, id: "cancelled-movement", lineNumber: 2, signedAmount: money("-70.00"),
+        sources: [{ ...reversal.sources[0] }] };
+      if (difference === "date") cancellation.businessDate = "2026-08-27";
+      if (difference === "source id") cancellation.sources[0].sourceId = "another-event";
+      if (difference === "source key") cancellation.sources[0].sourceLineId = "another-reversal";
+      if (difference === "amount") cancellation.signedAmount = money("-69.00");
+      model.lines = [reversal, cancellation];
+      if (difference === "ambiguous group") model.lines.push({ ...reversal, id: "third-movement", lineNumber: 3 });
+      model.components[0].closingAmount = money(difference === "amount" ? "1251.00"
+        : difference === "ambiguous group" ? "1320.00" : "1250.00");
+      const root = movement(4, "owner_invoice_payment", "-70.00").sources[0];
+      const links = new Map(model.lines.map(line => [statementSourceKey(line.sources[0]), root]));
+      expect(ownerStatementCash(model, links).transactions).toHaveLength(model.lines.length);
+    },
+  );
 });
