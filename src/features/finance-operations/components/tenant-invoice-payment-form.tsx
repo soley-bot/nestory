@@ -35,6 +35,7 @@ import {
 import { useBusinessDate } from "@/lib/dates/business-date-provider";
 import { formatLeaseMonth } from "@/lib/dates/format";
 import { formatMoneyDisplay } from "@/lib/money/format";
+import { DayOrMonthField, NotClearField } from "./not-clear-fields";
 
 export type TenantPaymentReceiptResult = {
   href: string | null;
@@ -197,18 +198,32 @@ function TenantInvoicePaymentFormStateful({
             value={amountValue}
           />
         </Field>
-        <Field label={settlementDateLabel}>
-          {/* Close picker portals and release focus locks on pause; retain their values in this form. */}
-          <DatePickerField
-            key={temporarilyUnavailable ? "paused-date" : "active-date"}
-            ariaLabel={settlementDateLabel}
-            defaultValue={receivedDate}
-            initialMonth={selectedMonth}
-            onValueChange={setReceivedDate}
-            name="settlementDate"
-            required
-          />
-        </Field>
+        {invoice.collectionRoute === "through_ips" ? (
+          <DayOrMonthField dateName="settlementDate" label={settlementDateLabel} onValueChange={setReceivedDate} value={receivedDate || (selectedMonth ? `${selectedMonth}-01` : "")}>
+            {/* Close picker portals and release focus locks on pause; retain their values in this form. */}
+            <DatePickerField
+              key={temporarilyUnavailable ? "paused-date" : "active-date"}
+              ariaLabel={settlementDateLabel}
+              defaultValue={receivedDate}
+              initialMonth={selectedMonth}
+              onValueChange={setReceivedDate}
+              name="settlementDate"
+              required
+            />
+          </DayOrMonthField>
+        ) : (
+          <Field label={settlementDateLabel}>
+            <DatePickerField
+              key={temporarilyUnavailable ? "paused-date" : "active-date"}
+              ariaLabel={settlementDateLabel}
+              defaultValue={receivedDate}
+              initialMonth={selectedMonth}
+              onValueChange={setReceivedDate}
+              name="settlementDate"
+              required
+            />
+          </Field>
+        )}
         {invoice.collectionRoute === "through_ips" ? (
           <Field label="Received into">
             <div className="space-y-1.5">
@@ -235,6 +250,7 @@ function TenantInvoicePaymentFormStateful({
             placeholder="e.g. bank transfer · ABA 1234"
           />
         </Field>
+        {invoice.collectionRoute === "through_ips" ? <NotClearField /> : null}
       </div>
       <p className="text-xs text-muted-foreground">
         Use the date the {invoice.collectionRoute === "through_ips" ? "payment was received" : "owner collected the money"}. This sets the cash reporting month.
