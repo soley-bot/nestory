@@ -80,7 +80,7 @@ export async function previewHistoricalRentCorrectionAction(
   }
 
   const context = await requireFinanceCorrectionContext();
-  return withFinancialIntentReadContext<HistoricalRentCorrectionActionState>(context.organizationId, formData, async () => {
+  const runPreview = () => withFinancialIntentReadContext<HistoricalRentCorrectionActionState>(context.organizationId, formData, async () => {
     const supabase = await createSupabaseServerClient(formData);
     const { data, error } = await supabase.rpc(
       "preview_historical_rent_correction",
@@ -119,6 +119,54 @@ export async function previewHistoricalRentCorrectionAction(
       status: "preview",
     };
   });
+
+  const first = await runPreview();
+  const unshared = unsharedRentReceiptAllocations(first.preview);
+  if (!unshared.length) return first;
+
+  // Most rent payments are not shared out to the owner yet, and the database
+  // will not replay a payment that has no owner share. Share those rent
+  // payments with the normal checked command (the same step staff can do in
+  // Owner accounts), outside the read-only preview, then preview again.
+  const supabase = await createSupabaseServerClient(formData);
+  for (const allocationId of unshared) {
+    const { error } = await supabase.rpc("allocate_owner_event", {
+      p_idempotency_key: `${parsed.data.idempotencyKey}:owner:${allocationId}`,
+      p_organization_id: context.organizationId,
+      p_source_line_id: allocationId,
+      p_source_type: "tenant_rent_receipt",
+    });
+    if (error) {
+      return {
+        message: "A rent payment on this bill could not be shared to the owner, so the rent cannot be changed yet. Ask a finance admin.",
+        status: "error",
+      };
+    }
+  }
+  return runPreview();
+}
+
+const OWNER_EFFECT_MISSING = "historical_rent_settlement_owner_effect_missing";
+
+/**
+ * Rent payments received by the company that only lack the owner share. When
+ * that is the only thing blocking the preview, Nestory can share them itself.
+ */
+function unsharedRentReceiptAllocations(preview: HistoricalRentCorrectionPreview | undefined) {
+  if (!preview || preview.canApply || !preview.blockers.length) return [];
+  const ids: string[] = [];
+  for (const blocker of preview.blockers) {
+    const allocationId = blocker.detail?.allocationId;
+    if (
+      blocker.code !== OWNER_EFFECT_MISSING ||
+      blocker.detail?.settlementKind !== "ips_payment" ||
+      typeof allocationId !== "string" || !allocationId
+    ) {
+      return [];
+    }
+    if (!ids.includes(allocationId)) ids.push(allocationId);
+  }
+  return ids;
 }
 
 export async function applyHistoricalRentCorrectionAction(

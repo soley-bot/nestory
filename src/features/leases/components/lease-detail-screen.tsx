@@ -1634,7 +1634,7 @@ function historicalRentBlockerLabel(code: string) {
     return "The direct-rent owner has changed; preserve custody by resolving that handoff first.";
   }
   if (code === "historical_rent_settlement_owner_effect_missing") {
-    return "Complete the missing owner allocation evidence for the settlement.";
+    return "A rent payment on this bill is not shared to the owner yet. Ask a finance admin.";
   }
   return "Resolve the accounting evidence blocker before applying.";
 }
