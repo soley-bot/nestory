@@ -157,6 +157,12 @@ describe("DepositEntryHistory", () => {
     await user.click(screen.getByRole("button", { name: /^Fix deposit received/ }));
     const form = screen.getByRole("form", { name: "Fix deposit entry" });
     expect(form.querySelector<HTMLInputElement>('input[name="liabilityAccountId"]')?.value).toBe("account-other");
+    const save = within(form).getByRole("button", { name: "Save fix" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    await user.click(within(form).getByRole("combobox", { name: "Deposit account" }));
+    await user.click(screen.getByRole("option", { name: "Security deposits" }));
+    expect(save.disabled).toBe(false);
+    expect(form.querySelector<HTMLInputElement>('input[name="reason"]')?.value).toBe("Wrong account");
   });
 
   it("removes only after a reason is picked", async () => {

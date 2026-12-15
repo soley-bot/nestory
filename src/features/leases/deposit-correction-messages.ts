@@ -26,7 +26,7 @@ export function depositCorrectionErrorMessage(error: DatabaseError): string {
     return "Part of this deposit was already refunded or kept. Remove that later entry first, fix this one, then add the later entry again. Nothing was changed.";
   }
   if (/deposit_correction_no_change/.test(text)) {
-    return "Nothing is different from the old entry. Change the date, amount, type or note first.";
+    return "Nothing is different from the old entry. Change the date, amount, type, note or account first.";
   }
   if (/deposit_correction_unsupported_type/.test(text)) {
     return "Deposit used for rent is undone from the rent bill, not here. Nothing was changed.";

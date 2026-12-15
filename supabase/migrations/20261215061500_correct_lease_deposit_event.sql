@@ -78,7 +78,8 @@ BEGIN
     IF p_new_event_type = v_original.event_type
       AND p_new_event_date = v_original.event_date
       AND p_new_amount = v_original.amount
-      AND coalesce(v_new_reference, '') = coalesce(btrim(v_original.reference), '') THEN
+      AND coalesce(v_new_reference, '') = coalesce(btrim(v_original.reference), '')
+      AND p_liability_account_id IS NOT DISTINCT FROM v_original.liability_account_id THEN
       RAISE EXCEPTION 'deposit_correction_no_change' USING ERRCODE = '22023';
     END IF;
   ELSIF p_new_event_date IS NOT NULL OR p_new_amount IS NOT NULL

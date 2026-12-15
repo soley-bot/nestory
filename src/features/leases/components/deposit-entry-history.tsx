@@ -223,6 +223,7 @@ function FixDepositEntryForm({
     amountCents !== null && amountCents !== event.amountCents ? "Wrong amount" : null,
     eventType !== event.eventType ? "Wrong type" : null,
     reference.trim() !== event.reference.trim() ? "Note changed" : null,
+    event.liabilityAccountId && accountId !== event.liabilityAccountId ? "Wrong account" : null,
   ].filter((change): change is string => Boolean(change));
   const reason = changes.join(", ");
 
@@ -231,7 +232,9 @@ function FixDepositEntryForm({
     if (!eventDate) return "Choose the date.";
     if (!accountId) return "Ask a finance admin to set up the deposit account first.";
     if (closedMonths.includes(eventDate.slice(0, 7))) return closedMonthMessage(eventDate);
-    if (!changes.length) return "Change the date, amount, type or note first.";
+    if (!changes.length) return accounts.length > 1
+      ? "Change the date, amount, type, note or account first."
+      : "Change the date, amount, type or note first.";
     const heldAfter = deposit.heldBalanceCents - heldEffect(event.eventType, event.amountCents)
       + heldEffect(eventType, amountCents);
     if (heldAfter < 0) {
@@ -250,7 +253,7 @@ function FixDepositEntryForm({
       return "The deposit held would be more than the deposit amount on the lease. Check the amount.";
     }
     return null;
-  }, [accountId, amountCents, changes.length, closedMonths, deposit, event, eventDate, eventType]);
+  }, [accountId, accounts.length, amountCents, changes.length, closedMonths, deposit, event, eventDate, eventType]);
 
   return (
     <FinancialForm

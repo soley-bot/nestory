@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(27);
+SELECT plan(28);
 
 CREATE TEMP TABLE deposit_fix_state (
   property_id uuid DEFAULT gen_random_uuid(),
@@ -125,6 +125,10 @@ SELECT matches(pg_temp.fix_rejection($$SELECT public.correct_lease_deposit_event
   '00000000-0000-0000-0000-000000000001', pg_temp.fix_event('DF-RECEIPT-FIXED'), 'Wrong date',
   'received', current_date - 60, 450, 'DF-RECEIPT-FIXED', pg_temp.fix_account(), 'deposit-fix-2')$$),
   'deposit_correction_no_change', 'a fix with no change is refused');
+SELECT matches(pg_temp.fix_rejection($$SELECT public.correct_lease_deposit_event(
+  '00000000-0000-0000-0000-000000000001', pg_temp.fix_event('DF-RECEIPT-FIXED'), 'Wrong account',
+  'received', current_date - 60, 450, 'DF-RECEIPT-FIXED', gen_random_uuid(), 'deposit-fix-6')$$),
+  '^(?!deposit_correction_no_change)', 'a different deposit account counts as a change');
 
 -- 4. Fix a receipt that already had money refunded from it: the corrected
 --    receipt is recorded first so the balance never dips below zero.

@@ -86,7 +86,7 @@ describe("deposit correction messages", () => {
     ["Refunded exceeds held deposit balance", /more than the deposit money held/],
     ["Deposit receipts exceed the currently unheld obligation", /more than the deposit amount/],
     ["deposit_correction_blocked_by_later_entry", /Remove that later entry first/],
-    ["deposit_correction_no_change", /Change the date, amount, type or note first/],
+    ["deposit_correction_no_change", /Change the date, amount, type, note or account first/],
     ["Not authorized", /Only a super admin/],
     ["something unexpected", /Nothing was changed/],
   ])("explains %s", (message, expected) => {
