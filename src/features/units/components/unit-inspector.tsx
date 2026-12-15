@@ -102,7 +102,7 @@ export function UnitInspector({
               <span className="text-lg font-semibold">{unit.rentLabel}</span>
             )}
           </FactCard>
-          <FactCard label="Ledger net">
+          <FactCard label="Money in minus out">
             <MoneyDisplay size="large" value={unit.ledgerNetDisplay} />
           </FactCard>
           <FactCard label="Lease">
@@ -129,7 +129,7 @@ export function UnitInspector({
           />
         </dl>
 
-        <nav aria-label="Unit records">
+        <nav aria-label="Units">
           <p className="mb-2 text-sm font-medium text-muted-foreground">Jump to</p>
           <div className="flex flex-wrap gap-2">
             <PreviewLink
@@ -348,7 +348,7 @@ function getUnitSummaryAction(unit: UnitSummary) {
   if (unit.readiness.operational !== "available") {
     return {
       href: `/maintenance?action=create&propertyId=${unit.propertyId}&unitId=${unit.id}`,
-      label: "Log maintenance case",
+      label: "Add repair job",
       tone: unit.readiness.operational === "inactive" ? "danger" as const : "warning" as const,
     };
   }
@@ -379,7 +379,7 @@ function getUnitSummaryAction(unit: UnitSummary) {
 
   return {
     href: `/units/${unit.id}`,
-    label: "Unit records connected",
+    label: "Units connected",
     tone: "success" as const,
   };
 }

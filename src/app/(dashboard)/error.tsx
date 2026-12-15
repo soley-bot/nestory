@@ -34,8 +34,8 @@ export default function DashboardError({
         className="w-full max-w-xl rounded-md border border-border bg-card"
         message={
           isDeploymentSkew
-            ? "This browser tab is using an older version of Nestory. Reload the current version. If you were saving, check the record before submitting again."
-            : "This workspace view could not be loaded. Try loading it again. If you were saving, check the record before submitting again."
+            ? "This tab is using an older version of Nestory. Reload the current version. If you were saving, check that it saved before you save again."
+            : "This page didn't load. Try again. If you were saving, check that it saved before you save again."
         }
         onRetry={
           isDeploymentSkew ? () => window.history.go(0) : reset
@@ -43,7 +43,7 @@ export default function DashboardError({
         retryLabel={
           isDeploymentSkew ? "Reload current version" : "Try again"
         }
-        title={isDeploymentSkew ? "Nestory was updated" : "Workspace view unavailable"}
+        title={isDeploymentSkew ? "Nestory was updated" : "This page didn't load"}
       />
     </main>
   );

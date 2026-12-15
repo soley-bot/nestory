@@ -22,7 +22,7 @@ describe("Advanced Finance discoverability", () => {
     const chart = within(body).getByRole("link", { name: /Chart of Accounts/ });
     expect(chart.getAttribute("href")).toBe("/finance/accounts");
     expect(chart.closest(".md\\:hidden")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Advanced finance" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Petty cash & accounts" })).toBeTruthy();
   });
 
   it("retains the Finance read boundary for non-finance users", async () => {

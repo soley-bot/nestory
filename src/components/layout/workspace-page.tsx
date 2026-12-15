@@ -45,7 +45,7 @@ export function WorkspacePage({
   const breadcrumb = title ? (
     <PageBreadcrumb
       current={breadcrumbCurrent ?? title}
-      items={breadcrumbItems ?? [{ href: "/workspace", label: "Workspace" }]}
+      items={breadcrumbItems ?? [{ href: "/workspace", label: "Navigation" }]}
     />
   ) : null;
   const generatedHeader = title ? (
@@ -80,7 +80,7 @@ export function WorkspacePage({
           ) : null}
           {toolbar ? (
             <div
-              aria-label="Workspace tools"
+              aria-label="App tools"
               className={`workspace-gutter-x min-w-0 py-2 text-sm lg:ml-auto lg:pl-0 ${toolbarClassName ?? ""}`}
               data-slot="workspace-toolbar"
               role="toolbar"

@@ -16,6 +16,6 @@ it("keeps full record labels and selection identities without displaying raw UUI
   const { container } = render(<RecentChangesPanel changes={[change, { ...change, id: "second", recordLabel: longName }]} onSelectChange={onSelectChange} />);
   expect(container.textContent).not.toContain(id);
   expect(screen.getByText(longName)).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: /Record unavailable/ }));
+  await user.click(screen.getByRole("button", { name: /Item missing. Check the filters./ }));
   expect(onSelectChange).toHaveBeenCalledWith(change);
 });

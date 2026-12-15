@@ -220,7 +220,7 @@ export function PeopleScreen({
       breadcrumbItems={
         lockedRole ? [{ href: "/people", label: "People" }] : undefined
       }
-      context={`${pagination.totalCount} ${pagination.totalCount === 1 ? "record" : "records"}`}
+      context={`${pagination.totalCount} ${pagination.totalCount === 1 ? "person" : "people"}`}
       contextHref={pathname}
       headerClassName="px-4 py-3 sm:px-6 lg:py-3 2xl:px-8"
       title={title}
@@ -328,7 +328,7 @@ function getPeopleFeedback(
         : handoffRole === "staff"
           ? {
               href: `/settings/access?personId=${personId}`,
-              label: "Grant Workspace Access",
+              label: "Give app access",
             }
           : undefined;
 
@@ -375,7 +375,7 @@ function getPeopleReviewContext(
     return {
       countLabel: "in this activity view",
       description:
-        "Opened from recent activity with archived records included.",
+        "Opened from recent activity with archived items included.",
       nextStep: "",
     };
   }
@@ -384,7 +384,7 @@ function getPeopleReviewContext(
     return {
       countLabel: "in this activity view",
       description:
-        "Opened from recent activity with archived records included, but this page did not include the focused person.",
+        "We couldn't find this person in the list. Clear the filters.",
       nextStep: "Review visible matches or broaden the current filters.",
     };
   }
@@ -393,7 +393,7 @@ function getPeopleReviewContext(
     return {
       countLabel: "missing usable contact",
       description:
-        "Showing people records that need a usable email or phone before tenant, owner, vendor, or staff follow-up.",
+        "Showing people that need a usable email or phone before tenant, owner, vendor, or staff follow-up.",
       nextStep: "Add a usable email or phone in Edit.",
     };
   }
@@ -429,14 +429,14 @@ function getPeopleDrawerTitle(
   }
 
   if (drawer.mode === "edit") {
-    return `Edit ${label} record`;
+    return `Edit ${label}`;
   }
 
   if (drawer.mode === "restore") {
-    return `Restore ${label} record`;
+    return `Restore ${label}`;
   }
 
-  return `Archive ${label} record`;
+  return `Archive ${label}`;
 }
 
 function getPeopleDrawerDescription(
@@ -448,7 +448,7 @@ function getPeopleDrawerDescription(
   }
 
   if (drawer.mode === "create") {
-    return "Create a person or company record for tenant, owner, vendor, or staff work.";
+    return "Add a person or company as a tenant, owner, vendor, or staff member.";
   }
 
   if (drawer.mode === "edit") {
@@ -466,22 +466,22 @@ function getRoleDrawerDescription(
   mode: DrawerState["mode"],
   role: PersonRoleValue,
 ) {
-  const record = `${formatRole(role).toLowerCase()} record`;
+  const record = `${formatRole(role).toLowerCase()} profile`;
 
   if (mode === "create") {
     if (role === "staff") {
-      return "Create a staff record for task assignment and access binding.";
+      return "Create a staff profile for task assignment and access binding.";
     }
 
     if (role === "tenant") {
-      return "Create a tenant record for leases, occupancy, and follow-up.";
+      return "Create a tenant for leases, occupancy, and follow-up.";
     }
 
     if (role === "owner") {
-      return "Create an owner record for property ownership and reporting.";
+      return "Create an owner for property ownership and reporting.";
     }
 
-    return "Create a vendor record for service work and maintenance links.";
+    return "Create a vendor for service work and maintenance links.";
   }
 
   if (mode === "edit") {

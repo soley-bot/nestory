@@ -88,7 +88,7 @@ export function TimelineInspector({
         </div>
 
         <div className="rounded-md border border-border bg-muted/70 px-3 py-2.5">
-          <p className="mb-2 font-semibold">Record context</p>
+          <p className="mb-2 font-semibold">Event details</p>
           <div className="space-y-1.5">
             <Link
               className="flex min-w-0 items-center justify-between gap-3 rounded border border-border bg-card px-2.5 py-2 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
@@ -118,11 +118,11 @@ export function TimelineInspector({
 
         {event.sources.length > 0 ? (
           <section
-            aria-label="Source records"
+            aria-label="Sources"
             className="rounded-md border border-border p-3"
           >
             <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
-              <h3 className="font-semibold">Source records</h3>
+              <h3 className="font-semibold">Sources</h3>
               <Badge>{event.sources.length}</Badge>
             </div>
             <div className="space-y-1.5">
@@ -162,7 +162,7 @@ export function TimelineInspector({
                     </div>
                     <p className="mt-1 font-medium [overflow-wrap:anywhere]">{source.label}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Source record is unavailable or you no longer have access.
+                      The source may have been removed or your access changed. Ask your manager.
                     </p>
                   </div>
                 ),
@@ -242,14 +242,14 @@ export function TimelineInspector({
           ) : null}
           {isArchived && onRestore ? (
             <Button
-              aria-label="Restore timeline record"
+              aria-label="Restore event"
               className={isLedgerLinked ? "sm:col-span-2" : "sm:col-span-3"}
               disabled={isDisabled}
               onClick={() => onRestore?.(event)}
               title={
                 event.isLocked
                   ? "This month is locked."
-                  : "Restore record"
+                  : "Restore event"
               }
               type="button"
               variant="default"
@@ -273,14 +273,14 @@ export function TimelineInspector({
               {!isLedgerLinked && !isSourceLinked ? (
                 <>
                   {onEdit ? <Button
-                    aria-label="Edit timeline record"
+                    aria-label="Edit event"
                     className="px-2"
                     disabled={isDisabled}
                     onClick={() => onEdit?.(event)}
                     title={
                       event.isLocked
                         ? "This month is locked."
-                        : "Edit record"
+                        : "Edit event"
                     }
                     type="button"
                     variant="secondary"
@@ -289,14 +289,14 @@ export function TimelineInspector({
                     Edit
                   </Button> : null}
                   {onArchive ? <Button
-                    aria-label="Archive timeline record"
+                    aria-label="Archive event"
                     className="border-danger/40 px-2 text-danger hover:bg-muted"
                     disabled={isDisabled}
                     onClick={() => onArchive?.(event)}
                     title={
                       event.isLocked
                         ? "This month is locked."
-                        : "Archive record"
+                        : "Archive event"
                     }
                     type="button"
                     variant="secondary"

@@ -67,7 +67,7 @@ export function RecentChangesPopover({
             <div className="min-w-0">
               <p className="text-sm font-semibold">Recent changes</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Latest activity across records
+                Latest activity across items
               </p>
             </div>
             <Badge>{changes.length} latest</Badge>

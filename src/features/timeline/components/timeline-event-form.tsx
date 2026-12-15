@@ -183,7 +183,7 @@ export function TimelineEventForm({
             <Input
               defaultValue={event?.title ?? ""}
               name="title"
-              placeholder="Short record title"
+              placeholder="Short event title"
               required
               type="text"
             />

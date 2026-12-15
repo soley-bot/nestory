@@ -211,7 +211,7 @@ describe("maintenance action capabilities", () => {
 
     expect(await createMaintenanceCaseAction({}, formData)).toEqual({
       fieldErrors: {
-        dueDate: ["Choose the first due date for recurring work."],
+        dueDate: ["Choose the first due date for repeating jobs."],
       },
       status: "error",
     });
@@ -285,7 +285,7 @@ describe("maintenance action capabilities", () => {
     const result = await archiveMaintenanceCaseAction({}, formData);
 
     expect(result).toEqual({
-      message: "Only administrators can archive maintenance cases.",
+      message: "Only administrators can archive repair jobs.",
       status: "error",
     });
     expect(rpc).not.toHaveBeenCalled();

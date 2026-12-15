@@ -411,7 +411,7 @@ describe("People route family redesign contract", () => {
       renderPeople();
       expect(
         screen
-          .getAllByRole("link", { name: "Open record" })[0]
+          .getAllByRole("link", { name: "Open details" })[0]
           ?.getAttribute("href"),
       ).toBe("/people/person-1");
       expect(screen.queryByText("Preview")).toBeNull();
@@ -540,7 +540,7 @@ describe("People route family redesign contract", () => {
     const dialog = screen.getByRole("dialog", { name: "Add tenant" });
     expect(
       within(dialog).queryByText(
-        "Create a tenant record for leases, occupancy, and follow-up.",
+        "Create a tenant for leases, occupancy, and follow-up.",
       ),
     ).toBeNull();
   });
@@ -568,7 +568,7 @@ describe("People route family redesign contract", () => {
     ],
     [
       "staff",
-      "Grant Workspace Access",
+      "Give app access",
       "/settings/access?personId=11111111-1111-4111-8111-111111111111",
     ],
   ] as const)(
@@ -622,7 +622,7 @@ describe("People route family redesign contract", () => {
   it.each([
     ["owner", "Create property"],
     ["tenant", "Choose lease property"],
-    ["staff", "Grant Workspace Access"],
+    ["staff", "Give app access"],
   ] as const)(
     "offers the %s handoff when the role is selected from All People",
     (role, actionLabel) => {
@@ -723,12 +723,12 @@ describe("People route family redesign contract", () => {
     renderPeople({ accessByPersonId, lockedRole: "staff", people: staff });
 
     const table = screen.getByRole("table");
-    expect(within(table).getByText("Workspace Access")).not.toBeNull();
+    expect(within(table).getByText("App access")).not.toBeNull();
     const expectations = [
       [
         "No Access Staff",
         "No access",
-        "Grant workspace access",
+        "Give app access",
         "/settings/access?personId=staff-none",
       ],
       [
@@ -752,7 +752,7 @@ describe("People route family redesign contract", () => {
       [
         "Active Staff",
         "Active access",
-        "Manage workspace access",
+        "Change app access",
         "/settings/access?personId=staff-active&memberId=membership-1",
       ],
     ] as const;
@@ -805,10 +805,10 @@ describe("People route family redesign contract", () => {
     ]) {
       const row = within(table).getByRole("link", { name }).closest("tr");
       expect(
-        within(row!).getByText("Workspace access unavailable"),
+        within(row!).getByText("App access details didn't load. Refresh the page."),
       ).not.toBeNull();
       expect(
-        within(row!).queryByRole("link", { name: /workspace access/i }),
+        within(row!).queryByRole("link", { name: /app access/i }),
       ).toBeNull();
     }
   });

@@ -13,15 +13,15 @@ export function RecordsPropertyPreviewList({ rows }: { rows: OverviewRecordPoint
     <>
       <section className="min-w-0 max-w-full overflow-hidden border-y border-border">
         <div className="border-b border-border px-3 py-2.5">
-          <h2 className="text-sm font-semibold">Property records</h2>
+          <h2 className="text-sm font-semibold">Properties</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Owner links, tenant links, documents, and units.
           </p>
         </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_100px_160px_20px] gap-3 border-b border-border px-3 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground max-md:hidden">
           <span>Property</span>
-          <span>Record issues</span>
-          <span>Records</span>
+          <span>Details to check</span>
+          <span>Items</span>
           <span aria-hidden="true" />
         </div>
         {rows.length > 0 ? (
@@ -53,16 +53,16 @@ export function RecordsPropertyPreviewList({ rows }: { rows: OverviewRecordPoint
           </div>
         ) : (
           <p className="px-3 py-8 text-sm text-muted-foreground">
-            No property records are available for review.
+            No properties are available for review.
           </p>
         )}
       </section>
 
       <Modal
-        description="Linked operating records for this property."
+        description="Linked details for this property."
         onClose={() => setSelectedRow(null)}
         open={selectedRow !== null}
-        title={selectedRow?.label ?? "Property records"}
+        title={selectedRow?.label ?? "Properties"}
       >
         {selectedRow ? (
           <>
@@ -75,7 +75,7 @@ export function RecordsPropertyPreviewList({ rows }: { rows: OverviewRecordPoint
               ))}
             </div>
             <section className="border-t border-border px-4 py-3">
-              <h3 className="text-sm font-semibold">Record check</h3>
+              <h3 className="text-sm font-semibold">Details to check</h3>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
                 {recordDetail(selectedRow)}
               </p>
@@ -85,7 +85,7 @@ export function RecordsPropertyPreviewList({ rows }: { rows: OverviewRecordPoint
                 className="inline-flex items-center gap-1.5 text-xs font-medium hover:underline"
                 href={selectedRow.href}
               >
-                Open property record
+                Open property
                 <ArrowRight size={13} />
               </Link>
             </div>
@@ -112,7 +112,7 @@ function modalFacts(row: OverviewRecordPoint): Array<[string, string]> {
     ["Missing tenant links", String(row.missingTenantLinks)],
     ["Documents", String(row.documentCount)],
     ["Units", String(row.unitCount)],
-    ["Record quality", recordIssueCount(row) === 0 ? "Clear" : "Needs review"],
+    ["Details to check", recordIssueCount(row) === 0 ? "Clear" : "Needs review"],
   ];
 }
 
@@ -127,7 +127,7 @@ function recordDetail(row: OverviewRecordPoint) {
     return "No owner or tenant link issues.";
   }
 
-  return `Record ${recordIssues.length === 1 ? "issue" : "issues"}: ${joinIssues(recordIssues)}.`;
+  return `Detail ${recordIssues.length === 1 ? "issue" : "issues"}: ${joinIssues(recordIssues)}.`;
 }
 
 function joinIssues(issues: string[]) {

@@ -92,4 +92,4 @@ function readUuidParam(value: string | string[] | undefined) {
     : undefined;
 }
 
-export const metadata: Metadata = { title: "Workspace access" };
+export const metadata: Metadata = { title: "App access" };
