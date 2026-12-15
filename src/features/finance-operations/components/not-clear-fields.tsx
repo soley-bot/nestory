@@ -69,6 +69,8 @@ export function DayOrMonthField({
 /** "Not clear" tick box with a short optional note about what to check. */
 export function NotClearField() {
   const [notClear, setNotClear] = useState(false);
+  // Controlled, so the note survives a failed submit that resets the form.
+  const [note, setNote] = useState("");
   return (
     <div className="space-y-2 text-sm sm:col-span-2">
       <label className="flex items-center gap-2">
@@ -86,7 +88,9 @@ export function NotClearField() {
           aria-label="What is not clear?"
           maxLength={300}
           name="notClearNote"
+          onChange={(event) => setNote(event.target.value)}
           placeholder="What is not clear? (optional)"
+          value={note}
         />
       ) : null}
     </div>

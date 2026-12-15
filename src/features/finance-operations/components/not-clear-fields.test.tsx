@@ -44,5 +44,7 @@ describe("month-only date and Not clear fields", () => {
     expect(form.get("notClear")).toBe("1");
     expect(form.get("notClearNote")).toBe("Paid by owner?");
     expect(form.get("dayUnknown")).toBeNull();
+    (screen.getByRole("form", { name: "payment" }) as HTMLFormElement).reset();
+    expect((screen.getByLabelText("What is not clear?") as HTMLInputElement).value).toBe("Paid by owner?");
   });
 });
