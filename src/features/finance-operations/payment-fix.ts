@@ -21,12 +21,8 @@ export const paymentFixSchema = z.object({
   amount: money,
   settlementDate: isoDate,
   reference: z.string().trim().max(160).default(""),
-  receivingAccountId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
   idempotencyKey: z.string().min(8).max(120),
   oldCancelled: z.enum(["0", "1"]).default("0"),
-}).refine(value => value.route === "direct_to_owner" || Boolean(value.receivingAccountId), {
-  message: "Choose where the money was received.",
-  path: ["receivingAccountId"],
 });
 
 export type PaymentFixInput = z.infer<typeof paymentFixSchema>;

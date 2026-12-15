@@ -10,11 +10,6 @@ import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { SelectControl } from "@/components/ui/select-control";
 import { useOverlayDraftGuard, type OverlayDraftGuard } from "@/components/ui/overlay-dismissal-context";
-import {
-  findConfiguredAccountId,
-  isTenantPaymentReceivingAccount,
-} from "@/features/finance-accounts/finance-account-selection";
-import type { FinanceAccountOption } from "@/features/finance-accounts/finance-accounts.types";
 import { formatCalendarDate, formatLeaseMonth } from "@/lib/dates/format";
 import { formatMoneyDisplay } from "@/lib/money/format";
 import type { FinanceOperationsActionState, TenantInvoiceSettlement, TenantInvoiceSummary } from "../finance-operations.types";
@@ -33,13 +28,11 @@ export function TenantPaymentCorrectionForm({
   intent,
   invoice,
   onSuccess,
-  payFromAccounts,
   settlementId,
 }: {
   intent: PaymentCorrectionIntent;
   invoice: TenantInvoiceSummary;
   onSuccess: (message: string) => void;
-  payFromAccounts: FinanceAccountOption[];
   settlementId?: string;
 }) {
   const active = invoice.settlements.filter(settlement => !settlement.isReversed);
@@ -71,17 +64,16 @@ export function TenantPaymentCorrectionForm({
         </Field>
       ) : null}
       {selected ? intent === "fix"
-        ? <PaymentFixFields key={selected.id} invoice={invoice} onSuccess={onSuccess} payFromAccounts={payFromAccounts} settlement={selected} />
+        ? <PaymentFixFields key={selected.id} invoice={invoice} onSuccess={onSuccess} settlement={selected} />
         : <PaymentRemoveFields key={selected.id} onSuccess={onSuccess} settlement={selected} />
         : null}
     </div>
   );
 }
 
-function PaymentFixFields({ invoice, onSuccess, payFromAccounts, settlement }: {
+function PaymentFixFields({ invoice, onSuccess, settlement }: {
   invoice: TenantInvoiceSummary;
   onSuccess: (message: string) => void;
-  payFromAccounts: FinanceAccountOption[];
   settlement: TenantInvoiceSettlement;
 }) {
   const [idempotencyKey] = useState(() => `payment-fix-${globalThis.crypto.randomUUID()}`);
@@ -92,8 +84,6 @@ function PaymentFixFields({ invoice, onSuccess, payFromAccounts, settlement }: {
   const [date, setDate] = useState(settlement.date);
   const [reference, setReference] = useState(originalReference);
   const throughIps = settlement.route === "through_ips";
-  const receivingAccounts = payFromAccounts.filter(account => isTenantPaymentReceivingAccount(account, invoice.propertyId));
-  const [receivingAccountId, setReceivingAccountId] = useState(() => defaultReceivingAccountId(receivingAccounts, invoice.propertyId) ?? "");
   const oldCancelled = state.status === "error" && state.oldCancelled === true;
   useOverlayDraftGuard(useMemo<OverlayDraftGuard>(() => ({ status: pending ? "saving" : state.status === "success" ? "saved" : oldCancelled ? "dirty" : "clean" }), [oldCancelled, pending, state.status]));
   useSuccessMessage(state, onSuccess);
@@ -109,7 +99,6 @@ function PaymentFixFields({ invoice, onSuccess, payFromAccounts, settlement }: {
   const changes = paymentFixChanges({ amount: amount || "0", originalAmount, originalDate: settlement.date, originalReference, reference, settlementDate: date });
   const missing = amountProblem
     ?? (!date ? "Choose the date the money was received." : null)
-    ?? (throughIps && !receivingAccountId ? "Choose where the money was received." : null)
     ?? (!oldCancelled && changes.length === 0 ? "Change the date, amount or reference to save." : null);
 
   return (
@@ -127,17 +116,11 @@ function PaymentFixFields({ invoice, onSuccess, payFromAccounts, settlement }: {
         <Field label={throughIps ? "Received date" : "Confirmed date"}>
           <DatePickerField ariaLabel={throughIps ? "Received date" : "Confirmed date"} defaultValue={settlement.date} name="settlementDate" onValueChange={setDate} required />
         </Field>
-        {throughIps && receivingAccounts.length > 1 ? (
-          <Field label="Received into">
-            <SelectControl ariaLabel="Received into" name="receivingAccountId" onValueChange={setReceivingAccountId}
-              options={receivingAccounts.map(account => ({ label: account.displayName, value: account.id }))} required value={receivingAccountId} />
-          </Field>
-        ) : throughIps ? <input name="receivingAccountId" type="hidden" value={receivingAccountId} /> : null}
         <Field label="Reference (optional)">
           <Input name="reference" onChange={event => setReference(event.target.value)} value={reference} />
         </Field>
       </div>
-      <p className="text-xs text-muted-foreground">Was {formatCalendarDate(settlement.date)} · {formatMoneyDisplay(settlement.amount).primary}{originalReference ? ` · ${originalReference}` : ""}. The old payment stays in history.</p>
+      <p className="text-xs text-muted-foreground">Was {formatCalendarDate(settlement.date)} · {formatMoneyDisplay(settlement.amount).primary}{originalReference ? ` · ${originalReference}` : ""}. It stays in the same {throughIps ? "account" : "owner record"} and pays the same charges. The old payment stays in history.</p>
       {state.status === "error" && state.message ? <p className="rounded-md border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">{state.message}</p> : null}
       {missing && !pending ? <p className="text-sm text-muted-foreground" aria-live="polite">{missing}</p> : null}
       <Footer><SubmitButton disabled={Boolean(missing)} label="Save" /></Footer>
@@ -177,14 +160,6 @@ function useSuccessMessage(state: FinanceOperationsActionState, onSuccess: (mess
     handled.current = state;
     onSuccess(state.message ?? fallback);
   }, [fallback, onSuccess, state]);
-}
-
-function defaultReceivingAccountId(accounts: FinanceAccountOption[], propertyId: string) {
-  const configured = findConfiguredAccountId(accounts, "operating_bank", propertyId);
-  if (configured) return configured;
-  const propertyAccounts = accounts.filter(account => account.propertyId === propertyId);
-  if (propertyAccounts.length === 1) return propertyAccounts[0]?.id;
-  return accounts.length === 1 ? accounts[0]?.id : undefined;
 }
 
 function paymentLabel(settlement: TenantInvoiceSettlement) {

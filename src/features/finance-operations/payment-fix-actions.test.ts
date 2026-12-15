@@ -4,13 +4,19 @@ const mocks = vi.hoisted(() => ({
   context: vi.fn(),
   revalidate: vi.fn(),
   rpc: vi.fn(),
+  tables: {} as Record<string, unknown>,
   record: vi.fn(),
   confirm: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("@/lib/auth/context", () => ({ requireFinanceCorrectionContext: mocks.context }));
-vi.mock("@/lib/db/server", () => ({ createSupabaseServerClient: async () => ({ rpc: mocks.rpc }) }));
+vi.mock("@/lib/db/server", () => ({ createSupabaseServerClient: async () => ({ rpc: mocks.rpc, from: (table: string) => {
+  const result = () => ({ data: mocks.tables[table] ?? null, error: null });
+  const query = { select: () => query, eq: () => query, is: () => query, in: () => query,
+    maybeSingle: async () => result(), then: (resolve: (value: unknown) => void) => resolve(result()) };
+  return query;
+} }) }));
 vi.mock("./actions", () => ({ recordTenantInvoicePaymentAction: mocks.record, confirmOwnerCollectionAction: mocks.confirm }));
 
 import { fixTenantPaymentAction, removeTenantPaymentAction } from "./payment-fix-actions";
@@ -19,6 +25,7 @@ import { FINANCIAL_GENERATION_FIELD } from "@/lib/finance/financial-write-contex
 const settlementId = "00000000-0000-4000-8000-000000000001";
 const invoiceId = "00000000-0000-4000-8000-000000000002";
 const accountId = "00000000-0000-4000-8000-000000000003";
+const otherAccountId = "00000000-0000-4000-8000-000000000009";
 
 function form(overrides: Record<string, string | undefined> = {}) {
   const data = new FormData();
@@ -26,7 +33,7 @@ function form(overrides: Record<string, string | undefined> = {}) {
     route: "through_ips", settlementId, invoiceId,
     originalDate: "2026-11-03", originalAmount: "500.00", originalReference: "ABA 1",
     amount: "500.00", settlementDate: "2026-10-28", reference: "ABA 1",
-    receivingAccountId: accountId, idempotencyKey: "payment-fix-test", oldCancelled: "0",
+    receivingAccountId: otherAccountId, idempotencyKey: "payment-fix-test", oldCancelled: "0",
     [FINANCIAL_GENERATION_FIELD]: "7",
     ...overrides,
   };
@@ -41,6 +48,12 @@ describe("fix tenant payment", () => {
     mocks.rpc.mockResolvedValue({ data: "reversal", error: null });
     mocks.record.mockResolvedValue({ status: "success", message: "Payment recorded.", paymentId: "new" });
     mocks.confirm.mockResolvedValue({ status: "success", message: "Owner collection confirmed." });
+    mocks.tables = {
+      tenant_invoice_payments: { reconciliation_source_id: "source-1" },
+      finance_account_source_links: [{ account_id: accountId }],
+      tenant_invoice_payment_allocations: [{ invoice_line_id: "line-rent", amount: "500.00", allocation_order: 1 }],
+      owner_collection_confirmation_allocations: [{ invoice_line_id: "line-rent", amount: "500.00", allocation_order: 1 }],
+    };
   });
 
   it("cancels the old payment on its own date, then records the new one", async () => {
@@ -54,6 +67,7 @@ describe("fix tenant payment", () => {
     expect(Object.fromEntries(recorded)).toEqual({
       [FINANCIAL_GENERATION_FIELD]: "7", invoiceId, amount: "500.00", settlementDate: "2026-10-28",
       reference: "ABA 1", idempotencyKey: "payment-fix-test:new", receivingAccountId: accountId,
+      "allocation:line-rent": "500.00",
     });
     expect(mocks.rpc.mock.invocationCallOrder[0]).toBeLessThan(mocks.record.mock.invocationCallOrder[0]);
   });
@@ -90,9 +104,24 @@ describe("fix tenant payment", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it("asks where the money went for payments received by the company", async () => {
-    const result = await fixTenantPaymentAction({}, form({ receivingAccountId: "" }));
-    expect(result).toMatchObject({ status: "error", message: "Choose where the money was received." });
+  it("keeps the original account and the charges it paid, even if another account is sent", async () => {
+    mocks.tables.tenant_invoice_payment_allocations = [
+      { invoice_line_id: "line-rent", amount: "300.00", allocation_order: 1 },
+      { invoice_line_id: "line-water", amount: "200.00", allocation_order: 2 },
+    ];
+    await fixTenantPaymentAction({}, form({ amount: "450" }));
+    const recorded = mocks.record.mock.calls[0][1] as FormData;
+    expect(recorded.get("receivingAccountId")).toBe(accountId);
+    expect(recorded.get("allocation:line-rent")).toBe("300.00");
+    expect(recorded.get("allocation:line-water")).toBe("150.00");
+  });
+
+  it("stops before cancelling when the old payment's account is unclear", async () => {
+    mocks.tables.finance_account_source_links = [{ account_id: accountId }, { account_id: otherAccountId }];
+    const result = await fixTenantPaymentAction({}, form());
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("which account") });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.record).not.toHaveBeenCalled();
   });
 
   it("removes a payment on its own date with the picked reason", async () => {

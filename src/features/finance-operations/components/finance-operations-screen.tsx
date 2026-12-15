@@ -677,7 +677,6 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
               intent={visibleActionModal.intent ?? "fix"}
               invoice={visibleActionModal.invoice}
               onSuccess={onActionSuccess}
-              payFromAccounts={props.payFromAccounts}
               settlementId={visibleActionModal.settlementId}
             />
           ) : visibleActionModal.mode === "withdrawal" ? (

@@ -9,6 +9,7 @@ import type { FinanceOperationsActionState } from "./finance-operations.types";
 import { paymentFixChanges, paymentFixReason, paymentFixSchema } from "./payment-fix";
 import { transactionCommandError } from "./transaction-delete";
 import { reverseRentReceipt } from "./rent-receipt-reversal";
+import { correctedAllocations, loadOriginalPayment } from "./payment-fix-source";
 import { z } from "zod";
 
 export type PaymentFixActionState = FinanceOperationsActionState & { oldCancelled?: boolean };
@@ -32,9 +33,14 @@ export async function fixTenantPaymentAction(
     return { status: "error", message: "Nothing changed. Change the date, amount or reference, then save." };
   }
 
+  const context = await requireFinanceCorrectionContext();
+  const supabase = await createSupabaseServerClient(formData);
+  // Keep the account and the charges the old payment paid, so fixing a date
+  // or reference never moves money between accounts or charges.
+  const original = await loadOriginalPayment(supabase, { organizationId: context.organizationId, route: input.route, settlementId: input.settlementId });
+  if ("error" in original) return { status: "error", message: original.error, ...(alreadyCancelled ? { oldCancelled: true } : {}) };
+
   if (!alreadyCancelled) {
-    const context = await requireFinanceCorrectionContext();
-    const supabase = await createSupabaseServerClient(formData);
     const common = {
       p_organization_id: context.organizationId,
       p_reason: paymentFixReason(changes),
@@ -53,7 +59,10 @@ export async function fixTenantPaymentAction(
   record.set("settlementDate", input.settlementDate);
   record.set("reference", input.reference);
   record.set("idempotencyKey", `${input.idempotencyKey}:new`);
-  if (input.receivingAccountId) record.set("receivingAccountId", input.receivingAccountId);
+  if (original.receivingAccountId) record.set("receivingAccountId", original.receivingAccountId);
+  for (const allocation of correctedAllocations(original.allocations, Number(input.amount))) {
+    record.set(`allocation:${allocation.lineId}`, (allocation.amount / 100).toFixed(2));
+  }
   const result = input.route === "through_ips"
     ? await recordTenantInvoicePaymentAction({}, record)
     : await confirmOwnerCollectionAction({}, record);
