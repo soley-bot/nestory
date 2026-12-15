@@ -35,6 +35,17 @@ describe("reverseRentReceipt", () => {
     expect(c.rpc).toHaveBeenNthCalledWith(3, "reverse_tenant_invoice_payment", expect.objectContaining({ p_payment_id: "payment" }));
   });
 
+  it("skips rent lines that are already shared to the owner", async () => {
+    const c = client([{ data: null, error: { message: OWNER_ALLOCATION_REQUIRED } }, { data: {}, error: null }, { data: "reversal", error: null }], {
+      tenant_invoice_payment_allocations: [{ id: "alloc-a", invoice_line_id: "line-a" }, { id: "alloc-b", invoice_line_id: "line-b" }],
+      tenant_invoice_lines: [{ id: "line-a", line_type: "rent" }, { id: "line-b", line_type: "rent" }],
+      owner_event_allocation_sets: [{ source_line_id: "alloc-a" }],
+    });
+    expect((await reverseRentReceipt(c, input)).error).toBeNull();
+    expect(c.rpc).toHaveBeenCalledTimes(3);
+    expect(c.rpc).toHaveBeenNthCalledWith(2, "allocate_owner_event", expect.objectContaining({ p_source_line_id: "alloc-b" }));
+  });
+
   it("stops and returns the owner sharing error without cancelling", async () => {
     const c = client([{ data: null, error: { message: OWNER_ALLOCATION_REQUIRED } }, { data: null, error: { message: "owner_roster_missing" } }], {
       tenant_invoice_payment_allocations: [{ id: "alloc-rent", invoice_line_id: "line-rent" }],

@@ -41,14 +41,24 @@ export async function reverseRentReceipt(client: Client, input: {
     .in("id", allocations.data.map(row => row.invoice_line_id));
   if (lines.error) return first;
   const rentLineIds = new Set((lines.data ?? []).filter(line => line.line_type === "rent").map(line => line.id));
-  for (const allocation of allocations.data.filter(row => rentLineIds.has(row.invoice_line_id))) {
-    const shared = await client.rpc("allocate_owner_event", {
+  const rentAllocations = allocations.data.filter(row => rentLineIds.has(row.invoice_line_id));
+  if (!rentAllocations.length) return first;
+  // Share only the rent lines that are not shared yet.
+  const shared = await client.from("owner_event_allocation_sets")
+    .select("source_line_id")
+    .eq("organization_id", input.organizationId)
+    .eq("source_type", "tenant_rent_receipt")
+    .in("source_line_id", rentAllocations.map(row => row.id));
+  if (shared.error) return first;
+  const alreadyShared = new Set((shared.data ?? []).map(row => row.source_line_id));
+  for (const allocation of rentAllocations.filter(row => !alreadyShared.has(row.id))) {
+    const result = await client.rpc("allocate_owner_event", {
       p_organization_id: input.organizationId,
       p_source_type: "tenant_rent_receipt",
       p_source_line_id: allocation.id,
       p_idempotency_key: `${input.idempotencyKey}:owner:${allocation.id}`,
     });
-    if (shared.error) return shared;
+    if (result.error) return result;
   }
   return reverse();
 }
