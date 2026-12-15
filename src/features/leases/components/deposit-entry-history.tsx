@@ -232,7 +232,9 @@ function FixDepositEntryForm({
     const heldAfter = deposit.heldBalanceCents - heldEffect(event.eventType, event.amountCents)
       + heldEffect(eventType, amountCents);
     if (heldAfter < 0) {
-      return "This would leave less than zero deposit held. Check the amount, or fix the later refund first.";
+      return eventType === "received"
+        ? "Part of this deposit was already refunded or kept. Remove that later entry first."
+        : "This is more than the deposit money held. Check the amount.";
     }
     const heldWithoutOld = deposit.heldBalanceCents - heldEffect(event.eventType, event.amountCents);
     if (event.eventType === "received" && heldWithoutOld < 0 && eventType === "received"

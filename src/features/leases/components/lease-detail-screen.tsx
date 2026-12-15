@@ -733,7 +733,7 @@ function LeaseDepositPanel({
               ) : null}
             </div>
 
-            {canManage && activityOptions.length ? (
+            {canManage && activityOptions.length && !correctionOpen ? (
               <FinancialForm
                 action={recordDepositEvent}
                 className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2"
