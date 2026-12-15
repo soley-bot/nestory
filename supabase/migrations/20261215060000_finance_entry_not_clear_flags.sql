@@ -58,6 +58,13 @@ CREATE INDEX finance_entry_flags_org_status_idx
 ALTER TABLE public.finance_entry_flags ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.finance_entry_flags FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.finance_entry_flags TO authenticated;
+-- Same organization-wide guards as every other organization table.
+CREATE TRIGGER privileged_email_step_up_enforcement BEFORE INSERT OR UPDATE OR DELETE
+  ON public.finance_entry_flags FOR EACH ROW
+  EXECUTE FUNCTION app_private.enforce_privileged_email_step_up_on_organization_mutation();
+CREATE TRIGGER zzzzz_financial_reset_checkpoint_seal AFTER INSERT OR UPDATE OR DELETE
+  ON public.finance_entry_flags FOR EACH ROW
+  EXECUTE FUNCTION app_private.guard_financial_reset_checkpoint_row();
 CREATE POLICY finance_entry_flags_select ON public.finance_entry_flags
   FOR SELECT TO authenticated
   USING (app_private.can_access_property(
