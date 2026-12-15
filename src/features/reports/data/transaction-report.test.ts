@@ -805,7 +805,7 @@ describe("transaction loader source authority", () => {
       supabase: api,
     });
     expect(report.summary.find((m) => m.label === "Paid cost")?.value).toBe(
-      "$-1.20",
+      "-$1.20",
     );
     events.cash[0].resolutionState = "unresolved";
     await expect(

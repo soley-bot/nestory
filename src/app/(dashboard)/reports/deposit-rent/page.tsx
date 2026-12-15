@@ -61,11 +61,11 @@ export default async function DepositRentReportPage({ searchParams }: {
           <div className="flex gap-3 text-sm"><a className="underline" href={`/api/reports/deposit-rent?${download}&format=pdf`}>Download PDF</a><a className="underline" href={`/api/reports/deposit-rent?${download}&format=xlsx`}>Download Excel</a></div>
         </div>
         <dl className="border-y border-border py-3">{report.summary.map(row => <div key={row.label}><dt className="text-sm text-muted-foreground">{row.label}</dt><dd className="text-lg font-semibold">{row.value}</dd></div>)}</dl>
-        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="border-b p-2">Date</th><th className="border-b p-2">Movement</th><th className="border-b p-2">USD amount</th><th className="border-b p-2">Source details</th></tr></thead><tbody>{reportRows.map(row => <tr key={row.id}>
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="border-b p-2">Date</th><th className="border-b p-2">Movement</th><th className="border-b p-2">USD amount</th><th className="border-b p-2">Details</th></tr></thead><tbody>{reportRows.map(row => <tr key={row.id}>
           <td className="border-b p-2 align-top">{row.cells.date}</td>
           <td className="border-b p-2 align-top">{row.title}</td>
           <td className="border-b p-2 align-top">{row.cells.amount}</td>
-          <td className="border-b p-2 align-top"><details><summary className="cursor-pointer">View source details</summary><p className="max-w-xl whitespace-pre-wrap break-words py-2">{row.cells.source}<br />{row.cells.detail}</p></details></td>
+          <td className="border-b p-2 align-top"><p className="max-w-xl whitespace-pre-wrap break-words">{row.cells.detail}</p></td>
         </tr>)}</tbody></table></div>
         {!reportRows.length ? <EmptyState kind="empty" title="No deposit rent settlements in this period" /> : null}
         <p className="text-xs text-muted-foreground">Deposit settlements only. View owner balances and official statements for the complete custody history.</p>

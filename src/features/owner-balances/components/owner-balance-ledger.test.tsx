@@ -472,7 +472,7 @@ describe("OwnerBalanceLedger", () => {
     ).toBeTruthy();
 
     const source = screen.getByTestId(`owner-source-${allocationSetId}`);
-    expect(within(source).getByText("Tenant rent receipt")).toBeTruthy();
+    expect(within(source).getByText("Rent received")).toBeTruthy();
     expect(
       within(source).getByText(/Ownership at event 100.000%/),
     ).toBeTruthy();
