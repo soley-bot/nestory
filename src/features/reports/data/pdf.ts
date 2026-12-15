@@ -234,7 +234,7 @@ export function buildTrustedReportPdf({
       const columns = buildTrustedReportPdfColumns(panel);
       return paginateRows(buildTrustedReportPdfRows(panel, columns), trustedTableTopY).map((page) => ({ page, columns, panel }));
     }).flat();
-    // Source IDs and app links stay in the app; staff and owners get plain report pages only.
+    // Database IDs and app links stay in the app; staff and owners get plain report pages only.
     const totalPages = sections.length;
     return createPdfDocument(
       sections.map(({ page, columns, panel }, pageIndex) => renderTrustedReportPage({ organizationName, page, pageIndex, report: panel, reportColumns: columns, totalPages })),

@@ -126,4 +126,39 @@ describe("UI copy scanner", () => {
       "Owner withdrawal",
     ]);
   });
+
+  it("flags new database codes shown by replacing underscores, but allows the tracked baseline", async () => {
+    const projectRoot = await createFixture({
+      "src/features/known/screen.tsx": "const label = status.replaceAll(\"_\", \" \");",
+      "src/features/new/screen.tsx": "<td>{row.sourceType.replace(/_/g, \" \")}</td>",
+      "src/features/new/screen.test.tsx": "expect(code.replaceAll(\"_\", \" \")).toBe(x);",
+    });
+
+    const findings = await scanUiCopy({
+      projectRoot,
+      rules: { ...fixtureRules, rawCodeHumanizerBaseline: { "src/features/known/screen.tsx": 1 } },
+    });
+
+    expect(findings.map(({ projectPath, phrase }) => [projectPath, phrase])).toEqual([
+      ["src/features/new/screen.tsx", "database code shown by replacing underscores"],
+    ]);
+  });
+
+  it("flags technical report text outside tests, matching case exactly", async () => {
+    const projectRoot = await createFixture({
+      "src/features/reports/pdf.ts": "drawText(commands, \"SOURCE TRACE\", 0, 0);\nconst header = [\"Source IDs\"];",
+      "src/features/reports/pdf.test.ts": "expect(pdf).not.toContain(\"SOURCE TRACE\");",
+      "src/features/reports/help.ts": "// Open source trace details in the app.",
+    });
+
+    const findings = await scanUiCopy({
+      projectRoot,
+      rules: { ...fixtureRules, prohibitedTechnicalPhrases: ["SOURCE TRACE", "\"Source IDs\""] },
+    });
+
+    expect(findings.map(({ projectPath, lineNumber, phrase }) => [projectPath, lineNumber, phrase])).toEqual([
+      ["src/features/reports/pdf.ts", 1, "SOURCE TRACE"],
+      ["src/features/reports/pdf.ts", 2, "\"Source IDs\""],
+    ]);
+  });
 });
