@@ -224,9 +224,14 @@ function OwnerExpenseTransactionForm({
           ? "Save updates the expense and its financial effects together. The original, correction reason, and replacement remain in history."
           : "Your changes replace the pending submission. The previous version remains in history."}</p>
         {replacement.status === "approved" ? (
-          <RecordField error={state.fieldErrors?.reversalDate?.[0]} label="Change date" name="reversalDate" required>
-            <DatePickerField name="reversalDate" defaultValue={replacement.date} required />
-          </RecordField>
+          <details className="text-sm" open={Boolean(state.fieldErrors?.reversalDate?.[0])}>
+            <summary className="cursor-pointer text-muted-foreground">Only if Finance asks: cancel the old version on another day</summary>
+            <div className="mt-2">
+              <RecordField error={state.fieldErrors?.reversalDate?.[0]} label="Cancel old version on" name="reversalDate" required>
+                <DatePickerField name="reversalDate" defaultValue={replacement.date} required />
+              </RecordField>
+            </div>
+          </details>
         ) : <input name="reversalDate" type="hidden" value={getBusinessDateValue()} />}
         <RecordField error={state.fieldErrors?.replacementReason?.[0]} label="Reason for change" name="replacementReason" required>
           <Input name="replacementReason" minLength={3} maxLength={500} required />
