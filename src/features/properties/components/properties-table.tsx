@@ -62,7 +62,7 @@ export function PropertiesTable({
                   direction="ascending"
                   label="Property"
                   onClick={() => onSortChange("code_asc")}
-                  sortLabel="Order property records"
+                  sortLabel="Order properties"
                 />
                 <th className="px-1.5 py-2.5 font-semibold">Owner</th>
                 <th className="px-1.5 py-2.5 font-semibold">Occupancy</th>
@@ -148,7 +148,7 @@ export function PropertiesTable({
                       {property.owner}
                     </p>
                     {!property.hasActiveOwnerLink ? (
-                      <p className="mt-0.5 text-xs text-warning">Owner link needed</p>
+                      <p className="mt-0.5 text-xs text-warning">No owner</p>
                     ) : null}
                   </td>
                   <td className="px-1.5 py-2">
@@ -198,7 +198,7 @@ function PropertyRow({ onOpenProperty, property }: {
       <dl className="mt-2 grid min-w-0 grid-cols-2 gap-x-4 gap-y-2">
         <div className="min-w-0">
           <dt className="text-xs text-muted-foreground">Owner</dt>
-          <dd className="[overflow-wrap:anywhere]">{property.owner}{!property.hasActiveOwnerLink ? <span className="block text-xs text-warning">Owner link needed</span> : null}</dd>
+          <dd className="[overflow-wrap:anywhere]">{property.owner}{!property.hasActiveOwnerLink ? <span className="block text-xs text-warning">No owner</span> : null}</dd>
         </div>
         <div className="min-w-0">
           <dt className="text-xs text-muted-foreground">Occupancy</dt>

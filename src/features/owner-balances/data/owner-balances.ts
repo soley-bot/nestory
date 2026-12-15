@@ -600,7 +600,10 @@ function mapSources(rows: OwnerBalanceSourceRow[]): OwnerBalanceSourceRecord[] {
     if (!/^\d{1,3}\.\d{3}$/.test(row.ownership_percent_snapshot)) {
       throw new Error("Invalid authoritative ownership percentage snapshot.");
     }
-    const existing = sources.get(row.allocation_set_id) ?? {
+    // A timing correction can append movements in another month under the
+    // original allocation. Keep each movement date in the statement source.
+    const key = `${row.allocation_set_id}:${row.event_date}`;
+    const existing = sources.get(key) ?? {
       allocatedGrossSignedAmount: canonicalizeSignedOwnerOpeningAmount(
         row.allocated_gross_signed_amount,
       ),
@@ -628,7 +631,7 @@ function mapSources(rows: OwnerBalanceSourceRow[]): OwnerBalanceSourceRecord[] {
         signedAmount: canonicalizeSignedOwnerOpeningAmount(row.signed_amount),
       });
     }
-    sources.set(row.allocation_set_id, existing);
+    sources.set(key, existing);
   }
 
   return [...sources.values()].sort((left, right) =>

@@ -304,14 +304,14 @@ describe("AccessSettingsScreen protected access rows", () => {
     renderScreen({ members: [admin, operator] });
     const member = getExpandedMember(operator.id);
     fireEvent.click(within(member).getByRole("button", { name: "Remove access" }));
-    expect(within(member).getByText(/lose access to this company immediately.*Staff record and its history will be kept/)).toBeTruthy();
+    expect(within(member).getByText(/lose access to this company immediately.*Staff profile and its history will be kept/)).toBeTruthy();
     expect(removeAccess).not.toHaveBeenCalled();
   });
 
   it("explains the access boundary before showing the register", () => {
     renderScreen();
 
-    expect(screen.getByRole("heading", { name: "Workspace access" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "App access" })).toBeTruthy();
     expect(
       screen.getByText(
         "Sign-in, role, and branches.",
@@ -349,9 +349,9 @@ describe("AccessSettingsScreen protected access rows", () => {
     renderScreen({ members: [admin, unlinkedMember] });
     const member = getExpandedMember(unlinkedMember.id);
 
-    await user.click(within(member).getByRole("combobox", { name: "Linked staff record" }));
+    await user.click(within(member).getByRole("combobox", { name: "Linked staff profile" }));
     await user.click(screen.getByRole("option", { name: /Mina Chen/ }));
-    await user.click(within(member).getByRole("button", { name: "Link staff record" }));
+    await user.click(within(member).getByRole("button", { name: "Link staff profile" }));
 
     await waitFor(() => expect(updateAccess).toHaveBeenCalledOnce());
     expect(

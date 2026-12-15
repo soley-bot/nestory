@@ -62,13 +62,13 @@ describe("resolveActivityEntityTarget", () => {
       "finance_income_item",
       "Rent & Income",
       `/rent-income?archiveState=all&incomeItemId=${id}`,
-      "Open Rent & Income record",
+      "Open rent details",
     ],
     [
       "finance_expense_item",
       "Bills & Expenses",
       `/bills-expenses?archiveState=all&expenseItemId=${id}`,
-      "Open Bills & Expenses record",
+      "Open expense",
     ],
     [
       "petty_cash_entry",
@@ -80,7 +80,7 @@ describe("resolveActivityEntityTarget", () => {
       "task",
       "Maintenance",
       `/maintenance?archiveState=all&taskId=${id}`,
-      "Open maintenance case",
+      "Open repair job",
     ],
     [
       "document",
@@ -321,7 +321,7 @@ describe("resolveActivityEntityTarget", () => {
         recordLabel: "Unknown",
       }),
     ).toEqual({
-      actionLabel: "Source unavailable",
+      actionLabel: "Source missing. Check the history.",
       entityLabel: "Mystery Record",
       focusMode: "unavailable",
       recordLabel: "Unknown",

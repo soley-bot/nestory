@@ -129,6 +129,7 @@ export function OwnerBalanceLedger({
       <input name="currency" type="hidden" value="USD" />
     </>
   ) : null;
+  const activityIds = sourceAnchorIds(data.sources);
   const generationAuthority = canGenerate ? (
     <ReportActionForm key={`${selectedPropertyId}:${selectedOwnerPersonId}:${selectedMonth}`} action={calculateReportMonthAction} newCommandLabel="Start a new calculation" className="space-y-4">
       {scopedHiddenFields}
@@ -424,8 +425,8 @@ export function OwnerBalanceLedger({
                 {data.sources.map((source) => (
                   <details
                     className="group"
-                    data-testid={`owner-source-${source.allocationSetId}`}
-                    key={source.allocationSetId}
+                    data-testid={activityIds.get(source)}
+                    key={`${source.allocationSetId}:${source.eventDate}`}
                   >
                     <summary className="cursor-pointer list-none px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                       <div className="flex flex-wrap justify-between gap-2">
@@ -436,7 +437,7 @@ export function OwnerBalanceLedger({
                         </span>
                         <span className="tabular-nums">
                           {source.eventDate} ·{" "}
-                          {formatExactMoney(source.allocatedGrossSignedAmount)}
+                          {formatExactMoney(datedActivityAmount(source))}
                         </span>
                       </div>
                     </summary>
@@ -900,6 +901,7 @@ function PropertyAccountLedger({
     pageStart,
     pageStart + PROPERTY_ACCOUNT_PAGE_SIZE,
   );
+  const activityIds = sourceAnchorIds(pagedSources);
   const fullBalanceParams = new URLSearchParams({
     month: selectedMonth,
     propertyId,
@@ -1139,8 +1141,8 @@ function PropertyAccountLedger({
                             className={source.allocationSetId === focusAllocationSetId
                               ? "scroll-mt-24 bg-accent/55 outline outline-1 outline-primary/40"
                               : "transition-colors hover:bg-muted/35"}
-                            id={`owner-source-${source.allocationSetId}`}
-                            key={source.allocationSetId}
+                            id={activityIds.get(source)}
+                            key={`${source.allocationSetId}:${source.eventDate}`}
                           >
                             <td className="px-3 py-2 text-muted-foreground">
                               {source.eventDate}
@@ -1157,7 +1159,7 @@ function PropertyAccountLedger({
                               className={`px-3 py-2 text-right font-semibold tabular-nums ${propertyAccountAmountTone(source)}`}
                             >
                               {formatSignedExactMoney(
-                                source.allocatedGrossSignedAmount,
+                                datedActivityAmount(source),
                               )}
                             </td>
                           </tr>
@@ -1274,6 +1276,27 @@ function propertyAccountSourceLabel(sourceType: string) {
   return sourceTypeLabel(sourceType);
 }
 
+function sourceAnchorIds(sources: OwnerBalanceData["sources"]) {
+  const seen = new Set<string>();
+  const ids = new Map<OwnerBalanceData["sources"][number], string>();
+  for (const source of sources) {
+    const id = source.allocationSetId;
+    ids.set(source, `owner-source-${id}${seen.has(id) ? `-${source.eventDate}` : ""}`);
+    seen.add(id);
+  }
+  return ids;
+}
+
+function datedActivityAmount(source: OwnerBalanceData["sources"][number]) {
+  if (source.sourceType === "reversal") {
+    const cash = source.movements.filter(item => item.component === "ips_held_owner_cash");
+    if (cash.length === 2 && cash.some(item => cash.some(other => item.reversalOfMovementId === other.id))) {
+      return sumExactMoney(cash.map(item => item.signedAmount));
+    }
+  }
+  return source.allocatedGrossSignedAmount;
+}
+
 function propertyAccountImpactLabel(
   source: OwnerBalanceData["sources"][number],
   organizationName: string,
@@ -1295,6 +1318,7 @@ function propertyAccountImpactLabel(
 function propertyAccountAmountTone(
   source: OwnerBalanceData["sources"][number],
 ) {
+  if (datedActivityAmount(source) === "0.00") return "text-foreground";
   if (source.sourceType === "owner_direct_rent_receipt")
     return "text-foreground";
   const movement = source.movements[0];

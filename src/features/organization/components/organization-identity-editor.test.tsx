@@ -53,7 +53,7 @@ describe("OrganizationIdentityEditor", () => {
     expect(screen.queryByRole("textbox", { name: /workspace address/i })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
 
-    const input = screen.getByRole("textbox", { name: "Workspace name" });
+    const input = screen.getByRole("textbox", { name: "App name" });
     await user.clear(input);
     await user.type(input, "Soley Residential Management");
     expect(screen.getByText("Unsaved changes")).not.toBeNull();
@@ -87,9 +87,9 @@ describe("OrganizationIdentityEditor", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Copy workspace address" }));
+    await user.click(screen.getByRole("button", { name: "Copy app address" }));
     expect(writeText).toHaveBeenCalledWith("https://nestory-test.nestory-kh.com/");
-    expect(await screen.findByText("Workspace address copied.")).not.toBeNull();
+    expect(await screen.findByText("App address copied.")).not.toBeNull();
   });
 
   it("shows the immutable slug when a root domain is unavailable", () => {
@@ -110,7 +110,7 @@ describe("OrganizationIdentityEditor", () => {
 
     expect(screen.getByText("spm")).toBeTruthy();
     expect(
-      (screen.getByRole("button", { name: "Copy workspace address" }) as HTMLButtonElement)
+      (screen.getByRole("button", { name: "Copy app address" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
   });
@@ -130,10 +130,10 @@ describe("OrganizationIdentityEditor", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Workspace setup" })).not.toBeNull();
-    expect(screen.getByText("Workspace currency")).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "App setup" })).not.toBeNull();
+    expect(screen.getByText("App currency")).not.toBeNull();
     expect(screen.getByText("USD")).not.toBeNull();
-    expect(screen.getByText("Workspace time zone")).not.toBeNull();
+    expect(screen.getByText("App time zone")).not.toBeNull();
     expect(screen.getByText("Asia/Phnom_Penh")).not.toBeNull();
     expect(screen.getByText("Not editable in Settings")).not.toBeNull();
     expect(screen.queryByRole("button", { name: /edit.*currency/i })).toBeNull();

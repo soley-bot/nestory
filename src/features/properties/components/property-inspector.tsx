@@ -134,7 +134,7 @@ export function PropertyInspector({
             data-slot="property-preview-fact-card"
           >
             <dt className="text-sm font-medium text-muted-foreground">
-              Ledger net (all time)
+              Money in minus out (all time)
             </dt>
             <dd className="mt-1 text-2xl font-semibold tracking-tight">
               <MoneyDisplay value={property.netIncome} />
@@ -163,7 +163,7 @@ export function PropertyInspector({
           <Detail label="Address" value={property.address} />
         </dl>
 
-        <nav aria-label="Property records">
+        <nav aria-label="Properties">
           <p className="mb-2 text-sm font-medium text-muted-foreground">Jump to</p>
           <div className="flex flex-wrap gap-2">
           <PreviewLink
@@ -411,14 +411,14 @@ function getPropertySummaryAction(property: PropertySummary) {
   if (property.netIncomeUsd < 0) {
     return {
       href: `/ledger?propertyId=${property.id}`,
-      label: "Review ledger net",
+      label: "Review money in minus out",
       tone: "danger" as const,
     };
   }
 
   return {
     href: `/properties/${property.id}`,
-    label: "Property records connected",
+    label: "Properties connected",
     tone: "success" as const,
   };
 }

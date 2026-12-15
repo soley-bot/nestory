@@ -177,7 +177,7 @@ describe("PropertyAccountPage", () => {
     });
     const { container } = render(await PropertyAccountPage({ params: Promise.resolve({ propertyId }), searchParams: Promise.resolve({ month: "2026-08" }) }));
     expect(container.querySelectorAll('a[href="/properties"], a[href^="/properties/"]:not([href*="/account"]):not([href*="/finance"]), a[href^="/units/"]')).toHaveLength(0);
-    expect(screen.queryByRole("navigation", { name: "Property record sections" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Property sections" })).toBeNull();
     expect(screen.getByRole("region", { name: "Owner cash position" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Balance operations" }).getAttribute("href")).toContain("/balances?");
   });
@@ -211,7 +211,7 @@ describe("PropertyAccountPage", () => {
     expect(heading.closest("header")?.className).toContain("sm:px-6");
 
     const propertyTabs = screen.getByRole("navigation", {
-      name: "Property record sections",
+      name: "Property sections",
     });
     expect(within(propertyTabs).getAllByRole("tab")).toHaveLength(5);
     expect(

@@ -1,5 +1,7 @@
 "use client";
 
+import { MoneyHiddenMessage } from "@/components/ui/money-hidden-message";
+
 import { useEffect, useState } from "react";
 import { FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 import Link from "next/link";
@@ -60,9 +62,9 @@ type PropertyScreenProps = {
 export function PropertyScreen(props: PropertyScreenProps) {
   return (
     <FinancialReportBoundary expectedGeneration={props.financialGeneration} fallback={
-      <WorkspacePage title="Properties" context="Property records" contextHref="/properties">
-        <p className="px-4 py-3 text-sm">Financial amounts and filters need a refresh before they can be used.</p>
-        <nav aria-label="Property records" className="flex flex-col gap-2 px-4 pb-4">
+      <WorkspacePage title="Properties" context="Properties" contextHref="/properties">
+        <MoneyHiddenMessage />
+        <nav aria-label="Properties" className="flex flex-col gap-2 px-4 pb-4">
           {props.properties.map((property) => <Link key={property.id} href={`/properties/${property.id}`}>{property.code} / {property.name}</Link>)}
         </nav>
       </WorkspacePage>
@@ -247,7 +249,7 @@ function PropertyScreenContent({
           breadcrumb={
             <PageBreadcrumb
               current="Properties"
-              items={[{ href: "/overview", label: "Workspace" }]}
+              items={[{ href: "/overview", label: "Navigation" }]}
             />
           }
           className="px-4 sm:px-6 2xl:px-8"
@@ -461,7 +463,7 @@ function getPropertyReviewContext(
     return {
       countLabel: "without a current owner",
       description:
-        "Showing properties that need a current owner link before ownership reporting and follow-up are reliable.",
+        "Properties with no owner. Add one.",
       nextStep: "Add a current owner",
     };
   }
@@ -477,7 +479,7 @@ function getPropertyReviewContext(
 
   if (viewQuery.review === "needs_units") {
     return {
-      countLabel: "without unit records",
+      countLabel: "without units",
       description:
         "Showing property shells that need units before leasing, vacancy, and operating history can work reliably.",
       nextStep: "Add the first unit",

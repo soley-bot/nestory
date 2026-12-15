@@ -10,7 +10,7 @@ const property = {
   id: "property-1",
   name: "Nestory Residence",
   owner: "Owner Group A",
-  property_type: "Serviced Apartment",
+  property_type: "Serviced apartment",
   status: "active",
 };
 
@@ -337,7 +337,7 @@ describe("buildPropertyDetail", () => {
     );
     expect(detail.nextAction).toMatchObject({
       href: "/maintenance?action=create&propertyId=property-1",
-      label: "Log maintenance case",
+      label: "Add repair job",
     });
   });
 
@@ -493,7 +493,7 @@ describe("buildPropertyDetail", () => {
 
     expect(detail.nextAction).toMatchObject({
       href: "/maintenance?action=create&propertyId=property-1",
-      label: "Log maintenance case",
+      label: "Add repair job",
       tone: "accent",
     });
   });
