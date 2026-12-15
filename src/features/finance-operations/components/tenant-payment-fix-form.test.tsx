@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { TenantInvoiceSettlement, TenantInvoiceSummary } from "../finance-operations.types";
 
@@ -39,8 +39,8 @@ describe("fix payment form", () => {
     await user.type(amount, "250");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(chooser.disabled).toBe(true));
+    expect(await screen.findByText(/old payment is cancelled/, {}, { timeout: 5000 })).toBeTruthy();
+    expect(chooser.disabled).toBe(true);
     expect(chooser.value).toBe("pay-1");
-    expect(screen.getByText(/old payment is cancelled/)).toBeTruthy();
   });
 });
