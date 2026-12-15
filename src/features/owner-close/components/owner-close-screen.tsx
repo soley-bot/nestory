@@ -1,4 +1,6 @@
 import { EvidenceFileField } from "@/features/owner-balances/components/owner-operation-inputs";
+import { NotClearList } from "@/features/finance-operations/components/not-clear-list";
+import type { NotClearEntry } from "@/features/finance-operations/data/not-clear-entries";
 import { FinancialReportBoundary, FinancialReportLink } from "@/lib/finance/financial-write-provider";
 import { buildLeaseRecordHref } from "@/features/leases/lease-detail-route";
 import { withReportReturn } from "@/features/reports/report-return";
@@ -42,6 +44,8 @@ type OwnerCloseScreenProps = {
   canPublish?: boolean;
   canReopen: boolean;
   data: OwnerCloseData;
+  /** "Not clear" entries of this property and month, to check before publishing. */
+  notClearEntries?: NotClearEntry[];
   monthStart: string;
   ownerPersonId?: string;
   propertyId?: string;
@@ -60,6 +64,7 @@ export function OwnerCloseScreen({
   canPublish = false,
   canReopen,
   data,
+  notClearEntries = [],
   monthStart,
   ownerPersonId,
   propertyId,
@@ -131,6 +136,11 @@ export function OwnerCloseScreen({
         <>
           {presentation !== "embedded" && <SavedStatements data={data} compact={presentation === "statements"} periodIsStale={periodIsStale || step.kind === "changedClosed"} />}
 
+          <NotClearList
+            description="Saved on a best guess. Check each one before you publish this statement: add the day, fix it, or mark it clear."
+            entries={notClearEntries}
+            title="Check before publishing"
+          />
           <ReadinessCard unitOptions={unitOptions} returnTo={returnTo} data={data} step={step} organizationName={organizationName}
             canClose={canClose} canLockMonth={canLockMonth} canPublish={canPublish} draftPreparation={draftPreparation}
             openingAuthority={openingAuthority} sourceAuthority={sourceAuthority} reopenForm={reopenForm}

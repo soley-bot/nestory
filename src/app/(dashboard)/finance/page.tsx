@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { FinanceOperationsScreen } from "@/features/finance-operations/components/finance-operations-screen";
 import { getFinanceOperationsData } from "@/features/finance-operations/data/finance-operations";
+import { getNotClearEntries } from "@/features/finance-operations/data/not-clear-entries";
 import { requireFinanceContext } from "@/lib/auth/context";
 
 export default async function FinancePage(_props: {
@@ -8,9 +9,12 @@ export default async function FinancePage(_props: {
 }) {
   void _props;
   const context = await requireFinanceContext();
-  const data = await getFinanceOperationsData(context.organizationId, undefined, {
-    listView: "work",
-  });
+  const [data, notClearEntries] = await Promise.all([
+    getFinanceOperationsData(context.organizationId, undefined, {
+      listView: "work",
+    }),
+    getNotClearEntries(context.organizationId),
+  ]);
 
   return (
     <FinanceOperationsScreen
@@ -21,6 +25,7 @@ export default async function FinancePage(_props: {
       canPostTenantExpense={context.capabilities.canPostTenantExpense}
       canCorrectExpense={context.capabilities.canCorrectExpense}
       {...data}
+      notClearEntries={notClearEntries}
       canConfigureRent={context.permissionKeys.has("leases.change_terms")}
       canManageFinanceCategories={context.isSuperAdmin}
       canCorrectFinance={context.capabilities.canCorrectFinance}
