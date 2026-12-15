@@ -40,7 +40,7 @@ describe("PeopleCommandCenter", () => {
     expect(
       within(dialog).getByRole("link", { name: /Vendor review.*1/ }),
     ).toBeTruthy();
-    expect(within(dialog).queryByText("Evidence gaps")).toBeNull();
+    expect(within(dialog).queryByText("Missing files")).toBeNull();
     expect(within(dialog).queryByText("No role")).toBeNull();
     expect(within(dialog).queryByText("People", { selector: "p" })).toBeNull();
   });
@@ -61,7 +61,7 @@ function makeInsights({
     attentionQueues: [
       {
         count: missingContact,
-        description: "People records without a usable email or phone.",
+        description: "People without a usable email or phone.",
         href: "/people?status=missing_contact",
         id: "missing-contact",
         label: "Missing contact",
@@ -80,7 +80,7 @@ function makeInsights({
         description: "Records without related evidence.",
         href: "/people",
         id: "missing-evidence",
-        label: "Evidence gaps",
+        label: "Missing files",
         tone: missingEvidence > 0 ? "warning" : "success",
       },
       {
@@ -94,7 +94,7 @@ function makeInsights({
     ],
     metrics: [
       {
-        helper: "Active directory records",
+        helper: "Active profiles",
         href: "/people",
         label: "People",
         value: "13",

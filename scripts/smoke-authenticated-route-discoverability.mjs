@@ -229,7 +229,7 @@ async function openContextJourney(page, journey, chain) {
     "advanced-petty-cash": () =>
       openAdvancedFinanceTool(page, chain, journey.route, "Petty cash"),
     "maintenance-recurring": () =>
-      openMobileMaintenanceTool(page, chain, journey.route, "Recurring work"),
+      openMobileMaintenanceTool(page, chain, journey.route, "Repeating jobs"),
     "maintenance-inspections": () =>
       openMobileMaintenanceTool(page, chain, journey.route, "Inspections"),
     "maintenance-work-orders": () =>
@@ -399,15 +399,15 @@ async function openUnitsRegister(page, chain) {
 }
 
 async function openMobileMaintenanceTool(page, chain, route, label) {
-  await fromGlobal(page, chain, "/maintenance", "Cases");
+  await fromGlobal(page, chain, "/maintenance", "Repair jobs");
   const previousViewport = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
   chain.push("Mobile viewport 390x844");
   try {
-    await page.getByRole("navigation", { name: "Maintenance workspace" })
-      .getByRole("button", { name: "Cases", exact: true }).click();
+    await page.getByRole("navigation", { name: "Repair jobs" })
+      .getByRole("button", { name: "Repair jobs", exact: true }).click();
     await clickAndWait(page, page.getByRole("menuitem", { name: label, exact: true }), route);
-    chain.push("Maintenance workspace menu", label);
+    chain.push("Repair jobs menu", label);
   } finally {
     await page.setViewportSize(previousViewport ?? { width: 1440, height: 900 });
   }

@@ -56,7 +56,7 @@ const entityTargets: Record<ActivityEntityType, EntityTargetDefinition> = {
     mode: "module",
   },
   finance_income_item: {
-    actionLabel: "Open Rent & Income record",
+    actionLabel: "Open rent details",
     entityLabel: "Rent & Income",
     fallbackRecordLabel: "Income item",
     getHref: ({ entityId }) =>
@@ -67,7 +67,7 @@ const entityTargets: Record<ActivityEntityType, EntityTargetDefinition> = {
     mode: "exact",
   },
   finance_expense_item: {
-    actionLabel: "Open Bills & Expenses record",
+    actionLabel: "Open expense",
     entityLabel: "Bills & Expenses",
     fallbackRecordLabel: "Expense item",
     getHref: ({ entityId }) =>
@@ -148,9 +148,9 @@ const entityTargets: Record<ActivityEntityType, EntityTargetDefinition> = {
     mode: "module",
   },
   task: {
-    actionLabel: "Open maintenance case",
+    actionLabel: "Open repair job",
     entityLabel: "Maintenance",
-    fallbackRecordLabel: "Maintenance case",
+    fallbackRecordLabel: "Repair job",
     getHref: ({ entityId }) =>
       buildHref("/maintenance", { archiveState: "all", taskId: entityId }),
     mode: "exact",
@@ -158,7 +158,7 @@ const entityTargets: Record<ActivityEntityType, EntityTargetDefinition> = {
   tenant_request: {
     actionLabel: "Open Maintenance",
     entityLabel: "Maintenance",
-    fallbackRecordLabel: "Maintenance request",
+    fallbackRecordLabel: "Repair job",
     getHref: () => buildHref("/maintenance", { archiveState: "all" }),
     mode: "module",
   },
@@ -201,8 +201,8 @@ const entityTargets: Record<ActivityEntityType, EntityTargetDefinition> = {
   },
   lease_occupancy_participant: {
     actionLabel: "Open Leases",
-    entityLabel: "Lease occupancy participant",
-    fallbackRecordLabel: "Lease occupancy participant",
+    entityLabel: "Tenant",
+    fallbackRecordLabel: "Tenant",
     getHref: () => "/leases",
     mode: "module",
   },
@@ -288,18 +288,18 @@ export function resolveActivityEntityTarget(
 
   if (!definition || !isUuid(reference.entityId)) {
     return {
-      actionLabel: "Source unavailable",
+      actionLabel: "Source missing. Check the history.",
       entityLabel: definition?.entityLabel ?? toReadableLabel(reference.entityType),
       focusMode: "unavailable",
       recordLabel:
-        reference.recordLabel ?? definition?.fallbackRecordLabel ?? "Activity record",
+        reference.recordLabel ?? definition?.fallbackRecordLabel ?? "Activity",
     };
   }
 
   const href = definition.getHref?.(reference);
   if (!href) {
     return {
-      actionLabel: "Source unavailable",
+      actionLabel: "Source missing. Check the history.",
       entityLabel: definition.entityLabel,
       focusMode: "unavailable",
       recordLabel: reference.recordLabel ?? definition.fallbackRecordLabel,

@@ -2306,7 +2306,7 @@ function buildPeopleRiskIndicators({
         ? "Archived people stay available for audit and linked history."
         : "This person is visible in normal operational views.",
       id: "status",
-      label: isArchived ? "Archived" : "Active directory record",
+      label: isArchived ? "Archived" : "Active profile",
       tone: isArchived ? "warning" : "success",
     },
     {
@@ -2320,7 +2320,7 @@ function buildPeopleRiskIndicators({
     {
       description: hasUsefulContact
         ? "A usable email or phone is available for follow-up."
-        : "Add an email or phone before relying on this record for follow-up.",
+        : "Add an email or phone before relying on this item for follow-up.",
       id: "contact",
       label: hasUsefulContact ? "Contact ready" : "Contact missing",
       tone: hasUsefulContact ? "success" : "warning",
@@ -2328,15 +2328,15 @@ function buildPeopleRiskIndicators({
     {
       description: hasOperationalContext
         ? hasActiveStaffRole && !hasLinkedRecord
-          ? "This staff record is available for operating follow-up."
+          ? "This staff profile is available for operating follow-up."
           : "This person is connected to lease, ownership, or vendor context."
-        : "No lease, ownership, or vendor record is connected yet.",
+        : "No lease, property ownership, or vendor profile linked yet.",
       id: "links",
       label: hasOperationalContext
         ? hasActiveStaffRole && !hasLinkedRecord
           ? "Staff directory"
           : "Operational links"
-        : "No linked records",
+        : "No linked items",
       tone: hasOperationalContext ? "success" : "warning",
     },
     ...(!hasActiveStaffRole || hasActiveRelationshipRole
@@ -2349,8 +2349,8 @@ function buildPeopleRiskIndicators({
             id: "documents",
             label:
               recordCounts.documents > 0
-                ? "Evidence attached"
-                : "Evidence missing",
+                ? "Files added"
+                : "No files yet",
             tone: recordCounts.documents > 0 ? "success" : "warning",
           } satisfies PeopleRiskIndicator,
         ]
@@ -2380,9 +2380,9 @@ function buildPeopleNextAction({
 
   if (isArchived) {
     return {
-      description: "Restore this record before using it in new workflows.",
+      description: "Restore this item before using it in new workflows.",
       href: detailHrefs.people,
-      label: "Review archive state",
+      label: "Show archived",
       tone: "warning",
     };
   }
@@ -2415,7 +2415,7 @@ function buildPeopleNextAction({
     if (hasActiveStaffRole) {
       return {
         // ponytail: staff is directory-only; add assignment checks when staff assignment tables exist.
-        description: "Staff records are ready once contact and role are set.",
+        description: "Staff profiles are ready once contact and role are set.",
         href: detailHrefs.people,
         label: "Review staff profile",
         tone: "neutral",
@@ -2424,18 +2424,18 @@ function buildPeopleNextAction({
 
     return {
       description:
-        "Connect this person to a lease, owner record, or vendor profile.",
+        "Connect this person to a lease, owner, or vendor profile.",
       href: detailHrefs.addLease,
-      label: "Link record",
+      label: "Add link",
       tone: "accent",
     };
   }
 
   if (recordCounts.documents === 0) {
     return {
-      description: "Attach agreement, ID, ownership, or vendor evidence.",
+      description: "Add an agreement, ID, ownership document, or vendor file.",
       href: detailHrefs.documents,
-      label: "Attach evidence",
+      label: "Add file",
       tone: "warning",
     };
   }
