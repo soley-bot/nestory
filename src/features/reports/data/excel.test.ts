@@ -175,9 +175,12 @@ describe("trusted report Excel export", () => {
     expect(worksheet).toContain("P1 - Property One");
     expect(worksheet).toContain("USD 380.00");
     expect(worksheet).toContain("Net income");
-    expect(worksheet).toContain("ledger:Rent receipt");
-    expect(worksheet).toContain("receipt-allocation-1");
-    expect(worksheet).toContain("/rent-income?receiptId=receipt-1");
+    // Database IDs, record-type codes and app links stay in the app.
+    expect(worksheet).not.toContain("ledger:Rent receipt");
+    expect(worksheet).not.toContain("receipt-allocation-1");
+    expect(worksheet).not.toContain("/rent-income?receiptId=receipt-1");
+    expect(worksheet).not.toContain("Source IDs");
+    expect(worksheet).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
   });
 
   it("writes formula-looking values as inline text instead of formulas", () => {

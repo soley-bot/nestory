@@ -166,15 +166,6 @@ const unitStatementColumns: PdfColumn[] = [
   { label: "Description", width: 222 }, { align: "right", label: "Amount", width: 85 },
 ];
 
-const sourceTraceColumns: PdfColumn[] = [
-  { label: "Report row", maxLines: 3, width: 160 },
-  { label: "Source", maxLines: 3, width: 150 },
-  { label: "Source ID", maxLines: 4, width: 170 },
-  { label: "Source link", maxLines: 10, width: 290 },
-];
-
-
-
 const columns: PdfColumn[] = [
   { align: "center", label: "No.", maxLines: 1, width: 30 },
   { label: "Property Name", maxLines: 2, width: 168 },
@@ -243,21 +234,16 @@ export function buildTrustedReportPdf({
       const columns = buildTrustedReportPdfColumns(panel);
       return paginateRows(buildTrustedReportPdfRows(panel, columns), trustedTableTopY).map((page) => ({ page, columns, panel }));
     }).flat();
-    const sourceRows = buildTrustedReportSourceTraceRows(report);
-    const sourcePages = sourceRows.length ? paginateRows(sourceRows, trustedTableTopY) : [];
-    const totalPages = sections.length + sourcePages.length;
-    return createPdfDocument([
-      ...sections.map(({ page, columns, panel }, pageIndex) => renderTrustedReportPage({ organizationName, page, pageIndex, report: panel, reportColumns: columns, totalPages })),
-      ...sourcePages.map((page, index) => renderTrustedReportSourceTracePage({ organizationName, page, pageIndex: sections.length + index, report, totalPages })),
-    ]);
+    // Database IDs and app links stay in the app; staff and owners get plain report pages only.
+    const totalPages = sections.length;
+    return createPdfDocument(
+      sections.map(({ page, columns, panel }, pageIndex) => renderTrustedReportPage({ organizationName, page, pageIndex, report: panel, reportColumns: columns, totalPages })),
+    );
   }
   const reportColumns = buildTrustedReportPdfColumns(report);
   const rows = buildTrustedReportPdfRows(report, reportColumns);
   const pages = paginateRows(rows, trustedTableTopY);
-  const sourceTraceRows = buildTrustedReportSourceTraceRows(report);
-  const sourceTracePages =
-    sourceTraceRows.length > 0 ? paginateRows(sourceTraceRows, trustedTableTopY) : [];
-  const totalPages = pages.length + sourceTracePages.length;
+  const totalPages = pages.length;
   const pageCommands = pages.map((page, pageIndex) =>
     renderTrustedReportPage({
       organizationName,
@@ -267,17 +253,6 @@ export function buildTrustedReportPdf({
       reportColumns,
       totalPages,
     }),
-  );
-  pageCommands.push(
-    ...sourceTracePages.map((page, sourcePageIndex) =>
-      renderTrustedReportSourceTracePage({
-        organizationName,
-        page,
-        pageIndex: pages.length + sourcePageIndex,
-        report,
-        totalPages,
-      }),
-    ),
   );
 
   return createPdfDocument(pageCommands);
@@ -620,68 +595,6 @@ function chunk<T>(items: T[], size: number) {
     result.push(items.slice(index, index + size));
   }
   return result;
-}
-
-function buildTrustedReportSourceTraceRows(
-  report: TrustedReport,
-  columns = sourceTraceColumns,
-) {
-  let sourceIndex = 0;
-
-  return report.rows.flatMap((row, rowIndex) =>
-    row.sourceLinks.map((source) =>
-      buildPdfRow(
-        [
-          `${rowIndex + 1}. ${row.title}`,
-          `${source.recordType}:${source.label}`,
-          source.id,
-          source.href ?? "No source link",
-        ],
-        sourceIndex++,
-        columns,
-        {
-          fontSize: 7.2,
-          lineHeight: 8.4,
-          minHeight: 22,
-          verticalPadding: 8,
-        },
-      ),
-    ),
-  );
-}
-
-function renderTrustedReportSourceTracePage({
-  organizationName,
-  page,
-  pageIndex,
-  report,
-  totalPages,
-}: {
-  organizationName: string;
-  page: PdfPage;
-  pageIndex: number;
-  report: TrustedReport;
-  totalPages: number;
-}) {
-  const commands: string[] = [];
-
-  drawTrustedReportHeader(commands, organizationName, report);
-  drawText(commands, "SOURCE TRACE", marginX, 363, {
-    bold: true,
-    color: colors.muted,
-    fontSize: 7,
-    width: tableWidth,
-  });
-  drawTableHeader(commands, trustedTableTopY, sourceTraceColumns);
-
-  let y = trustedTableTopY - headerRowHeight;
-  for (const row of page.rows) {
-    y -= row.height;
-    drawTableRow(commands, row, y, sourceTraceColumns);
-  }
-
-  drawFooter(commands, pageIndex + 1, totalPages);
-  return commands.join("\n");
 }
 
 export function buildOccupancyReportPdf({
@@ -1849,20 +1762,19 @@ function drawTrustedReportHeader(
   report: TrustedReport,
 ) {
   const rowCount = report.totalRowCount ?? report.rows.length;
-  const sourceCount = report.rows.reduce((total, row) => total + row.sourceCount, 0);
 
   drawRect(commands, marginX, 542, 28, 28, {
     fill: colors.ink,
     stroke: colors.ink,
   });
-  drawText(commands, "N", marginX, 551, {
+  drawText(commands, brandInitial(organizationName), marginX, 551, {
     align: "center",
     bold: true,
     color: "#ffffff",
     fontSize: 13,
     width: 28,
   });
-  drawText(commands, "Nestory", marginX + 38, 557, {
+  drawText(commands, organizationName, marginX + 38, 557, {
     bold: true,
     color: colors.ink,
     fontSize: 11,
@@ -1892,26 +1804,6 @@ function drawTrustedReportHeader(
     },
   );
 
-  drawText(commands, "TRACEABLE OPERATING REPORT", pageWidth - marginX - 170, 557, {
-    align: "right",
-    bold: true,
-    color: colors.warning,
-    fontSize: 8,
-    width: 170,
-  });
-  drawText(
-    commands,
-    `Prepared ${formatLongReportDate(new Date().toISOString())}`,
-    pageWidth - marginX - 190,
-    544,
-    {
-      align: "right",
-      color: colors.muted,
-      fontSize: 8,
-      width: 190,
-    },
-  );
-
   drawRect(commands, marginX, 484, tableWidth, 40, {
     fill: colors.soft,
     stroke: colors.border,
@@ -1920,8 +1812,7 @@ function drawTrustedReportHeader(
   const metadata = [
     { label: "Scope", value: report.scopeLabel, offset: 16, width: 230 },
     { label: "Period", value: report.periodLabel, offset: 270, width: 270 },
-    { label: "Rows", value: String(rowCount), offset: 566, width: 65 },
-    { label: "Source rows", value: String(sourceCount), offset: 652, width: 100 },
+    { label: "Rows", value: String(rowCount), offset: 566, width: 100 },
   ];
   for (const field of metadata) {
     drawText(commands, field.label.toUpperCase(), marginX + field.offset, 513, {
@@ -1936,11 +1827,10 @@ function drawTrustedReportHeader(
 
   drawReportDescription(commands, report.description, 461);
   drawSummaryCards(commands, report);
-  wrapText(`Trace: ${report.totalsTraceLabel}`, tableWidth, 8, 2).forEach((line, index) => {
-    drawText(commands, line, marginX, 381 - index * 10, {
-      color: colors.muted, fontSize: 8, width: tableWidth,
-    });
-  });
+}
+
+function brandInitial(organizationName: string) {
+  return organizationName.trim().charAt(0).toUpperCase() || "R";
 }
 function drawReportDescription(
   commands: string[],
@@ -1993,11 +1883,6 @@ function drawSummaryCards(commands: string[], report: TrustedReport) {
       fontSize: isOwnerActivity ? fitTextFontSize(metric.value, cardWidth - 16, 10, true) : 10,
       width: cardWidth - 16,
     });
-    drawText(commands, `${metric.sourceCount} source rows`, x + 8, y + 4, {
-      color: colors.muted,
-      fontSize: 7,
-      width: cardWidth - 16,
-    });
   });
 }
 
@@ -2016,14 +1901,14 @@ function drawHeader(
     fill: colors.ink,
     stroke: colors.ink,
   });
-  drawText(commands, "N", marginX, 551, {
+  drawText(commands, brandInitial(organizationName), marginX, 551, {
     align: "center",
     bold: true,
     color: "#ffffff",
     fontSize: 13,
     width: 28,
   });
-  drawText(commands, "Nestory", marginX + 38, 557, {
+  drawText(commands, organizationName, marginX + 38, 557, {
     bold: true,
     color: colors.ink,
     fontSize: 11,
@@ -2203,7 +2088,7 @@ function drawCellText(
 
 function drawFooter(commands: string[], pageNumber: number, totalPages: number) {
   drawLine(commands, marginX, 30, marginX + tableWidth, 30, colors.border, 0.6);
-  drawText(commands, "Nestory property report", marginX, 18, {
+  drawText(commands, "Property report", marginX, 18, {
     color: colors.muted,
     fontSize: 8,
   });

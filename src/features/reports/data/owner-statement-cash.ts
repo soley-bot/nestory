@@ -134,44 +134,32 @@ function effectiveMovements(lines: OwnerStatementPublicationModel["lines"], corr
   return movements.filter(movement => !absorbed.has(movement.line.lineNumber) && movement.signedCents !== 0);
 }
 
+const ownerStatementSourceLabels: Record<string, string> = {
+  deposit_rent_application: "Deposit reclassification",
+  management_fee_occurrence: "Management fee",
+  owner_close_correction: "Correction",
+  owner_component_transfer: "Balance transfer",
+  owner_contribution: "Owner contribution",
+  owner_distribution: "Payment to owner",
+  owner_invoice_payment: "Property expense paid",
+  owner_paid_cost: "Property cost paid by owner",
+  owner_reimbursement: "Owner reimbursement",
+  reversal: "Reversal",
+  security_deposit_receipt: "Security deposit received",
+  security_deposit_refund: "Security deposit refunded",
+  tenant_rent_receipt: "Rent received",
+};
+
+// Plain name for an owner-balance source type. Never shows the database code.
+export function ownerSourceTypeLabel(sourceType: string | null | undefined) {
+  if (sourceType === "owner_direct_rent_receipt") return "Rent received by owner";
+  return (sourceType && ownerStatementSourceLabels[sourceType]) || "Other activity";
+}
+
 function ownerStatementTransactionLabel(sourceType: string | undefined, fallback: string) {
-
-  const labels: Record<string, string> = {
-
-    deposit_rent_application: "Deposit reclassification",
-
-    management_fee_occurrence: "Management fee",
-
-    owner_close_correction: "Correction",
-
-    owner_component_transfer: "Balance transfer",
-
-    owner_contribution: "Owner contribution",
-
-    owner_distribution: "Payment to owner",
-
-    owner_invoice_payment: "Property expense paid",
-
-    owner_paid_cost: "Property cost paid by owner",
-
-    owner_reimbursement: "Owner reimbursement",
-
-    reversal: "Reversal",
-
-    security_deposit_receipt: "Security deposit received",
-
-    security_deposit_refund: "Security deposit refunded",
-
-    tenant_rent_receipt: "Rent received",
-
-  };
-
-  return sourceType && labels[sourceType]
-
-    ? labels[sourceType]
-
+  return sourceType && ownerStatementSourceLabels[sourceType]
+    ? ownerStatementSourceLabels[sourceType]
     : fallback.replace(/\s+(?:\u00b7|\u00c2\u00b7|\|)\s+ips_held_owner_cash$/i, "");
-
 }
 
 export function ownerStatementCents(value: string) {

@@ -7,7 +7,7 @@ import { addCompanyLogo } from "./excel-logo";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { ownerFacingProfitLossLine, type ReportLogo } from "./owner-report-brand";
 
-import { getReportExportFilename } from "@/features/reports/data/report-format";
+import { formatLongReportDate, getReportExportFilename } from "@/features/reports/data/report-format";
 import type { OwnerStatementPublicationModel } from "@/features/reports/data/owner-statement-report";
 import type {
   ReportExportValidation,
@@ -297,7 +297,7 @@ function workbookRows(report: TrustedReport): WorkbookRow[] {
     { style: 1, values: [report.title] },
     { values: ["Scope", report.scopeLabel] },
     { values: ["Period", report.periodLabel] },
-    { values: ["Generated", report.generatedAt] },
+    { values: ["Generated", formatLongReportDate(report.generatedAt)] },
     { values: [] },
     {
       role: "columnHeader",
@@ -305,9 +305,6 @@ function workbookRows(report: TrustedReport): WorkbookRow[] {
       values: [
         ...(grouped ? ["Group / subtotal"] : []),
         ...report.columns.map(({ label }) => label),
-        "Source records",
-        "Source IDs",
-        "Source links",
       ],
     },
   ];
@@ -333,13 +330,6 @@ function workbookRows(report: TrustedReport): WorkbookRow[] {
           ...report.columns.map(({ key }) => key === "detail" && report.preserveRowDetails ? detail.slice(part * 500, (part + 1) * 500)
             : key === "type" && part > 0 ? `${row.cells[key]} (continued)`
               : part > 0 && report.columns.find(column => column.key === key)?.numeric ? "" : row.cells[key] ?? ""),
-          row.sourceLinks
-            .map((source) => `${source.recordType}:${source.label}`)
-            .join(" | "),
-          row.sourceLinks.map((source) => source.id).join(" | "),
-          row.sourceLinks
-            .flatMap((source) => (source.href ? [source.href] : []))
-            .join(" | "),
         ],
       });
     }
@@ -353,9 +343,10 @@ function workbookRows(report: TrustedReport): WorkbookRow[] {
     rows.push({ values: [metric.label, metric.value] });
   }
 
-  rows.push({ values: [] });
-  if (report.preserveRowDetails) rows.push({ values: ["Report purpose", report.description] });
-  rows.push({ values: ["Trace", report.totalsTraceLabel] });
+  if (report.preserveRowDetails) {
+    rows.push({ values: [] });
+    rows.push({ values: ["Report purpose", report.description] });
+  }
   return report.preserveRowDetails ? splitPreservedWorkbookRows(rows, report.columns.findIndex(column => column.key === "type") + (grouped ? 1 : 0)) : rows;
 }
 

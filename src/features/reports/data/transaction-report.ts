@@ -21,6 +21,8 @@ import {
   formatExactCents,
   parseExactMoneyToCents,
 } from "@/features/finance/data/property-cash-events.money";
+import { formatCalendarDate } from "@/lib/dates/format";
+import { formatReportDateRange, formatReportDollars } from "@/features/reports/data/report-format";
 import type {
   ReportsViewQuery,
   TrustedReport,
@@ -440,7 +442,7 @@ export function buildTransactionReport({
   const kinds = (
     feesOnly ? ["management-fee"] : Object.keys(typeLabels)
   ) as TransactionType[];
-  const money = (amount: bigint) => `$${formatExactCents(amount)}`;
+  const money = formatReportDollars;
   return {
     kind: viewQuery.report,
     title: feesOnly ? "Management fees" : "Transactions",
@@ -452,7 +454,7 @@ export function buildTransactionReport({
       "Adjust the date range or filters to see recorded activity.",
     exportFilenameBase: feesOnly ? "management-fees" : "transactions",
     generatedAt: new Date().toISOString(),
-    periodLabel: `${period.start} – ${period.end}`,
+    periodLabel: formatReportDateRange(period.start, period.end),
     scopeLabel:
       viewQuery.propertyId === "all"
         ? "All permitted properties"
@@ -507,7 +509,7 @@ export function buildTransactionReport({
           href: e.href,
           recordType: e.recordType,
           label: e.description,
-          detail: `${e.date} · ${typeLabels[e.type]} · ${money(e.amountCents)}`,
+          detail: `${formatCalendarDate(e.date)} · ${typeLabels[e.type]} · ${money(e.amountCents)}`,
         },
       ],
       amounts: {
@@ -515,7 +517,7 @@ export function buildTransactionReport({
         amount: formatExactCents(e.amountCents),
       },
       cells: {
-        date: e.date,
+        date: formatCalendarDate(e.date),
         amount: money(e.amountCents),
         property: properties.get(e.propertyId) ?? "Unknown property",
         unit: e.unitId

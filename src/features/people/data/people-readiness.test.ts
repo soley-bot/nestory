@@ -151,7 +151,7 @@ describe("getPeopleReadinessReport", () => {
       ).toString("latin1"),
     );
     expect(pdfText).toContain("ROWS 101");
-    expect(pdfText).toContain("SOURCE ROWS 101");
+    expect(pdfText).not.toContain("SOURCE ROWS");
   });
 
   it("preserves archived scope at the authoritative organization loader", async () => {

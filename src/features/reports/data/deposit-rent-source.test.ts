@@ -88,7 +88,8 @@ describe("proposed explicit deposit settlement normalization; no database postin
     expect(report.summary[0].value).toBe("Unavailable");
     expect(report.rows.find(row => row.id === "deposit_rent_allocation:a1")?.cells.detail).toContain("no new cash receipt");
     for (const text of [pdf, sheet]) expect(text).toContain("Unavailable");
-    expect(sheet).toContain("deposit_rent_recognition_unreviewed");
+    expect(sheet).toContain("requires review");
+    expect(sheet).not.toContain("deposit_rent_recognition_unreviewed");
     expect(sheet).not.toContain("Other Income");
   });
 });

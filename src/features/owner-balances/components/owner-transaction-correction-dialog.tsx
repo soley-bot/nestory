@@ -24,7 +24,7 @@ export function OwnerTransactionCorrectionDialog({ open, onOpenChange, propertyI
   if (!canCorrectFinance) return null;
   return <Dialog open={open} onOpenChange={value => { if (!pending) onOpenChange(value); }}>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md" onInteractOutside={event => { if (pending) event.preventDefault(); }} onEscapeKeyDown={event => { if (pending) event.preventDefault(); }}>
-      <DialogTitle>Correct owner {entry.kind}</DialogTitle>
+      <DialogTitle>{entry.kind === "distribution" ? "Correct payment to owner" : "Correct money from owner"}</DialogTitle>
       <DialogDescription className="break-words">Recorded {formatCalendarDate(entry.date)} · USD {entry.amount}{entry.reference ? ` · ${entry.reference}` : ""}</DialogDescription>
       {open ? <CorrectionForm canRecoverOwnerDistribution={canRecoverOwnerDistribution} key={entry.id} entry={entry} propertyId={propertyId} onClose={() => onOpenChange(false)} onPendingChange={setPending} /> : null}
     </DialogContent>

@@ -189,17 +189,30 @@ describe("owner statement report",()=>{
     render(<StatementTables statement={{...statement,unitLabels:undefined}} property="Property One" month="2026-09" view="detail"/>);
     expect(screen.getAllByText("Not recorded")).toHaveLength(2);
   });
-  it("loads all visible accounts in a single request and retains report type in navigation",async()=>{
+  it("loads visible accounts in small groups and retains report type in navigation",async()=>{
     read.mockImplementation(async (scopes: unknown[]) => scopes.map(scope => ({ scope, statement, failed: false })));
     const user = userEvent.setup();
-    render(<OwnerStatementsReport data={{...data,accountTotal:2,accountPageCount:2,accounts:[...data.accounts,{...data.accounts[0],ownerPersonId:"second",ownerLabel:"Owner Two"}]}} month="2026-09" reportType="detail"/>);
+    const extra = ["second","third","fourth"].map(id => ({...data.accounts[0],ownerPersonId:id,ownerLabel:id}));
+    render(<OwnerStatementsReport data={{...data,accountTotal:4,accountPageCount:2,accounts:[...data.accounts,...extra]}} month="2026-09" reportType="detail"/>);
     await user.click(screen.getByRole("button",{name:"Expand all"}));
-    expect(await screen.findAllByRole("region",{name:"Transaction detail"})).toHaveLength(2);
-    expect(read).toHaveBeenCalledTimes(1);
-    expect(read.mock.calls[0][0]).toHaveLength(2);
+    expect(await screen.findAllByRole("region",{name:"Transaction detail"})).toHaveLength(4);
+    // One slow page of accounts must not fail every statement, so accounts load in groups of three.
+    expect(read.mock.calls.map(([scopes]) => (scopes as unknown[]).length)).toEqual([3, 1]);
     expect(screen.queryByRole("region",{name:"Statement summary"})).toBeNull();
     expect(screen.getByRole("link",{name:"Next"}).getAttribute("href")).toContain("reportType=detail");
     expect(document.querySelector('input[name="reportType"]')?.getAttribute("value")).toBe("detail");
+  });
+  it("still shows the other statements when one account or one group fails after Expand all",async()=>{
+    read.mockImplementation(async (scopes: Array<{ ownerPersonId: string }>) => {
+      if (scopes.some(scope => scope.ownerPersonId === "fourth")) throw new Error("timeout");
+      return scopes.map(scope => ({ scope, statement: scope.ownerPersonId === "second" ? null : statement, failed: scope.ownerPersonId === "second" }));
+    });
+    const user = userEvent.setup();
+    const extra = ["second","third","fourth"].map(id => ({...data.accounts[0],ownerPersonId:id,ownerLabel:id}));
+    render(<OwnerStatementsReport data={{...data,accountTotal:4,accountPageCount:1,accounts:[...data.accounts,...extra]}} month="2026-09" reportType="detail"/>);
+    await user.click(screen.getByRole("button",{name:"Expand all"}));
+    expect(await screen.findAllByRole("region",{name:"Transaction detail"})).toHaveLength(2);
+    expect(await screen.findAllByText(/Unable to load this statement/)).toHaveLength(2);
   });
   it("loads only on expansion and keeps the retained export tied to its statement",async()=>{
     read.mockImplementation(async (scopes: unknown[]) => scopes.map(scope => ({ scope, statement, failed: false }))); const user=userEvent.setup();render(<OwnerStatementsReport data={data} month="2026-09"/>);
