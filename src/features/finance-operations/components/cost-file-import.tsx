@@ -23,12 +23,13 @@ import { maxWorkbookFileBytes, readWorkbook } from "../monthly-file/read-xlsx";
 type CostFileImportProps = Pick<FinanceOperationsData,
   "expenseAccounts" | "payFromAccounts" | "peopleOptions" | "propertyOptions" | "unitOptions"> & {
   canPostExpense: boolean;
+  retryDelayMs?: number;
 };
 
 type GroupResult = { group: CostExpenseGroup; message: string; ok: boolean };
 
 export function CostFileImport({
-  canPostExpense, expenseAccounts, payFromAccounts, peopleOptions, propertyOptions, unitOptions,
+  canPostExpense, expenseAccounts, payFromAccounts, peopleOptions, propertyOptions, retryDelayMs = 4000, unitOptions,
 }: CostFileImportProps) {
   const router = useRouter();
   const session = useFinancialWriteContext();
@@ -114,22 +115,30 @@ export function CostFileImport({
     setError("");
     try {
       for (const group of groupCostExpenses(picked, date, inBooks?.revision ?? 0)) {
-        const form = makeIntent();
-        form.set("expenseIntent", canPostExpense ? "post" : "review");
-        form.set("expenseDate", date);
-        form.set("externalPayeeLabel", group.payee.mode === "external" ? group.payee.label : "");
-        form.set("idempotencyKey", group.idempotencyKey);
-        form.set("lines", JSON.stringify(group.lines.map((line) => ({
-          amount: line.amount, categoryAccountId: line.categoryAccountId, description: line.description, internalMarkupAmount: "0",
-          ownerCashAmount: null, propertyId: line.propertyId, tenantInvoiceId: null, unitId: line.unitId,
-        }))));
-        form.set("payeeMode", group.payee.mode);
-        form.set("payeePersonId", group.payee.mode === "person" ? group.payee.personId : "");
-        form.set("payFromAccountId", payFromAccountId);
-        if (canPostExpense) form.set("confirmedPayFromAccountId", payFromAccountId);
-        form.set("reference", reference.trim());
-        form.set("responsibility", "owner");
-        const state = await submitExpenseAction({}, form);
+        const buildForm = () => {
+          const form = makeIntent();
+          form.set("expenseIntent", canPostExpense ? "post" : "review");
+          form.set("expenseDate", date);
+          form.set("externalPayeeLabel", group.payee.mode === "external" ? group.payee.label : "");
+          form.set("idempotencyKey", group.idempotencyKey);
+          form.set("lines", JSON.stringify(group.lines.map((line) => ({
+            amount: line.amount, categoryAccountId: line.categoryAccountId, description: line.description, internalMarkupAmount: "0",
+            ownerCashAmount: null, propertyId: line.propertyId, tenantInvoiceId: null, unitId: line.unitId,
+          }))));
+          form.set("payeeMode", group.payee.mode);
+          form.set("payeePersonId", group.payee.mode === "person" ? group.payee.personId : "");
+          form.set("payFromAccountId", payFromAccountId);
+          if (canPostExpense) form.set("confirmedPayFromAccountId", payFromAccountId);
+          form.set("reference", reference.trim());
+          form.set("responsibility", "owner");
+          return form;
+        };
+        let state = await submitExpenseAction({}, buildForm());
+        // A busy database can stop one group. Nothing is saved then, and the same key makes a second try safe.
+        if (state.status !== "success" && state.message?.includes("Try again")) {
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+          state = await submitExpenseAction({}, buildForm());
+        }
         const ok = state.status === "success";
         setResults((previous) => [...previous, {
           group, ok, message: ok ? canPostExpense ? "Posted" : "Sent for review" : state.message ?? "Not saved. Check these lines.",
