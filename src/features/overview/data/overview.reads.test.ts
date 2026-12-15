@@ -80,7 +80,7 @@ describe("overview complete scoped reads", () => {
     expect(data.occupancyByProperty).toHaveLength(1_005);
     expect(data.metrics.find((metric) => metric.label === "Occupancy")?.value).toBe("100%");
     expect(data.metrics.find((metric) => metric.label === "People")?.value).toBe("1005 / 1005 tenants");
-    expect(data.metrics.find((metric) => metric.label === "Ledger net")?.value).toEqual({ primary: "USD 90.45" });
+    expect(data.metrics.find((metric) => metric.label === "Money in minus out")?.value).toEqual({ primary: "USD 90.45" });
     expect(data.expectedRent).toEqual({ leaseCount: 1_005, monthly: { primary: "USD 10.05" } });
     expect(data.ledgerFlow.at(-1)).toMatchObject({ income: 100.5, expense: 10.05, net: 90.45 });
     expect(data.recordsByProperty.reduce((sum, row) => sum + row.documentCount, 0)).toBe(1_005);

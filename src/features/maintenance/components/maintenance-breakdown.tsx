@@ -54,21 +54,21 @@ export function MaintenanceBreakdown({ summary, viewQuery }: MaintenanceBreakdow
     {
       helper: "Awaiting manager decision",
       href: getMaintenanceListHref(viewQuery, { review: "review_completion" }),
-      label: "Ready for review",
+      label: "Waiting for manager check",
       tone: summary.readyForReview > 0 ? "warning" : "success",
       value: summary.readyForReview,
     },
     {
-      helper: "Past target",
+      helper: "Late",
       href: getMaintenanceListHref(viewQuery, { review: "overdue" }),
-      label: "Overdue cases",
+      label: "Overdue jobs",
       tone: summary.overdue > 0 ? "danger" : "success",
       value: summary.overdue,
     },
     {
       helper: "Waiting on decision",
       href: getMaintenanceListHref(viewQuery, { status: "blocked" }),
-      label: "Blocked cases",
+      label: "Jobs on hold",
       tone: summary.blocked > 0 ? "warning" : "success",
       value: summary.blocked,
     },
@@ -84,7 +84,7 @@ export function MaintenanceBreakdown({ summary, viewQuery }: MaintenanceBreakdow
   return (
     <div className="grid gap-3 xl:grid-cols-4">
       <DashboardWidget
-        actionLabel="Open cases"
+        actionLabel="Open jobs"
         className="xl:col-span-2"
         href={getMaintenanceListHref(viewQuery, { review: "open" })}
         title="Maintenance summary"
@@ -115,7 +115,7 @@ export function MaintenanceBreakdown({ summary, viewQuery }: MaintenanceBreakdow
                       {category.category}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {isRepeated ? "Repeated issue pattern" : "Standard service load"}
+                      {isRepeated ? "Same problem again" : "Normal"}
                     </span>
                   </span>
                   <span className="font-medium text-foreground text-right">
@@ -221,14 +221,14 @@ export function MaintenanceBreakdown({ summary, viewQuery }: MaintenanceBreakdow
       <DashboardWidget
         actionLabel="Open report"
         href={getMaintenanceListHref(viewQuery, { review: "open" })}
-        title="Open cases"
+        title="Open jobs"
       >
         <div className="space-y-4">
           <div>
             <div className="text-5xl font-semibold leading-none text-foreground">
               {summary.open}
             </div>
-            <div className="mt-2 text-sm text-muted-foreground">Active maintenance cases</div>
+            <div className="mt-2 text-sm text-muted-foreground">Active repair jobs</div>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <MetricTile
@@ -267,10 +267,10 @@ export function MaintenanceBreakdown({ summary, viewQuery }: MaintenanceBreakdow
       </DashboardWidget>
 
       <DashboardWidget
-        actionLabel="Open cases"
+        actionLabel="Open jobs"
         className="xl:col-span-2"
         href={getMaintenanceListHref(viewQuery, { review: "open" })}
-        title="Cost and mix"
+        title="Cost by type"
       >
         <div className="grid gap-3 lg:grid-cols-[0.75fr_1.25fr]">
           <div className="space-y-2 rounded-md border border-border bg-background/35 p-2.5">

@@ -42,13 +42,13 @@ const BOARD_COLUMNS: Array<{
   status: MaintenanceStatus;
   title: string;
 }> = [
-  { detail: "Needs triage", status: "pending", title: "Pending" },
+  { detail: "New", status: "pending", title: "Pending" },
   { detail: "Ready for a visit", status: "scheduled", title: "Scheduled" },
   { detail: "Work is moving", status: "in_progress", title: "In progress" },
-  { detail: "Waiting on a blocker", status: "blocked", title: "Blocked" },
-  { detail: "Manager completion review", status: "ready_for_review", title: "Ready for review" },
-  { detail: "Closed out", status: "completed", title: "Completed" },
-  { detail: "Stopped or voided", status: "cancelled", title: "Cancelled" },
+  { detail: "On hold", status: "blocked", title: "On hold" },
+  { detail: "Waiting for manager check", status: "ready_for_review", title: "Waiting for manager check" },
+  { detail: "Done", status: "completed", title: "Completed" },
+  { detail: "Cancelled", status: "cancelled", title: "Cancelled" },
 ];
 
 export function BoardSurface({
@@ -137,7 +137,7 @@ export function BoardSurface({
               canManageState={Boolean(onStatusChange) && !statusChangePending}
               column={
                 waitingForReviewLabel && column.status === "ready_for_review"
-                  ? { ...column, title: "Waiting for review" }
+                  ? { ...column, title: "Waiting for manager check" }
                   : column
               }
               key={column.status}
@@ -160,7 +160,7 @@ export function BoardSurface({
   return (
     <div className="space-y-2">
       <div
-        aria-label="Work order display"
+        aria-label="Job display"
         className="flex items-center justify-end gap-1"
         role="group"
       >
@@ -219,12 +219,12 @@ function BoardListSurface({
       data-maintenance-surface="board-list"
     >
       <table
-        aria-label="Work order list"
+        aria-label="Job list"
         className="w-full min-w-[760px] table-fixed border-collapse text-left text-sm"
       >
         <thead className="bg-[var(--table-header-bg)] text-xs uppercase text-muted-foreground">
           <tr>
-            <th className="px-3 py-2 font-semibold">Work order</th>
+            <th className="px-3 py-2 font-semibold">Job</th>
             <th className="px-3 py-2 font-semibold">Status / Priority</th>
             <th className="px-3 py-2 font-semibold">Property / Unit</th>
             <th className="px-3 py-2 font-semibold">Assignee / Vendor</th>
@@ -332,7 +332,7 @@ function BoardColumn({
       <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2">
         <div>
           <p className="text-sm font-semibold">{column.title}</p>
-          <p className="text-xs text-muted-foreground">{column.detail}</p>
+          {column.detail !== column.title ? <p className="text-xs text-muted-foreground">{column.detail}</p> : null}
         </div>
         <Badge tone={tasks.length > 0 ? "accent" : "neutral"}>
           {tasks.length}

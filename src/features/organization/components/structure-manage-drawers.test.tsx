@@ -29,7 +29,7 @@ describe("structure action recovery", () => {
     expect(await screen.findByText(/could not confirm whether the change was saved/)).toBeTruthy();
     expect(name).toHaveProperty("value", "Updated name");
     expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: "Reload workspace" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reload app" })).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
   });
@@ -42,6 +42,6 @@ describe("structure action recovery", () => {
     else render(<TeamManageDrawer activeBranches={[]} team={team} staff={[]} canManageStructure onClose={vi.fn()} open />);
     await user.click(screen.getByRole("button", { name: `Archive ${kind}` }));
     expect(await screen.findByText(/could not confirm whether the change was saved/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reload workspace" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reload app" })).toBeTruthy();
   });
 });

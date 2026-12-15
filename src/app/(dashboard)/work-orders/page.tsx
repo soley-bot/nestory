@@ -8,15 +8,15 @@ type WorkOrdersPageProps = {
 export default function WorkOrdersPage({ searchParams }: WorkOrdersPageProps) {
   return renderMaintenanceRoute({
     baseReview: "work_orders",
-    createButtonLabel: "New work order",
+    createButtonLabel: "New job",
     defaults: { review: "work_orders" },
-    emptyLabel: "No work orders found.",
+    emptyLabel: "No jobs found.",
     flowLabel: "Execution queue",
-    listLabel: "work orders",
-    recordLabel: "work order",
+    listLabel: "jobs",
+    recordLabel: "job",
     searchParams,
     surfaceVariant: "board",
-    title: "Work Orders",
+    title: "Work orders",
   });
 }
 

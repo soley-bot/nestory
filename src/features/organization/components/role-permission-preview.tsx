@@ -45,7 +45,7 @@ export function RolePermissionPreview({
         </div>
       ) : null}
       <div className="text-muted-foreground">
-        <p className="font-medium">Unavailable in current workspace controls</p>
+        <p className="font-medium">Ask your manager to change this setting.</p>
         <ul className="mt-2 list-disc space-y-1 pl-4">
           {preview.excluded.map((operation) => <li key={operation}>{operation}</li>)}
           <li>Access to another company</li>
