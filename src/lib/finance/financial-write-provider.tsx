@@ -8,6 +8,10 @@ import { FINANCIAL_GENERATION_FIELD, financialContextKey, financialWriteContextS
 
 type FinancialSession = { context: FinancialWriteContext; invalid: boolean; temporarilyUnavailable: boolean; organizationId: string };
 const FinancialContext = createContext<FinancialSession | null>(null);
+// A financial session only changes on a workspace reset, which is rare. Checking
+// every 30 seconds made each open tab call the server about 120 times an hour.
+// Returning to the tab (focus or visibility) still checks right away.
+export const BACKGROUND_CHECK_MS = 5 * 60_000;
 
 export function FinancialWriteProvider({ children, context, organizationId }: {
   children: ReactNode; context: FinancialWriteContext; organizationId: string;
@@ -39,7 +43,7 @@ export function FinancialWriteProvider({ children, context, organizationId }: {
     const onVisible = () => { void check(); };
     window.addEventListener("focus", onVisible);
     document.addEventListener("visibilitychange", onVisible);
-    const timer = window.setInterval(onVisible, 30_000);
+    const timer = window.setInterval(onVisible, BACKGROUND_CHECK_MS);
     void check();
     return () => { disposed = true; clearInterval(timer); window.removeEventListener("focus", onVisible); document.removeEventListener("visibilitychange", onVisible); };
   }, [initial, organizationId]);
