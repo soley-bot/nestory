@@ -30,11 +30,20 @@ function directionLabel(direction: string) {
   return direction === "income" ? "Income" : direction === "expense" ? "Expense" : "Other activity";
 }
 
+// "-PM-0003-Bellavita-unit-8F-D2" style filename part; empty when no name is known.
+export function scopeFilenamePart(scopeName: string | undefined) {
+  const slug = (scopeName ?? "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+  return slug ? `-${slug}` : "";
+}
+
 // Draft ad hoc adapter only. The caller still owns authorization and certified
 // source reads. Deliberately use the generic renderer: the legacy P&L renderer
 // assumes Accrual and recomputes totals from potentially incomplete detail.
 export function presentOwnerReport(model: ReturnType<typeof buildOwnerReportModel>, options: {
   generatedAt: string; expectedFingerprint?: string;
+  // Readable property/unit names (for example "PM-0003 Bellavita, unit 8F-D2").
+  // Callers pass names, never IDs, so a downloaded file still says what it covers.
+  scopeName?: string;
 }): TrustedReport {
   if (options.expectedFingerprint !== undefined && options.expectedFingerprint !== model.sourceFingerprint) {
     throw new Error("Owner report sources changed. Refresh before exporting.");
@@ -65,8 +74,10 @@ export function presentOwnerReport(model: ReturnType<typeof buildOwnerReportMode
   model.unassigned.forEach(fact => activity(fact, true));
   model.coverageIssues.forEach((issue, index) => add(`coverage:${index}`, "", "Check needed", issue.message, null));
   if (model.activityCoverage !== "complete") add("activity-coverage", "", "Check needed", "Some activity could not be checked, so these totals may be incomplete.", null);
-  const scopeLabel = model.scope.propertyIds.length === 1 ? (model.scope.unitId ? "Selected property and unit" : "Selected property") : `${model.scope.propertyIds.length} properties`;
-  for (const [key, detail] of [["basis", model.basisLabel], ["period", formatReportDateRange(model.scope.periodStart, model.scope.periodEnd)], ["caution", "Profit is not cash held for the owner"]]) {
+  const scopeName = options.scopeName?.trim();
+  const scopeLabel = scopeName || (model.scope.propertyIds.length === 1 ? (model.scope.unitId ? "Selected property and unit" : "Selected property") : `${model.scope.propertyIds.length} properties`);
+  const scopeSlug = scopeFilenamePart(scopeName);
+  for (const [key, detail] of [["basis", model.basisLabel], ...(scopeName ? [["scope", scopeName]] : []), ["period", formatReportDateRange(model.scope.periodStart, model.scope.periodEnd)], ["caution", "Profit is not cash held for the owner"]]) {
     add(`metadata:${key}`, "", "Report context", detail, null);
     rows[rows.length - 1].cells.amount = "";
   }
@@ -74,7 +85,7 @@ export function presentOwnerReport(model: ReturnType<typeof buildOwnerReportMode
     kind: "unit-profit-loss", preserveRowDetails: true, title: `Owner operating report - ${model.basisLabel}`,
     description: "Ad hoc projection. Activity and unassigned amounts are excluded from operating totals. Profit is not management-held cash.",
     emptyTitle: "No verified operating lines", emptyDescription: "Review source coverage before relying on totals.",
-    exportFilenameBase: `owner-report-${model.basis}-${model.scope.periodStart}-${model.scope.periodEnd}`,
+    exportFilenameBase: `owner-report-${model.basis}${scopeSlug}-${model.scope.periodStart}-${model.scope.periodEnd}`,
     generatedAt: options.generatedAt, periodLabel: formatReportDateRange(model.scope.periodStart, model.scope.periodEnd),
     scopeLabel,
     columns: [{ key: "date", label: "Date" }, { key: "type", label: "Type" },

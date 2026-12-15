@@ -91,6 +91,9 @@ describe("unmounted, disabled local source/client/export integration",()=>{
     expect(sheet).toContain("Deposit rent settlements");expect(sheet).toContain("Rent settled from deposits");expect(sheet).toContain("USD 300.00");
     expect(sheet).not.toContain(application);expect(sheet).toContain("No new bank payment");expect(sheet).not.toContain("Net operating income");
     expect(h.dependencies.membership).toHaveBeenCalledTimes(2);
+    // The file names the property and unit in words, so it still makes sense once downloaded.
+    expect(sheet).toContain("P1 Synthetic property, unit 1");expect(sheet).not.toContain(property);
+    expect(response.headers.get("Content-Disposition")).toContain('filename="deposit-rent-settlements-P1-Synthetic-property-unit-1-');
   });
   it("renders real PDF under the same authorization and bounded scope",async()=>{
     const h=harness();const response=await h.handle(request("pdf"));expect(response.status).toBe(200);

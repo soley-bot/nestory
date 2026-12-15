@@ -75,6 +75,10 @@ describe("draft Cash model to actual generic PDF/Excel acceptance", () => {
     expect(report.summary.map(item => item.value)).toEqual(["USD 100.03", "USD 10.02", "USD 90.01"]);
     expect(report.unitProfitLossLines).toBeUndefined();
     expect(report.exportFilenameBase).toContain("cash-2026-10-01-2026-10-31");
+    const named = presentOwnerReport(value, { generatedAt: "2026-11-01T00:00:00.000Z", scopeName: "PM-0003 Bellavita, unit 8F-D2" });
+    expect(named.scopeLabel).toBe("PM-0003 Bellavita, unit 8F-D2");
+    expect(named.exportFilenameBase).toBe("owner-report-cash-PM-0003-Bellavita-unit-8F-D2-2026-10-01-2026-10-31");
+    expect(named.rows.find(row => row.id === "metadata:scope")?.cells.detail).toBe("PM-0003 Bellavita, unit 8F-D2");
     for (const text of [pdf, sheet]) {
       for (const token of ["Cash basis", "05 Oct 2026", "06 Oct 2026", "USD 100.03", "USD 10.02", "USD 90.01", "Deposit held"]) expect(text).toContain(token);
       // People read the report; database IDs, source keys and fingerprints stay out.
