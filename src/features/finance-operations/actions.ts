@@ -777,7 +777,7 @@ export async function recordTenantInvoicePaymentAction(
   const parsed = paymentSchema.safeParse(financialFormValues(formData));
   if (!parsed.success) return validationError(parsed.error);
   const notClear = readNotClearRequest(formData, parsed.data.settlementDate);
-  if (notClear && "error" in notClear) return actionError(notClear.error);
+  if (notClear && "error" in notClear) return { message: notClear.error, status: "error" };
   const context = await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
   const allocationResult = parseAllocations(formData);
@@ -1032,7 +1032,7 @@ export async function submitExpenseAction(
     const notClear = formData.has("replacementTransactionId") || formData.has("replacementSubmissionId")
       ? null
       : readNotClearRequest(formData, parsed.data.expenseDate);
-    if (notClear && "error" in notClear) return actionError(notClear.error);
+    if (notClear && "error" in notClear) return { message: notClear.error, status: "error" };
     const legacyReplacement = formData.has("replacementSubmissionId");
     if (legacyReplacement && formData.has("replacementTransactionId")) return actionError("Choose one original expense to correct.");
     const replacement = (legacyReplacement || formData.has("replacementTransactionId")) ? z.object({
@@ -1305,9 +1305,11 @@ export async function recordWithdrawalAction(
 ): Promise<FinanceOperationsActionState> {
   const parsed = withdrawalSchema.safeParse(financialFormValues(formData));
   if (!parsed.success) return validationError(parsed.error);
+  const notClear = readNotClearRequest(formData, parsed.data.withdrawalDate);
+  if (notClear && "error" in notClear) return { message: notClear.error, status: "error" };
   const context = await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
-  const { error } = await supabase.rpc("record_owner_distribution", {
+  const { data: distribution, error } = await supabase.rpc("record_owner_distribution", {
     p_amount: parsed.data.amount,
     p_currency: "USD",
     p_distribution_date: parsed.data.withdrawalDate,
@@ -1324,8 +1326,12 @@ export async function recordWithdrawalAction(
     if (closed) return actionError(closed);
   }
   if (error) return databaseActionError(error, "record_owner_distribution", ownerDistributionRules);
+  const withdrawalId = jsonUuid(distribution, "property_withdrawal_id");
+  const flagged = notClear && withdrawalId
+    ? await flagEntryNotClear(supabase, context.organizationId, "property_withdrawal", withdrawalId, notClear)
+    : false;
   revalidateFinance();
-  return { message: "Owner distribution recorded.", status: "success" };
+  return { message: withNotClearMessage("Owner distribution recorded.", notClear, flagged), status: "success" };
 }
 
 // Messages for the owner distribution form (Record owner distribution). They win over the shared catalog.
@@ -1383,8 +1389,12 @@ function receiptUnavailableState(paymentId?: string): FinanceOperationsActionSta
 }
 
 function expenseTransactionId(result: unknown) {
-  const id = result && typeof result === "object" && "transaction_id" in result
-    ? (result as { transaction_id?: unknown }).transaction_id
+  return jsonUuid(result, "transaction_id");
+}
+
+function jsonUuid(result: unknown, key: string) {
+  const id = result && typeof result === "object" && key in result
+    ? (result as Record<string, unknown>)[key]
     : null;
   return typeof id === "string" && uuid.safeParse(id).success ? id : null;
 }

@@ -12,6 +12,7 @@ import { DatePickerField } from "@/components/ui/date-picker-field";
 import { Modal } from "@/components/ui/modal";
 import { useBusinessDate } from "@/lib/dates/business-date-provider";
 import { formatDate, formatLeaseMonth } from "@/lib/dates/format";
+import { DayOrMonthField, NotClearField } from "@/features/finance-operations/components/not-clear-fields";
 import { correctOwnerDistributionDateAction, recordOwnerContributionAction, type OwnerCashActionState } from "@/features/owner-balances/owner-cash-actions";
 type Scope = { propertyId: string; ownerPersonId: string; ownerLabel: string; units?: { id: string; label: string; propertyId?: string | null }[]; unitId?: string; selectedMonth?: string };
 type Correction = { withdrawalId: string; originalDate: string; amount: string };
@@ -68,9 +69,11 @@ function OwnerCashForm({ scope, propertyId, correction, onClose, onSuccess }: {
         {correction ? null : <label className="grid min-w-0 gap-1 text-sm">Amount (USD)
           <NumberInput currencyPaste aria-label="Amount (USD)" name="amount" required placeholder="0.00" />
         </label>}
-        <label className="grid min-w-0 gap-1 text-sm">{dateLabel}
-          <DatePickerField ariaLabel={dateLabel} name={correction ? "distributionDate" : "eventDate"} defaultValue={initialDate} initialMonth={selectedMonth} onValueChange={setEventDate} required />
-        </label>
+        {correction ? <label className="grid min-w-0 gap-1 text-sm">{dateLabel}
+          <DatePickerField ariaLabel={dateLabel} name="distributionDate" defaultValue={initialDate} initialMonth={selectedMonth} onValueChange={setEventDate} required />
+        </label> : <DayOrMonthField dateName="eventDate" label={dateLabel} onValueChange={setEventDate} value={eventDate || `${selectedMonth}-01`}>
+          <DatePickerField ariaLabel={dateLabel} name="eventDate" defaultValue={eventDate || initialDate} initialMonth={selectedMonth} onValueChange={setEventDate} required />
+        </DayOrMonthField>}
       </div>
       {correction ? null : <p className="text-xs text-muted-foreground">
         {eventDate ? `Appears under Owner funding contributions for ${formatLeaseMonth(eventDate, "long")}.` : `Choose the day the owner paid in ${formatLeaseMonth(`${selectedMonth}-01`, "long")}.`}
@@ -78,6 +81,7 @@ function OwnerCashForm({ scope, propertyId, correction, onClose, onSuccess }: {
       <label className="grid gap-1 text-sm">Reason
         <Input aria-label="Reason" name="reason" required minLength={correction ? 8 : 3} maxLength={500} />
       </label>
+      {correction ? null : <NotClearField />}
       {state.status === "error" ? <p role="alert" className="text-sm text-destructive">{state.message}</p> : null}
     </div>
     <div className="flex flex-wrap justify-end gap-2 border-t px-4 py-3">

@@ -489,6 +489,36 @@ describe("ordinary finance operation actions", () => {
     });
   });
 
+  it("records a payment to the owner for a month only and adds it to Not clear", async () => {
+    const withdrawalId = "11111111-2222-4333-8444-555555555555";
+    rpc.mockResolvedValueOnce({ data: { property_withdrawal_id: withdrawalId, status: "recorded" }, error: null });
+    rpc.mockResolvedValueOnce({ data: "flag-id", error: null });
+    const formData = withdrawalForm();
+    formData.set("withdrawalDate", "2026-08-01");
+    formData.set("dayUnknown", "1");
+    formData.set("notClear", "1");
+    formData.set("notClearNote", "Which bank account?");
+    await expect(recordWithdrawalAction({}, formData)).resolves.toEqual({
+      message: "Owner distribution recorded. Added to Not clear.", status: "success",
+    });
+    expect(rpc).toHaveBeenLastCalledWith("flag_finance_entry_not_clear", {
+      p_day_unknown: true,
+      p_note: "Which bank account?",
+      p_organization_id: organizationId,
+      p_source_id: withdrawalId,
+      p_source_type: "property_withdrawal",
+    });
+  });
+
+  it("refuses a month-only payment to the owner that is not on the 1st", async () => {
+    const formData = withdrawalForm();
+    formData.set("dayUnknown", "1");
+    await expect(recordWithdrawalAction({}, formData)).resolves.toEqual({
+      message: "Choose the month. The entry is saved on the 1st of that month.", status: "error",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["owner_cash_source_remediation_required", "Older owner money records for this property must be fixed first"],
     ["insufficient_authoritative_held_cash", "There is not enough owner money on this Payment date"],

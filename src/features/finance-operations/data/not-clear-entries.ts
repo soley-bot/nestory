@@ -1,4 +1,6 @@
+import { ownerCashActivityHref } from "@/features/owner-balances/owner-account-view";
 import { createSupabaseServerClient } from "@/lib/db/server";
+import { NOT_CLEAR_SOURCE_TYPES, type NotClearSourceType } from "@/features/finance-operations/not-clear";
 
 export type NotClearEntry = {
   amount: number;
@@ -9,12 +11,13 @@ export type NotClearEntry = {
   id: string;
   note: string | null;
   propertyLabel: string;
-  sourceType: "expense_transaction" | "tenant_invoice_payment";
+  sourceType: NotClearSourceType;
   unitLabel: string | null;
 };
 
 /**
- * Open "Not clear" expenses and rent payments, unit first. Pass a property and
+ * Open "Not clear" money entries (expenses, rent payments, deposit activity
+ * and owner money), unit first. Pass a property and
  * month to see only one owner statement's entries. A read failure shows no
  * list rather than breaking the page around it.
  */
@@ -29,23 +32,41 @@ export async function getNotClearEntries(
     ...(filter.monthStart ? { p_month_start: filter.monthStart } : {}),
   });
   if (error || !Array.isArray(data)) return [];
-  return data.map((row) => ({
+  return data.flatMap((row) => {
+    const sourceType = NOT_CLEAR_SOURCE_TYPES.find((type) => type === row.source_type);
+    if (!sourceType) return [];
+    return [{
     amount: Number(row.amount ?? 0),
     bookedDate: row.booked_date,
     dayUnknown: row.day_unknown,
     entryLabel: row.entry_label,
-    fixHref: notClearFixHref(row.source_type, row.open_id),
+    fixHref: notClearFixHref(sourceType, row.open_id, row.property_id, row.booked_date),
     id: row.id,
     note: row.note,
     propertyLabel: row.property_label,
-    sourceType: row.source_type === "expense_transaction" ? "expense_transaction" : "tenant_invoice_payment",
+    sourceType,
     unitLabel: row.unit_label,
-  }));
+    }];
+  });
 }
 
-export function notClearFixHref(sourceType: string, openId: string | null) {
+/** Where "Fix" goes: the expense, the rent bill, the lease or the owner's account for that month. */
+export function notClearFixHref(
+  sourceType: NotClearSourceType,
+  openId: string | null,
+  propertyId: string,
+  bookedDate: string,
+) {
   if (!openId) return null;
-  return sourceType === "expense_transaction"
-    ? `/bills-expenses?sourceType=expense_submission&sourceId=${openId}`
-    : `/rent-income?invoiceId=${openId}`;
+  switch (sourceType) {
+    case "expense_transaction":
+      return `/bills-expenses?sourceType=expense_submission&sourceId=${openId}`;
+    case "tenant_invoice_payment":
+      return `/rent-income?invoiceId=${openId}`;
+    case "lease_deposit_event":
+      return `/leases/${encodeURIComponent(openId)}`;
+    case "owner_cash_event":
+    case "property_withdrawal":
+      return ownerCashActivityHref(propertyId, bookedDate.slice(0, 7), openId);
+  }
 }

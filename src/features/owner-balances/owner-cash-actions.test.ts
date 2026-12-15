@@ -21,6 +21,25 @@ describe("owner cash commands", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("record_owner_contribution", { p_amount: "123.40", p_currency: "USD", p_event_date: values.eventDate, p_unit_id: undefined, p_idempotency_key: values.idempotencyKey, p_organization_id: "org", p_owner_person_id: ownerPersonId, p_property_id: propertyId, p_reason: values.reason });
     expect(mocks.revalidate).toHaveBeenCalledWith(`/properties/${propertyId}`, "layout");
   });
+  it("records money from the owner for a month only and adds it to Not clear", async () => {
+    const eventId = "00000000-0000-4000-8000-000000000004";
+    mocks.rpc.mockResolvedValueOnce({ data: { owner_cash_event_id: eventId, status: "recorded" }, error: null });
+    mocks.rpc.mockResolvedValueOnce({ data: "flag-id", error: null });
+    const result = await recordOwnerContributionAction(idle, form({ eventDate: "2026-09-01", dayUnknown: "1", notClear: "1", notClearNote: "Cash or bank?" }));
+    expect(result).toMatchObject({ status: "success", message: "Owner contribution of USD 123.40 recorded for September 2026. Added to Not clear." });
+    expect(mocks.rpc).toHaveBeenLastCalledWith("flag_finance_entry_not_clear", { p_day_unknown: true, p_note: "Cash or bank?", p_organization_id: "org", p_source_id: eventId, p_source_type: "owner_cash_event" });
+  });
+  it("keeps the contribution when the Not clear note cannot be saved", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: { owner_cash_event_id: "00000000-0000-4000-8000-000000000004" }, error: null });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "nope" } });
+    const result = await recordOwnerContributionAction(idle, form({ notClear: "1" }));
+    expect(result.status).toBe("success");
+    expect(result.message).toContain("could not add it to the Not clear list");
+  });
+  it("refuses a month-only contribution that is not on the 1st", async () => {
+    expect(await recordOwnerContributionAction(idle, form({ dayUnknown: "1" }))).toEqual({ status: "error", message: "Choose the month. The entry is saved on the 1st of that month." });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
   it.each(["2026-02-30", "2026-13-01", "2025-02-29", "no-date"])("rejects invalid real date %s before RPC", async date => {
     expect(await recordOwnerContributionAction(idle, form({ eventDate: date }))).toMatchObject({ status: "error" });
     expect(await correctOwnerDistributionDateAction(idle, form({ distributionDate: date }))).toMatchObject({ status: "error" });
