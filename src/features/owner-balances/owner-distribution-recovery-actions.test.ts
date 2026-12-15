@@ -64,7 +64,7 @@ describe("owner distribution recovery actions", () => {
   });
   it("returns blocked preview with actionable message", async () => {
     mocks.rpc.mockResolvedValue({ data: { ...receipt, canApply: false, blockers: ["insufficient_authoritative_held_cash"] } });
-    expect(await preview({ status: "idle" }, form())).toMatchObject({ status: "error", message: expect.stringContaining("owner cash"), preview: { canApply: false } });
+    expect(await preview({ status: "idle" }, form())).toMatchObject({ status: "error", message: expect.stringContaining("not enough owner money"), preview: { canApply: false } });
   });
   it("confirms with fresh authority and uses database property for invalidation", async () => {
     mocks.rpc.mockResolvedValue({ data: { correctionId: otherId } });
@@ -78,7 +78,7 @@ describe("owner distribution recovery actions", () => {
   it.each([{}, { correctionId: "invalid" }])("does not claim success with malformed confirmation %j", async data => {
     mocks.rpc.mockResolvedValue({ data }); expect(await confirm({ status: "idle" }, form())).toMatchObject({ status: "error" }); expect(mocks.revalidate).not.toHaveBeenCalled();
   });
-  it.each([["preview_stale", "preview"], ["month_locked", "closed"], ["privileged_email_step_up_required", "Verify"], ["forbidden", "permission"]])("explains confirmation error %s", async (message, expected) => {
+  it.each([["preview_stale", "preview"], ["month_locked", "closed"], ["privileged_email_step_up_required", "Check your email"], ["forbidden", "permission"]])("explains confirmation error %s", async (message, expected) => {
     mocks.rpc.mockResolvedValue({ error: { message } }); expect((await confirm({ status: "idle" }, form())).message).toContain(expected);
   });
   it.each([preview, confirm])("propagates authorization failure before any database access", async action => {

@@ -97,7 +97,7 @@ export async function previewHistoricalRentCorrectionAction(
 
     if (error) {
       return {
-        message: historicalRentCorrectionErrorMessage(error),
+        message: historicalRentCorrectionErrorMessage(error, "previewHistoricalRentCorrection"),
         status: "error",
       };
     }
@@ -155,7 +155,7 @@ export async function applyHistoricalRentCorrectionAction(
 
   if (error) {
     return {
-      message: historicalRentCorrectionErrorMessage(error),
+      message: historicalRentCorrectionErrorMessage(error, "correctHistoricalRent"),
       status: "error",
     };
   }

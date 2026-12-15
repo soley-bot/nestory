@@ -8,7 +8,7 @@ import { createSupabaseServerClient } from "@/lib/db/server";
 import { rentBillRouteError, rentBillRouteSchema } from "./rent-bill-route";
 import type { FinanceOperationsActionState } from "./finance-operations.types";
 
-const unconfirmed = "The change could not be confirmed. Refresh the rent bill to check it.";
+const unconfirmed = "We could not check if this was saved. Refresh the page to see the rent bill.";
 
 export async function correctRentBillRouteAction(_state: FinanceOperationsActionState, formData: FormData): Promise<FinanceOperationsActionState> {
   const parsed = rentBillRouteSchema.safeParse(financialFormValues(formData));
@@ -27,7 +27,7 @@ export async function correctRentBillRouteAction(_state: FinanceOperationsAction
       p_reason: input.reason,
       p_idempotency_key: input.idempotencyKey,
     });
-    if (result.error) return { status: "error", message: rentBillRouteError(result.error.message) };
+    if (result.error) return { status: "error", message: rentBillRouteError(result.error) };
     const valid = z.object({ invoice_id: z.literal(input.invoiceId), collection_route: z.literal(input.newRoute) }).safeParse(result.data).success;
     if (!valid) return { status: "error", message: unconfirmed };
   } catch {

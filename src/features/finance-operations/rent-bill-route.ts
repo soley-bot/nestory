@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { financialWriteError } from "@/lib/finance/financial-write-context";
+import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 const route = z.enum(["through_ips", "direct_to_owner"]);
 
@@ -22,14 +22,17 @@ export function rentBillRouteLabel(value: RentBillRoute, collectorLabel: string)
   return value === "through_ips" ? `Collected by ${collectorLabel}` : "Collected by owner";
 }
 
-export function rentBillRouteError(message: string) {
-  const sessionError = financialWriteError(message);
-  if (sessionError) return sessionError;
-  if (/privileged_email_step_up_required/.test(message)) return "Verify your email before changing this rent bill.";
-  if (/rent_bill_route_already_collected/.test(message)) return "Money is already recorded on this bill. Reverse it first, then change who collects.";
-  if (/rent_bill_route_month_closed|closed|month_locked|month is locked/i.test(message)) return "This month is closed. Reopen it before changing this rent bill.";
-  if (/rent_bill_route_not_correctable/.test(message)) return "This bill cannot be changed. It is void or is not a lease rent bill.";
-  if (/forbidden|permission|not authorized/i.test(message)) return "You do not have permission to change this rent bill.";
-  if (/idempotency|sources_changed|serialization/i.test(message)) return "The rent bill changed while you were working. Refresh and try again.";
-  return "The change could not be confirmed. Refresh the rent bill to check it.";
+/** Messages for "Change who collects". They win over the shared finance catalog. */
+export const rentBillRouteRules: readonly FinanceErrorRule[] = [
+  { pattern: /privileged_email_step_up_required/, message: "Verify your email first, then try again." },
+  { pattern: /rent_bill_route_already_collected/, message: "Money is already recorded on this bill. Reverse it first, then change who collects." },
+  { pattern: /rent_bill_route_month_closed|closed|month_locked|month is locked/i,
+    message: "This month is closed. Ask a finance admin to reopen it before you change this rent bill." },
+  { pattern: /rent_bill_route_not_correctable/, message: "This bill cannot be changed. It is void or is not a lease rent bill." },
+  { pattern: /forbidden|permission|not authorized/i, message: "You do not have permission to change this rent bill. Ask a finance admin." },
+  { pattern: /idempotency|sources_changed|serialization/i, message: "The rent bill changed while you were working. Refresh and try again." },
+];
+
+export function rentBillRouteError(error: DatabaseErrorLike) {
+  return financeErrorMessage(error, { rules: rentBillRouteRules, where: "correct_unpaid_rent_bill_collection_route" });
 }

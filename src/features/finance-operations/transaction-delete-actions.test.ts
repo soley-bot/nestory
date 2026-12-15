@@ -105,12 +105,13 @@ describe("delete financial transaction", () => {
   );
 
   it.each([
-    ["dependent_owner_cash:test", "used by another"],
+    ["dependent_owner_cash:test", "already used by a later payment"],
     ["financial_date_before_start", "financial start date"],
     ["Financial month is locked", "month is closed"],
-    ["tenant_invoice_has_settlements", "payments attached"],
-    ["Tenant invoice payment is already reversed", "Refresh the list"],
-    ["owner_collection_sources_changed", "Refresh and review"],
+    ["tenant_invoice_has_settlements", "Reverse the payments first"],
+    ["Tenant invoice payment is already reversed", "already changed"],
+    ["owner_collection_sources_changed", "changed while you were working"],
+    ["something_unknown: raw_detail", "This was not saved"],
   ])("explains %s", async (error, message) => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: error } });
     expect((await deleteTransactionAction({}, form())).message).toContain(message);
