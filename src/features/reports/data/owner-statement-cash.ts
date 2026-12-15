@@ -95,6 +95,7 @@ function effectiveMovements(lines: OwnerStatementPublicationModel["lines"], corr
     }
   }
   const absorbed = new Set<number>();
+  const unmatchedReversals = new Map<string, typeof movements>();
   for (const movement of movements) {
     const sources = movement.line.sources;
     if (!sources.some(source => source.sourceType === "reversal")) continue;
@@ -107,11 +108,28 @@ function effectiveMovements(lines: OwnerStatementPublicationModel["lines"], corr
     const types = new Set(roots.map(source => source.sourceType));
     movement.sourceType = types.size === 1 ? roots[0].sourceType : "account_activity";
     if (roots.length !== 1) continue;
-    const original = originalBySource.get(statementSourceKey(roots[0]));
-    if (!original) continue;
+    const originalKey = statementSourceKey(roots[0]);
+    const original = originalBySource.get(originalKey);
+    if (!original) {
+      if (!originalBySource.has(originalKey) && sources.length === 1 && sources[0].sourceType === "reversal") {
+        const source = sources[0];
+        // source.id identifies the statement citation, which differs between
+        // frozen lines; sourceId and the source key identify the actual event.
+        const key = JSON.stringify([source.sourceId, statementSourceKey(source), movement.line.businessDate]);
+        unmatchedReversals.set(key, [...(unmatchedReversals.get(key) ?? []), movement]);
+      }
+      continue;
+    }
     original.signedCents += movement.signedCents;
     if (!Number.isSafeInteger(original.signedCents)) throw new Error("Owner Statement totals exceed the supported range.");
     absorbed.add(movement.line.lineNumber);
+  }
+  // A posted timing repair cancels the misplaced reversal on its original
+  // date. Hide only that exact opposite pair; retain the immutable audit rows.
+  for (const pair of unmatchedReversals.values()) {
+    if (pair.length === 2 && pair[0].signedCents === -pair[1].signedCents) {
+      for (const movement of pair) absorbed.add(movement.line.lineNumber);
+    }
   }
   return movements.filter(movement => !absorbed.has(movement.line.lineNumber) && movement.signedCents !== 0);
 }
