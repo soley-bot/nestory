@@ -6,6 +6,7 @@ import http from "node:http";
 import { execFileSync, spawn } from "node:child_process";
 import { assertDailyContainer, assertDailyOrigin, assertDailyResources, dailyOrigins, memoryAvailableGiB, resolveDailyRun } from "./daily-workflow-policy.mjs";
 import { inspectDailyFixture } from "./daily-workflow-contract.mjs";
+import { PAUSE_SCHEDULED_JOBS_SQL, waitForScheduledJobsSql } from "./run-database-tests.mjs";
 
 const config = resolveDailyRun(process.env);
 const root = process.cwd();
@@ -139,6 +140,16 @@ async function main() {
   stage = "fixture-preflight";
   const fixture = inspectDailyFixture(statement => run("docker", ["exec", "-i", `supabase_db_${config.project}`, "psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"], { input: statement, stdio: ["pipe", "pipe", "pipe"] }));
   save("preflight.json", { sha: config.sha, ...fixture });
+  // The synthetic database keeps the real hourly pg_cron jobs (:11 lease
+  // activation, :17 rent, :41 owner cash). One firing mid-journey changes
+  // financial data under an open report ("Financial data changed while this
+  // report was loading"). Pause them for this throwaway run only.
+  stage = "pause-hourly-jobs";
+  const adminSql = statement => run("docker", ["exec", "-i", `supabase_db_${config.project}`, "psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1", "-h", "/var/run/postgresql", "-U", "supabase_admin", "-d", "postgres"], { input: statement, stdio: ["pipe", "pipe", "pipe"], timeout: 150000 });
+  const pausedJobs = JSON.parse(adminSql(PAUSE_SCHEDULED_JOBS_SQL).trim());
+  assert.ok(Array.isArray(pausedJobs) && pausedJobs.every(id => Number.isSafeInteger(id) && id > 0));
+  if (pausedJobs.length) adminSql(waitForScheduledJobsSql(pausedJobs.join(",")));
+  save("scheduled-jobs.json", { paused: pausedJobs.length });
   await command("rent-guards", ["node_modules/supabase/dist/supabase.js", "test", "db", "supabase/tests/historical_rent_correction_authority_test.sql", "supabase/tests/historical_rent_correction_execution_test.sql"], env, 2 * 60000);
   const containers = ownNames(); assert.equal(containers.length, 5);
   containers.forEach(name => { assertDailyContainer(inspect(name), config.project, manifest.createdAt); docker(["stop", "--timeout", "10", name]); });

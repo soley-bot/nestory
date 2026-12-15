@@ -175,6 +175,8 @@ test("runner invokes polish only after existing journey with bounded budget and 
   const daily = runner.indexOf('await command("browser"');
   const polish = runner.indexOf('await command("polish-browser"');
   assert.ok(daily > 0 && polish > daily);
+  const pause = runner.indexOf("adminSql(PAUSE_SCHEDULED_JOBS_SQL)");
+  assert.ok(pause > runner.indexOf('save("preflight.json"') && pause < daily, "hourly jobs are paused before any browser journey");
   assert.match(runner, /"scripts\/smoke-daily-polish\.mjs"\], env, 5 \* 60000/);
   assert.ok(runner.indexOf('save("runner.json", { status: "passed"') > polish);
   const workflow = readFileSync(new URL("../.github/workflows/daily-workflow-acceptance.yml", import.meta.url), "utf8");
