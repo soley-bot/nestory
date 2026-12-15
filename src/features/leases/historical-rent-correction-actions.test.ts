@@ -160,7 +160,7 @@ describe("historical rent correction actions", () => {
     await expect(
       applyHistoricalRentCorrectionAction({}, form),
     ).resolves.toMatchObject({
-      message: expect.stringContaining("Reopen every affected Owner Close month"),
+      message: expect.stringContaining("owner statement for this month is closed"),
       status: "error",
     });
   });
@@ -173,7 +173,7 @@ describe("historical rent correction actions", () => {
     const form = correctionForm();
     form.set("previewHash", "a".repeat(64));
     await expect(applyHistoricalRentCorrectionAction({}, form)).resolves.toMatchObject({
-      status: "error", message: expect.stringContaining("no refund has been recorded"),
+      status: "error", message: expect.stringContaining("lower than the money already received"),
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });

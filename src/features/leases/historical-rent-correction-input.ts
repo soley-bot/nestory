@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { financeErrorMessage, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 import { postgresUuid } from "@/lib/validation/postgres-uuid";
 
 const moneyPattern = /^\d+(?:\.\d{1,2})?$/;
@@ -78,77 +79,56 @@ export function parseHistoricalRentCorrectionPreviewInput(input: {
   return historicalRentCorrectionPreviewSchema.safeParse(input);
 }
 
+// Plain messages for "Correct historical rent" (Preview and Apply). Checked before the shared catalog.
+// Patterns look at message + details + hint.
+const HISTORICAL_RENT_RULES: readonly FinanceErrorRule[] = [
+  { pattern: /management_fee_correction_inputs_invalid/,
+    message: "Enter a management fee with up to 2 decimals. Keep the rent and due day the same." },
+  { pattern: /management_fee_correction_authority_required/,
+    message: "Preview the management fee change again before you save it." },
+  { pattern: /management_fee_already_corrected/,
+    message: "The management fee for this month was already corrected." },
+  { pattern: /management_fee_no_change/,
+    message: "Enter a management fee that is different from the current fee." },
+  // Pilot, Dec 2026: rent correction would take the owner's held money below zero.
+  { codes: ["insufficient_authoritative_held_cash"], pattern: /insufficient_authoritative_held_cash/,
+    message: "This change would make the owner's money for this month go below zero. Check Pay owner and expenses for this month, then preview again." },
+  { pattern: /historical_rent_dependent_owner_cash|dependent_owner_cash:/,
+    message: "This rent was already used for an owner charge or Pay owner. Reverse that entry first, then preview again." },
+  { pattern: /historical_rent_owner_roster_changed/,
+    message: "The owners of this property changed after the rent was paid. Ask a finance admin to correct this month." },
+  { pattern: /historical_rent_tenant_credit_unsupported/,
+    message: "The new rent is lower than the money already received. Keep this month as it is, or ask a finance admin." },
+  { pattern: /historical_rent_payment_account_unavailable/,
+    message: "The account that received this payment is closed or cannot be checked. Ask a finance admin." },
+  { pattern: /privileged_email_step_up_required/,
+    message: "Check your email to confirm it is you, then preview again." },
+  { pattern: /historical_rent_preview_stale/,
+    message: "Something changed after the preview. Preview again." },
+  { pattern: /financial_month_locked/,
+    message: "This month is closed. Ask a finance admin to reopen it, then preview again." },
+  { pattern: /historical_rent_owner_close_reopen_required|historical_rent_correction_blocked.*owner_close|owner_close.*historical_rent_correction_blocked/,
+    message: "The owner statement for this month is closed. Ask a finance admin to reopen it, then preview again." },
+  { pattern: /owner_invoice_settlement_active/,
+    message: "The management fee for this month is already paid by the owner. Reverse that payment first." },
+  { pattern: /historical_rent_owner_custody_changed/,
+    message: "The owner who collects this rent changed. Ask a finance admin to correct this month." },
+  { pattern: /historical_rent_settlement_owner_effect_missing/,
+    message: "Some owner records for this payment are missing, so this cannot be changed safely. Ask a finance admin." },
+  { pattern: /historical_rent_already_corrected/,
+    message: "This rent month was already corrected." },
+  { pattern: /historical_rent_invoice_not_eligible/,
+    message: "This rent bill cannot be corrected here. Choose a rent bill made from the lease rent settings." },
+  { pattern: /historical_rent_correction_forbidden|row-level security/,
+    message: "You can only change the current rent bill for your properties. Ask a finance admin to correct an earlier month." },
+];
+const HISTORICAL_RENT_FALLBACK = "The rent was not changed. Preview again and check the list of problems.";
+
 export function historicalRentCorrectionErrorMessage(error: {
+  code?: string | null;
   details?: string | null;
+  hint?: string | null;
   message: string;
-}) {
-  const evidence = `${error.message} ${error.details ?? ""}`;
-
-  if (evidence.includes("management_fee_correction_inputs_invalid")) {
-    return "Enter a management fee with up to two decimal places and keep the issued rent and due day unchanged.";
-  }
-  if (evidence.includes("management_fee_correction_authority_required")) {
-    return "Preview the management fee correction again before applying it.";
-  }
-  if (evidence.includes("management_fee_already_corrected")) {
-    return "This issued period already has a management fee correction.";
-  }
-  if (evidence.includes("management_fee_no_change")) {
-    return "Enter a management fee amount different from the current fee.";
-  }
-
-  if (evidence.includes("historical_rent_dependent_owner_cash") || evidence.includes("dependent_owner_cash:")) {
-    return "Collected rent has already funded another owner charge or distribution. Reverse that dependent transaction through its correction workflow, then preview again.";
-  }
-
-  if (evidence.includes("historical_rent_owner_roster_changed")) {
-    return "Owner shares have changed since collection. Resolve the ownership handoff before replaying this period; the original owner allocation must be preserved.";
-  }
-
-  if (evidence.includes("historical_rent_tenant_credit_unsupported")) {
-    return "The corrected rent is below money already collected. Keep this period unchanged until tenant-credit accounting is available; no refund has been recorded.";
-  }
-  if (evidence.includes("historical_rent_payment_account_unavailable")) {
-    return "An original payment account is retired or its history cannot be verified. Restore the original account or resolve its history, then preview again.";
-  }
-  if (evidence.includes("privileged_email_step_up_required")) {
-    return "Complete the required email verification, then preview this correction again.";
-  }
-
-  if (evidence.includes("historical_rent_preview_stale")) {
-    return "Preview changed after the page loaded. Preview this correction again.";
-  }
-  if (evidence.includes("financial_month_locked")) {
-    return "The rental month or posting month is locked. Reopen the affected month, then preview the correction again.";
-  }
-  if (
-    evidence.includes("historical_rent_owner_close_reopen_required") ||
-    evidence.includes("historical_rent_correction_blocked") &&
-      evidence.includes("owner_close")
-  ) {
-    return "Reopen every affected Owner Close month, then preview the correction again. Prior statements stay unchanged.";
-  }
-  if (evidence.includes("owner_invoice_settlement_active")) {
-    return "The management-fee owner charge is settled. Reverse that owner settlement before correcting this period.";
-  }
-  if (evidence.includes("historical_rent_owner_custody_changed")) {
-    return "The direct-rent owner has changed. Resolve the custody handoff before correcting this period.";
-  }
-  if (evidence.includes("historical_rent_settlement_owner_effect_missing")) {
-    return "This settlement's owner allocation evidence is incomplete, so Nestory cannot replay it safely.";
-  }
-  if (evidence.includes("historical_rent_already_corrected")) {
-    return "This historical rent period already has a correction.";
-  }
-  if (evidence.includes("historical_rent_invoice_not_eligible")) {
-    return "Choose an issued historical rent period generated from Lease billing rules.";
-  }
-  if (
-    evidence.includes("historical_rent_correction_forbidden") ||
-    evidence.includes("row-level security")
-  ) {
-    return "You can edit only the current issued rent for a property assigned to you. Ask a Super Admin to correct an earlier period.";
-  }
-
-  return "Nestory could not safely correct this historical rent period. Preview it again and review the blockers.";
+}, where = "correctHistoricalRent") {
+  return financeErrorMessage(error, { fallback: HISTORICAL_RENT_FALLBACK, rules: HISTORICAL_RENT_RULES, where });
 }

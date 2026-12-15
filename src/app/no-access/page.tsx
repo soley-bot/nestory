@@ -24,6 +24,29 @@ export default async function NoAccessPage({ searchParams }: NoAccessPageProps) 
   const params = (await searchParams) ?? {};
   const reason = Array.isArray(params.reason) ? params.reason[0] : params.reason;
 
+  if (reason === "busy") {
+    return (
+      <AuthPageShell
+        description="The system was busy and could not load your workspace."
+        title="Please try again"
+      >
+        <div className="space-y-4">
+          <p className="text-sm leading-6 text-muted-foreground">
+            Your access has not changed. Wait a minute, then open your workspace again.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              className="inline-flex h-9 items-center rounded-md border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+              href={WORKSPACE_ENTRY_PATH}
+            >
+              Try again
+            </Link>
+          </div>
+        </div>
+      </AuthPageShell>
+    );
+  }
+
   if (reason === "capability") {
     return (
       <AuthPageShell

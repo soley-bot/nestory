@@ -6,6 +6,7 @@ import { reportReturnHref, withReportReturn } from "@/features/reports/report-re
 import { randomUUID } from "node:crypto";
 import { ReportActionForm, ReportRemediation } from "@/features/reports/components/report-remediation-controls";
 import type { ReactNode } from "react";
+import { defaultEntryDate } from "@/lib/dates/business-date";
 import type { OwnerAccountView } from "@/features/owner-balances/owner-account-view";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -1541,7 +1542,7 @@ function OwnerCashActions({
   selectedMonth: string;
 }) {
   const options = (transactions: NonNullable<OwnerBalanceData["ownerInvoicePayments"]>) => transactions.map(transaction => ({
-    id: transaction.id, label: `${scopeLabel} · ${transaction.eventDate} · ${formatExactMoney(transaction.amount)} · ${transaction.reference}`,
+    id: transaction.id, date: transaction.eventDate, label: `${scopeLabel} · ${transaction.eventDate} · ${formatExactMoney(transaction.amount)} · ${transaction.reference}`,
   }));
   return (
     <section aria-labelledby="owner-cash-actions-heading" className="space-y-3">
@@ -1661,17 +1662,7 @@ function ReversalForm({
         value={`owner-reversal-${randomUUID()}`}
       />
       <h3 className="font-semibold">{submitLabel}</h3>
-      <OwnerTransactionPicker name={idName} label={idLabel} options={options} />
-      <label className="grid gap-1 text-sm">
-        Reversal date
-        <Input
-          className="h-9"
-          defaultValue={`${selectedMonth}-01`}
-          name="reversalDate"
-          required
-          type="date"
-        />
-      </label>
+      <OwnerTransactionPicker name={idName} label={idLabel} options={options} dateName="reversalDate" fallbackDate={defaultEntryDate(selectedMonth)} />
       <label className="grid gap-1 text-sm">
         Reason
         <Input className="h-9" minLength={3} name="reason" required />
@@ -1760,7 +1751,7 @@ function TransferAction({
           Effective date
           <Input
             className="h-9"
-            defaultValue={`${selectedMonth}-01`}
+            defaultValue={defaultEntryDate(selectedMonth)}
             name="effectiveDate"
             required
             type="date"
@@ -1812,7 +1803,7 @@ function MoneyAndDateFields({
         Date
         <Input
           className="h-9"
-          defaultValue={`${selectedMonth}-01`}
+          defaultValue={defaultEntryDate(selectedMonth)}
           name={dateName}
           required
           type="date"
