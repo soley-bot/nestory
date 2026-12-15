@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createAssetPhotoAction, requirePermission, requireWorkspaceContext, revalidatePath, rpc } =
+const { createAssetPhotoAction, getActivePropertyBranchOptions, requirePermission, requireWorkspaceContext, revalidatePath, rpc } =
   vi.hoisted(() => ({
     createAssetPhotoAction: vi.fn(),
+    getActivePropertyBranchOptions: vi.fn(),
     requirePermission: vi.fn(),
     requireWorkspaceContext: vi.fn(),
     revalidatePath: vi.fn(),
@@ -11,6 +12,7 @@ const { createAssetPhotoAction, requirePermission, requireWorkspaceContext, reva
 
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/features/photos/actions", () => ({ createAssetPhotoAction }));
+vi.mock("@/features/properties/data/property-branches", () => ({ getActivePropertyBranchOptions }));
 vi.mock("@/lib/auth/context", () => ({ requirePermission, requireWorkspaceContext }));
 vi.mock("@/lib/db/server", () => ({
   createSupabaseServerClient: async () => ({ rpc }),
@@ -34,6 +36,8 @@ const editVersion = "20000000-0000-4000-8000-000000000001";
 describe("property ownership authority inputs", () => {
   beforeEach(() => {
     createAssetPhotoAction.mockReset();
+    getActivePropertyBranchOptions.mockReset();
+    getActivePropertyBranchOptions.mockResolvedValue([{ id: branchId, label: "Central" }]);
     requirePermission.mockReset();
     requireWorkspaceContext.mockReset();
     requireWorkspaceContext.mockResolvedValue({ organizationId, permissionKeys: new Set(["properties.write"]) });
@@ -92,6 +96,54 @@ describe("property ownership authority inputs", () => {
     });
     expect(rpc).not.toHaveBeenCalled();
     expect(createAssetPhotoAction).not.toHaveBeenCalled();
+  });
+
+  it("lets a Super Admin add a Property without a branch when the workspace has no branch", async () => {
+    getActivePropertyBranchOptions.mockResolvedValue([]);
+    const formData = propertyCreateForm();
+    formData.delete("branchId");
+
+    await expect(createPropertyAction({}, formData)).resolves.toMatchObject({
+      propertyId,
+      status: "success",
+    });
+    expect(getActivePropertyBranchOptions).toHaveBeenCalledWith(organizationId);
+    expect(rpc).toHaveBeenCalledWith("create_property_minimal", {
+      p_address: "10 Riverside Road",
+      p_code: null,
+      p_idempotency_key: "property-create-branch-choice",
+      p_name: "Riverside House",
+      p_organization_id: organizationId,
+      p_owner_ownership_percent: null,
+      p_owner_person_id: null,
+      p_owner_started_on: null,
+      p_property_type: "House",
+      p_registered_date: "2026-08-17",
+    });
+  });
+
+  it("still asks a Super Admin for a branch when the workspace has one", async () => {
+    const formData = propertyCreateForm();
+    formData.delete("branchId");
+
+    await expect(createPropertyAction({}, formData)).resolves.toEqual({
+      fieldErrors: { branchId: ["Choose a branch."] },
+      status: "error",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("never adds a Property without a branch for an ordinary writer", async () => {
+    getActivePropertyBranchOptions.mockResolvedValue([]);
+    requirePermission.mockResolvedValue({ isSuperAdmin: false, organizationId });
+
+    await expect(createPropertyAction({}, propertyCreateForm())).resolves.toMatchObject({
+      fieldErrors: {
+        branchId: ["We couldn't confirm your branch access. Ask your manager."],
+      },
+      status: "error",
+    });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("uses the checked branch-aware overload for an ordinary writer", async () => {
