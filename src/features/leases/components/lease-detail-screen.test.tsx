@@ -28,6 +28,7 @@ import type {
 const historicalCorrectionMocks = vi.hoisted(() => ({ apply: vi.fn(), preview: vi.fn() }));
 const feeDateMocks = vi.hoisted(() => ({ list: vi.fn(), preview: vi.fn(), correct: vi.fn() }));
 const depositActionMocks = vi.hoisted(() => ({ record: vi.fn(), requirement: vi.fn() }));
+const depositCorrectionMocks = vi.hoisted(() => ({ fix: vi.fn(async () => ({})) }));
 const leaseEditorMocks = vi.hoisted(() => ({ billing: vi.fn(), term: vi.fn(), carryBilling: vi.fn() }));
 const lifecycleMocks = vi.hoisted(() => ({ transition: vi.fn() }));
 const actionMocks = vi.hoisted(() => ({
@@ -61,7 +62,7 @@ vi.mock("@/lib/dates/format", async (importOriginal) => {
 });
 
 vi.mock("@/features/leases/deposit-correction-actions", () => ({
-  fixLeaseDepositEventAction: async () => ({}),
+  fixLeaseDepositEventAction: (...args: unknown[]) => depositCorrectionMocks.fix(...(args as [])),
   removeLeaseDepositEventAction: async () => ({}),
 }));
 
@@ -1365,6 +1366,40 @@ describe("LeaseDetailScreen", () => {
     await user.click(screen.getByRole("button", { name: "Discard changes" }));
     expect(screen.queryByRole("dialog", { name: "Manage security deposit" })).toBeNull();
     expect(depositActionMocks.record).not.toHaveBeenCalled();
+  });
+
+  it("keeps a typed deposit activity while a fix is open and blocks closing during a fix save", async () => {
+    let finish!: (result: { status: string; message: string }) => void;
+    depositCorrectionMocks.fix.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }) as never);
+    const user = userEvent.setup();
+    const lease = makeLease();
+    lease.deposits[0]!.heldBalanceCents = 50000;
+    lease.deposits[0]!.events = [{
+      amountDisplay: lease.deposits[0]!.amountDisplay, eventDate: "2026-07-01", eventType: "received", id: "deposit-event-1",
+      reference: "RCPT-1", reversible: true, amountCents: 50000, reversalOfId: null, cancelledNote: null,
+    }];
+    renderDetail("rent", lease);
+    await user.click(screen.getByRole("button", { name: "Manage deposit" }));
+    const drawer = screen.getByRole("dialog", { name: "Manage security deposit" });
+    await user.type(within(drawer).getByLabelText("Receipt or note"), "Half typed");
+
+    await user.click(within(drawer).getByRole("button", { name: /^Fix deposit received/ }));
+    expect(within(drawer).queryByRole("button", { name: "Save deposit activity" })).toBeNull();
+    await user.click(within(within(drawer).getByRole("form", { name: "Fix deposit entry" })).getByRole("button", { name: "Cancel" }));
+    expect((within(drawer).getByLabelText("Receipt or note") as HTMLInputElement).value).toBe("Half typed");
+
+    await user.click(within(drawer).getByRole("button", { name: /^Fix deposit received/ }));
+    const form = within(drawer).getByRole("form", { name: "Fix deposit entry" });
+    await user.clear(within(form).getByLabelText("Amount"));
+    await user.type(within(form).getByLabelText("Amount"), "450");
+    await user.click(within(form).getByRole("button", { name: "Save fix" }));
+    await waitFor(() => expect(depositCorrectionMocks.fix).toHaveBeenCalledOnce());
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog", { name: "Saving is still in progress" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Discard changes" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Continue waiting" }));
+    await act(async () => finish({ status: "success", message: "Deposit entry fixed." }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Manage security deposit" })).toBeNull());
   });
 
   it("prevents pending deposit dismissal and opens a clean drawer after successful save", async () => {

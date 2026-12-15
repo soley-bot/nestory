@@ -652,8 +652,9 @@ function LeaseDepositPanel({
     initialActionState,
   );
   const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [correctionPending, setCorrectionPending] = useState(false);
   const [newEventDate, setNewEventDate] = useState(() => getBusinessDateValue());
-  const pending = depositPending;
+  const pending = depositPending || correctionPending;
   const depositDraftActive = depositDirty || correctionOpen || depositState.status === "error";
   useDrawerDraftGuard(useMemo(() => ({
     status: pending ? "saving" as const
@@ -727,16 +728,19 @@ function LeaseDepositPanel({
                 isArchived={lease.isArchived}
                 onDraftChange={setCorrectionOpen}
                 onSaved={handleCorrectionSaved}
+                onSavingChange={setCorrectionPending}
               />
               {canManage && !canCorrectDeposits && deposit.events.some((event) => event.reversible) ? (
                 <p className="mt-2 text-xs text-muted-foreground">To fix or remove a deposit entry, ask a super admin.</p>
               ) : null}
             </div>
 
-            {canManage && activityOptions.length && !correctionOpen ? (
+            {canManage && activityOptions.length ? (
+              // Hidden, not removed, while a fix is open so a half-typed activity is kept.
               <FinancialForm
                 action={recordDepositEvent}
                 className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2"
+                hidden={correctionOpen}
                 ref={preserveDepositSubmission}
                 onChangeCapture={() => setDepositDirty(true)}
               >

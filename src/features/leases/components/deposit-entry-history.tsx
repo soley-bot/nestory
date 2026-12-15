@@ -73,6 +73,7 @@ export function DepositEntryHistory({
   isArchived,
   onDraftChange,
   onSaved,
+  onSavingChange,
 }: {
   accounts: DepositAccountOption[];
   canCorrect: boolean;
@@ -82,6 +83,8 @@ export function DepositEntryHistory({
   isArchived: boolean;
   onDraftChange: (active: boolean) => void;
   onSaved: (message: string) => void;
+  /** Tells the drawer a fix or remove is being saved, so it cannot be closed mid-save. */
+  onSavingChange?: (saving: boolean) => void;
 }) {
   const [open, setOpen] = useState<{ eventId: string; mode: "fix" | "remove" } | null>(null);
   useEffect(() => { onDraftChange(open !== null); }, [open, onDraftChange]);
@@ -150,6 +153,7 @@ export function DepositEntryHistory({
                 event={event}
                 isArchived={isArchived}
                 onCancel={() => setOpen(null)}
+                onPendingChange={onSavingChange}
                 onSaved={(message) => { setOpen(null); onSaved(message); }}
               />
             ) : null}
@@ -158,6 +162,7 @@ export function DepositEntryHistory({
                 deposit={deposit}
                 event={event}
                 onCancel={() => setOpen(null)}
+                onPendingChange={onSavingChange}
                 onSaved={(message) => { setOpen(null); onSaved(message); }}
               />
             ) : null}
@@ -166,6 +171,13 @@ export function DepositEntryHistory({
       })}
     </div>
   );
+}
+
+function usePendingReport(pending: boolean, onPendingChange?: (pending: boolean) => void) {
+  useEffect(() => {
+    onPendingChange?.(pending);
+  }, [pending, onPendingChange]);
+  useEffect(() => () => onPendingChange?.(false), [onPendingChange]);
 }
 
 function useSaved(state: DepositCorrectionState, onSaved: (message: string) => void) {
@@ -192,6 +204,7 @@ function FixDepositEntryForm({
   event,
   isArchived,
   onCancel,
+  onPendingChange,
   onSaved,
 }: {
   accounts: DepositAccountOption[];
@@ -201,11 +214,13 @@ function FixDepositEntryForm({
   event: LeaseDepositEventContext;
   isArchived: boolean;
   onCancel: () => void;
+  onPendingChange?: (pending: boolean) => void;
   onSaved: (message: string) => void;
 }) {
   const [idempotencyKey] = useState(() => `deposit-fix:${crypto.randomUUID()}`);
   const [state, action, pending] = useActionState(fixLeaseDepositEventAction, initialState);
   useSaved(state, onSaved);
+  usePendingReport(pending, onPendingChange);
   const [eventType, setEventType] = useState(event.eventType);
   const [eventDate, setEventDate] = useState(event.eventDate);
   const [amount, setAmount] = useState(centsToInput(event.amountCents));
@@ -309,16 +324,19 @@ function RemoveDepositEntryForm({
   deposit,
   event,
   onCancel,
+  onPendingChange,
   onSaved,
 }: {
   deposit: LeaseDepositContext;
   event: LeaseDepositEventContext;
   onCancel: () => void;
+  onPendingChange?: (pending: boolean) => void;
   onSaved: (message: string) => void;
 }) {
   const [idempotencyKey] = useState(() => `deposit-remove:${crypto.randomUUID()}`);
   const [state, action, pending] = useActionState(removeLeaseDepositEventAction, initialState);
   useSaved(state, onSaved);
+  usePendingReport(pending, onPendingChange);
   const [reason, setReason] = useState("");
   const strandsLaterEntry = deposit.heldBalanceCents - heldEffect(event.eventType, event.amountCents) < 0;
   const problem = strandsLaterEntry
