@@ -820,11 +820,12 @@ export async function recordTenantInvoicePaymentAction(
     if (error instanceof TenantReceiptHistoryReviewRequiredError) {
       return {
         ...receiptUnavailableState(paymentId),
-        message: `Payment recorded. ${tenantReceiptHistoryReviewMessage}`,
+        message: withNotClearMessage(`Payment recorded. ${tenantReceiptHistoryReviewMessage}`, notClear, flagged),
         receiptRequiresReview: true,
       };
     }
-    return receiptUnavailableState(paymentId);
+    const unavailable = receiptUnavailableState(paymentId);
+    return { ...unavailable, message: withNotClearMessage(unavailable.message ?? "", notClear, flagged) };
   }
 }
 

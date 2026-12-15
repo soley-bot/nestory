@@ -67,8 +67,12 @@ CREATE TRIGGER zzzzz_financial_reset_checkpoint_seal AFTER INSERT OR UPDATE OR D
   EXECUTE FUNCTION app_private.guard_financial_reset_checkpoint_row();
 CREATE POLICY finance_entry_flags_select ON public.finance_entry_flags
   FOR SELECT TO authenticated
-  USING (app_private.can_access_property(
-    organization_id, property_id, 'finance.view'::public.organization_permission_key));
+  USING (
+    app_private.can_access_property(
+      organization_id, property_id, 'finance.view'::public.organization_permission_key)
+    AND (source_type <> 'expense_transaction'
+      OR app_private.can_read_expense_transaction(organization_id, source_id))
+  );
 
 COMMENT ON TABLE public.finance_entry_flags IS
   'Staff "Not clear" notes on a saved expense or rent payment. Never changes money, dates or statements; actual_date stays in the booked month.';
@@ -145,6 +149,10 @@ BEGIN
     WHEN 'expense_transaction' THEN 'finance.submit_expenses'
     ELSE 'finance.record_payments' END;
   PERFORM app_private.assert_property_permission(p_organization_id, v_source.property_id, v_permission);
+  IF p_source_type = 'expense_transaction'
+    AND NOT app_private.can_read_expense_transaction(p_organization_id, p_source_id) THEN
+    RAISE EXCEPTION 'Not authorized' USING ERRCODE = '42501';
+  END IF;
   IF coalesce(p_day_unknown, false) AND extract(day FROM v_source.booked_date) <> 1 THEN
     RAISE EXCEPTION 'Day not known entries are saved on the 1st of the month' USING ERRCODE = '22023';
   END IF;
@@ -203,6 +211,10 @@ BEGIN
   PERFORM app_private.assert_property_permission(p_organization_id, v_flag.property_id,
     CASE v_flag.source_type WHEN 'expense_transaction' THEN 'finance.submit_expenses'
       ELSE 'finance.record_payments' END::public.organization_permission_key);
+  IF v_flag.source_type = 'expense_transaction'
+    AND NOT app_private.can_read_expense_transaction(p_organization_id, v_flag.source_id) THEN
+    RAISE EXCEPTION 'Not authorized' USING ERRCODE = '42501';
+  END IF;
   IF v_flag.status <> 'open' THEN
     RETURN;
   END IF;
@@ -224,8 +236,11 @@ COMMENT ON FUNCTION public.clear_finance_entry_flag(uuid, uuid, date) IS
   'Mark a "Not clear" entry as clear, optionally saving the real day in the same month. Changes no money, dates or statements.';
 
 -- The "Not clear" list, unit first. An owner statement can pass its
--- property and month to see only that owner's entries. Entries that were cancelled or replaced
--- drop out; their flags stay as history.
+-- property and month to see only its entries. An expense that covers several
+-- properties shows once per property, with that property's amount, so every
+-- affected statement sees it. An expense is listed only to someone who can
+-- read the whole expense. Entries that were cancelled or replaced drop out;
+-- their flags stay as history.
 CREATE FUNCTION public.list_open_finance_entry_flags(
   p_organization_id uuid,
   p_property_id uuid DEFAULT NULL,
@@ -248,52 +263,60 @@ RETURNS TABLE (
   open_id uuid
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT flag.id, flag.source_type, flag.source_id, flag.property_id,
+  WITH open_flags AS (
+    SELECT flag.*
+    FROM public.finance_entry_flags AS flag
+    WHERE flag.organization_id = p_organization_id
+      AND flag.status = 'open'
+      AND (SELECT auth.uid()) IS NOT NULL
+      AND (p_month_start IS NULL OR date_trunc('month', flag.booked_date) = date_trunc('month', p_month_start))
+      AND EXISTS (
+        SELECT 1 FROM app_private.finance_entry_flag_source(flag.organization_id, flag.source_type, flag.source_id)
+      )
+  ), entry_rows AS (
+    SELECT flag.id, flag.source_type, flag.source_id, scope.property_id, scope.unit_id,
+      'Expense · ' || transaction.payee_label AS entry_label, scope.amount,
+      flag.booked_date, flag.day_unknown, flag.note, flag.created_at, scope.open_id
+    FROM open_flags AS flag
+    JOIN public.expense_transactions AS transaction
+      ON transaction.organization_id = flag.organization_id AND transaction.id = flag.source_id
+    CROSS JOIN LATERAL (
+      SELECT submission.property_id,
+        (array_agg(submission.unit_id ORDER BY line.sort_order))[1] AS unit_id,
+        sum(submission.internal_cost_amount) AS amount,
+        (array_agg(line.submission_id ORDER BY line.sort_order))[1] AS open_id
+      FROM public.expense_transaction_lines AS line
+      JOIN public.expense_submissions AS submission
+        ON submission.organization_id = line.organization_id AND submission.id = line.submission_id
+      WHERE line.organization_id = flag.organization_id AND line.transaction_id = flag.source_id
+      GROUP BY submission.property_id
+    ) AS scope
+    WHERE flag.source_type = 'expense_transaction'
+      AND app_private.can_read_expense_transaction(flag.organization_id, flag.source_id)
+    UNION ALL
+    SELECT flag.id, flag.source_type, flag.source_id, invoice.property_id, invoice.unit_id,
+      'Rent payment · ' || invoice.invoice_number, payment.amount,
+      flag.booked_date, flag.day_unknown, flag.note, flag.created_at, invoice.id
+    FROM open_flags AS flag
+    JOIN public.tenant_invoice_payments AS payment
+      ON payment.organization_id = flag.organization_id AND payment.id = flag.source_id
+    JOIN public.tenant_invoices AS invoice
+      ON invoice.organization_id = payment.organization_id AND invoice.id = payment.invoice_id
+    WHERE flag.source_type = 'tenant_invoice_payment'
+      AND app_private.can_access_property(
+        flag.organization_id, invoice.property_id, 'finance.view'::public.organization_permission_key)
+  )
+  SELECT entry.id, entry.source_type, entry.source_id, entry.property_id,
     coalesce(nullif(btrim(property.code), ''), property.name),
-    flag.unit_id, unit.unit_number,
-    CASE flag.source_type
-      WHEN 'expense_transaction' THEN 'Expense · ' || transaction.payee_label
-      ELSE 'Rent payment · ' || invoice.invoice_number END,
-    CASE flag.source_type
-      WHEN 'expense_transaction' THEN (
-        SELECT sum(submission.internal_cost_amount)
-        FROM public.expense_transaction_lines AS line
-        JOIN public.expense_submissions AS submission
-          ON submission.organization_id = line.organization_id AND submission.id = line.submission_id
-        WHERE line.organization_id = flag.organization_id AND line.transaction_id = flag.source_id)
-      ELSE payment.amount END,
-    flag.booked_date, flag.day_unknown, flag.note, flag.created_at,
-    -- Where "Fix" opens: the expense (by its first line) or the rent bill.
-    CASE flag.source_type
-      WHEN 'expense_transaction' THEN (
-        SELECT line.submission_id FROM public.expense_transaction_lines AS line
-        WHERE line.organization_id = flag.organization_id AND line.transaction_id = flag.source_id
-        ORDER BY line.sort_order LIMIT 1)
-      ELSE payment.invoice_id END
-  FROM public.finance_entry_flags AS flag
+    entry.unit_id, unit.unit_number, entry.entry_label, entry.amount,
+    entry.booked_date, entry.day_unknown, entry.note, entry.created_at, entry.open_id
+  FROM entry_rows AS entry
   JOIN public.properties AS property
-    ON property.organization_id = flag.organization_id AND property.id = flag.property_id
+    ON property.organization_id = p_organization_id AND property.id = entry.property_id
   LEFT JOIN public.units AS unit
-    ON unit.organization_id = flag.organization_id AND unit.id = flag.unit_id
-  LEFT JOIN public.expense_transactions AS transaction
-    ON flag.source_type = 'expense_transaction'
-    AND transaction.organization_id = flag.organization_id AND transaction.id = flag.source_id
-  LEFT JOIN public.tenant_invoice_payments AS payment
-    ON flag.source_type = 'tenant_invoice_payment'
-    AND payment.organization_id = flag.organization_id AND payment.id = flag.source_id
-  LEFT JOIN public.tenant_invoices AS invoice
-    ON invoice.organization_id = payment.organization_id AND invoice.id = payment.invoice_id
-  WHERE flag.organization_id = p_organization_id
-    AND flag.status = 'open'
-    AND (p_property_id IS NULL OR flag.property_id = p_property_id)
-    AND (p_month_start IS NULL OR date_trunc('month', flag.booked_date) = date_trunc('month', p_month_start))
-    AND (SELECT auth.uid()) IS NOT NULL
-    AND app_private.can_access_property(
-      flag.organization_id, flag.property_id, 'finance.view'::public.organization_permission_key)
-    AND EXISTS (
-      SELECT 1 FROM app_private.finance_entry_flag_source(flag.organization_id, flag.source_type, flag.source_id)
-    )
-  ORDER BY unit.unit_number NULLS LAST, 5, flag.booked_date, flag.created_at
+    ON unit.organization_id = p_organization_id AND unit.id = entry.unit_id
+  WHERE p_property_id IS NULL OR entry.property_id = p_property_id
+  ORDER BY unit.unit_number NULLS LAST, 5, entry.booked_date, entry.created_at
   LIMIT 500;
 $$;
 REVOKE ALL ON FUNCTION public.list_open_finance_entry_flags(uuid, uuid, date) FROM PUBLIC, anon;

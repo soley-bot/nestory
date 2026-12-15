@@ -45,7 +45,7 @@ export function NotClearList({
             </tr>
           </thead>
           <tbody>
-            {entries.map((entry) => <NotClearRow entry={entry} key={entry.id} />)}
+            {entries.map((entry) => <NotClearRow entry={entry} key={`${entry.id}:${entry.propertyLabel}`} />)}
           </tbody>
         </table>
       </div>

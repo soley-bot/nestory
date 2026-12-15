@@ -829,6 +829,18 @@ describe("tenant commercial document publication actions", () => {
     }));
   });
 
+  it("still says the Not clear mark failed when the receipt also fails", async () => {
+    rpc.mockResolvedValueOnce({ data: submissionId, error: null }).mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    publishTenantReceiptArtifact.mockRejectedValueOnce(new Error("storage down"));
+    const form = tenantPaymentForm();
+    form.set("notClear", "1");
+
+    const result = await recordTenantInvoicePaymentAction({}, form);
+    expect(result).toMatchObject({ paymentId: submissionId, publicationStatus: "failed", status: "success" });
+    expect(result.message).toContain("Receipt unavailable.");
+    expect(result.message).toContain("could not add it to the Not clear list");
+  });
+
   it("refuses a day-unknown payment that is not dated on the 1st before recording anything", async () => {
     const form = tenantPaymentForm();
     form.set("dayUnknown", "1");
