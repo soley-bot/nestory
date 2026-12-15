@@ -89,7 +89,7 @@ const rent: PageHelpContent = {
   example: "Find the tenant's September invoice before recording the September payment.",
   questions: [
     { question: "Why is rent missing?", answer: "Check the filters and lease billing setup. Rent generation issues appear in finance work when available." },
-    { question: "How can I bill a past month in Pilot?", answer: "A Pilot Super Admin can press Create rent bill, select the rental month, then review the rent and management fee for each lease. Select the leases to bill and confirm. Prorated leases can be selected individually." },
+    { question: "How can I bill a past month in Pilot?", answer: "A Pilot Super Admin can press Generate past rent, select the rental month, then review the rent and management fee for each lease. Select the leases to bill and confirm. Prorated leases can be selected individually." },
     { question: "Can I correct an existing payment?", answer: "Only available correction actions can be used. Review the visible consequences and any blocker before confirming." },
   ],
   terms: [{ term: "Outstanding amount", meaning: "The amount still due on the invoice after recorded payments and adjustments." }],
