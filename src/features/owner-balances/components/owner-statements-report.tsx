@@ -25,13 +25,14 @@ const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "curren
 
 type ReportProps = {
   workflow?: ReactNode;
+  returnHref?: string;
   data: OwnerBalanceData; month: string; selectedOwnerPersonId?: string; selectedPropertyId?: string;
   enableUnitFilter?: boolean; selectedUnitId?: string; reportType?: string;
   initialStatements?: Record<string, Statement>; invalidationKey?: string; canPrepareDraft?: boolean;
 };
 
 function statementDownloads(statement: Statement | undefined, account: Account, month: string, unitId?: string) {
-  if (!statement || statement.unit?.id !== unitId) return [];
+  if (!statement || (statement.stale && (!statement.published || statement.unit)) || statement.unit?.id !== unitId) return [];
   if (statement.unit || (!statement.published && statement.property?.id === account.propertyId)) {
     const scope = { month, ownerPersonId: account.ownerPersonId, propertyId: account.propertyId };
     const path = statement.unit ? "owner-statement-unit" : "owner-statement-property";
@@ -42,7 +43,7 @@ function statementDownloads(statement: Statement | undefined, account: Account, 
     href: `/api/reports/${file.format === "pdf" ? "pdf" : "excel"}?artifactId=${file.id}` }));
 }
 
-export function OwnerStatementsReport({ workflow, data, month, selectedOwnerPersonId, selectedPropertyId, selectedUnitId,
+export function OwnerStatementsReport({ workflow, returnHref, data, month, selectedOwnerPersonId, selectedPropertyId, selectedUnitId,
   enableUnitFilter = false, initialStatements = {}, reportType = "all", invalidationKey, canPrepareDraft = false }: ReportProps) {
   const router = useRouter();
   const [workflowPending, refreshWorkflow] = useTransition();
@@ -58,6 +59,7 @@ export function OwnerStatementsReport({ workflow, data, month, selectedOwnerPers
     selectedOwnerPersonId && selectedPropertyId ? [`${selectedOwnerPersonId}:${selectedPropertyId}`]
       : selectedUnitId ? data.accounts.map(keyOf) : []));
   const [statements, setStatements] = useState<Record<string, Statement>>(initialStatements);
+  const [tasks, setTasks] = useState<Record<string, NonNullable<Awaited<ReturnType<typeof readStatementReports>>[number]["task"]>>>({});
   const [loading, setLoading] = useState<Set<string>>(new Set());
   const [errors, setErrors] = useState<Set<string>>(new Set());
   const owners = data.ownerOptions.filter(owner => !propertyId || !owner.propertyIds || owner.propertyIds.includes(propertyId));
@@ -82,7 +84,10 @@ export function OwnerStatementsReport({ workflow, data, month, selectedOwnerPers
       for (const result of results) {
         const key = `${result.scope.ownerPersonId}:${result.scope.propertyId}`;
         if (result.failed || (result.statement && result.statement.unit?.id !== selectedUnitId)) setErrors(current => new Set(current).add(key));
-        else setStatements(current => ({ ...current, [key]: result.statement }));
+        else {
+          setStatements(current => ({ ...current, [key]: result.statement }));
+          if (result.task) setTasks(current => ({ ...current, [key]: result.task! }));
+        }
       }
     } catch {
       if (generation === requestGeneration.current) setErrors(current => new Set([...current, ...keys]));
@@ -100,6 +105,7 @@ export function OwnerStatementsReport({ workflow, data, month, selectedOwnerPers
     requestGeneration.current += 1;
     inFlight.current.clear();
     setStatements({});
+    setTasks({});
     setLoading(new Set());
     setErrors(new Set());
     void loadMany(accounts.filter(account => expanded.has(keyOf(account))), true);
@@ -143,19 +149,28 @@ export function OwnerStatementsReport({ workflow, data, month, selectedOwnerPers
   const units = (data.unitOptions ?? []).filter(unit => !propertyId || unit.propertyId === propertyId);
   const pendingFilters = filterMonth !== month || unitId !== (selectedUnitId ?? "") ||
     propertyId !== (selectedPropertyId ?? "") || ownerId !== (selectedOwnerPersonId ?? "");
+  function accountChanged(account: Account) {
+    return tasks[keyOf(account)]?.changed || data.accounts.find(item => keyOf(item) === keyOf(account))?.periodStatus === "stale" ||
+      (selectedPropertyId === account.propertyId && selectedOwnerPersonId === account.ownerPersonId &&
+        data.periods.some(period => period.monthStart === month + "-01" && period.status === "stale"));
+  }
+  function accountDownloads(account: Account) {
+    const statement = statements[keyOf(account)];
+    if (pendingFilters || (accountChanged(account) && (!statement?.published || statement.unit))) return [];
+    return statementDownloads(statement, account, month, selectedUnitId);
+  }
   const downloads = accounts.length < 2 || pendingFilters ? [] : accounts.filter(account => expanded.has(keyOf(account))).flatMap(account =>
-    statementDownloads(statements[keyOf(account)], account, month, selectedUnitId).map(file => ({ ...file,
+    accountDownloads(account).map(file => ({ ...file,
       name: [account.ownerLabel, statements[keyOf(account)]?.unit?.label ?? account.propertyLabel, file.label].join(" · ") })));
   if (sessionBlocked) return <section aria-label="Owner statements report" className="workspace-gutter-x py-6"><p role="alert">Reload the page to verify the current financial session before viewing statements or saved files.</p><Button variant="outline" onClick={() => window.location.reload()}>Reload page</Button></section>;
   return <section className="w-full pb-6" aria-label="Owner statements report">
     <header className="workspace-gutter-x flex min-h-12 items-center gap-3 border-b py-2">
       <Link href="/reports" className="flex items-center gap-1 text-xs text-muted-foreground"><ArrowLeft className="size-4" />All reports</Link>
       <h1 className="text-sm font-semibold">Owner statement</h1>
-      <div className="ml-auto flex items-center gap-2">{accounts.length > 1 && <DropdownMenu>
+      <div className="ml-auto flex items-center gap-2">{downloads.length > 0 && <DropdownMenu>
         <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><Download className="size-4" />Export</Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-w-[440px]">{downloads.length ? downloads.map(file =>
-          <DropdownMenuItem asChild key={file.href}><FinancialReportLink href={file.href}>{file.name}</FinancialReportLink></DropdownMenuItem>)
-          : <DropdownMenuItem disabled>{pendingFilters ? "Apply your filters to export" : selectedUnitId ? "Open the unit statement to export" : "Expand a published statement to export its saved files"}</DropdownMenuItem>}
+        <DropdownMenuContent align="end" className="max-w-[440px]">{downloads.map(file =>
+          <DropdownMenuItem asChild key={file.href}><FinancialReportLink href={file.href}>{file.name}</FinancialReportLink></DropdownMenuItem>)}
         </DropdownMenuContent></DropdownMenu>}<Button size="sm" variant="outline" onClick={()=>window.location.reload()}>Refresh</Button></div>
     </header>
     <form method="get" className={`workspace-gutter-x flex flex-wrap items-center gap-2 border-b bg-blue-50/20 py-2 ${enableUnitFilter
@@ -180,16 +195,22 @@ export function OwnerStatementsReport({ workflow, data, month, selectedOwnerPers
       <div className="flex items-center gap-3 py-3 text-xs text-muted-foreground"><span>{data.accountTotal} owner {data.accountTotal === 1 ? "account" : "accounts"}</span>{accounts.length > 1 && <div className="ml-auto flex gap-2"><Button variant="ghost" size="sm" className="h-7 text-xs" onClick={async()=>{setExpanded(new Set(accounts.map(keyOf))); await loadMany(accounts);}}>Expand all</Button><Button variant="ghost" size="sm" className="h-7 text-xs" onClick={()=>setExpanded(new Set())}>Collapse all</Button></div>}</div>
       <div className="space-y-3">{accounts.map(account=>{
         const key=keyOf(account); const statement=statements[key]; const open=expanded.has(key);
-        const files = pendingFilters ? [] : statementDownloads(statement, account, month, selectedUnitId);
-        const periodIsStale = data.accounts.find(item => keyOf(item) === key)?.periodStatus === "stale" ||
-          (selectedPropertyId === account.propertyId && selectedOwnerPersonId === account.ownerPersonId &&
-            data.periods.some(period => period.monthStart === month + "-01" && period.status === "stale"));
+        const files = accountDownloads(account);
+        const periodIsStale = accountChanged(account);
         const loaded = key in statements && !loading.has(key) && !errors.has(key) && !pendingFilters;
-        const offerDraft = loaded && !statement && canPrepareDraft && !periodIsStale && !workflow;
-        const manageHref=`/balances?${new URLSearchParams({view:"statements",manage:"1",month,ownerPersonId:account.ownerPersonId,propertyId:account.propertyId})}`;
+        const offerDraft = loaded && !statement && canPrepareDraft && !periodIsStale && !workflow && (!tasks[key] || tasks[key].title === "Prepare draft");
+        const back = returnHref ?? pageHref(data.accountPage);
+        const manageHref = `/balances?${new URLSearchParams({ view: "statements", manage: "1", month,
+          ownerPersonId: account.ownerPersonId, propertyId: account.propertyId, ...(selectedUnitId ? { unitId: selectedUnitId } : {}), returnTo: back })}`;
+        const needsTask = loaded && (!statement || statement.stale);
+        const showReason = needsTask && !statement && (periodIsStale || !!tasks[key] || !!workflow);
+        const actionText = needsTask && tasks[key] ? tasks[key].title : periodIsStale ? "Calculate month again" : "Manage statement";
         return <section key={key} className="overflow-hidden rounded-md border border-border" aria-label={`${account.ownerLabel} statement`}>
           <button type="button" aria-expanded={open} aria-controls={`statement-${key}`} onClick={()=>toggle(account)} className="flex w-full items-center gap-2 bg-muted/40 px-3 py-3 text-left text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{open?<ChevronDown className="size-3"/>:<ChevronRight className="size-3"/>}<span>{account.propertyLabel} | {account.ownerLabel}</span><span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground">{month}</span></button>
           <div id={`statement-${key}`} hidden={!open} className="space-y-3 p-3">
+            {showReason && <div><h3 className="font-semibold">This month is not ready yet</h3>
+              {periodIsStale ? <p>New transactions were added after this month was calculated.</p>
+                : !workflow && tasks[key]?.description ? <p>{tasks[key].description}</p> : null}</div>}
             {workflow && <div hidden={pendingFilters || errors.has(key)} aria-busy={workflowPending || loading.has(key)}>{workflow}</div>}
             {(loading.has(key) || (!(key in statements) && !errors.has(key)))?<p role="status" className="text-sm text-muted-foreground">Loading statement…</p>:errors.has(key)?<div role="alert" className="text-sm">{selectedUnitId ? "The unit statement could not be verified." : "Unable to load this statement."} <Button variant="link" onClick={()=>void load(account)}>Retry</Button></div>:statement?<>
               <div className="flex flex-wrap items-center gap-3 text-xs"><span className="text-muted-foreground">{statement.unit ? `Unit view · ${statement.unit.label}` : statement.published ? "Published" : "Draft preview"} · {statement.statementNumber}{statement.stale?" · Account has newer activity":""}</span>
@@ -208,12 +229,13 @@ export function OwnerStatementsReport({ workflow, data, month, selectedOwnerPers
                   </DropdownMenu>
                 ) : null}
               </div>
+              {!statement.published && (statement.stale || periodIsStale) && <p role="status" className="rounded-md border p-3">This month changed. The numbers below are old. Update the month to see new numbers.</p>}
               {statement.published && (statement.stale || periodIsStale) ? <p role="status" className="text-sm text-muted-foreground">The saved files show this month before it changed.</p> : null}
               <StatementTables statement={statement} property={account.propertyLabel} view={view} month={month}/>
             </>:offerDraft ? (
               <PrepareStatementDraft propertyId={account.propertyId} ownerPersonId={account.ownerPersonId} monthStart={`${month}-01`} />
-            ):loaded && !periodIsStale && !workflow ? <p className="py-3 text-sm text-muted-foreground">No draft is available for this month.</p> : null}
-            {loaded && !offerDraft && !workflow ? <div className="flex justify-end"><Link href={manageHref} className="text-sm font-medium underline underline-offset-4">{periodIsStale ? "Calculate month again" : statement?.stale ? "Review changed month" : "Manage statement"}</Link></div> : null}
+            ):loaded && !showReason && !workflow ? <p className="py-3 text-sm text-muted-foreground">No draft is available for this month.</p> : null}
+            {loaded && !offerDraft && !workflow ? <div className="flex justify-end"><Link href={manageHref} className="text-sm font-medium underline underline-offset-4">{actionText}</Link></div> : null}
           </div>
         </section>;
       })}</div>
