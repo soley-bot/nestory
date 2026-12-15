@@ -87,6 +87,7 @@ import type {
 } from "@/features/leases/lease.types";
 import { getCalendarDateInTimeZone } from "@/features/leases/lease-billing-rule-state";
 import { workflowReturnHref } from "@/features/leases/workflow-return";
+import { DayOrMonthField, NotClearField } from "@/features/finance-operations/components/not-clear-fields";
 import { useBusinessDate } from "@/lib/dates/business-date-provider";
 import { formatDate, formatCalendarDate, formatLeaseMonth } from "@/lib/dates/format";
 
@@ -791,20 +792,17 @@ function LeaseDepositPanel({
                     required
                   />
                 </DepositField>
-                <DepositField label="Date">
-                  <DatePickerField
-                    ariaLabel="Deposit activity date"
-                    defaultValue={getBusinessDateValue()}
-                    name="eventDate"
-                    onValueChange={() => setDepositDirty(true)}
-                  />
-                </DepositField>
+                <DepositDateField
+                  defaultValue={getBusinessDateValue()}
+                  onValueChange={() => setDepositDirty(true)}
+                />
                 <DepositField label="Amount">
                   <NumberInput name="amount" required />
                 </DepositField>
                 <DepositField label="Receipt or note">
                   <Input name="reference" />
                 </DepositField>
+                <NotClearField />
                 <div className="flex justify-end sm:col-span-2">
                   <Button disabled={pending} type="submit">
                     {depositPending ? "Saving..." : "Save deposit activity"}
@@ -834,6 +832,22 @@ function LeaseDepositPanel({
         <Button onClick={requestClose} type="button" variant="ghost">Cancel</Button>
       </div>
     </div>
+  );
+}
+
+/** Deposit date, with "I don't know the day" for deposits copied from old files. */
+function DepositDateField({ defaultValue, onValueChange }: { defaultValue: string; onValueChange: () => void }) {
+  const [value, setValue] = useState(defaultValue);
+  const change = (next: string) => { setValue(next); onValueChange(); };
+  return (
+    <DayOrMonthField dateName="eventDate" label="Date" onValueChange={change} value={value}>
+      <DatePickerField
+        ariaLabel="Deposit activity date"
+        defaultValue={value}
+        name="eventDate"
+        onValueChange={change}
+      />
+    </DayOrMonthField>
   );
 }
 

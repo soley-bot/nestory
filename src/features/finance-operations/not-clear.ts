@@ -2,7 +2,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/types/database";
 
-export type NotClearSourceType = "expense_transaction" | "tenant_invoice_payment";
+export const NOT_CLEAR_SOURCE_TYPES = [
+  "expense_transaction",
+  "tenant_invoice_payment",
+  "lease_deposit_event",
+  "owner_cash_event",
+  "property_withdrawal",
+] as const;
+
+export type NotClearSourceType = (typeof NOT_CLEAR_SOURCE_TYPES)[number];
 
 export type NotClearRequest = {
   dayUnknown: boolean;

@@ -1,6 +1,7 @@
 "use client";
 
 import { FinancialFormCancel, FinancialForm, FinancialReportBoundary, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
+import { DayOrMonthField, NotClearField } from "./not-clear-fields";
 import { NotClearList } from "./not-clear-list";
 import type { NotClearEntry } from "@/features/finance-operations/data/not-clear-entries";
 
@@ -3957,15 +3958,16 @@ function WithdrawalForm({
           </p>
         </div>
         <div>
-          <Field label="Payment date">
+          <DayOrMonthField dateName="withdrawalDate" label="Payment date" onValueChange={setWithdrawalDate} value={withdrawalDate}>
             <DatePickerField
+              ariaLabel="Payment date"
               defaultValue={withdrawalDate}
               name="withdrawalDate"
               onValueChange={setWithdrawalDate}
               aria-describedby="distribution-date-help"
               required
             />
-          </Field>
+          </DayOrMonthField>
           <p id="distribution-date-help" className="mt-1 text-xs text-muted-foreground">
             Use the actual payment date, not the rent month. Available cash is checked on this date.
           </p>
@@ -3979,6 +3981,7 @@ function WithdrawalForm({
             required
           />
         </Field>
+        <NotClearField />
       </div>
       <ActionMessage state={state} />
       <FormFooter>

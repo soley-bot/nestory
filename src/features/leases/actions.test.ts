@@ -723,6 +723,38 @@ describe("Lease occupancy evidence input", () => {
     expect(requirePermission).toHaveBeenCalledWith("leases.change_terms");
   });
 
+  it("records deposit activity for a month only and adds it to Not clear", async () => {
+    const eventId = "60000000-0000-0000-0000-000000000009";
+    rpc.mockResolvedValueOnce({ data: eventId, error: null });
+    rpc.mockResolvedValueOnce({ data: "flag-id", error: null });
+    const formData = new FormData();
+    Object.entries({ amount: "800", eventDate: "2026-10-01", eventType: "received",
+      leaseDepositId: "50000000-0000-0000-0000-000000000001",
+      liabilityAccountId: "70000000-0000-0000-0000-000000000001", reference: "",
+      idempotencyKey: "deposit-month-only-1", dayUnknown: "1", notClear: "1", notClearNote: "Pet deposit too?",
+    }).forEach(([key, value]) => formData.set(key, value));
+    await expect(recordLeaseDepositEventAction({}, formData)).resolves.toEqual({
+      message: "Deposit activity saved. Added to Not clear.", status: "success",
+    });
+    expect(rpc).toHaveBeenLastCalledWith("flag_finance_entry_not_clear", {
+      p_day_unknown: true, p_note: "Pet deposit too?", p_organization_id: organizationId,
+      p_source_id: eventId, p_source_type: "lease_deposit_event",
+    });
+  });
+
+  it("refuses month-only deposit activity that is not on the 1st", async () => {
+    const formData = new FormData();
+    Object.entries({ amount: "800", eventDate: "2026-10-05", eventType: "received",
+      leaseDepositId: "50000000-0000-0000-0000-000000000001",
+      liabilityAccountId: "70000000-0000-0000-0000-000000000001", reference: "",
+      idempotencyKey: "deposit-month-only-2", dayUnknown: "1",
+    }).forEach(([key, value]) => formData.set(key, value));
+    await expect(recordLeaseDepositEventAction({}, formData)).resolves.toEqual({
+      message: "Choose the month. The entry is saved on the 1st of that month.", status: "error",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("rejects a deposit submission without a stable retry key", async () => {
     const formData = new FormData();
     Object.entries({ amount: "50", eventDate: "2027-05-03", eventType: "refunded",

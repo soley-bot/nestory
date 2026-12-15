@@ -8,7 +8,8 @@ import { canonicalizeOwnerOpeningAmount } from "@/features/owner-balances/owner-
 import { ownerCashActivityHref } from "./owner-account-view";
 import { requireFinanceCorrectionContext, requireFinanceOperationContext } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
-import { formatDate } from "@/lib/dates/format";
+import { formatDate, formatLeaseMonth } from "@/lib/dates/format";
+import { flagEntryNotClear, readNotClearRequest, withNotClearMessage } from "@/features/finance-operations/not-clear";
 
 export type OwnerCashActionState = { status: "idle" | "error" | "success"; message?: string; activityHref?: string };
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Choose a valid record.");
@@ -36,6 +37,12 @@ function commandError(message: string | undefined) {
   return "The change could not be saved. Refresh the account, check the date and owner assignment, then try again.";
 }
 
+function ownerCashEventId(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const id = (data as Record<string, unknown>).owner_cash_event_id;
+  return typeof id === "string" && uuid.safeParse(id).success ? id : null;
+}
+
 function refresh(propertyId: string) {
   revalidatePath(`/properties/${propertyId}`, "layout");
   for (const path of ["/finance", "/balances", "/reports", "/ledger"]) revalidatePath(path);
@@ -50,9 +57,12 @@ export async function recordOwnerContributionAction(_previous: OwnerCashActionSt
     amount = canonicalizeOwnerOpeningAmount(input.amount);
     if (amount === "0.00") return { status: "error", message: "Enter an amount greater than zero." };
   } catch { return { status: "error", message: "Enter a positive amount with up to 12 integer digits and 2 decimal places." }; }
+  const notClear = readNotClearRequest(formData, input.eventDate);
+  if (notClear && "error" in notClear) return { status: "error", message: notClear.error };
   // Authorization stays outside the database error boundary so redirects propagate.
   const context = await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
+  let eventId: string | null = null;
   try {
     const result = await supabase.rpc("record_owner_contribution", {
       p_amount: amount, p_currency: input.currency, p_event_date: input.eventDate,
@@ -61,11 +71,16 @@ export async function recordOwnerContributionAction(_previous: OwnerCashActionSt
       p_property_id: input.propertyId, p_reason: input.reason,
     });
     if (result.error) return { status: "error", message: commandError(result.error.message) };
+    eventId = ownerCashEventId(result.data);
   } catch { return { status: "error", message: "The contribution could not be recorded. Please try again." }; }
+  const flagged = notClear && eventId
+    ? await flagEntryNotClear(supabase, context.organizationId, "owner_cash_event", eventId, notClear)
+    : false;
   refresh(input.propertyId);
+  const savedFor = notClear?.dayUnknown ? formatLeaseMonth(input.eventDate, "long") : formatDate(input.eventDate);
   return {
     status: "success",
-    message: `Owner contribution of USD ${amount} recorded for ${formatDate(input.eventDate)}.`,
+    message: withNotClearMessage(`Owner contribution of USD ${amount} recorded for ${savedFor}.`, notClear, flagged),
     activityHref: ownerCashActivityHref(input.propertyId, input.eventDate.slice(0, 7), input.ownerPersonId),
   };
 }

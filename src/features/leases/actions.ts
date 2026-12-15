@@ -12,6 +12,7 @@ import {
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { financialWriteError } from "@/lib/finance/financial-write-context";
 import { postgresUuid } from "@/lib/validation/postgres-uuid";
+import { flagEntryNotClear, readNotClearRequest, withNotClearMessage } from "@/features/finance-operations/not-clear";
 import {
   getLeaseMutationErrorMessage,
   parseFutureRentTermInput,
@@ -1426,16 +1427,22 @@ export async function recordLeaseDepositEventAction(_state: LeaseActionState, fo
   const context = await requirePermission("leases.change_terms");
   const parsed = depositEventSchema.safeParse({ amount: readString(formData, "amount"), eventDate: readString(formData, "eventDate"), eventType: readString(formData, "eventType"), idempotencyKey: readString(formData, "idempotencyKey"), leaseDepositId: readString(formData, "leaseDepositId"), liabilityAccountId: readString(formData, "liabilityAccountId"), reference: readString(formData, "reference") });
   if (!parsed.success) return invalidFormState(parsed.error);
+  const notClear = readNotClearRequest(formData, parsed.data.eventDate);
+  if (notClear && "error" in notClear) return { message: notClear.error, status: "error" };
   const supabase = await createSupabaseServerClient(formData);
-  const { error } = await supabase.rpc("record_lease_deposit_event_idempotent", { p_organization_id: context.organizationId, p_lease_deposit_id: parsed.data.leaseDepositId, p_liability_account_id: parsed.data.liabilityAccountId, p_event_type: parsed.data.eventType, p_event_date: parsed.data.eventDate, p_amount: parsed.data.amount, p_reference: parsed.data.reference, p_idempotency_key: parsed.data.idempotencyKey });
+  const { data: eventId, error } = await supabase.rpc("record_lease_deposit_event_idempotent", { p_organization_id: context.organizationId, p_lease_deposit_id: parsed.data.leaseDepositId, p_liability_account_id: parsed.data.liabilityAccountId, p_event_type: parsed.data.eventType, p_event_date: parsed.data.eventDate, p_amount: parsed.data.amount, p_reference: parsed.data.reference, p_idempotency_key: parsed.data.idempotencyKey });
   if (error) return {
     message: error.message.includes("Conflicting financial idempotency request")
       ? "This request was already saved with different details. Refresh the deposit history before trying again."
       : leaseActionErrorMessage(error),
     status: "error",
   };
+  const flagged = notClear && typeof eventId === "string"
+    ? await flagEntryNotClear(supabase, context.organizationId, "lease_deposit_event", eventId, notClear)
+    : false;
   revalidatePath("/leases"); revalidatePath("/overview"); revalidatePath("/ledger"); revalidatePath("/timeline");
-  return { message: "Deposit activity saved.", status: "success" };
+  if (notClear) { revalidatePath("/finance"); revalidatePath("/balances", "layout"); }
+  return { message: withNotClearMessage("Deposit activity saved.", notClear, flagged), status: "success" };
 }
 
 export async function reverseLeaseDepositEventAction(_state: LeaseActionState, formData: FormData): Promise<LeaseActionState> {
