@@ -1,5 +1,7 @@
 "use client";
 
+import { MoneyHiddenMessage } from "@/components/ui/money-hidden-message";
+
 import { FinancialForm, FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 
 import Link from "next/link";
@@ -90,7 +92,7 @@ type TimelineScreenProps = {
 export function TimelineScreen(props: TimelineScreenProps) {
   return <FinancialReportBoundary expectedGeneration={props.financialGeneration} fallback={
     <WorkspacePage title={props.title ?? "Timeline"}>
-      <p className="text-sm text-muted-foreground">Timeline amounts and actions are unavailable until the financial workspace is refreshed.</p>
+      <MoneyHiddenMessage />
     </WorkspacePage>
   }><TimelineScreenContent {...props} /></FinancialReportBoundary>;
 }
@@ -292,11 +294,11 @@ function TimelineScreenContent({
           ) : null}
         </>
       }
-      breadcrumbCurrent={pathname === "/timeline" ? "Records" : title}
+      breadcrumbCurrent={pathname === "/timeline" ? "Items" : title}
       breadcrumbItems={
         pathname === "/timeline"
           ? undefined
-          : [{ href: "/timeline", label: "Records" }]
+          : [{ href: "/timeline", label: "Items" }]
       }
       context={<span>{getTimelineScopeLabel(scope)}</span>}
       contextHref={pathname}
@@ -398,15 +400,15 @@ function TimelineScreenContent({
 
 export function getTimelineScopeLabel(scope: TimelineScope) {
   if (scope === "property") {
-    return "Property records";
+    return "Properties";
   }
 
   if (scope === "maintenance") {
-    return "Maintenance records";
+    return "Maintenance items";
   }
 
   if (scope === "financial") {
-    return "Financial records";
+    return "Financial entries";
   }
 
   return "All history";
@@ -440,7 +442,7 @@ export function getTimelineDrawerDescription(
   mode: "create" | "edit" | "archive" | "restore" | "document" | "activity",
 ) {
   if (mode === "archive") {
-    return "Hides this record from normal timeline views while keeping audit history.";
+    return "Hides this item from normal timeline views while keeping audit history.";
   }
 
   if (mode === "activity") {
@@ -512,14 +514,14 @@ export function getTimelineReviewContext(
 ): TimelineReviewContext | null {
   if (focusedState.hasFocusedEvent) {
     return {
-      suffix: "Opened from activity history · Archived records included",
+      suffix: "Opened from activity history · Archived items included",
     };
   }
 
   if (focusedState.hasFocusedEventIntent) {
     return {
       detail: "It may be hidden by filters, or you may not have access.",
-      suffix: "Event unavailable",
+      suffix: "Event missing. Check the filters.",
     };
   }
 
@@ -625,7 +627,7 @@ function RestoreTimelineEventPanel({
           </p>
         </div>
         <p className="mt-4 rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-          Restoring makes this record visible in normal timeline views again.
+          Restoring makes this item visible in normal timeline views again.
         </p>
         {state.message ? (
           <p

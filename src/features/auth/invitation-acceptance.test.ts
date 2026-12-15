@@ -78,7 +78,7 @@ describe("invitation acceptance", () => {
     formData.set("invitationId", invitationId);
 
     await expect(acceptInvitationAction({}, formData)).resolves.toEqual({
-      message: "This invitation has expired. Ask a workspace administrator to renew it.",
+      message: "This invitation has expired. Ask your manager to renew it.",
       status: "error",
     });
     expect(rpc).toHaveBeenCalledExactlyOnceWith(

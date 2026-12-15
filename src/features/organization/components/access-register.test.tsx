@@ -128,7 +128,7 @@ describe("AccessRegister", () => {
     render(<RegisterHarness />);
 
     await user.type(
-      screen.getByRole("searchbox", { name: "Search workspace access" }),
+      screen.getByRole("searchbox", { name: "Search app access" }),
       "mina",
     );
 
@@ -166,7 +166,7 @@ describe("AccessRegister", () => {
     render(<RegisterHarness />);
 
     await user.type(
-      screen.getByRole("searchbox", { name: "Search workspace access" }),
+      screen.getByRole("searchbox", { name: "Search app access" }),
       "not present",
     );
 

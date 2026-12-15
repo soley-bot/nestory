@@ -120,7 +120,7 @@ export function PeopleFilters({
                   </div>
 
                   <div className="space-y-3 p-3">
-                    <FilterSection title="Record state">
+                    <FilterSection title="Show archived">
                       <FilterField label="Status">
                         <SelectControl
                           ariaLabel="Filter by status"
@@ -143,7 +143,7 @@ export function PeopleFilters({
 
                       <FilterField label="Archive">
                         <SelectControl
-                          ariaLabel="Filter by archive state"
+                          ariaLabel="Show archived"
                           className={compactSelectClassName}
                           onValueChange={(value) =>
                             replaceParam(
@@ -153,16 +153,16 @@ export function PeopleFilters({
                             )
                           }
                           options={[
-                            { label: "Active records", value: "active" },
+                            { label: "Active items", value: "active" },
                             { label: "Archived", value: "archived" },
-                            { label: "All records", value: "all" },
+                            { label: "All items", value: "all" },
                           ]}
                           value={viewQuery.archiveState}
                         />
                       </FilterField>
                     </FilterSection>
 
-                    <FilterSection title="Table setup">
+                    <FilterSection title="Sort & rows">
                       <FilterField label="Sort">
                         <SelectControl
                           ariaLabel="Sort people"

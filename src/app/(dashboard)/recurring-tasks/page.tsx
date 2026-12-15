@@ -10,16 +10,16 @@ export default function RecurringTasksPage({
 }: RecurringTasksPageProps) {
   return renderMaintenanceRoute({
     baseReview: "recurring",
-    createButtonLabel: "New recurring task",
+    createButtonLabel: "New repeating job",
     defaults: { review: "recurring" },
-    emptyLabel: "No recurring maintenance found.",
+    emptyLabel: "No repeating jobs found.",
     flowLabel: "Preventive maintenance",
-    listLabel: "recurring work",
-    recordLabel: "recurring task",
+    listLabel: "repeating jobs",
+    recordLabel: "repeating job",
     searchParams,
     surfaceVariant: "routine",
-    title: "Recurring Work",
+    title: "Repeating jobs",
   });
 }
 
-export const metadata: Metadata = { title: "Recurring tasks" };
+export const metadata: Metadata = { title: "Repeating jobs" };
