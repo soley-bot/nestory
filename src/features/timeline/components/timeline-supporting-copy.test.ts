@@ -12,7 +12,7 @@ describe("Timeline supporting copy", () => {
         hasFocusedEventIntent: true,
       }),
     ).toEqual({
-      suffix: "Opened from activity history · Archived records included",
+      suffix: "Opened from activity history · Archived items included",
     });
   });
 
@@ -24,7 +24,7 @@ describe("Timeline supporting copy", () => {
       }),
     ).toEqual({
       detail: "It may be hidden by filters, or you may not have access.",
-      suffix: "Event unavailable",
+      suffix: "Event missing. Check the filters.",
     });
   });
 

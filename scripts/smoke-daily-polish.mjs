@@ -299,7 +299,7 @@ try {
   ]) {
     await check(name, async () => {
       await navigate(route);
-      const expand = page.getByRole("button", { name: "Expand Records navigation", exact: true });
+      const expand = page.getByRole("button", { name: "Expand Files & history navigation", exact: true });
       if (await expand.count()) await expand.click();
       const nav = page.getByRole("navigation", { name: "Global navigation", exact: true });
       for (const [label, href] of [["Financial timeline", "/financial-timeline"], ["Maintenance timeline", "/maintenance-timeline"]]) {

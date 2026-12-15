@@ -74,17 +74,15 @@ export function ArchivePersonPanel({
         {hasBlockingLeases ? (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              {blockingLeases.length > 1
-                ? "This tenant has open leases. End or cancel each lease from its lease record first, then return here to archive the tenant."
-                : "This tenant has an open lease. End or cancel it from the lease record first, then return here to archive the tenant."} All linked history remains available.
+              End this tenant&apos;s lease first.
             </p>
             <div className="flex flex-wrap gap-2">
               {blockingLeases.map((lease, index) => (
                 <Button asChild key={lease.id} size="sm" variant="outline">
                   <Link href={lease.href}>
                     {blockingLeases.length > 1
-                      ? `Review lease ${index + 1}`
-                      : "Review lease"}
+                      ? `Open lease ${index + 1}`
+                      : "Open lease"}
                   </Link>
                 </Button>
               ))}

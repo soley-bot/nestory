@@ -34,7 +34,7 @@ describe("People delayed navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
     select("Filter by status", "missing_contact");
     const first = navigation.replace.mock.lastCall![0];
-    select("Filter by archive state", "archived");
+    select("Show archived", "archived");
     expect(lastParams().get("status")).toBe("missing_contact");
     expect(lastParams().get("archiveState")).toBe("archived");
     expect(lastParams().get("pageSize")).toBe("25");

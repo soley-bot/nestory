@@ -17,7 +17,7 @@ describe("OverviewScreen", () => {
     const context = { generation: 2, status: "open" as const, financial_start_date: "2026-10-01", enforced: true };
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ organizationId: "org-1", context }) })));
     render(<FinancialWriteProvider organizationId="org-1" context={context}><OverviewScreen data={{ ...data, financialGeneration: 1 }} query={query} /></FinancialWriteProvider>);
-    expect(screen.getByRole("heading", { name: "Dashboard", level: 1 })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Overview", level: 1 })).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("Reload the page");
     expect(screen.queryByRole("region", { name: "Portfolio metrics" })).toBeNull();
   });
@@ -32,7 +32,7 @@ describe("OverviewScreen", () => {
 
     expect(headerRows).toHaveLength(1);
     expect(classTokens(headerRow)).toContain("items-center");
-    expect(headerRow.contains(screen.getByRole("heading", { name: "Dashboard", level: 1 }))).toBe(true);
+    expect(headerRow.contains(screen.getByRole("heading", { name: "Overview", level: 1 }))).toBe(true);
     expect(screen.queryByRole("navigation", { name: "Overview lenses" })).toBeNull();
     expect(within(headerRow).queryByRole("link", { name: /Review maintenance/i })).toBeNull();
     expect(within(headerRow).queryByRole("button", { name: /Change reporting month/i })).toBeNull();

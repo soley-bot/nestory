@@ -49,7 +49,7 @@ export function WorkspaceSplitView({
       data-slot="workspace-split-view"
     >
       <section
-        aria-label="Workspace content"
+        aria-label="Page content"
         className="min-w-0 bg-background outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         data-slot="workspace-main-surface"
         role="region"
@@ -60,7 +60,7 @@ export function WorkspaceSplitView({
 
       {showQuickView ? (
         <RecordQuickViewDialog
-          label={inspectorLabel ?? "Record quick view"}
+          label={inspectorLabel ?? "Quick view"}
           onClose={closeInspector}
           open
           size={inspectorSize}

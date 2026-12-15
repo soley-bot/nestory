@@ -226,7 +226,7 @@ async function assertRentReadyAndDownstream(page, origin, setup) {
     page,
     `${origin}/maintenance?action=create&propertyId=${setup.propertyId}&unitId=${setup.unitId}`,
   );
-  const maintenanceDialog = page.getByRole("dialog", { name: "New maintenance case" });
+  const maintenanceDialog = page.getByRole("dialog", { name: "New repair job" });
   await maintenanceDialog.waitFor();
   assert.equal(await maintenanceDialog.locator('input[name="propertyId"]').inputValue(), setup.propertyId);
   assert.equal(await maintenanceDialog.locator('input[name="unitId"]').inputValue(), setup.unitId);
