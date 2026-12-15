@@ -9,6 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { FinancialDraftBoundary, FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type {
   FinanceOperationsActionState,
@@ -29,6 +30,7 @@ import {
 } from "./tenant-invoice-payment-form";
 
 beforeAll(() => {
+  if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = vi.fn();
   if (!globalThis.crypto?.randomUUID) {
     vi.stubGlobal("crypto", {
       randomUUID: () => "11111111-1111-4111-8111-111111111111",
@@ -40,9 +42,58 @@ afterEach(() => {
   cleanup();
   actionMocks.confirmOwnerCollectionAction.mockReset();
   actionMocks.recordTenantInvoicePaymentAction.mockReset();
+  vi.unstubAllGlobals();
 });
 
 describe("TenantInvoicePaymentForm", () => {
+  it("closes an open receiving-account picker while retaining an errored draft through recovery", async () => {
+    const context = { generation: 2, status: "open", financial_start_date: "2026-10-01", enforced: true } as const;
+    const fetchContext = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ organizationId: "org", context }) });
+    vi.stubGlobal("fetch", fetchContext);
+    actionMocks.recordTenantInvoicePaymentAction.mockResolvedValueOnce({ status: "error", message: "Check the payment reference" });
+    let view: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(<FinancialWriteProvider context={context} organizationId="org">
+        <FinancialDraftBoundary expectedGeneration={2}>{paymentForm({
+          invoice: invoice({ lines: [openLine("Rent", 200), openLine("Parking", 58)] }),
+          payFromAccounts: [account(), { ...account(), id: "account-2", displayName: "Other bank" }],
+        })}</FinancialDraftBoundary>
+      </FinancialWriteProvider>);
+    });
+    const form = view!.container.querySelector("form")!;
+    const key = valueOfNamedInput(view!.container, "idempotencyKey");
+    fireEvent.change(screen.getByLabelText("Reference (optional)"), { target: { value: "First reference" } });
+    fireEvent.submit(form);
+    await screen.findByText("Check the payment reference");
+    fireEvent.change(screen.getByLabelText("Reference (optional)"), { target: { value: "Corrected reference" } });
+    const allocation = form.querySelector<HTMLInputElement>('input[name^="allocation:"]')!;
+    fireEvent.change(allocation, { target: { value: "100" } });
+    fireEvent.input(form.querySelector('[name="settlementDate"]')!, { target: { value: "2026-10-12" } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Received into" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "Other bank" }));
+    const before = new FormData(form);
+    expect(before.get("settlementDate")).toBe("2026-10-12");
+    expect(before.get("receivingAccountId")).toBe("account-2");
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Received into" }), { key: "ArrowDown" });
+    await screen.findByRole("listbox");
+    fetchContext.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { fireEvent.focus(window); });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.body.style.pointerEvents).not.toBe("none");
+    expect(form.closest("[inert]")).not.toBeNull();
+    fireEvent.submit(form);
+    expect(actionMocks.recordTenantInvoicePaymentAction).toHaveBeenCalledTimes(1);
+
+    await act(async () => { fireEvent.focus(window); });
+    expect(form.closest("[inert]")).toBeNull();
+    expect(valueOfNamedInput(view!.container, "reference")).toBe("Corrected reference");
+    expect(allocation.value).toBe("100");
+    expect(valueOfNamedInput(view!.container, "idempotencyKey")).toBe(key);
+    expect(new FormData(form).get("settlementDate")).toBe(before.get("settlementDate"));
+    expect(new FormData(form).get("receivingAccountId")).toBe(before.get("receivingAccountId"));
+    expect(view!.container.querySelector("form")).toBe(form);
+  });
+
   it("confirms dirty invoice switching and retains values and key when keeping edits", async () => {
     const user = userEvent.setup(); const onChooseAnother = vi.fn();
     const { container, rerender } = render(<TenantInvoicePaymentForm invoice={invoice()} onChooseAnother={onChooseAnother} onReceiptResult={vi.fn()} onSuccess={vi.fn()} ownerLabel="Owner" payFromAccounts={[account()]} />);

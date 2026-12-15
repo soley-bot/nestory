@@ -31,6 +31,7 @@ export async function exportStatementView(request: Request, scope: "property" | 
       const report = await readStatementReport({ month, ownerPersonId, propertyId, ...(unitId ? { unitId } : {}),
         ...(generation === null ? {} : { expectedGeneration: Number(generation) }) });
       if (scope === "property" && report?.published) return problem("This statement has been issued. Refresh to download its saved files.", 409);
+      if (report?.stale && (!report.published || scope === "unit")) return problem("Update this month before exporting.", 409);
       const identity = scope === "unit" ? report?.unit : report?.property;
       if (!report || !identity || identity.id !== (unitId ?? propertyId) || (scope === "property" && report.unit)) {
         return problem("The selected statement is unavailable.", 409);
