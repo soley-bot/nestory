@@ -66,6 +66,24 @@ export async function fixTenantPaymentAction(
     };
   }
 
+  // Keep an open "Not clear" mark: the new payment takes it over, so it stays
+  // on the Not clear list until someone confirms it.
+  const notClear = input.route === "through_ips"
+    ? await supabase.from("finance_entry_flags").select("note, day_unknown")
+        .eq("organization_id", context.organizationId)
+        .eq("source_type", "tenant_invoice_payment")
+        .eq("source_id", input.settlementId)
+        .eq("status", "open")
+        .maybeSingle()
+    : { data: null, error: null };
+  if (notClear.error) {
+    return {
+      status: "error",
+      message: "We could not read the old payment. Refresh the page and try again.",
+      ...(alreadyCancelled ? { oldCancelled: true } : {}),
+    };
+  }
+
   if (!alreadyCancelled) {
     const { error } = await reverseSettlement(supabase, {
       organizationId: context.organizationId,
@@ -87,6 +105,17 @@ export async function fixTenantPaymentAction(
   if (original.receivingAccountId) record.set("receivingAccountId", original.receivingAccountId);
   for (const allocation of correctedAllocations(original.allocations, Number(input.amount))) {
     record.set(`allocation:${allocation.lineId}`, (allocation.amount / 100).toFixed(2));
+  }
+  if (notClear.data) {
+    if (notClear.data.note) {
+      record.set("notClear", "1");
+      record.set("notClearNote", notClear.data.note);
+    }
+    // "Day not known" only stays if the date was not changed: a new date means
+    // staff now know the day.
+    if (notClear.data.day_unknown && input.settlementDate === input.originalDate && input.settlementDate.endsWith("-01")) {
+      record.set("dayUnknown", "1");
+    }
   }
   const result = input.route === "through_ips"
     ? await recordTenantInvoicePaymentAction({}, record)

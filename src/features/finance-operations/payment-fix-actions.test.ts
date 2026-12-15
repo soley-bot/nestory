@@ -142,6 +142,21 @@ describe("fix tenant payment", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
+  it("moves an open Not clear mark to the new payment", async () => {
+    mocks.tables.finance_entry_flags = { note: "Ask Thida which month", day_unknown: true };
+    await fixTenantPaymentAction({}, form({ originalDate: "2026-11-01", settlementDate: "2026-11-01", reference: "ABA 2" }));
+    const recorded = Object.fromEntries(mocks.record.mock.calls[0][1] as FormData);
+    expect(recorded).toMatchObject({ notClear: "1", notClearNote: "Ask Thida which month", dayUnknown: "1" });
+  });
+
+  it("drops the day-not-known mark when the date is changed, but keeps the note", async () => {
+    mocks.tables.finance_entry_flags = { note: "Ask Thida which month", day_unknown: true };
+    await fixTenantPaymentAction({}, form({ originalDate: "2026-11-01", settlementDate: "2026-11-14" }));
+    const recorded = Object.fromEntries(mocks.record.mock.calls[0][1] as FormData);
+    expect(recorded).toMatchObject({ notClear: "1", notClearNote: "Ask Thida which month" });
+    expect(recorded.dayUnknown).toBeUndefined();
+  });
+
   it("keeps the old payment marked as cancelled when a retry fails validation", async () => {
     const result = await fixTenantPaymentAction({}, form({ oldCancelled: "1", reference: "x".repeat(161) }));
     expect(result).toMatchObject({ status: "error", oldCancelled: true });
