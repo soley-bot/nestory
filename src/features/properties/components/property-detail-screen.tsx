@@ -219,7 +219,17 @@ function PropertyDetailScreenContent({
           ) : <div className="mt-2">
             <p>You can&apos;t add a lease here yet. First set the rental type.</p>
             {canWrite && !property.isArchived ? (
-              <a className="underline" href="#property-overview">Choose rental type</a>
+              <button
+                className="underline"
+                onClick={() => {
+                  // The rental type controls live only in the Overview tab, so switch to it first.
+                  document.getElementById("property-tab-overview")?.click();
+                  window.setTimeout(() => document.getElementById("property-overview")?.scrollIntoView({ block: "start" }), 0);
+                }}
+                type="button"
+              >
+                Choose rental type
+              </button>
             ) : <p>Ask your manager.</p>}
           </div>}
         </div>
