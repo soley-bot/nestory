@@ -18,8 +18,10 @@ import type { OwnerBalanceData } from "../owner-balance.types";
 import { readStatementReport, readStatementReports } from "../statement-report-action";
 import { PrepareStatementDraft } from "@/features/owner-close/components/prepare-statement-draft";
 
-const STATEMENT_LOAD_GROUP_SIZE = 1;
-const STATEMENT_LOAD_CONCURRENCY = 3;
+// The server reads each group's accounts in parallel and reports failures per
+// account. Server Actions from the client run one at a time, so groups load in
+// order; small groups keep each call well inside the request time limit.
+const STATEMENT_LOAD_GROUP_SIZE = 3;
 
 type Statement = Awaited<ReturnType<typeof readStatementReport>>;
 type Account = { ownerPersonId: string; propertyId: string; ownerLabel: string; propertyLabel: string };
@@ -84,7 +86,6 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
     // load small groups and show each statement as soon as it is ready.
     const groups: Account[][] = [];
     for (let index = 0; index < pending.length; index += STATEMENT_LOAD_GROUP_SIZE) groups.push(pending.slice(index, index + STATEMENT_LOAD_GROUP_SIZE));
-    let next = 0;
     async function loadGroup(group: Account[]) {
       const groupKeys = group.map(keyOf);
       try {
@@ -109,10 +110,10 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
         }
       }
     }
-    async function worker() {
-      while (next < groups.length && generation === requestGeneration.current) await loadGroup(groups[next++]);
+    for (const group of groups) {
+      if (generation !== requestGeneration.current) break;
+      await loadGroup(group);
     }
-    await Promise.all(Array.from({ length: Math.min(STATEMENT_LOAD_CONCURRENCY, groups.length) }, worker));
   }
   const refreshStatements = useEffectEvent(() => {
     // A refreshed server payload or another session can invalidate even an
