@@ -67,3 +67,15 @@ it("calculates evidence fingerprint and blocks submission while hashing", async 
   await waitFor(() => expect(new FormData(container.querySelector("form")!).get("evidenceSha256")).toBe("0f".repeat(32)));
   expect(input.validity.customError).toBe(false);
 });
+
+it("starts the reversal date at the picked entry's own date, not the 1st of the month", () => {
+  const {container} = render(<form><OwnerTransactionPicker name="withdrawalId" label="Owner distribution" dateName="reversalDate" fallbackDate="2026-12-15"
+    options={[{id: "record-id", date: "2026-12-09", label: "Synthetic distribution"}]} /></form>);
+  const form = () => new FormData(container.querySelector("form")!);
+  expect(form().get("reversalDate")).toBe("2026-12-15");
+  fireEvent.change(screen.getByLabelText("Owner distribution"), {target: {value: "record-id"}});
+  expect(form().get("reversalDate")).toBe("2026-12-09");
+  expect(screen.getByText("Use 2026-12-09 or a later day.")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Reversal date"), {target: {value: "2026-12-20"}});
+  expect(form().get("reversalDate")).toBe("2026-12-20");
+});

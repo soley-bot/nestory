@@ -47,18 +47,34 @@ describe("historical rent correction input", () => {
   });
 
   it.each([
-    ["historical_rent_preview_stale", "Preview changed"],
-    ["historical_rent_dependent_owner_cash", "funded another owner charge"],
-    ["historical_rent_tenant_credit_unsupported", "below money already collected"],
-    ["historical_rent_payment_account_unavailable", "original payment account"],
-    ["historical_rent_owner_roster_changed", "Owner shares have changed"],
-    ["privileged_email_step_up_required", "email verification"],
-    ["financial_month_locked", "rental month or posting month is locked"],
-    ["historical_rent_owner_close_reopen_required", "Reopen every affected Owner Close month"],
-    ["historical_rent_settlement_owner_effect_missing", "owner allocation evidence is incomplete"],
+    ["historical_rent_preview_stale", "changed after the preview"],
+    ["historical_rent_dependent_owner_cash", "already used for an owner charge"],
+    ["historical_rent_tenant_credit_unsupported", "lower than the money already received"],
+    ["historical_rent_payment_account_unavailable", "account that received this payment"],
+    ["historical_rent_owner_roster_changed", "owners of this property changed"],
+    ["privileged_email_step_up_required", "Check your email"],
+    ["financial_month_locked", "This month is closed"],
+    ["historical_rent_owner_close_reopen_required", "owner statement for this month is closed"],
+    ["historical_rent_settlement_owner_effect_missing", "owner records for this payment are missing"],
+    ["insufficient_authoritative_held_cash", "would make the owner's money for this month go below zero"],
   ] as const)("maps %s to operator copy", (databaseMessage, expected) => {
     expect(
       historicalRentCorrectionErrorMessage({ message: databaseMessage }),
     ).toContain(expected);
+  });
+});
+
+describe("historical rent errors staff see", () => {
+  it("never shows raw database text and falls back to a plain message", () => {
+    const message = historicalRentCorrectionErrorMessage({ code: "P0001", message: "some_new_guard_failed: internal detail" });
+    expect(message).toBe("The rent was not changed. Preview again and check the list of problems.");
+    expect(message).not.toMatch(/[a-z]+_[a-z_]+/);
+  });
+  it("uses the SQLSTATE code for a busy database", () => {
+    expect(historicalRentCorrectionErrorMessage({ code: "57014", message: "canceling statement due to statement timeout" })).toMatch(/busy/i);
+  });
+  it("maps the Pilot held money error to a plain message", () => {
+    const message = historicalRentCorrectionErrorMessage({ code: "23514", message: "insufficient_authoritative_held_cash" });
+    expect(message).toBe("This change would make the owner's money for this month go below zero. Check Pay owner and expenses for this month, then preview again.");
   });
 });

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requirePermission } from "@/lib/auth/context";
 import { isPrivilegedStepUpRequiredError, privilegedStepUpRequiredActionMessage } from "@/lib/auth/privileged-step-up-error";
 import { createSupabaseServerClient } from "@/lib/db/server";
-import { financialWriteError } from "@/lib/finance/financial-write-context";
+import { financeErrorMessage, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 import { postgresUuid } from "@/lib/validation/postgres-uuid";
 
 const money = z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/, "Enter a non-negative amount with up to two decimal places.").transform(Number);
@@ -19,6 +19,16 @@ const inputSchema = z.object({
 });
 
 export type DepositRequirementState = { status?: "error" | "success"; message?: string };
+
+// Plain messages for the "Required deposit" form. Checked before the shared catalog.
+const DEPOSIT_REQUIREMENT_RULES: readonly FinanceErrorRule[] = [
+  { pattern: /deposit_requirement_below_held/, message: "The required deposit cannot be less than the deposit you hold now. Record any agreed refund first, then change it." },
+  { pattern: /deposit_requirement_busy/, message: "Someone else is changing this lease. Try saving again in a minute.", retryable: true },
+  { pattern: /deposit_requirement_changed|deposit_requirement_active_lease_required/, message: "This lease was changed. Close this form, refresh the lease and try again." },
+  { pattern: /deposit_requirement_ambiguous|deposit_requirement_legacy_evidence/, message: "This deposit has old historical records that must be checked first. Ask a finance admin." },
+  { sqlStates: ["42501"], message: "You do not have permission to change the required deposit. Ask a finance admin." },
+];
+const DEPOSIT_REQUIREMENT_FALLBACK = "The required deposit was not changed. Refresh the lease and try again.";
 
 export async function updateDepositRequirementAction(
   _state: DepositRequirementState, formData: FormData,
@@ -40,16 +50,8 @@ export async function updateDepositRequirementAction(
     p_idempotency_key: input.idempotencyKey,
   });
   if (error) {
-    const message = `${error.message} ${error.details ?? ""}`;
-    const lifecycle = financialWriteError(message);
-    if (lifecycle) return { status: "error", message: lifecycle };
     if (isPrivilegedStepUpRequiredError(error)) return { status: "error", message: privilegedStepUpRequiredActionMessage };
-    if (message.includes("deposit_requirement_below_held")) return { status: "error", message: "The required deposit cannot be less than the amount currently held. Record any agreed refund first, then update the requirement." };
-    if (message.includes("deposit_requirement_busy")) return { status: "error", message: "Someone is updating this lease. Your changes are still here. Try saving again in a moment." };
-    if (/deposit_requirement_changed|deposit_requirement_active_lease_required/.test(message)) return { status: "error", message: "The lease or required deposit has changed. Close this form, refresh the lease and try again." };
-    if (/deposit_requirement_ambiguous|deposit_requirement_legacy_evidence/.test(message)) return { status: "error", message: "This deposit has historical records that need review before its requirement can be changed." };
-    if (error.code === "42501") return { status: "error", message: "You do not have permission to change this lease's required deposit." };
-    return { status: "error", message: "The required deposit could not be updated. Refresh the lease before trying again." };
+    return { status: "error", message: financeErrorMessage(error, { fallback: DEPOSIT_REQUIREMENT_FALLBACK, rules: DEPOSIT_REQUIREMENT_RULES, where: "updateDepositRequirement" }) };
   }
   if (data !== input.leaseId) return { status: "error", message: "The save could not be confirmed. Retry with the same details to check its result." };
   revalidatePath("/leases");

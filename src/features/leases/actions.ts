@@ -10,7 +10,7 @@ import {
   privilegedStepUpRequiredActionMessage,
 } from "@/lib/auth/privileged-step-up-error";
 import { createSupabaseServerClient } from "@/lib/db/server";
-import { financialWriteError } from "@/lib/finance/financial-write-context";
+import { financeErrorMessage, matchFinanceErrorRule, normalizeFinanceError, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 import { postgresUuid } from "@/lib/validation/postgres-uuid";
 import { flagEntryNotClear, readNotClearRequest, withNotClearMessage } from "@/features/finance-operations/not-clear";
 import {
@@ -1270,16 +1270,19 @@ function getLeaseLifecycleSuccessMessage(
 function leaseActionErrorMessage(error: {
   code?: string;
   details?: string | null;
+  hint?: string | null;
   message: string;
-}) {
+}, where = "leaseAction", rules: readonly FinanceErrorRule[] = []) {
+  // Form-specific rules win over everything below.
+  const normalized = normalizeFinanceError(error);
+  const local = rules.find((rule) => matchFinanceErrorRule(rule, normalized));
+  if (local) return local.message;
   if (isPrivilegedStepUpRequiredError(error)) {
     return privilegedStepUpRequiredActionMessage;
   }
 
   const { details, message } = error;
   const errorMessage = `${message} ${details ?? ""}`;
-  const lifecycleMessage = financialWriteError(errorMessage);
-  if (lifecycleMessage) return lifecycleMessage;
   if (errorMessage.includes("renewal_dates_must_follow_term")) return "Start the renewal on the previous end date or the following day, then choose a later end date.";
   if (errorMessage.includes("renewal_billing_has_issued_rent")) return "Review the issued rent before extending these billing rules.";
   if (errorMessage.includes("renewal_future_billing_exists")) return "A later billing rule already exists. Review it before carrying forward the earlier rule.";
@@ -1363,7 +1366,7 @@ function leaseActionErrorMessage(error: {
     message.includes("conflicting key value violates exclusion constraint") ||
     message.includes("lease_terms_authoritative_effective_range_excl")
   ) {
-    return "These dates overlap another authoritative term. Choose a non-overlapping effective range.";
+    return "These dates overlap another rent period. Choose dates that do not overlap.";
   }
 
   if (message.includes("rent_change_must_follow_term_start")) {
@@ -1384,13 +1387,13 @@ function leaseActionErrorMessage(error: {
   if (errorMessage.includes("rent_change_requires_linked_review") || errorMessage.includes("historical_rent_correction_blocked")) {
     const detail = error.details ?? "";
     if (detail.includes("historical_rent_tenant_credit_unsupported")) return "The new rent is below the amount already collected. Resolve the excess payment before reducing this month's rent.";
-    if (detail.includes("historical_rent_dependent_owner_cash")) return "This rent has already been used for an expense or a transfer to the owner. Review those transactions before changing the rent. Nothing was changed.";
-    if (detail.includes("owner_close") || detail.includes("financial_month_locked")) return "An affected financial month is closed. Reopen that month before changing its rent. Nothing was changed.";
+    if (detail.includes("historical_rent_dependent_owner_cash")) return "This rent was already used for an expense or Pay owner. Check those entries before you change the rent.";
+    if (detail.includes("owner_close") || detail.includes("financial_month_locked")) return "This month is closed, so the rent was not changed. Ask a finance admin to reopen it.";
     return "A linked payment needs review before this rent can change. Open the issued rent correction preview for details. Nothing was changed.";
   }
 
   if (message.includes("reporting period is locked")) {
-    return "This term intersects a locked reporting period and cannot be changed.";
+    return "This month is closed, so these dates cannot be changed. Choose dates in an open month, or ask a finance admin.";
   }
 
   if (message.includes("Authoritative lease term inputs")) {
@@ -1413,7 +1416,8 @@ function leaseActionErrorMessage(error: {
     return "The rent schedule changed after this form opened. Refresh the Lease and review the current term before trying again.";
   }
 
-  return "We could not save the lease. Please check the fields and try again.";
+  // Session, closed month, busy database and other finance errors: the central layer.
+  return financeErrorMessage(error, { fallback: "We could not save the lease. Please check the fields and try again.", where });
 }
 
 function isLeaseUnitTermConflict(message: string) {
@@ -1423,6 +1427,24 @@ function isLeaseUnitTermConflict(message: string) {
   );
 }
 
+// Plain messages for deposit receipts, refunds and reversals. Checked before the shared catalog.
+const DEPOSIT_EVENT_RULES: readonly FinanceErrorRule[] = [
+  { pattern: /financial_date_before_start/,
+    message: "This date is before Nestory started keeping money records for your company. Choose a later date." },
+  { pattern: /Conflicting financial idempotency request/i,
+    message: "This was already saved with other details. Refresh the deposit history before you try again." },
+  { pattern: /exceeds held deposit balance|Deposit receipts exceed/i,
+    message: "The amount is more than the deposit you can record here. Check the held balance and the amount." },
+  { pattern: /already reversed|already_reversed/i,
+    message: "This deposit entry was already reversed. Refresh the page to see it." },
+  { pattern: /Deposit event not found|Lease deposit not found/i,
+    message: "This deposit entry no longer exists. Refresh the page." },
+  { pattern: /Security deposit default changed/i,
+    message: "The deposit was changed by someone else. Refresh the page and try again." },
+  { pattern: /Deposit event date and positive amount are required|Deposit event date is required/i,
+    message: "Enter a date and an amount greater than zero." },
+];
+
 export async function recordLeaseDepositEventAction(_state: LeaseActionState, formData: FormData): Promise<LeaseActionState> {
   const context = await requirePermission("leases.change_terms");
   const parsed = depositEventSchema.safeParse({ amount: readString(formData, "amount"), eventDate: readString(formData, "eventDate"), eventType: readString(formData, "eventType"), idempotencyKey: readString(formData, "idempotencyKey"), leaseDepositId: readString(formData, "leaseDepositId"), liabilityAccountId: readString(formData, "liabilityAccountId"), reference: readString(formData, "reference") });
@@ -1431,12 +1453,7 @@ export async function recordLeaseDepositEventAction(_state: LeaseActionState, fo
   if (notClear && "error" in notClear) return { message: notClear.error, status: "error" };
   const supabase = await createSupabaseServerClient(formData);
   const { data: eventId, error } = await supabase.rpc("record_lease_deposit_event_idempotent", { p_organization_id: context.organizationId, p_lease_deposit_id: parsed.data.leaseDepositId, p_liability_account_id: parsed.data.liabilityAccountId, p_event_type: parsed.data.eventType, p_event_date: parsed.data.eventDate, p_amount: parsed.data.amount, p_reference: parsed.data.reference, p_idempotency_key: parsed.data.idempotencyKey });
-  if (error) return {
-    message: error.message.includes("Conflicting financial idempotency request")
-      ? "This request was already saved with different details. Refresh the deposit history before trying again."
-      : leaseActionErrorMessage(error),
-    status: "error",
-  };
+  if (error) return { message: leaseActionErrorMessage(error, "recordLeaseDepositEvent", DEPOSIT_EVENT_RULES), status: "error" };
   const flagged = notClear && typeof eventId === "string"
     ? await flagEntryNotClear(supabase, context.organizationId, "lease_deposit_event", eventId, notClear)
     : false;
@@ -1452,7 +1469,7 @@ export async function reverseLeaseDepositEventAction(_state: LeaseActionState, f
   if (!eventId.success || !eventDate.success) return { message: "Choose valid deposit activity and a date.", status: "error" };
   const supabase = await createSupabaseServerClient(formData);
   const { error } = await supabase.rpc("reverse_lease_deposit_event", { p_organization_id: context.organizationId, p_event_id: eventId.data, p_event_date: eventDate.data, p_reference: readString(formData, "reference") });
-  if (error) return { message: leaseActionErrorMessage(error), status: "error" };
+  if (error) return { message: leaseActionErrorMessage(error, "reverseLeaseDepositEvent", DEPOSIT_EVENT_RULES), status: "error" };
   revalidatePath("/leases"); revalidatePath("/overview");
   return { message: "Deposit entry reversed.", status: "success" };
 }
