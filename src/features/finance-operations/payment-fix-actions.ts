@@ -8,6 +8,8 @@ import { confirmOwnerCollectionAction, recordTenantInvoicePaymentAction } from "
 import type { FinanceOperationsActionState } from "./finance-operations.types";
 import { paymentFixChanges, paymentFixReason, paymentFixSchema } from "./payment-fix";
 import { transactionCommandError } from "./transaction-delete";
+import { reverseRentReceipt } from "./rent-receipt-reversal";
+import { z } from "zod";
 
 export type PaymentFixActionState = FinanceOperationsActionState & { oldCancelled?: boolean };
 
@@ -40,7 +42,7 @@ export async function fixTenantPaymentAction(
       p_idempotency_key: `${input.idempotencyKey}:cancel`,
     };
     const { error } = input.route === "through_ips"
-      ? await supabase.rpc("reverse_tenant_invoice_payment", { ...common, p_payment_id: input.settlementId })
+      ? await reverseRentReceipt(supabase, { organizationId: context.organizationId, paymentId: input.settlementId, reversalDate: input.originalDate, reason: common.p_reason, idempotencyKey: common.p_idempotency_key })
       : await supabase.rpc("reverse_owner_collection_confirmation", { ...common, p_confirmation_id: input.settlementId });
     if (error) return { status: "error", message: transactionCommandError(error.message) };
   }
@@ -66,4 +68,35 @@ export async function fixTenantPaymentAction(
     };
   }
   return { ...result, message: "Payment fixed. The old payment is kept in history." };
+}
+
+const removeSchema = z.object({
+  route: z.enum(["through_ips", "direct_to_owner"]),
+  settlementId: z.string().uuid("Choose a payment."),
+  reversalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date."),
+  reason: z.string().trim().min(8, "Choose why to remove it.").max(500),
+  idempotencyKey: z.string().min(8).max(120),
+});
+
+/** "Remove payment": cancel one payment on its own date with a picked reason. */
+export async function removeTenantPaymentAction(
+  _state: FinanceOperationsActionState,
+  formData: FormData,
+): Promise<FinanceOperationsActionState> {
+  const parsed = removeSchema.safeParse(financialFormValues(formData));
+  if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the form and try again." };
+  const input = parsed.data;
+  const context = await requireFinanceCorrectionContext();
+  const supabase = await createSupabaseServerClient(formData);
+  const { error } = input.route === "through_ips"
+    ? await reverseRentReceipt(supabase, { organizationId: context.organizationId, paymentId: input.settlementId, reversalDate: input.reversalDate, reason: input.reason, idempotencyKey: input.idempotencyKey })
+    : await supabase.rpc("reverse_owner_collection_confirmation", {
+        p_organization_id: context.organizationId, p_confirmation_id: input.settlementId,
+        p_reversal_date: input.reversalDate, p_reason: input.reason, p_idempotency_key: input.idempotencyKey,
+      });
+  if (error) return { status: "error", message: transactionCommandError(error.message) };
+  for (const path of ["/rent-income", "/finance", "/balances", "/leases", "/timeline", "/reports/rent-collections"]) revalidatePath(path);
+  revalidatePath("/properties/[propertyId]/finance", "page");
+  revalidatePath("/units/[unitId]/finance", "page");
+  return { status: "success", message: "Payment removed. It stays in history." };
 }

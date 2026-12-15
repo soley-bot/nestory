@@ -13,7 +13,7 @@ vi.mock("@/lib/auth/context", () => ({ requireFinanceCorrectionContext: mocks.co
 vi.mock("@/lib/db/server", () => ({ createSupabaseServerClient: async () => ({ rpc: mocks.rpc }) }));
 vi.mock("./actions", () => ({ recordTenantInvoicePaymentAction: mocks.record, confirmOwnerCollectionAction: mocks.confirm }));
 
-import { fixTenantPaymentAction } from "./payment-fix-actions";
+import { fixTenantPaymentAction, removeTenantPaymentAction } from "./payment-fix-actions";
 import { FINANCIAL_GENERATION_FIELD } from "@/lib/finance/financial-write-context";
 
 const settlementId = "00000000-0000-4000-8000-000000000001";
@@ -93,5 +93,19 @@ describe("fix tenant payment", () => {
   it("asks where the money went for payments received by the company", async () => {
     const result = await fixTenantPaymentAction({}, form({ receivingAccountId: "" }));
     expect(result).toMatchObject({ status: "error", message: "Choose where the money was received." });
+  });
+
+  it("removes a payment on its own date with the picked reason", async () => {
+    const data = new FormData();
+    for (const [key, value] of Object.entries({ route: "through_ips", settlementId, reversalDate: "2026-10-05", reason: "Entered twice", idempotencyKey: "remove-test" })) data.set(key, value);
+    expect(await removeTenantPaymentAction({}, data)).toEqual({ status: "success", message: "Payment removed. It stays in history." });
+    expect(mocks.rpc).toHaveBeenCalledWith("reverse_tenant_invoice_payment", expect.objectContaining({ p_payment_id: settlementId, p_reversal_date: "2026-10-05", p_reason: "Entered twice" }));
+  });
+
+  it("does not remove without a reason", async () => {
+    const data = new FormData();
+    for (const [key, value] of Object.entries({ route: "through_ips", settlementId, reversalDate: "2026-10-05", reason: "", idempotencyKey: "remove-test" })) data.set(key, value);
+    expect(await removeTenantPaymentAction({}, data)).toMatchObject({ status: "error", message: "Choose why to remove it." });
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

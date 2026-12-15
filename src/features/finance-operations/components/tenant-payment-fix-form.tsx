@@ -17,9 +17,8 @@ import {
 import type { FinanceAccountOption } from "@/features/finance-accounts/finance-accounts.types";
 import { formatCalendarDate, formatLeaseMonth } from "@/lib/dates/format";
 import { formatMoneyDisplay } from "@/lib/money/format";
-import { reverseOwnerCollectionConfirmationAction, reverseTenantInvoicePaymentAction } from "../actions";
 import type { FinanceOperationsActionState, TenantInvoiceSettlement, TenantInvoiceSummary } from "../finance-operations.types";
-import { fixTenantPaymentAction, type PaymentFixActionState } from "../payment-fix-actions";
+import { fixTenantPaymentAction, removeTenantPaymentAction, type PaymentFixActionState } from "../payment-fix-actions";
 import { paymentFixChanges } from "../payment-fix";
 import { removeReasonOptions } from "../reason-options";
 import { ReasonChoice } from "./reason-choice";
@@ -44,10 +43,12 @@ export function TenantPaymentCorrectionForm({
   settlementId?: string;
 }) {
   const active = invoice.settlements.filter(settlement => !settlement.isReversed);
-  const [selectedId, setSelectedId] = useState(settlementId ?? (active.length === 1 ? active[0].id : ""));
-  const selected = active.find(settlement => settlement.id === selectedId);
+  // Keep the chosen payment after saving: the page refresh marks it removed,
+  // and the form must stay mounted to report success.
+  const [selected, setSelected] = useState<TenantInvoiceSettlement | undefined>(() =>
+    settlementId ? active.find(settlement => settlement.id === settlementId) : active.length === 1 ? active[0] : undefined);
 
-  if (active.length === 0) {
+  if (!selected && active.length === 0) {
     return <p className="p-4 text-sm text-muted-foreground">This bill has no payment to fix. Every payment is already removed.</p>;
   }
 
@@ -62,10 +63,10 @@ export function TenantPaymentCorrectionForm({
         <Field label="Which payment?">
           <SelectControl
             ariaLabel="Which payment?"
-            onValueChange={setSelectedId}
+            onValueChange={value => setSelected(active.find(settlement => settlement.id === value))}
             options={active.map(settlement => ({ label: paymentLabel(settlement), value: settlement.id }))}
             placeholder="Choose a payment"
-            value={selectedId}
+            value={selected?.id ?? ""}
           />
         </Field>
       ) : null}
@@ -150,14 +151,12 @@ function PaymentRemoveFields({ onSuccess, settlement }: {
 }) {
   const [idempotencyKey] = useState(() => `payment-remove-${globalThis.crypto.randomUUID()}`);
   const [reason, setReason] = useState("");
-  const [state, action, pending] = useActionState<FinanceOperationsActionState, FormData>(
-    settlement.route === "through_ips" ? reverseTenantInvoicePaymentAction : reverseOwnerCollectionConfirmationAction,
-    {},
-  );
+  const [state, action, pending] = useActionState<FinanceOperationsActionState, FormData>(removeTenantPaymentAction, {});
   useOverlayDraftGuard(useMemo<OverlayDraftGuard>(() => ({ status: pending ? "saving" : state.status === "success" ? "saved" : "clean" }), [pending, state.status]));
   useSuccessMessage(state, onSuccess, "Payment removed. It stays in history.");
   return (
     <FinancialForm action={action} className="space-y-4">
+      <input name="route" type="hidden" value={settlement.route} />
       <input name="settlementId" type="hidden" value={settlement.id} />
       <input name="reversalDate" type="hidden" value={settlement.date} />
       <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
@@ -176,7 +175,7 @@ function useSuccessMessage(state: FinanceOperationsActionState, onSuccess: (mess
   useEffect(() => {
     if (state.status !== "success" || handled.current === state) return;
     handled.current = state;
-    onSuccess(state.message === "Tenant payment reversed." || state.message === "Owner collection reversed." ? fallback : state.message ?? fallback);
+    onSuccess(state.message ?? fallback);
   }, [fallback, onSuccess, state]);
 }
 
