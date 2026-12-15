@@ -193,7 +193,47 @@ export async function localDatabaseTestTarget({ config, execute, env = process.e
         `Single-admin fixture cleanup verification failed (databaseAbsent=${absent}, sourceUnchanged=${sourceUnchanged}).`);
     }
   };
-  return Object.freeze({ run, runSingleAdmin });
+  // The local database keeps the real hourly pg_cron jobs (rent generation,
+  // lease activation, deferred owner cash). One firing during a session fixture
+  // commits rows in the source database and makes the before/after row census
+  // differ even though every assertion passed. Pause only the jobs that are
+  // active, wait for any run already in flight, and restore exactly those jobs.
+  const pauseScheduledJobs = () => {
+    const paused = JSON.parse(run(PAUSE_SCHEDULED_JOBS_SQL).trim());
+    assert.ok(Array.isArray(paused) && paused.every(id => Number.isSafeInteger(id) && id > 0));
+    if (!paused.length) return () => {};
+    const ids = paused.join(',');
+    try { run(waitForScheduledJobsSql(ids)); } catch (error) { run(resumeScheduledJobsSql(ids)); throw error; }
+    return () => {
+      assert.equal(run(resumeScheduledJobsSql(ids)).trim(), String(paused.length),
+        'Every paused scheduled job must be active again after the session fixtures.');
+    };
+  };
+  return Object.freeze({ run, runSingleAdmin, pauseScheduledJobs });
+}
+
+export const PAUSE_SCHEDULED_JOBS_SQL = `SELECT CASE WHEN to_regclass('cron.job') IS NULL THEN '[]' ELSE (
+  SELECT coalesce(json_agg(jobid ORDER BY jobid),'[]')::text FROM (
+    SELECT j.jobid, cron.alter_job(j.jobid, active := false) FROM cron.job j WHERE j.active AND j.jobname LIKE 'nestory-%'
+  ) paused) END;`;
+
+export function waitForScheduledJobsSql(ids) {
+  assert.match(ids, /^[1-9][0-9]*(?:,[1-9][0-9]*)*$/);
+  return `DO $wait$
+BEGIN
+  PERFORM pg_sleep(2);
+  FOR attempt IN 1..120 LOOP
+    IF NOT EXISTS (SELECT 1 FROM cron.job_run_details WHERE jobid IN (${ids}) AND status IN ('starting','connecting','sending','running')) THEN RETURN; END IF;
+    PERFORM pg_sleep(1);
+  END LOOP;
+  RAISE EXCEPTION 'A scheduled job was still running two minutes after it was paused.';
+END
+$wait$;`;
+}
+
+export function resumeScheduledJobsSql(ids) {
+  assert.match(ids, /^[1-9][0-9]*(?:,[1-9][0-9]*)*$/);
+  return `SELECT count(*) FROM (SELECT cron.alter_job(jobid, active := true) FROM cron.job WHERE jobid IN (${ids}) AND NOT active) resumed;`;
 }
 
 // These are the existing migration bootstrap forms, with fresh synthetic secrets.
@@ -232,10 +272,13 @@ export async function main(repository = path.resolve(import.meta.dirname, '..'))
   execute(process.execPath, [path.join(repository, 'node_modules/supabase/dist/supabase.js'),
     'test', 'db', '--local', ...plan.ordinary.map(file => path.relative(repository, file.path).replaceAll(path.sep, '/'))], undefined, { stdio: 'inherit' });
   let assertions = 0;
-  for (const file of plan.session) {
-    const count = runSessionTest(file, target); assertions += count;
-    console.log(`${file.name}: ${count} pgTAP assertions verified (local session-authority fixture; only explicitly reviewed calendar-bound skips are permitted).`);
-  }
+  const resumeScheduledJobs = target.pauseScheduledJobs();
+  try {
+    for (const file of plan.session) {
+      const count = runSessionTest(file, target); assertions += count;
+      console.log(`${file.name}: ${count} pgTAP assertions verified (local session-authority fixture; only explicitly reviewed calendar-bound skips are permitted).`);
+    }
+  } finally { resumeScheduledJobs(); }
   console.log(`${plan.session.length} session-authority files, ${assertions} assertions passed.`);
 }
 
