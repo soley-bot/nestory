@@ -11740,6 +11740,20 @@ export type Database = {
             }
             Returns: Json
           }
+      correct_lease_deposit_event: {
+        Args: {
+          p_event_id: string
+          p_idempotency_key: string
+          p_liability_account_id: string
+          p_new_amount: number
+          p_new_event_date: string
+          p_new_event_type: string
+          p_new_reference: string
+          p_organization_id: string
+          p_reason: string
+        }
+        Returns: Json
+      }
       correct_owner_contribution: {
         Args: {
           p_amount: number
