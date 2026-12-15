@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultEntryDate,
   getBusinessDateValue,
   getBusinessMonthValue,
 } from "@/lib/dates/business-date";
@@ -25,5 +26,10 @@ describe("business date helpers", () => {
 
   it("rejects an invalid configured timezone instead of changing it", () => {
     expect(() => getBusinessDateValue(new Date(), "Unknown/Company")).toThrow(RangeError);
+  });
+
+  it("defaults a new entry to today in the current month and to the 1st in other months", () => {
+    expect(defaultEntryDate("2026-12", "2026-12-15")).toBe("2026-12-15");
+    expect(defaultEntryDate("2026-11", "2026-12-15")).toBe("2026-11-01");
   });
 });

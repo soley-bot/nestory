@@ -1,9 +1,15 @@
 "use server";
+import { closedMonthMessageFor, isOwnerCashOrderError } from "@/lib/finance/closed-month-check";
 import { financialFormValues, financialGenerationHeaders, FINANCIAL_GENERATION_HEADER } from "@/lib/finance/financial-write-context";
-import { financialWriteError } from "@/lib/finance/financial-write-context";
+import {
+  logUnmappedFinanceError,
+  resolveFinanceError,
+  type DatabaseErrorLike,
+  type FinanceErrorRule,
+} from "@/lib/finance/finance-error-message";
 import { getFinancialWriteContext } from "@/lib/finance/financial-write-context.server";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
-import { transactionCommandError } from "./transaction-delete";
+import { transactionCommandRules } from "./transaction-delete";
 import { bulkRentMonth, bulkRentOutcome, bulkRentProperty, bulkRentRow, bulkRentSelection,
   type BulkRentOutcome, type BulkRentResponse, type BulkRentRow, type BulkRentSelection } from "./bulk-rent";
 import type { ExistingCostLine } from "./monthly-file/cost-sheet";
@@ -401,7 +407,7 @@ export async function saveLeaseBillingAction(
     p_lease_id: parsed.data.leaseId,
     p_organization_id: context.organizationId,
   });
-  if (error) return backendActionError();
+  if (error) return databaseActionError(error, "save_lease_billing_rules");
   revalidateFinance();
   return { message: "Lease billing rules saved.", status: "success" };
 }
@@ -422,10 +428,8 @@ export async function recoverRentGenerationExceptionAction(
     },
   );
   if (error) {
-    return {
-      message: "We could not retry this rent month. Review its setup and try again.",
-      status: "error",
-    };
+    return databaseActionError(error, "recover_rent_generation_exception", undefined,
+      "We could not retry this rent month. Check the lease rent setup, then try again.");
   }
 
   const result = asActionResult(data);
@@ -474,7 +478,7 @@ export async function recoverLeaseRentPeriodAction(
     p_lease_id: parsed.data.leaseId,
     p_organization_id: context.organizationId,
   });
-  if (error) return backendActionError();
+  if (error) return databaseActionError(error, "generate_or_recover_lease_rent");
 
   const result = asActionResult(data);
   if (result?.status === "failed") {
@@ -494,10 +498,15 @@ export async function recoverLeaseRentPeriodAction(
   return { message: "Rent invoice ready for the selected month.", status: "success" };
 }
 
-function bulkRentError(message: string) {
-  if (message.includes("bulk_rent_choose_past_month")) return "Choose a completed rental month.";
-  if (message.includes("bulk_rent_forbidden")) return "Sign in as a Pilot Super Admin to generate past rent.";
-  return financialWriteError(message) ?? "Could not verify the billing records. Review the month again before retrying.";
+// Messages for "Generate past rent". They win over the shared catalog.
+const bulkRentRules: readonly FinanceErrorRule[] = [
+  { pattern: /bulk_rent_choose_past_month/, message: "Choose a month that has ended." },
+  { pattern: /bulk_rent_forbidden/, message: "Only a Super Admin can make past rent bills. Ask a finance admin." },
+];
+const bulkRentUnconfirmed = "We could not check the rent bills. Review the month again before you try again.";
+
+function bulkRentError(error: DatabaseErrorLike, where: string) {
+  return databaseErrorText(error, where, bulkRentRules, bulkRentUnconfirmed);
 }
 
 /** Read-only: cost lines already in the books on one paid date, so a file line is not added twice. */
@@ -578,7 +587,7 @@ export async function previewRentFileAction(month: string): Promise<{ data: Rent
 
 export async function previewBulkRentAction(month: string, property: string | null): Promise<BulkRentResponse<BulkRentRow[]>> {
   const context = await requireHistoricalRentRecoveryContext();
-  if (context.organizationId !== PILOT_ORGANIZATION_ID || !context.isSuperAdmin) return { error: bulkRentError("bulk_rent_forbidden") };
+  if (context.organizationId !== PILOT_ORGANIZATION_ID || !context.isSuperAdmin) return { error: bulkRentError("bulk_rent_forbidden", "bulk_rent") };
   if (!bulkRentMonth.safeParse(month).success || !bulkRentProperty.safeParse(property).success) return { error: "Choose a valid month and property." };
   const supabase = await createSupabaseServerClient();
   const rows: BulkRentRow[] = [];
@@ -587,11 +596,11 @@ export async function previewBulkRentAction(month: string, property: string | nu
     const page = await supabase.rpc("preview_pilot_bulk_rent", {
       p_org: context.organizationId, p_month: `${month}-01`, p_after: after, p_property: property ?? undefined,
     });
-    if (page.error) return { error: bulkRentError(page.error.message) };
+    if (page.error) return { error: bulkRentError(page.error, "preview_pilot_bulk_rent") };
     const parsed = bulkRentRow.array().safeParse(page.data);
-    if (!parsed.success) return { error: bulkRentError("") };
+    if (!parsed.success) return { error: bulkRentUnconfirmed };
     for (const lease of parsed.data) {
-      if (after && lease.leaseId <= after) return { error: bulkRentError("") };
+      if (after && lease.leaseId <= after) return { error: bulkRentUnconfirmed };
       rows.push(lease);
       after = lease.leaseId;
     }
@@ -602,7 +611,7 @@ export async function previewBulkRentAction(month: string, property: string | nu
 export async function postBulkRentAction(month: string, property: string | null, selection: BulkRentSelection, intent: FormData):
 Promise<BulkRentResponse<BulkRentOutcome[]>> {
   const context = await requireHistoricalRentRecoveryContext();
-  if (context.organizationId !== PILOT_ORGANIZATION_ID || !context.isSuperAdmin) return { error: bulkRentError("bulk_rent_forbidden") };
+  if (context.organizationId !== PILOT_ORGANIZATION_ID || !context.isSuperAdmin) return { error: bulkRentError("bulk_rent_forbidden", "bulk_rent") };
   const items = bulkRentSelection.safeParse(selection);
   if (!bulkRentMonth.safeParse(month).success || !bulkRentProperty.safeParse(property).success || !items.success) {
     return { error: "Review the rental month and select the leases again." };
@@ -611,10 +620,10 @@ Promise<BulkRentResponse<BulkRentOutcome[]>> {
   const { data, error } = await supabase.rpc("post_pilot_bulk_rent", {
     p_org: context.organizationId, p_month: `${month}-01`, p_items: items.data, p_property: property ?? undefined,
   });
-  if (error) return { error: bulkRentError(error.message) };
+  if (error) return { error: bulkRentError(error, "post_pilot_bulk_rent") };
   const results = bulkRentOutcome.array().safeParse(data);
   if (!results.success || results.data.length !== items.data.length ||
-    !items.data.every(item => results.data.some(result => result.leaseId === item.id))) return { error: bulkRentError("") };
+    !items.data.every(item => results.data.some(result => result.leaseId === item.id))) return { error: bulkRentUnconfirmed };
   if (results.data.some(result => result.status === "generated")) revalidateFinance();
   return { data: results.data };
 }
@@ -624,36 +633,43 @@ const paidRentReview = z.object({
   currency: z.literal("USD"), receipt: z.string().min(1), receivedDate: date, token: z.string().regex(/^[0-9a-f]{32}$/),
 });
 
-function paidRentReviewError(message: string) {
-  if (isPrivilegedStepUpRequiredError({ code: "42501", message })) return privilegedStepUpRequiredActionMessage;
-  if (message.includes("paid_rent_closed")) return "An owner statement is already closed for this period. Review it with Finance.";
-  if (message.includes("paid_rent_changed")) return "The charge or lease has changed. Review the amounts again.";
-  if (message.includes("paid_rent_lease_mismatch")) return "The amount, tenant, or period does not match the lease. Review the lease billing details.";
-  if (message.includes("paid_rent_not_eligible")) return "This action requires one fully paid rental-income charge with its original receipt.";
-  if (message.includes("forbidden")) return "Only a Pilot Super Admin with access to this property can correct this charge.";
-  return financialWriteError(message) ?? "Could not verify this charge. Refresh the invoice and review it again.";
+// Messages for "Review as monthly rent". They win over the shared catalog.
+const paidRentReviewRules: readonly FinanceErrorRule[] = [
+  { pattern: /Privileged email verification required/, message: privilegedStepUpRequiredActionMessage },
+  { pattern: /paid_rent_closed/, message: "The owner statement for this month is already closed. Ask a finance admin." },
+  { pattern: /paid_rent_changed/, message: "The charge or the lease has changed. Click Review as monthly rent again." },
+  { pattern: /paid_rent_lease_mismatch/,
+    message: "The amount, tenant or month does not match the lease. Check the rent on the lease first." },
+  { pattern: /paid_rent_not_eligible/,
+    message: "This only works for one rent charge that is fully paid and has its first receipt." },
+  { pattern: /forbidden/, message: "Only a Super Admin with access to this property can change this charge. Ask a finance admin." },
+];
+const paidRentUnconfirmed = "We could not check this charge. Refresh the page and review it again.";
+
+function paidRentReviewError(error: DatabaseErrorLike, where: string) {
+  return databaseErrorText(error, where, paidRentReviewRules, paidRentUnconfirmed);
 }
 
 export async function previewPaidLeaseRentAction(invoiceId: string): Promise<BulkRentResponse<z.infer<typeof paidRentReview>>> {
   const context = await requireHistoricalRentRecoveryContext();
-  if (context.organizationId !== PILOT_ORGANIZATION_ID || !context.isSuperAdmin) return { error: paidRentReviewError("forbidden") };
+  if (context.organizationId !== PILOT_ORGANIZATION_ID || !context.isSuperAdmin) return { error: paidRentReviewError("forbidden", "paid_lease_rent") };
   if (!uuid.safeParse(invoiceId).success) return { error: "Select an invoice to review." };
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("preview_paid_lease_rent", { p_org: context.organizationId, p_invoice: invoiceId });
-  if (error) return { error: paidRentReviewError(error.message) };
+  if (error) return { error: paidRentReviewError(error, "preview_paid_lease_rent") };
   const review = paidRentReview.safeParse(data);
-  return review.success ? { data: review.data } : { error: paidRentReviewError("") };
+  return review.success ? { data: review.data } : { error: paidRentUnconfirmed };
 }
 
 export async function confirmPaidLeaseRentAction(invoiceId: string, token: string, intent: FormData): Promise<BulkRentResponse<true>> {
   const context = await requireHistoricalRentRecoveryContext();
-  if (context.organizationId !== PILOT_ORGANIZATION_ID || !context.isSuperAdmin) return { error: paidRentReviewError("forbidden") };
+  if (context.organizationId !== PILOT_ORGANIZATION_ID || !context.isSuperAdmin) return { error: paidRentReviewError("forbidden", "paid_lease_rent") };
   if (!uuid.safeParse(invoiceId).success || !paidRentReview.shape.token.safeParse(token).success) return { error: "Review the invoice first." };
   const supabase = await createSupabaseServerClient(intent);
   const { data, error } = await supabase.rpc("confirm_paid_lease_rent", { p_org: context.organizationId, p_invoice: invoiceId, p_token: token });
-  if (error) return { error: paidRentReviewError(error.message) };
+  if (error) return { error: paidRentReviewError(error, "confirm_paid_lease_rent") };
   const result = paidRentReview.extend({ invoiceId: uuid }).safeParse(data);
-  if (!result.success || result.data.invoiceId !== invoiceId || result.data.token !== token) return { error: paidRentReviewError("") };
+  if (!result.success || result.data.invoiceId !== invoiceId || result.data.token !== token) return { error: paidRentUnconfirmed };
   revalidateFinance();
   revalidatePath("/reports", "layout");
   return { data: true };
@@ -678,7 +694,7 @@ export async function createManualTenantChargeAction(
     p_lease_id: parsed.data.leaseId,
     p_organization_id: context.organizationId,
   });
-  if (error) return backendActionError();
+  if (error) return databaseActionError(error, "create_manual_tenant_charge_with_account");
   revalidateFinance();
   revalidatePath(`/leases/${parsed.data.leaseId}`);
   return { message: "Charge added.", status: "success" };
@@ -699,7 +715,7 @@ export async function createFinanceCategoryAction(
     p_organization_id: context.organizationId,
     p_reporting_group: parsed.data.reportingGroup,
   });
-  if (error) return backendActionError();
+  if (error) return databaseActionError(error, "create_finance_category");
   revalidateFinance();
   return {
     message:
@@ -725,7 +741,7 @@ export async function updateFinanceCategoryAction(
     p_organization_id: context.organizationId,
     p_reporting_group: parsed.data.reportingGroup,
   });
-  if (error) return backendActionError();
+  if (error) return databaseActionError(error, "update_finance_category");
   revalidateFinance();
   return { message: "Finance category renamed.", status: "success" };
 }
@@ -744,7 +760,7 @@ export async function setFinanceCategoryArchivedAction(
     p_category_id: parsed.data.categoryId,
     p_organization_id: context.organizationId,
   });
-  if (error) return backendActionError();
+  if (error) return databaseActionError(error, "set_finance_category_archived");
   revalidateFinance();
   return {
     message: parsed.data.archived
@@ -777,7 +793,7 @@ export async function recordTenantInvoicePaymentAction(
     p_receiving_account_id: parsed.data.receivingAccountId,
     p_reference: parsed.data.reference,
   });
-  if (error) return backendActionError();
+  if (error) return databaseActionError(error, "record_tenant_invoice_payment_with_account");
   const paymentId =
     typeof data === "string" && uuid.safeParse(data).success ? data : null;
   if (!paymentId) {
@@ -930,7 +946,7 @@ export async function confirmOwnerCollectionAction(
     p_organization_id: context.organizationId,
     p_reference: parsed.data.reference,
   });
-  if (error) return backendActionError();
+  if (error) return databaseActionError(error, "confirm_owner_collected_rent");
   revalidateFinance();
   return { message: "Owner collection confirmed.", status: "success" };
 }
@@ -953,7 +969,7 @@ export async function reverseTenantInvoicePaymentAction(
     p_reason: parsed.data.reason,
     p_reversal_date: parsed.data.reversalDate,
   });
-  if (error) return actionError(transactionCommandError(error.message));
+  if (error) return databaseActionError(error, "reverse_tenant_invoice_payment", transactionCommandRules);
   revalidateFinance();
   return { message: "Tenant payment reversed.", status: "success" };
 }
@@ -979,7 +995,7 @@ export async function reverseOwnerCollectionConfirmationAction(
       p_reversal_date: parsed.data.reversalDate,
     },
   );
-  if (error) return actionError(transactionCommandError(error.message));
+  if (error) return databaseActionError(error, "reverse_owner_collection_confirmation", transactionCommandRules);
   revalidateFinance();
   return { message: "Owner collection reversed.", status: "success" };
 }
@@ -1099,7 +1115,7 @@ export async function submitExpenseAction(
     if (isPrivilegedStepUpRequiredError(error)) {
       return actionError(privilegedStepUpRequiredActionMessage);
     }
-    if (error) return expenseWorkflowError(error.message);
+    if (error) return expenseWorkflowError(error, replacement?.success ? legacyReplacement ? "replace_legacy_expense_submission" : "replace_expense_transaction" : posting ? "post_expense_transaction" : "submit_expense_transaction");
     const transactionId = notClear ? expenseTransactionId(expenseResult) : null;
     const flagged = notClear && transactionId
       ? await flagEntryNotClear(supabase, context.organizationId, "expense_transaction", transactionId, notClear)
@@ -1159,7 +1175,7 @@ export async function submitExpenseAction(
   if (isPrivilegedStepUpRequiredError(error)) {
     return actionError(privilegedStepUpRequiredActionMessage);
   }
-  if (error) return backendActionError();
+  if (error) return databaseActionError(error, "submit_expense_with_accounts");
   revalidateFinance();
   return {
     message: "Paid cost submitted for Finance review.",
@@ -1201,7 +1217,7 @@ export async function reviewExpenseAction(
         p_pay_from_account_id: parsed.data.payFromAccountId,
         p_submission_id: parsed.data.submissionId as string,
       });
-  if (error) return expenseWorkflowError(error.message);
+  if (error) return expenseWorkflowError(error, "review_expense");
   revalidateFinance();
   return {
     message:
@@ -1224,7 +1240,7 @@ export async function cancelExpenseAction(
     p_organization_id: context.organizationId, p_transaction_id: parsed.data.transactionId,
     p_reason: parsed.data.reason, p_idempotency_key: parsed.data.idempotencyKey,
   });
-  if (error) return expenseWorkflowError(error.message);
+  if (error) return expenseWorkflowError(error, "cancel_expense_transaction");
   revalidateFinance();
   return { status: "success", message: "Expense cancelled. No balance changes were posted." };
 }
@@ -1253,7 +1269,7 @@ export async function reverseExpenseAction(
         p_reversal_date: parsed.data.reversalDate,
         p_submission_id: parsed.data.submissionId as string,
       });
-  if (error) return expenseWorkflowError(error.message);
+  if (error) return expenseWorkflowError(error, "reverse_expense", [reverseExpenseDateRule, ...expenseErrorRules]);
   revalidateFinance();
   return { message: "Paid cost reversed.", status: "success" };
 }
@@ -1274,7 +1290,7 @@ export async function recordOwnerPaymentAction(
     p_received_date: parsed.data.receivedDate,
     p_reference: parsed.data.reference,
   });
-  if (error) return backendActionError();
+  if (error) return databaseActionError(error, "record_owner_invoice_payment");
   revalidateFinance();
   return { message: "Owner invoice payment recorded.", status: "success" };
 }
@@ -1297,34 +1313,34 @@ export async function recordWithdrawalAction(
     p_property_id: parsed.data.propertyId,
     p_reference: parsed.data.reference,
   });
-  if (error) return ownerDistributionError(error.message);
+  if (error && isOwnerCashOrderError(error)) {
+    const closed = await closedMonthMessageFor(supabase, {
+      date: parsed.data.withdrawalDate, organizationId: context.organizationId, propertyId: parsed.data.propertyId,
+    });
+    if (closed) return actionError(closed);
+  }
+  if (error) return databaseActionError(error, "record_owner_distribution", ownerDistributionRules);
   revalidateFinance();
   return { message: "Owner distribution recorded.", status: "success" };
 }
 
-function ownerDistributionError(message: string): FinanceOperationsActionState {
-  const lifecycle = financialWriteError(message); if (lifecycle) return actionError(lifecycle);
-  const code = message.split(":", 1)[0].trim();
-  const messages: Record<string, string> = {
-    owner_cash_source_remediation_required:
-      "Earlier owner cash records need reconciliation before this distribution can be recorded. Ask a Super Admin to review this property's owner cash history.",
-    insufficient_authoritative_held_cash:
-      "There is not enough owner cash available on the selected date. Check the amount and distribution date; the balance shown is available now.",
-    backdated_owner_cash_consumer:
-      "Later owner cash transactions prevent recording a distribution on this date. Review those transactions before recording this backdated distribution.",
-    financial_month_locked:
-      "The selected financial month is locked. Ask an authorized administrator to reopen it before recording this distribution.",
-    owner_roster_missing:
-      "No owner is assigned to this property on the selected date. Review the property's ownership dates before recording the distribution.",
-    owner_share_total_not_100:
-      "Ownership shares for the selected date must total 100%. Review the property's ownership records before recording the distribution.",
-    owner_person_inactive:
-      "An owner in this property's ownership records is inactive. Review the ownership records before recording the distribution.",
-    explicit_owner_not_in_effective_roster:
-      "The selected owner is not assigned to this property on the distribution date. Review the property's ownership dates.",
-  };
-  return Object.hasOwn(messages, code) ? actionError(messages[code]) : backendActionError();
-}
+// Messages for the owner distribution form (Record owner distribution). They win over the shared catalog.
+const ownerDistributionRules: readonly FinanceErrorRule[] = [
+  { codes: ["owner_cash_source_remediation_required"],
+    message: "Older owner money records for this property must be fixed first. Ask a finance admin." },
+  { codes: ["insufficient_authoritative_held_cash"],
+    message: "There is not enough owner money on this Payment date for this amount. Check the Amount and the Payment date." },
+  { codes: ["backdated_owner_cash_consumer"],
+    message: "Later payments already use this owner money. Choose a later Payment date, or ask a finance admin." },
+  { codes: ["owner_roster_missing"],
+    message: "No owner is set for this property on this Payment date. Check the owner dates on the property." },
+  { codes: ["owner_share_total_not_100"],
+    message: "The owner shares for this property do not add up to 100% on this Payment date. Fix the owner shares on the property." },
+  { codes: ["owner_person_inactive"],
+    message: "One owner of this property is not active. Check the owners on the property." },
+  { codes: ["explicit_owner_not_in_effective_roster"],
+    message: "This person is not an owner of this property on this Payment date. Check the owner and the Payment date." },
+];
 
 const allocationSchema = z.object({
   lineId: uuid,
@@ -1343,9 +1359,13 @@ function parseAllocations(formData: FormData) {
   return z.array(allocationSchema).safeParse(allocations);
 }
 
+// Zod's own default texts ("Invalid input: expected string…") are not written for staff.
+const zodDefaultMessage = /^(Invalid input|Invalid option|Too small|Too big|Unrecognized key)/;
+
 function validationError(error: z.ZodError): FinanceOperationsActionState {
+  const message = error.issues[0]?.message;
   return actionError(
-    error.issues[0]?.message ?? "Check the form and try again.",
+    message && !zodDefaultMessage.test(message) ? message : "Check the form and try again.",
   );
 }
 
@@ -1365,19 +1385,32 @@ function expenseTransactionId(result: unknown) {
   return typeof id === "string" && uuid.safeParse(id).success ? id : null;
 }
 
+/** Takes a message that is already plain English. Never pass database text here. */
 function actionError(message: string): FinanceOperationsActionState {
-  return { message: simplifyDatabaseMessage(message), status: "error" };
+  return { message, status: "error" };
 }
 
-function backendActionError(): FinanceOperationsActionState {
-  return actionError("We could not complete this Finance action. Try again.");
+/**
+ * Every database error from a finance command ends here. The form's own rules win,
+ * then the shared finance catalog, then a safe fallback. Raw database text is
+ * only logged, never returned.
+ */
+function databaseActionError(
+  error: DatabaseErrorLike,
+  where: string,
+  rules?: readonly FinanceErrorRule[],
+  fallback?: string,
+): FinanceOperationsActionState {
+  const result = resolveFinanceError(error, { rules, fallback });
+  if (!result.matched) logUnmappedFinanceError(where, error);
+  return { message: result.message, status: "error", ...(result.retryable ? { retryable: true } : {}) };
 }
 
-function simplifyDatabaseMessage(message: string) {
-  return message
-    .replace(/^.*?: /, "")
-    .replace(/_/g, " ")
-    .replace(/^./, (character) => character.toUpperCase());
+/** Same as databaseActionError, for actions that return only an error text. */
+function databaseErrorText(error: DatabaseErrorLike, where: string, rules: readonly FinanceErrorRule[], fallback: string) {
+  const result = resolveFinanceError(error, { rules, fallback });
+  if (!result.matched) logUnmappedFinanceError(where, error);
+  return result.message;
 }
 
 function revalidateFinance() {
@@ -1406,36 +1439,45 @@ function revalidateTenantPayment() {
   revalidatePath("/timeline");
 }
 
-function expenseWorkflowError(message: string): FinanceOperationsActionState {
-  const lifecycle = financialWriteError(message); if (lifecycle) return actionError(lifecycle);
-  if (message.includes("Upload a new receipt for the replacement")) return actionError("Upload the receipt again for this replacement. The original attachment stays in history.");
-  if (/Reversal date cannot be before the original payment date/i.test(message)) {
+// Messages for the expense forms (add, edit, approve, cancel, reverse). They win over the shared catalog.
+const expenseErrorRules: readonly FinanceErrorRule[] = [
+  { pattern: /Upload a new receipt for the replacement/,
+    message: "Add the receipt again for this change. The old receipt stays in the history." },
+  { pattern: /Only the submitter or Super Admin/,
+    message: "Only the person who added this expense can change or cancel it. Ask a finance admin for help." },
+  { pattern: /status changed|Conflicting expense|Only a pending expense/,
+    message: "This expense has changed. Refresh the page before trying again." },
+  { pattern: /The submitter cannot review the same expense transaction/,
+    message: "You added this expense, so another person must approve or reject it. Ask a finance admin." },
+  { pattern: /settled|payment allocation|deposit application|active receipt/i,
+    message: "This charge already has a payment or receipt, so it cannot be changed here. Ask a finance admin." },
+  // "financial_writes_frozen" is a session error with its own message, so it is not matched here.
+  { pattern: /published statement|(?<!writes_)frozen/i,
+    message: "This expense is in a finished owner statement, so it cannot be changed. Ask a finance admin." },
+  { pattern: /legacy|attribution|original invoice|original property|original unit/i,
+    message: "You cannot change the property, unit or who pays on this expense. Keep them as they were, or ask a finance admin." },
+];
+
+const reverseExpenseDateRule: FinanceErrorRule = {
+  pattern: /Reversal date cannot be before the original payment date/i,
+  message: "The Reversal date cannot be before the expense date. Choose the expense date or a later day.",
+};
+
+function expenseWorkflowError(
+  error: DatabaseErrorLike,
+  where: string,
+  rules: readonly FinanceErrorRule[] = expenseErrorRules,
+): FinanceOperationsActionState {
+  // Editing a posted expense (PR 345): point at the "Cancel old version on" field so the form opens it.
+  const text = typeof error === "string" ? error : error?.message ?? "";
+  if (!rules.includes(reverseExpenseDateRule) && /Reversal date cannot be before the original payment date/i.test(text)) {
     return {
       fieldErrors: { reversalDate: ["Pick the old expense date or a later day."] },
       message: "To fix the date, change only the expense Date. Keep \"Cancel old version on\" as the old date.",
       status: "error",
     };
   }
-  if (message.includes("Only the submitter or Super Admin")) return actionError("Only the person who submitted this expense or a Super Admin can edit or cancel it.");
-  if (message.includes("status changed") || message.includes("Conflicting expense") || message.includes("Only a pending expense")) return actionError("This expense has changed. Refresh the page before trying again.");
-  if (message.includes("The submitter cannot review the same expense transaction")) {
-    return actionError(
-      "You submitted this expense. Ask another authorized reviewer to approve or reject it.",
-    );
-  }
-  if (/\b(?:financial\s+)?(?:month|period)\s+is\s+locked\b/i.test(message)) {
-    return actionError(
-      "This financial period is locked. Ask Finance to review the correction date and statement history before retrying.",
-    );
-  }
-  if (/settled|payment allocation|deposit application|active receipt/i.test(message)) {
-    return actionError(
-      "This charge has payments, receipts or deposit allocations. Ask Finance to reconcile the settlement before correcting it; existing allocations are preserved.",
-    );
-  }
-  if (/frozen|published statement/i.test(message)) return actionError("This expense is included in a published statement. Ask Finance to review an appropriate correction period; published statements remain unchanged.");
-  if (/legacy|attribution|original invoice|original property|original unit/i.test(message)) return actionError("This record cannot be corrected with these details. Retain its original property, unit and responsibility, and ask Finance to review its history.");
-  return backendActionError();
+  return databaseActionError(error, where, rules);
 }
 
 function asActionResult(

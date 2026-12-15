@@ -38,7 +38,7 @@ describe("owner cash commands", () => {
     expect(await correctOwnerDistributionDateAction(idle, form())).toMatchObject({ status: "error" });
     expect(mocks.revalidate).not.toHaveBeenCalled();
   });
-  it.each([["already_reversed", "already been reversed"], ["financial_month_locked", "closed"], ["date_unchanged", "different"], ["privileged_email_step_up_required", "Verify your email"]])("explains command error %s", async (code, text) => {
+  it.each([["already_reversed", "already been reversed"], ["financial_month_locked", "closed"], ["date_unchanged", "different"], ["privileged_email_step_up_required", "Check your email"]])("explains command error %s", async (code, text) => {
     mocks.rpc.mockResolvedValue({ error: { message: code } });
     expect((await correctOwnerDistributionDateAction(idle, form())).message).toContain(text);
   });
@@ -52,5 +52,16 @@ describe("owner cash commands", () => {
     mocks.rpc.mockResolvedValue({ error: { message: "private SQL internals" } });
     const result = await correctOwnerDistributionDateAction(idle, form());
     expect(result.status).toBe("error"); expect(result.message).not.toContain("private SQL"); expect(mocks.revalidate).not.toHaveBeenCalled();
+  });
+  it("routes unknown and busy database errors through the shared plain messages", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "brand_new_guard_failed" } });
+    const unknown = await recordOwnerContributionAction(idle, form());
+    expect(unknown).toEqual({ status: "error", message: "This was not saved. Refresh the page, check the date and the owner, then try again." });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } });
+    expect((await recordOwnerContributionAction(idle, form())).message).toMatch(/busy/i);
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "23514", message: "insufficient_authoritative_held_cash" } });
+    const held = await correctOwnerDistributionDateAction(idle, form());
+    expect(held.message).toBe("There is not enough owner money on this date. Check the amount and the date.");
+    for (const result of [unknown, held]) expect(result.message).not.toMatch(/[a-z]+_[a-z_]+/);
   });
 });

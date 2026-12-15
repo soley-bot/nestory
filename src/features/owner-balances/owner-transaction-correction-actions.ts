@@ -1,5 +1,6 @@
 "use server";
-import { financialFormValues, financialWriteError } from "@/lib/finance/financial-write-context";
+import { financialFormValues } from "@/lib/finance/financial-write-context";
+import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -22,20 +23,23 @@ const resultSchema = z.object({
   reference: z.string().nullable(),
 });
 
-function correctionError(message = "") {
-  const sessionError = financialWriteError(message);
-  if (sessionError) return sessionError;
-  if (/privileged_email_step_up_required/.test(message)) return "Verify your email for this financial correction, then try again.";
-  if (/forbidden|permission/.test(message)) return "You do not have permission to correct this transaction.";
-  if (/closed|month_locked/.test(message)) return "An affected financial month is closed. Reopen it before correcting this transaction.";
-  if (/already_reversed|already_corrected/.test(message)) return "This transaction has already been corrected or reversed. Refresh the account and open the replacement.";
-  if (/unchanged/.test(message)) return "Change the date, amount, or reference before saving.";
-  if (/dependent_owner_cash/.test(message)) return "This contribution has already funded another payment. Correct or reverse the dependent payment first, then review this contribution again.";
-  if (/underfund|insufficient|held_cash|cash_reserv/.test(message)) return "This correction would leave insufficient owner cash. Review the amount, date, and later payments.";
-  if (/in_future/.test(message)) return "Choose a date on or before today.";
-  if (/owner_mismatch|owner.*assignment/.test(message)) return "The owner assignment does not match this date. Review the ownership dates.";
-  if (/sources_changed|idempotency|serialization/.test(message)) return "The transaction changed while you were working. Refresh and review it again.";
-  return "The correction could not be saved. Refresh the account and review the transaction before trying again.";
+// Plain messages for the "Correct" dialog on payments to owner. Checked before the shared catalog.
+const CORRECTION_RULES: readonly FinanceErrorRule[] = [
+  { pattern: /privileged_email_step_up_required/, message: "Check your email to confirm it is you, then try again." },
+  { pattern: /_closed\b|closed|month_locked/, message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
+  { pattern: /already_reversed|already_corrected/, message: "This entry was already corrected or reversed. Refresh the page to see the new entry." },
+  { pattern: /unchanged/, message: "Nothing changed. Change the Date, Amount or Reference before you save." },
+  { pattern: /dependent_owner_cash/, message: "This money was already used by a later payment. Correct or reverse that payment first." },
+  { pattern: /underfund|insufficient|held_cash|cash_reserv/, message: "This change would leave the owner without enough money. Check the amount, the date and later payments." },
+  { pattern: /in_future/, message: "Choose today or an earlier date." },
+  { pattern: /owner_mismatch|owner.*assignment|not_in_effective_roster/, message: "This person was not an owner of the property on this date. Check the date." },
+  { pattern: /sources_changed|idempotency/, message: "This entry changed while you were working. Refresh the page and check it again." },
+  { pattern: /forbidden|permission/, message: "You do not have permission to change this entry. Ask a finance admin." },
+];
+const CORRECTION_FALLBACK = "The change was not saved. Refresh the page and check the entry before you try again.";
+
+function correctionError(error: DatabaseErrorLike) {
+  return financeErrorMessage(error, { fallback: CORRECTION_FALLBACK, rules: CORRECTION_RULES, where: "correctOwnerTransaction" });
 }
 
 export async function correctOwnerTransactionAction(_previous: OwnerCashActionState, formData: FormData): Promise<OwnerCashActionState> {
@@ -59,15 +63,15 @@ export async function correctOwnerTransactionAction(_previous: OwnerCashActionSt
       : await supabase.rpc("correct_owner_contribution", {
           ...common, p_cash_event_id: input.originalId, p_event_date: input.date,
         });
-    if (result.error) return { status: "error", message: correctionError(result.error.message) };
+    if (result.error) return { status: "error", message: correctionError(result.error) };
     const receipt = resultSchema.safeParse(result.data);
     if (!receipt.success || receipt.data.originalId !== input.originalId || receipt.data.newDate !== input.date
       || canonicalizeOwnerOpeningAmount(String(receipt.data.newAmount)) !== input.amount
       || (receipt.data.reference ?? "") !== input.reference) {
-      return { status: "error", message: "The correction could not be confirmed. Refresh the account before trying again." };
+      return { status: "error", message: "We could not confirm the change. Refresh the page and check the entry before you try again." };
     }
   } catch {
-    return { status: "error", message: "The correction could not be confirmed. Refresh the account before trying again." };
+    return { status: "error", message: "We could not confirm the change. Refresh the page and check the entry before you try again." };
   }
   revalidatePath(`/properties/${input.propertyId}`, "layout");
   for (const path of ["/finance", "/balances", "/reports", "/ledger"]) revalidatePath(path);
