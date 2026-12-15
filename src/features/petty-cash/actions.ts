@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/db/server";
+import { financeErrorMessage, normalizeFinanceError, type DatabaseErrorLike } from "@/lib/finance/finance-error-message";
 import {
   requirePermission,
   requireSuperAdminContext,
@@ -325,7 +326,7 @@ export async function createPettyCashAccountAction(
 
   if (error) {
     return {
-      message: pettyCashErrorMessage(error.message),
+      message: pettyCashErrorMessage(error),
       status: "error",
     };
   }
@@ -402,7 +403,7 @@ export async function createPettyCashEntryAction(
 
   if (error) {
     return {
-      message: pettyCashErrorMessage(error.message),
+      message: pettyCashErrorMessage(error),
       status: "error",
     };
   }
@@ -478,7 +479,7 @@ export async function updatePettyCashEntryAction(
 
   if (error) {
     return {
-      message: pettyCashErrorMessage(error.message),
+      message: pettyCashErrorMessage(error),
       status: "error",
     };
   }
@@ -522,7 +523,7 @@ export async function voidPettyCashEntryAction(
 
   if (error) {
     return {
-      message: pettyCashErrorMessage(error.message),
+      message: pettyCashErrorMessage(error),
       status: "error",
     };
   }
@@ -572,7 +573,7 @@ export async function openNextPettyCashPeriodAction(
 
   if (error) {
     return {
-      message: pettyCashErrorMessage(error.message),
+      message: pettyCashErrorMessage(error),
       status: "error",
     };
   }
@@ -607,7 +608,7 @@ export async function postPettyCashEntryAction(
 
   if (error) {
     return {
-      message: pettyCashErrorMessage(error.message),
+      message: pettyCashErrorMessage(error),
       status: "error",
     };
   }
@@ -620,7 +621,8 @@ export async function postPettyCashEntryAction(
   };
 }
 
-function pettyCashErrorMessage(message: string) {
+function pettyCashErrorMessage(error: DatabaseErrorLike) {
+  const message = normalizeFinanceError(error).text;
   if (message.includes("duplicate key")) {
     return "That petty cash account already exists.";
   }
@@ -665,7 +667,10 @@ function pettyCashErrorMessage(message: string) {
     return "This petty cash month is closed and cannot be changed.";
   }
 
-  return "We could not save the petty cash record. Please check the fields and try again.";
+  return financeErrorMessage(error, {
+    fallback: "We could not save the petty cash record. Please check the fields and try again.",
+    where: "pettyCash",
+  });
 }
 
 function readEntryContextResult(data: unknown) {

@@ -1,10 +1,14 @@
 "use server";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
-import { financialWriteError } from "@/lib/finance/financial-write-context";
+import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { ReportCommandValidationError } from "@/features/reports/report-command-result";
+import {
+  REPORT_COMMAND_ERROR_RULES,
+  ReportCommandMessageError,
+  ReportCommandValidationError,
+} from "@/features/reports/report-command-result";
 import { canonicalizeOwnerOpeningAmount } from "@/features/owner-balances/owner-balance.money";
 import { OWNER_BALANCE_COMPONENTS } from "@/features/owner-balances/owner-balance.types";
 import {
@@ -100,6 +104,72 @@ const transferSchema = z.object({
   path: ["toOwnerPersonId"],
 });
 
+// Plain messages for the owner money screens. Each one: what is wrong, then one next step.
+const NO_ACCESS_TO_OWNER_MONEY =
+  "You cannot see the money for this property, so this was not saved. Ask a finance admin.";
+
+const SHARED_OWNER_RULES: readonly FinanceErrorRule[] = [
+  { codes: ["idempotency_key_reused", "allocation_idempotency_key_invalid"],
+    message: "This form was already sent. Refresh the page to check if it was saved." },
+  { pattern: /already_reversed/,
+    message: "This entry has already been reversed. Refresh the page to see the new entry." },
+  { pattern: /dependent_owner_cash/,
+    message: "This money was already used by a later Pay owner or expense. Reverse that one first, then try again." },
+  { pattern: /explicit_owner_not_in_effective_roster|owner_roster|owner_share|owner_person_inactive|ambiguous_event_ownership/,
+    message: "This person was not an owner of the property on this date. Check the owners of the property and the date." },
+  { codes: ["owner_allocation_queue_forbidden", "owner_event_allocation_forbidden", "owner_event_queue_forbidden"],
+    message: NO_ACCESS_TO_OWNER_MONEY },
+  { pattern: /month_locked|period_closed/,
+    message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
+];
+
+const OWNER_MONEY_RULES: readonly FinanceErrorRule[] = [
+  { codes: ["insufficient_authoritative_held_cash"],
+    message: "The owner does not have enough money held for this. Check the owner's payments and money received for this month." },
+];
+
+// "Assign to owner balance" / "Recheck and assign source" buttons.
+const ALLOCATE_RULES: readonly FinanceErrorRule[] = [
+  // Raised when the user cannot read finance for this organization (owner money list check).
+  { codes: ["owner_allocation_queue_forbidden", "owner_event_allocation_forbidden"],
+    message: NO_ACCESS_TO_OWNER_MONEY },
+  { codes: ["source_not_found", "source_unsupported", "source_line_id_required"],
+    message: "This entry was changed or removed. Refresh the page and try again." },
+  { codes: ["source_fingerprint_drift"],
+    message: "This entry was changed after the page opened. Refresh the page and try again." },
+  ...OWNER_MONEY_RULES,
+];
+
+// "Prepare draft" for an owner statement.
+const PREPARE_DRAFT_RULES: readonly FinanceErrorRule[] = [
+  { codes: ["insufficient_authoritative_held_cash"],
+    message: "This owner's money for this month would go below zero. Check Pay owner and Money from owner for this month, then click Prepare draft again." },
+  { codes: ["owner_allocation_queue_forbidden"],
+    message: "You cannot see this owner's money, so the draft was not prepared. Ask a finance admin." },
+  { codes: ["owner_balance_generation_forbidden"],
+    message: "You do not have permission to prepare this draft. Ask a finance admin." },
+];
+const PREPARE_DRAFT_FALLBACK =
+  "The draft was not prepared. Refresh the page and click Prepare draft again, or ask a finance admin.";
+
+// "Money from owner" form.
+const OWNER_CASH_RULES: readonly FinanceErrorRule[] = [
+  { codes: ["insufficient_authoritative_held_cash"],
+    message: "There is not enough owner money held on this date. Check the amount and the date." },
+];
+
+// "Pay owner" form.
+const OWNER_DISTRIBUTION_RULES: readonly FinanceErrorRule[] = [
+  { pattern: /insufficient|underfund|held_cash/,
+    message: "There is not enough owner money to pay this amount on this date. Check the amount and the date." },
+];
+
+// Reverse a payment or a Pay owner entry.
+const REVERSAL_RULES: readonly FinanceErrorRule[] = [
+  { pattern: /insufficient|underfund|held_cash/,
+    message: "Reversing this would make the owner's money go below zero. Reverse the later Pay owner entry first." },
+];
+
 export async function allocateOwnerEventAction(formData: FormData): Promise<void> {
   const input = parse(allocateSchema, formData);
   const context = await requireFinanceOperationContext();
@@ -110,7 +180,7 @@ export async function allocateOwnerEventAction(formData: FormData): Promise<void
     p_source_line_id: input.sourceLineId,
     p_source_type: input.sourceType,
   });
-  finish(result.error);
+  finish(result.error, "allocateOwnerEvent", ALLOCATE_RULES);
 }
 
 export async function generateOwnerBalancePeriodAction(formData: FormData): Promise<void> {
@@ -125,7 +195,7 @@ export async function generateOwnerBalancePeriodAction(formData: FormData): Prom
     p_owner_person_id: input.ownerPersonId,
     p_property_id: input.propertyId,
   });
-  finish(result.error);
+  finish(result.error, "generateOwnerBalancePeriod", OWNER_MONEY_RULES);
 }
 
 export async function prepareOwnerStatementDraftAction(formData: FormData): Promise<void> {
@@ -139,7 +209,7 @@ export async function prepareOwnerStatementDraftAction(formData: FormData): Prom
     p_month_start: input.monthStart,
     p_idempotency_key: input.idempotencyKey,
   });
-  finish(error);
+  finish(error, "prepareOwnerStatementDraft", PREPARE_DRAFT_RULES, PREPARE_DRAFT_FALLBACK);
   if (!data || typeof data !== "object" || Array.isArray(data) || data.status !== "ready") {
     throw new Error("owner_statement_draft_source_unresolved");
   }
@@ -161,7 +231,7 @@ export async function recordOwnerCashEventAction(formData: FormData): Promise<vo
     p_property_id: input.propertyId,
     p_reason: input.reason,
   });
-  finish(result.error);
+  finish(result.error, "recordOwnerCashEvent", OWNER_CASH_RULES);
 }
 
 export async function recordOwnerDistributionAction(formData: FormData): Promise<void> {
@@ -179,7 +249,7 @@ export async function recordOwnerDistributionAction(formData: FormData): Promise
     p_property_id: input.propertyId,
     p_reference: input.reference,
   });
-  finish(result.error);
+  finish(result.error, "recordOwnerDistribution", OWNER_DISTRIBUTION_RULES);
 }
 
 export async function reverseOwnerInvoicePaymentAction(formData: FormData): Promise<void> {
@@ -193,7 +263,7 @@ export async function reverseOwnerInvoicePaymentAction(formData: FormData): Prom
     p_reason: input.reason,
     p_reversal_date: input.reversalDate,
   });
-  finish(result.error);
+  finish(result.error, "reverseOwnerInvoicePayment", REVERSAL_RULES);
 }
 
 export async function reversePropertyWithdrawalAction(formData: FormData): Promise<void> {
@@ -207,7 +277,7 @@ export async function reversePropertyWithdrawalAction(formData: FormData): Promi
     p_reversal_date: input.reversalDate,
     p_withdrawal_id: input.withdrawalId,
   });
-  finish(result.error);
+  finish(result.error, "reversePropertyWithdrawal", REVERSAL_RULES);
 }
 
 export async function transferOwnerBalanceComponentAction(formData: FormData): Promise<void> {
@@ -229,7 +299,7 @@ export async function transferOwnerBalanceComponentAction(formData: FormData): P
     p_reason: input.reason,
     p_to_owner_person_id: input.toOwnerPersonId,
   });
-  finish(result.error);
+  finish(result.error, "transferOwnerBalanceComponent", OWNER_MONEY_RULES);
 }
 
 function parse<Schema extends z.ZodType>(schema: Schema, formData: FormData): z.output<Schema> {
@@ -244,7 +314,20 @@ function positiveExactAmount(value: string) {
   return amount;
 }
 
-function finish(error: { message?: string } | null) {
-  if (error) throw new Error(financialWriteError(error.message) ?? error.message ?? "Authoritative owner balance command failed.");
+function finish(
+  error: DatabaseErrorLike,
+  where: string,
+  rules: readonly FinanceErrorRule[],
+  fallback?: string,
+) {
+  if (error) {
+    // Pass the whole database error so codes and details can be matched.
+    // Staff only ever see the plain message.
+    throw new ReportCommandMessageError(financeErrorMessage(error, {
+      fallback,
+      rules: [...rules, ...REPORT_COMMAND_ERROR_RULES, ...SHARED_OWNER_RULES],
+      where,
+    }));
+  }
   revalidatePath("/balances");
 }

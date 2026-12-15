@@ -751,6 +751,23 @@ describe("Lease occupancy evidence input", () => {
     });
     expect(requirePermission).toHaveBeenCalledWith("leases.change_terms");
   });
+
+  it.each([
+    [{ code: "22023", message: "financial_date_before_start" }, "This date is before Nestory started keeping money records for your company. Choose a later date."],
+    [{ code: "P0001", message: "some_new_deposit_guard: internal" }, "We could not save the lease. Please check the fields and try again."],
+    [{ code: "57014", message: "canceling statement due to statement timeout" }, "The system was busy, so this was not saved. Try again in a minute."],
+  ])("shows a plain deposit error for %j", async (error, message) => {
+    const formData = new FormData();
+    Object.entries({ amount: "50", eventDate: "2020-01-03", eventType: "received",
+      leaseDepositId: "50000000-0000-0000-0000-000000000001",
+      liabilityAccountId: "70000000-0000-0000-0000-000000000001", reference: "Receipt 1",
+      idempotencyKey: "deposit-receipt-plain-error",
+    }).forEach(([key, value]) => formData.set(key, value));
+    rpc.mockResolvedValueOnce({ data: null, error });
+    const result = await recordLeaseDepositEventAction({}, formData);
+    expect(result).toEqual({ status: "error", message });
+    expect(result.message).not.toMatch(/[a-z]+_[a-z_]+/);
+  });
 });
 
 function leaseForm() {

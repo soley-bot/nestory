@@ -1,11 +1,15 @@
 "use server";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
-import { financialWriteError } from "@/lib/finance/financial-write-context";
+import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { ReportCommandValidationError } from "@/features/reports/report-command-result";
+import {
+  REPORT_COMMAND_ERROR_RULES,
+  ReportCommandMessageError,
+  ReportCommandValidationError,
+} from "@/features/reports/report-command-result";
 import { canonicalizeSignedOwnerOpeningAmount } from "@/features/owner-balances/owner-balance.money";
 import { OWNER_BALANCE_COMPONENTS } from "@/features/owner-balances/owner-balance.types";
 import {
@@ -90,7 +94,7 @@ export async function closeOwnerMonthAction(formData: FormData): Promise<void> {
     p_owner_person_id: input.ownerPersonId,
     p_property_id: input.propertyId,
   });
-  finish(result.error);
+  finish(result.error, "closeOwnerMonth");
 }
 
 export async function reopenOwnerMonthAction(formData: FormData): Promise<void> {
@@ -103,7 +107,7 @@ export async function reopenOwnerMonthAction(formData: FormData): Promise<void> 
     p_owner_close_series_id: input.seriesId,
     p_reopen_reason: input.reopenReason,
   });
-  finish(result.error);
+  finish(result.error, "reopenOwnerMonth");
 }
 
 export async function recordOwnerCloseCorrectionAction(
@@ -126,7 +130,7 @@ export async function recordOwnerCloseCorrectionAction(
     p_signed_amount: signedAmount,
     p_source_reference: input.sourceReference,
   });
-  finish(result.error);
+  finish(result.error, "recordOwnerCloseCorrection");
 }
 
 export async function publishOwnerStatementAction(formData: FormData): Promise<void> {
@@ -139,7 +143,7 @@ export async function publishOwnerStatementAction(formData: FormData): Promise<v
     p_owner_close_revision_id: input.revisionId,
   });
   if (publication.error) {
-    throw new Error(publication.error.message ?? "Owner Statement publication failed.");
+    throw ownerCloseError(publication.error, "publishOwnerStatement");
   }
 
   await completeOwnerStatementPublication(
@@ -163,7 +167,7 @@ export async function resumeOwnerStatementPublicationAction(
     p_publication_id: input.publicationId,
   });
   if (publication.error) {
-    throw new Error(publication.error.message ?? "Owner Statement recovery failed.");
+    throw ownerCloseError(publication.error, "resumeOwnerStatementPublication");
   }
 
   await completeOwnerStatementPublication(
@@ -299,7 +303,7 @@ async function completeOwnerStatementPublication(
     }
   }
 
-  finish(null);
+  finish(null, "completeOwnerStatementPublication");
 }
 
 function ownerStatementStoragePath(
@@ -409,7 +413,23 @@ function parse<Schema extends z.ZodType>(
   return result.data;
 }
 
-function finish(error: { message?: string } | null) {
-  if (error) throw new Error(financialWriteError(error.message) ?? error.message ?? "Authoritative owner close command failed.");
+// Plain messages for close, reopen, correction and publish. Checked before the shared catalog.
+const OWNER_CLOSE_RULES: readonly FinanceErrorRule[] = [
+  { codes: ["insufficient_authoritative_held_cash"],
+    message: "The owner's money for this month would go below zero. Check Pay owner and Money from owner for this month." },
+  { codes: ["owner_allocation_queue_forbidden", "owner_balance_generation_forbidden", "owner_close_forbidden"],
+    message: "You do not have permission to do this for this owner. Ask a finance admin." },
+];
+
+function ownerCloseError(error: DatabaseErrorLike, where: string) {
+  // Pass the whole database error so codes and details can be matched. Staff see only the plain message.
+  return new ReportCommandMessageError(financeErrorMessage(error, {
+    rules: [...OWNER_CLOSE_RULES, ...REPORT_COMMAND_ERROR_RULES],
+    where,
+  }));
+}
+
+function finish(error: DatabaseErrorLike, where: string) {
+  if (error) throw ownerCloseError(error, where);
   revalidatePath("/balances");
 }

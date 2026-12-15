@@ -1,6 +1,6 @@
 "use server";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
-import { financialWriteError } from "@/lib/finance/financial-write-context";
+import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -20,20 +20,23 @@ const shared = { propertyId: uuid, idempotencyKey: z.string().trim().min(8).max(
 const contributionSchema = z.object({ ...shared, ownerPersonId: uuid, currency: z.literal("USD"), amount: z.string(), eventDate: date, unitId: z.union([uuid, z.literal("")]).optional() });
 const correctionSchema = z.object({ ...shared, withdrawalId: uuid, distributionDate: date, reason: z.string().trim().min(8, "Explain the correction in at least 8 characters.").max(500), idempotencyKey: z.string().trim().min(8).max(120) });
 const correctionResultSchema = z.object({ withdrawalId: uuid, reversalId: uuid, oldDate: date, newDate: date });
-function commandError(message: string | undefined) {
-  const lifecycle = financialWriteError(message); if (lifecycle) return lifecycle;
-  const code = (message ?? "").toLowerCase();
-  if (/unit_mismatch/.test(code)) return "Choose an active unit belonging to this property.";
-  if (/idempotency_key_reused/.test(code)) return "This form was already submitted with different details. Close it and start a new contribution.";
-  if (/privileged_email_step_up_required/.test(code)) return "Verify your email for this financial correction, then try again.";
-  if (/forbidden|permission/.test(code)) return "You do not have permission to make this financial change.";
-  if (/financial_month_locked|closed|month_locked/.test(code)) return "This financial month is closed. Reopen the affected month before correcting the date.";
-  if (/insufficient|underfund|held_cash/.test(code)) return "There is not enough available owner cash on the new date. Review the cash position before correcting it.";
-  if (/owner_mismatch|owner.*assignment/.test(code)) return "The owner assignment does not match the selected date. Review the property ownership dates.";
-  if (/already_reversed/.test(code)) return "This distribution has already been reversed. Refresh the account to find its current replacement.";
-  if (/date_unchanged/.test(code)) return "Choose a date different from the original distribution date.";
-  if (/in_future/.test(code)) return "Choose a date on or before today.";
-  return "The change could not be saved. Refresh the account, check the date and owner assignment, then try again.";
+// Plain messages for "Money from owner" and the payment-to-owner date fix. Checked before the shared catalog.
+const OWNER_CASH_RULES: readonly FinanceErrorRule[] = [
+  { pattern: /unit_mismatch/, message: "This unit is not part of this property. Choose another unit." },
+  { pattern: /idempotency_key_reused/, message: "This form was already sent with other details. Close it and start again." },
+  { pattern: /privileged_email_step_up_required/, message: "Check your email to confirm it is you, then try again." },
+  { pattern: /financial_month_locked|month_locked|period_closed|_closed\b/, message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
+  { pattern: /insufficient|underfund|held_cash/, message: "There is not enough owner money on this date. Check the amount and the date." },
+  { pattern: /owner_mismatch|owner.*assignment|not_in_effective_roster/, message: "This person was not an owner of the property on this date. Check the date." },
+  { pattern: /already_reversed/, message: "This payment has already been reversed. Refresh the page to see the new entry." },
+  { pattern: /date_unchanged/, message: "Choose a date different from the old date." },
+  { pattern: /in_future/, message: "Choose today or an earlier date." },
+  { pattern: /forbidden|permission/, message: "You do not have permission to do this. Ask a finance admin." },
+];
+const OWNER_CASH_FALLBACK = "This was not saved. Refresh the page, check the date and the owner, then try again.";
+
+function commandError(error: DatabaseErrorLike, where: string) {
+  return financeErrorMessage(error, { fallback: OWNER_CASH_FALLBACK, rules: OWNER_CASH_RULES, where });
 }
 
 function refresh(propertyId: string) {
@@ -49,7 +52,7 @@ export async function recordOwnerContributionAction(_previous: OwnerCashActionSt
   try {
     amount = canonicalizeOwnerOpeningAmount(input.amount);
     if (amount === "0.00") return { status: "error", message: "Enter an amount greater than zero." };
-  } catch { return { status: "error", message: "Enter a positive amount with up to 12 integer digits and 2 decimal places." }; }
+  } catch { return { status: "error", message: "Enter the amount as a number with up to 2 decimals, for example 1250.50." }; }
   // Authorization stays outside the database error boundary so redirects propagate.
   const context = await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
@@ -60,8 +63,8 @@ export async function recordOwnerContributionAction(_previous: OwnerCashActionSt
       p_organization_id: context.organizationId, p_owner_person_id: input.ownerPersonId,
       p_property_id: input.propertyId, p_reason: input.reason,
     });
-    if (result.error) return { status: "error", message: commandError(result.error.message) };
-  } catch { return { status: "error", message: "The contribution could not be recorded. Please try again." }; }
+    if (result.error) return { status: "error", message: commandError(result.error, "recordOwnerContribution") };
+  } catch { return { status: "error", message: "The money from owner could not be saved. Refresh the page and check before you try again." }; }
   refresh(input.propertyId);
   return {
     status: "success",
@@ -82,10 +85,10 @@ export async function correctOwnerDistributionDateAction(_previous: OwnerCashAct
       p_distribution_date: input.distributionDate, p_reason: input.reason,
       p_idempotency_key: input.idempotencyKey,
     });
-    if (result.error) return { status: "error", message: commandError(result.error.message) };
+    if (result.error) return { status: "error", message: commandError(result.error, "correctOwnerDistributionDate") };
     const receipt = correctionResultSchema.safeParse(result.data);
-    if (!receipt.success || receipt.data.newDate !== input.distributionDate) return { status: "error", message: "The correction could not be confirmed. Refresh the account before trying again." };
-  } catch { return { status: "error", message: "The date could not be corrected. Please try again." }; }
+    if (!receipt.success || receipt.data.newDate !== input.distributionDate) return { status: "error", message: "We could not confirm the new date. Refresh the page and check it before you try again." };
+  } catch { return { status: "error", message: "The date could not be changed. Refresh the page and check it before you try again." }; }
   refresh(input.propertyId);
   return { status: "success", message: "Owner distribution date corrected." };
 }

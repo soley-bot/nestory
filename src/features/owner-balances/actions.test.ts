@@ -659,6 +659,18 @@ describe("owner opening balance actions", () => {
     ).resolves.toMatchObject({ errorCode, status: "error" });
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
+
+  it("shows plain words for unknown and busy database errors", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "brand_new_guard_failed" } });
+    const unknown = await submitOwnerOpeningBalanceAction({}, initialForm());
+    expect(unknown).toMatchObject({ errorCode: "database", message: "The Starting balance was not saved. Refresh the page and try again, or ask a finance admin." });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } });
+    const busy = await submitOwnerOpeningBalanceAction({}, initialForm());
+    expect(busy).toMatchObject({ errorCode: "database", message: expect.stringMatching(/busy/i) });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "23514", message: "owner_share_total_not_100" } });
+    const roster = await submitOwnerOpeningBalanceAction({}, initialForm());
+    for (const result of [unknown, busy, roster]) expect((result as { message: string }).message).not.toMatch(/[a-z]+_[a-z_]+|roster/i);
+  });
 });
 
 function initialForm() {

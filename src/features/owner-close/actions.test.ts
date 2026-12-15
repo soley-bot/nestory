@@ -65,6 +65,7 @@ vi.mock("@/features/reports/data/excel", () => ({
 }));
 
 import { closeReportMonthAction, publishReportStatementAction } from "@/features/reports/remediation-actions";
+import { FINANCE_ERROR_FALLBACK } from "@/lib/finance/finance-error-message";
 import { UnsupportedReportTextError } from "@/features/reports/data/pdf-unicode-font";
 import * as ownerCloseActions from "@/features/owner-close/actions";
 import {
@@ -140,6 +141,26 @@ describe("owner close checked actions", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
+  it("never shows raw database text for close and publish errors", async () => {
+    const command = () => form({ closeReason: "Reviewed month", currency: "USD", monthStart: "2026-08-01", ownerPersonId: ownerId, propertyId, idempotencyKey: "report-close-raw" });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "some_new_internal_guard: detail" } });
+    const unknown = await closeReportMonthAction(command());
+    expect(unknown).toEqual({ status: "error", message: FINANCE_ERROR_FALLBACK });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } });
+    const busy = await closeReportMonthAction(command());
+    expect(busy).toMatchObject({ status: "error", message: expect.stringMatching(/busy/i) });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "23514", message: "insufficient_authoritative_held_cash" } });
+    const held = await closeReportMonthAction(command());
+    expect(held).toMatchObject({ status: "error", message: expect.stringContaining("would go below zero") });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "owner_statement_revision_not_closed" } });
+    const publish = await publishReportStatementAction(form({ idempotencyKey: "owner-statement-raw", revisionId }));
+    expect(publish).toEqual({ status: "error", message: "Close the owner month before publishing its statement." });
+    for (const result of [unknown, busy, held, publish]) {
+      expect(result).toMatchObject({ status: "error" });
+      expect((result as { message: string }).message).not.toMatch(/[a-z]+_[a-z_]+|\b\d{5}\b/);
+    }
+  });
+
   it("returns a safe changed-prerequisite message from the real checked command", async () => {
     mocks.rpc.mockResolvedValueOnce({ error: { message: "owner_close_blocked" } });
     const result = await closeReportMonthAction(form({ closeReason: "Reviewed month", currency: "USD", monthStart: "2026-08-01", ownerPersonId: ownerId, propertyId, idempotencyKey: "report-close-stale" }));
@@ -155,7 +176,7 @@ describe("owner close checked actions", () => {
     await expect(closeReportMonthAction(command)).rejects.toBe(denied);
     expect(mocks.rpc).not.toHaveBeenCalled();
     mocks.rpc.mockResolvedValueOnce({ error: { message: "private DB detail" } });
-    await expect(closeReportMonthAction(command)).rejects.toThrow("private DB detail");
+    await expect(closeReportMonthAction(command)).resolves.toEqual({ status: "error", message: FINANCE_ERROR_FALLBACK });
   });
 
   it.each([
@@ -314,7 +335,7 @@ describe("owner close checked actions", () => {
       revisionId,
     }));
 
-    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("files remain incomplete") });
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("PDF could not be made") });
     expect(mocks.rpc).toHaveBeenCalledWith("publish_owner_statement", expect.anything());
     expect(mocks.upload).not.toHaveBeenCalled();
     expect(mocks.adminRpc).not.toHaveBeenCalled();

@@ -1,5 +1,5 @@
 "use server";
-import { financialWriteError } from "@/lib/finance/financial-write-context";
+import { financeErrorMessage, normalizeFinanceError, type DatabaseErrorLike } from "@/lib/finance/finance-error-message";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -247,7 +247,7 @@ export async function createMaintenanceCaseAction(
 
   if (error) {
     return {
-      message: maintenanceActionErrorMessage(error.message),
+      message: maintenanceActionErrorMessage(error),
       status: "error",
     };
   }
@@ -319,7 +319,7 @@ export async function updateMaintenanceCaseAction(
 
   if (error) {
     return {
-      message: maintenanceActionErrorMessage(error.message),
+      message: maintenanceActionErrorMessage(error),
       status: "error",
     };
   }
@@ -397,7 +397,7 @@ export async function submitMaintenanceCostAction(
 
   if (error) {
     return {
-      message: maintenanceActionErrorMessage(error.message),
+      message: maintenanceActionErrorMessage(error),
       status: "error",
     };
   }
@@ -453,7 +453,7 @@ export async function updateMaintenanceStatusAction(
 
   if (taskError) {
     return {
-      message: maintenanceActionErrorMessage(taskError.message),
+      message: maintenanceActionErrorMessage(taskError),
       status: "error",
     };
   }
@@ -471,7 +471,7 @@ export async function updateMaintenanceStatusAction(
 
   if (memberIdentityResult.error) {
     return {
-      message: maintenanceActionErrorMessage(memberIdentityResult.error.message),
+      message: maintenanceActionErrorMessage(memberIdentityResult.error),
       status: "error",
     };
   }
@@ -525,7 +525,7 @@ export async function updateMaintenanceStatusAction(
 
   if (error) {
     return {
-      message: maintenanceActionErrorMessage(error.message),
+      message: maintenanceActionErrorMessage(error),
       status: "error",
     };
   }
@@ -607,7 +607,7 @@ async function updateMaintenanceArchiveState({
 
   if (error) {
     return {
-      message: maintenanceActionErrorMessage(error.message),
+      message: maintenanceActionErrorMessage(error),
       status: "error",
     };
   }
@@ -672,7 +672,7 @@ export async function executeAssignedMaintenanceTaskAction(
   });
 
   if (error) {
-    return { message: maintenanceActionErrorMessage(error.message), status: "error" };
+    return { message: maintenanceActionErrorMessage(error), status: "error" };
   }
 
   revalidateMaintenancePaths({
@@ -744,7 +744,7 @@ export async function executeCoordinatedMaintenanceTaskAction(
   });
 
   if (error) {
-    return { message: maintenanceActionErrorMessage(error.message), status: "error" };
+    return { message: maintenanceActionErrorMessage(error), status: "error" };
   }
 
   revalidateMaintenancePaths({
@@ -802,7 +802,7 @@ export async function reviewMaintenanceCompletionAction(
   });
 
   if (error) {
-    return { message: maintenanceActionErrorMessage(error.message), status: "error" };
+    return { message: maintenanceActionErrorMessage(error), status: "error" };
   }
 
   revalidateMaintenancePaths({
@@ -887,8 +887,8 @@ function revalidateMaintenancePaths({
   }
 }
 
-function maintenanceActionErrorMessage(message: string) {
-  const lifecycle = financialWriteError(message); if (lifecycle) return lifecycle;
+function maintenanceActionErrorMessage(error: DatabaseErrorLike) {
+  const message = normalizeFinanceError(error).text;
   if (message.includes("Property not found")) {
     return "Choose an active property.";
   }
@@ -959,5 +959,10 @@ function maintenanceActionErrorMessage(message: string) {
     return "You do not have access to save this maintenance case.";
   }
 
-  return "We could not save the maintenance case. Please check the fields and try again.";
+  // Session, closed month, busy database and other finance errors (for example
+  // "Submit cost to Finance"): the central layer. Never raw database text.
+  return financeErrorMessage(error, {
+    fallback: "We could not save the maintenance case. Please check the fields and try again.",
+    where: "maintenanceAction",
+  });
 }

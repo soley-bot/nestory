@@ -116,6 +116,7 @@ import {
   updateFinanceCategoryAction,
 } from "@/features/finance-operations/actions";
 import { validPdfBytes, validPdfFile } from "@/test-utils/upload-content";
+import { FINANCE_BUSY_MESSAGE, FINANCE_ERROR_FALLBACK } from "@/lib/finance/finance-error-message";
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
 const exceptionId = "00000000-0000-4000-8000-000000000002";
@@ -489,14 +490,14 @@ describe("ordinary finance operation actions", () => {
   });
 
   it.each([
-    ["owner_cash_source_remediation_required", "Earlier owner cash records need reconciliation"],
-    ["insufficient_authoritative_held_cash", "not enough owner cash available on the selected date"],
-    ["backdated_owner_cash_consumer", "Later owner cash transactions prevent recording"],
-    ["financial_month_locked", "selected financial month is locked"],
-    ["owner_roster_missing", "No owner is assigned"],
-    ["owner_share_total_not_100", "Ownership shares for the selected date must total 100%"],
-    ["owner_person_inactive", "ownership records is inactive"],
-    ["explicit_owner_not_in_effective_roster", "not assigned to this property on the distribution date"],
+    ["owner_cash_source_remediation_required", "Older owner money records for this property must be fixed first"],
+    ["insufficient_authoritative_held_cash", "There is not enough owner money on this Payment date"],
+    ["backdated_owner_cash_consumer", "Later payments already use this owner money"],
+    ["financial_month_locked", "This month is closed"],
+    ["owner_roster_missing", "No owner is set for this property"],
+    ["owner_share_total_not_100", "do not add up to 100%"],
+    ["owner_person_inactive", "One owner of this property is not active"],
+    ["explicit_owner_not_in_effective_roster", "not an owner of this property on this Payment date"],
   ])("explains distribution failure %s without exposing database details", async (code, expected) => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: `${code}: private_database_detail`, details: "secret owner cash rows" } });
     const result = await recordWithdrawalAction({}, withdrawalForm());
@@ -509,7 +510,7 @@ describe("ordinary finance operation actions", () => {
   it.each(["unknown_database_error: private_detail", "constructor"])("keeps unknown distribution failure %s generic", async (message) => {
     rpc.mockResolvedValueOnce({ data: null, error: { message } });
     expect(await recordWithdrawalAction({}, withdrawalForm())).toEqual({
-      message: "We could not complete this Finance action. Try again.", status: "error",
+      message: FINANCE_ERROR_FALLBACK, status: "error",
     });
   });
 
@@ -520,7 +521,7 @@ describe("ordinary finance operation actions", () => {
     const result = await recordOwnerPaymentAction({}, ownerPaymentForm());
 
     expect(result).toEqual({
-      message: "We could not complete this Finance action. Try again.",
+      message: FINANCE_ERROR_FALLBACK,
       status: "error",
     });
     expect(result.message).not.toContain(sentinel);
@@ -579,14 +580,14 @@ describe("ordinary finance operation actions", () => {
   it("explains the missing owner allocation when a rent payment cannot be reversed", async () => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: "tenant_payment_owner_allocation_required" } });
     expect(await reverseTenantInvoicePaymentAction({}, settlementReversalForm())).toMatchObject({
-      status: "error", message: expect.stringContaining("Review the receipt in Owner accounts"),
+      status: "error", message: expect.stringContaining("Open it in Owner accounts first"),
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it.each([
     [reverseTenantInvoicePaymentAction, "Reversal date cannot be before the payment date", "Choose the payment date"],
-    [reverseOwnerCollectionConfirmationAction, "Reversal date cannot be before the confirmation date", "Choose the collection confirmation date"],
+    [reverseOwnerCollectionConfirmationAction, "Reversal date cannot be before the confirmation date", "the day the owner got the rent"],
   ] as const)("explains the earliest allowed settlement reversal date", async (action, error, copy) => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: error } });
     expect(await action({}, settlementReversalForm())).toMatchObject({ status: "error", message: expect.stringContaining(copy) });
@@ -1192,11 +1193,11 @@ describe("expense approval actions", () => {
   });
 
   it.each([
-    ["Tenant invoice has an active receipt", "allocations are preserved"],
-    ["Expense appears in a frozen statement", "published statements remain unchanged"],
-    ["Financial period is locked", "statement history"],
-    ["Financial month is locked", "statement history"],
-    ["FINANCIAL MONTH IS LOCKED", "statement history"],
+    ["Tenant invoice has an active receipt", "already has a payment or receipt"],
+    ["Expense appears in a frozen statement", "finished owner statement"],
+    ["Financial period is locked", "This month is closed"],
+    ["Financial month is locked", "This month is closed"],
+    ["FINANCIAL MONTH IS LOCKED", "This month is closed"],
   ])("explains correction integrity rejection: %s", async (backendMessage, guidance) => {
     rpc.mockResolvedValue({ error: { message: backendMessage } });
     const form = new FormData();
@@ -1286,6 +1287,45 @@ describe("expense approval actions", () => {
     expect(requireFinancePostingContext).toHaveBeenCalledWith("tenant");
     expect(rpc).not.toHaveBeenCalled();
     expect(adminUpload).not.toHaveBeenCalled();
+  });
+
+  it("tells staff a busy database saved nothing and can be tried again", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } });
+    const result = await submitExpenseAction({}, directExpenseForm());
+    expect(result).toEqual({ status: "error", message: FINANCE_BUSY_MESSAGE, retryable: true });
+    expect(result.message).toContain("not saved");
+    expect(result.message).toContain("Try again");
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("explains a change date before the old expense date in plain words", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "Reversal date cannot be before the original payment date" } });
+    const form = new FormData();
+    form.set("__financialGeneration", "1");
+    Object.entries({ expenseDate: "2026-08-01", idempotencyKey: "expense-replacement-1", payeeMode: "external", payeePersonId: "", externalPayeeLabel: "Cleaner", payFromAccountId: sourceId, reference: "", responsibility: "owner", replacementTransactionId: submissionId, expectedStatus: "approved", replacementReason: "Fix the date", reversalDate: "2026-07-01" }).forEach(([key, value]) => form.set(key, value));
+    form.set("lines", JSON.stringify([{ amount: "30", categoryAccountId: sourceId, description: "Cleaning", ownerCashAmount: null, propertyId, unitId: null }]));
+    const result = await submitExpenseAction({}, form);
+    expect(result.status).toBe("error");
+    expect(result.message).not.toMatch(/Reversal date cannot|original payment/);
+    expect(result.message).not.toBe(FINANCE_ERROR_FALLBACK);
+    expect(result.retryable).toBeUndefined();
+  });
+
+  it("gives the safe fallback for an unknown database error", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "something unexpected happened" } });
+    expect(await submitExpenseAction({}, directExpenseForm())).toEqual({ status: "error", message: FINANCE_ERROR_FALLBACK });
+  });
+
+  it.each([
+    "expense_line_category_not_owner_expense",
+    "expense_line_category_not_owner_expense: Category must be an owner expense",
+    "some_new_rule_violation: detail_with_underscores",
+  ])("never shows raw database text (%s)", async (message) => {
+    rpc.mockResolvedValue({ data: null, error: { message, details: "row_detail_secret" } });
+    const result = await submitExpenseAction({}, directExpenseForm());
+    expect(result.status).toBe("error");
+    expect(result.message).not.toMatch(/[a-z]+_[a-z_]+/);
+    expect(result.message).not.toContain("row_detail_secret");
   });
 
   it("does not report a failed atomic posting as success", async () => {
@@ -1612,7 +1652,7 @@ describe("expense approval actions", () => {
     formData.set("transactionId", submissionId);
     await expect(reviewExpenseAction({}, formData)).resolves.toEqual({
       status: "error",
-      message: "You submitted this expense. Ask another authorized reviewer to approve or reject it.",
+      message: "You added this expense, so another person must approve or reject it. Ask a finance admin.",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
@@ -1731,6 +1771,18 @@ describe("expense approval actions", () => {
       p_reason: "Duplicate payment",
       p_reversal_date: "2026-08-08",
       p_submission_id: submissionId,
+    });
+  });
+
+  it("explains a Reversal date before the expense date when reversing", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "Reversal date cannot be before the original payment date" } });
+    const formData = new FormData();
+    formData.set("idempotencyKey", "expense-reverse-1");
+    formData.set("reason", "Duplicate payment");
+    formData.set("reversalDate", "2026-07-01");
+    formData.set("submissionId", submissionId);
+    expect(await reverseExpenseAction({}, formData)).toEqual({
+      status: "error", message: "The Reversal date cannot be before the expense date. Choose the expense date or a later day.",
     });
   });
 
