@@ -289,7 +289,7 @@ export function PersonForm({
               </div>
             </RecordField>
             <p className="text-xs text-muted-foreground">
-              These roles organize people. They do not grant workspace access.
+              These roles organize people. They do not grant app access.
             </p>
           </div>
         )}

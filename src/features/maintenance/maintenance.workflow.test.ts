@@ -37,8 +37,8 @@ describe("maintenance workflow", () => {
     });
     expect(getMaintenanceWorkflowState(maintenanceCase, { dataScope: "assigned", workflowMode: "assigned" })).toMatchObject({
       isWaitingOnCurrentActor: false,
-      nextActionLabel: "Waiting for review",
-      stageLabel: "Waiting for review",
+      nextActionLabel: "Waiting for manager check",
+      stageLabel: "Waiting for manager check",
     });
   });
 

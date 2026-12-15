@@ -129,7 +129,7 @@ describe("property ownership authority inputs", () => {
 
     await expect(createPropertyAction({}, formData)).resolves.toMatchObject({
       fieldErrors: {
-        branchId: ["Your branch access is unavailable."],
+        branchId: ["We couldn't confirm your branch access. Ask your manager."],
       },
       status: "error",
     });
@@ -366,7 +366,7 @@ describe("property ownership authority inputs", () => {
 
     await expect(updatePropertyAction({}, formData)).resolves.toEqual({
       message:
-        "Choose a later ownership start date or correct the never-effective owner record first.",
+        "Choose a later ownership start date or correct the never-effective owner first.",
       status: "error",
     });
     expect(rpc.mock.calls.at(-1)?.[1]).not.toHaveProperty("p_owner_mode");

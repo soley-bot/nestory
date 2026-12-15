@@ -17,7 +17,7 @@ vi.mock("@/features/maintenance/data/maintenance", () => ({
 }));
 
 vi.mock("@/features/maintenance/components/maintenance-screen", () => ({
-  MaintenanceScreen: () => <div>Maintenance cases</div>,
+  MaintenanceScreen: () => <div>Repair jobs</div>,
 }));
 
 import MaintenancePage from "@/app/(dashboard)/maintenance/page";
@@ -101,7 +101,7 @@ describe("MaintenancePage", () => {
     const page = await MaintenancePage({ searchParams: Promise.resolve({}) });
     const html = renderToStaticMarkup(page);
 
-    expect(html).toContain("Maintenance cases");
+    expect(html).toContain("Repair jobs");
     expect(requirePermission).toHaveBeenCalledWith("maintenance.view");
     expect(requireOperationsManagementContext).not.toHaveBeenCalled();
     expect(getMaintenanceScreenData).toHaveBeenCalledOnce();

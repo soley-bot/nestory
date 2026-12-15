@@ -99,16 +99,16 @@ for (const [entryId, route, expected] of [
   ["property-detail", "/properties/[propertyId]", ["Properties", "Central Residence"]],
   ["units-list", "/units", ["Properties", "Units"]],
   ["unit-detail", "/units/[unitId]", ["Properties", "Units", "View unit 1A details"]],
-  ["maintenance-recurring", "/recurring-tasks", ["Cases", "Mobile viewport 390x844", "Maintenance workspace menu", "Recurring work"]],
-  ["maintenance-inspections", "/inspections", ["Cases", "Mobile viewport 390x844", "Maintenance workspace menu", "Inspections"]],
-  ["maintenance-work-orders", "/work-orders", ["Cases", "Mobile viewport 390x844", "Maintenance workspace menu", "Work orders"]],
+  ["maintenance-recurring", "/recurring-tasks", ["Repair jobs", "Mobile viewport 390x844", "Repair jobs menu", "Repeating jobs"]],
+  ["maintenance-inspections", "/inspections", ["Repair jobs", "Mobile viewport 390x844", "Repair jobs menu", "Inspections"]],
+  ["maintenance-work-orders", "/work-orders", ["Repair jobs", "Mobile viewport 390x844", "Repair jobs menu", "Work orders"]],
 ]) {
   test(`${entryId} ${route} follows visible links without direct navigation`, async () => {
     let pathname = "/overview";
     let viewport = { width: 1440, height: 900 };
     let maintenanceMenuOpen = false;
     const pages = {
-      "/overview": [{ name: "Advanced", href: "/finance/advanced" }, { name: "Settings", href: "/settings" }, { name: "Properties", href: "/properties" }, { name: "Cases", href: "/maintenance" }],
+      "/overview": [{ name: "Advanced", href: "/finance/advanced" }, { name: "Settings", href: "/settings" }, { name: "Properties", href: "/properties" }, { name: "Repair jobs", href: "/maintenance" }],
       "/finance/advanced": [{ name: "Chart of Accounts", href: "/finance/accounts" }],
       "/finance/accounts": [{ name: "Activity for Operating bank", href: "/finance/accounts/account-1" }],
       "/settings/organization": [
@@ -123,7 +123,7 @@ for (const [entryId, route, expected] of [
       "/properties": [{ name: "Central Residence", href: "/properties/property-1" }, { name: "Units", href: "/units" }],
       "/units": [{ name: "View unit 1A details", href: "/units/unit-1", role: "button" }],
       "/maintenance": [
-        { name: "Recurring work", href: "/recurring-tasks", role: "menuitem" },
+        { name: "Repeating jobs", href: "/recurring-tasks", role: "menuitem" },
         { name: "Inspections", href: "/inspections", role: "menuitem" },
         { name: "Work orders", href: "/work-orders", role: "menuitem" },
       ],
@@ -150,7 +150,7 @@ for (const [entryId, route, expected] of [
         return locate((link) => href ? link.href === href : prefix && link.href.startsWith(prefix));
       },
       getByRole(role, { name }) {
-        if (role === "navigation" && name === "Maintenance workspace") {
+        if (role === "navigation" && name === "Repair jobs") {
           assert.equal(viewport.width, 390, "the existing menu is mobile-only");
           return { getByRole: () => ({ click: async () => { maintenanceMenuOpen = true; } }) };
         }

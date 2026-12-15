@@ -95,7 +95,7 @@ export function FileDropzoneField(props: FileDropzoneFieldProps) {
           transfer.items.add(file);
           input.files = transfer.files;
         } catch {
-          const message = "This browser could not attach the dropped file. Please browse for it instead.";
+          const message = "This browser could not attach the dropped file. Browse for it instead.";
           clearFileInput(input);
           input.setCustomValidity(message);
           input.dispatchEvent(new Event("input", { bubbles: true }));

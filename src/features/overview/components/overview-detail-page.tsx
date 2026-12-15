@@ -28,7 +28,7 @@ export function OverviewDetailPage({
     <main className="min-h-full bg-background px-4 py-3 sm:px-6">
       <PageBreadcrumb
         current="Needs attention"
-        items={[{ href: overviewHref, label: "Dashboard" }]}
+        items={[{ href: overviewHref, label: "Overview" }]}
       />
       <FinancialReportBoundary expectedGeneration={data.financialGeneration}><AttentionWorkspace data={data} /></FinancialReportBoundary>
     </main>

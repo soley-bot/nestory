@@ -487,5 +487,5 @@ function unitActionErrorMessage(message: string) {
     return "A unit must stay under its original property.";
   }
 
-  return "We could not save the unit. Please check the fields and try again.";
+  return "We could not save the unit. Check the fields and try again.";
 }

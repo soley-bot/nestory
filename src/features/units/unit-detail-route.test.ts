@@ -81,7 +81,7 @@ describe("unit detail route contract", () => {
     expect(getUnitRecordReturnLink).toBeTypeOf("function");
     expect(getUnitRecordReturnLink?.("task-1")).toEqual({
       href: "/maintenance?archiveState=all&taskId=task-1",
-      label: "Back to case",
+      label: "Back to job",
     });
     expect(getUnitRecordReturnLink?.()).toEqual({
       href: "/units",
