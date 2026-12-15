@@ -792,6 +792,63 @@ describe("tenant commercial document publication actions", () => {
     ).rejects.toBe(redirectInterrupt);
   });
 
+  it("marks a payment Not clear after it is recorded, with the month's 1st as its date", async () => {
+    rpc.mockResolvedValueOnce({ data: submissionId, error: null }).mockResolvedValueOnce({ data: exceptionId, error: null });
+    const form = tenantPaymentForm();
+    form.set("settlementDate", "2026-10-01");
+    form.set("dayUnknown", "1");
+    form.set("notClear", "1");
+    form.set("notClearNote", "Paid by owner or tenant?");
+
+    await expect(recordTenantInvoicePaymentAction({}, form)).resolves.toMatchObject({
+      message: "Payment recorded. Added to Not clear.",
+      status: "success",
+    });
+    expect(rpc).toHaveBeenNthCalledWith(1, "record_tenant_invoice_payment_with_account",
+      expect.objectContaining({ p_received_date: "2026-10-01" }));
+    expect(rpc).toHaveBeenNthCalledWith(2, "flag_finance_entry_not_clear", {
+      p_day_unknown: true,
+      p_note: "Paid by owner or tenant?",
+      p_organization_id: organizationId,
+      p_source_id: submissionId,
+      p_source_type: "tenant_invoice_payment",
+    });
+  });
+
+  it("keeps a recorded payment when the Not clear mark fails and says what to do", async () => {
+    rpc.mockResolvedValueOnce({ data: submissionId, error: null }).mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    const form = tenantPaymentForm();
+    form.set("notClear", "1");
+
+    const result = await recordTenantInvoicePaymentAction({}, form);
+    expect(result).toMatchObject({ paymentId: submissionId, status: "success" });
+    expect(result.message).toContain("could not add it to the Not clear list");
+    expect(rpc).toHaveBeenLastCalledWith("flag_finance_entry_not_clear", expect.objectContaining({
+      p_day_unknown: false,
+      p_note: "Check this entry",
+    }));
+  });
+
+  it("still says the Not clear mark failed when the receipt also fails", async () => {
+    rpc.mockResolvedValueOnce({ data: submissionId, error: null }).mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    publishTenantReceiptArtifact.mockRejectedValueOnce(new Error("storage down"));
+    const form = tenantPaymentForm();
+    form.set("notClear", "1");
+
+    const result = await recordTenantInvoicePaymentAction({}, form);
+    expect(result).toMatchObject({ paymentId: submissionId, publicationStatus: "failed", status: "success" });
+    expect(result.message).toContain("Receipt unavailable.");
+    expect(result.message).toContain("could not add it to the Not clear list");
+  });
+
+  it("refuses a day-unknown payment that is not dated on the 1st before recording anything", async () => {
+    const form = tenantPaymentForm();
+    form.set("dayUnknown", "1");
+
+    await expect(recordTenantInvoicePaymentAction({}, form)).resolves.toMatchObject({ status: "error" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("publishes the receipt for the payment UUID returned by financial authority", async () => {
     rpc.mockResolvedValueOnce({ data: submissionId, error: null });
 
@@ -1242,6 +1299,32 @@ describe("expense approval actions", () => {
     expect(requireFinancePostingContext).toHaveBeenCalledWith("owner");
     expect(requireFinanceReversalContext).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledExactlyOnceWith("post_expense_transaction", expect.objectContaining({ p_organization_id: organizationId, p_pay_from_account_id: sourceId, p_responsibility: "owner" }));
+  });
+
+  it("posts a month-only expense on the 1st and lists it as Not clear", async () => {
+    rpc.mockResolvedValue({ data: { transaction_id: submissionId }, error: null });
+    const form = directExpenseForm();
+    form.set("expenseDate", "2026-10-01");
+    form.set("dayUnknown", "1");
+    await expect(submitExpenseAction({}, form)).resolves.toEqual({
+      status: "success",
+      message: "Expense posted. Reports and balances are updated. Added to Not clear.",
+    });
+    expect(rpc).toHaveBeenNthCalledWith(1, "post_expense_transaction", expect.objectContaining({ p_expense_date: "2026-10-01" }));
+    expect(rpc).toHaveBeenNthCalledWith(2, "flag_finance_entry_not_clear", {
+      p_day_unknown: true,
+      p_note: null,
+      p_organization_id: organizationId,
+      p_source_id: submissionId,
+      p_source_type: "expense_transaction",
+    });
+  });
+
+  it("refuses a month-only expense that is not on the 1st before posting", async () => {
+    const form = directExpenseForm();
+    form.set("dayUnknown", "1");
+    expect(await submitExpenseAction({}, form)).toMatchObject({ status: "error" });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it.each([undefined, "another-account"])("rejects missing or stale paid-from confirmation (%s)", async (confirmation) => {
