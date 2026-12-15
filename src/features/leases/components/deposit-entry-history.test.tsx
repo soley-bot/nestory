@@ -130,6 +130,35 @@ describe("DepositEntryHistory", () => {
     expect((within(form).getByRole("button", { name: "Save fix" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("allows a note fix on a deposit that was refunded and paid again", async () => {
+    const user = userEvent.setup();
+    renderHistory({
+      deposit: deposit(
+        [
+          entry(),
+          entry({ id: "event-refund", eventType: "refunded", eventDate: "2026-10-10", amountCents: 20000, reference: "Refund" }),
+          entry({ id: "event-again", eventDate: "2026-10-20", amountCents: 20000, reference: "Paid again" }),
+        ],
+        { receivedAmount: 700, heldBalanceCents: 50000 },
+      ),
+    });
+    await user.click(screen.getByRole("button", { name: "Fix deposit received on 20 Oct 2026" }));
+    const form = screen.getByRole("form", { name: "Fix deposit entry" });
+    await user.type(within(form).getByLabelText("Receipt or note"), " (cash)");
+    expect((within(form).getByRole("button", { name: "Save fix" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("keeps the entry's own deposit account when fixing it", async () => {
+    const user = userEvent.setup();
+    renderHistory({
+      accounts: [...accounts, { id: "account-other", displayName: "Other liability" }],
+      deposit: deposit([entry({ liabilityAccountId: "account-other" })]),
+    });
+    await user.click(screen.getByRole("button", { name: /^Fix deposit received/ }));
+    const form = screen.getByRole("form", { name: "Fix deposit entry" });
+    expect(form.querySelector<HTMLInputElement>('input[name="liabilityAccountId"]')?.value).toBe("account-other");
+  });
+
   it("removes only after a reason is picked", async () => {
     const user = userEvent.setup();
     const { onSaved } = renderHistory();

@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(26);
+SELECT plan(27);
 
 CREATE TEMP TABLE deposit_fix_state (
   property_id uuid DEFAULT gen_random_uuid(),
@@ -84,6 +84,11 @@ SELECT ok(has_function_privilege('authenticated',
   AND NOT has_function_privilege('anon',
   'public.correct_lease_deposit_event(uuid,uuid,text,text,date,numeric,text,uuid,text)', 'EXECUTE'),
   'only signed-in staff can call the fix/remove command');
+
+SELECT ok(
+  strpos(pg_get_functiondef('public.correct_lease_deposit_event(uuid,uuid,text,text,date,numeric,text,uuid,text)'::regprocedure), 'lock_open_financial_month')
+  < strpos(pg_get_functiondef('public.correct_lease_deposit_event(uuid,uuid,text,text,date,numeric,text,uuid,text)'::regprocedure), 'FROM public.lease_deposits AS deposit'),
+  'the command locks the financial month before the deposit, like the other deposit writers');
 
 -- 1. Fix a full receipt that was entered with the wrong date and amount.
 SELECT lives_ok($$SELECT pg_temp.fix_record('received', 500, current_date - 40, 'DF-RECEIPT')$$,

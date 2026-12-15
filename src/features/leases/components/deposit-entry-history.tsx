@@ -210,7 +210,10 @@ function FixDepositEntryForm({
   const [eventDate, setEventDate] = useState(event.eventDate);
   const [amount, setAmount] = useState(centsToInput(event.amountCents));
   const [reference, setReference] = useState(event.reference);
-  const [accountId, setAccountId] = useState(defaultAccountId ?? accounts[0]?.id ?? "");
+  // Keep the entry's own account so a fix never moves money between accounts.
+  const [accountId, setAccountId] = useState(
+    event.liabilityAccountId ?? defaultAccountId ?? accounts[0]?.id ?? "",
+  );
   const typeOptions = (isArchived ? ["refunded"] : [...CORRECTABLE_TYPES])
     .map((value) => ({ label: TYPE_LABELS[value]!, value }));
 
@@ -241,11 +244,10 @@ function FixDepositEntryForm({
       && amountCents > deposit.amountCents - deposit.heldBalanceCents) {
       return "Part of this deposit was already refunded or kept. Remove that later entry first, fix this one, then add the later entry again.";
     }
-    const receivedNow = Math.round(deposit.receivedAmount * 100);
-    const receivedAfter = receivedNow - (event.eventType === "received" ? event.amountCents : 0)
-      + (eventType === "received" ? amountCents : 0);
-    if (deposit.amountCents > 0 && receivedAfter > deposit.amountCents) {
-      return "The deposit received would be more than the deposit amount on the lease. Check the amount.";
+    // The database caps what is held, not the total ever received: a deposit
+    // can be refunded and paid again.
+    if (eventType === "received" && deposit.amountCents > 0 && heldAfter > deposit.amountCents) {
+      return "The deposit held would be more than the deposit amount on the lease. Check the amount.";
     }
     return null;
   }, [accountId, amountCents, changes.length, closedMonths, deposit, event, eventDate, eventType]);

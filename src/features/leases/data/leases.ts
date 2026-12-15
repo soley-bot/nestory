@@ -595,7 +595,7 @@ async function enrichLeaseSummaries({
   const depositData: LeaseDepositRow[] = readContext.deposits;
   const depositIds = (depositData as LeaseDepositRow[]).map((deposit) => deposit.id);
   const depositEventsResult = depositIds.length
-    ? await supabase.from("lease_deposit_events").select("id, lease_deposit_id, event_type, event_date, amount, currency, reference, reversal_of_id").eq("organization_id", organizationId).in("lease_deposit_id", depositIds).order("event_date", { ascending: false })
+    ? await supabase.from("lease_deposit_events").select("id, lease_deposit_id, event_type, event_date, amount, currency, reference, reversal_of_id, liability_account_id").eq("organization_id", organizationId).in("lease_deposit_id", depositIds).order("event_date", { ascending: false })
     : { data: [], error: null };
   if (depositEventsResult.error) throw new Error(`Could not load lease deposit events: ${depositEventsResult.error.message}`);
   const depositLedgerEvidenceResult = depositIds.length
@@ -615,7 +615,7 @@ async function enrichLeaseSummaries({
       .map((entry) => entry.source_id)
       .filter((sourceId): sourceId is string => Boolean(sourceId)),
   );
-  const eventsByDepositId = new Map<string, Array<{ id: string; event_type: string; event_date: string; amount: number; currency: CurrencyCode; reference: string | null; reversal_of_id: string | null }>>();
+  const eventsByDepositId = new Map<string, Array<{ id: string; event_type: string; event_date: string; amount: number; currency: CurrencyCode; reference: string | null; reversal_of_id: string | null; liability_account_id?: string | null }>>();
   // Scoped amounts supply the complete permitted history. Independently
   // authorized direct rows retain references without counting an event twice.
   const depositEvents = [...new Map(

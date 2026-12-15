@@ -99,7 +99,17 @@ BEGIN
     RETURN v_replay;
   END IF;
 
-  -- Same parent-first lock order as the deposit writers.
+  -- Same lock order as the deposit writers: financial month(s) first, then
+  -- the deposit parent. Two months are locked in date order so two
+  -- corrections never wait on each other.
+  PERFORM app_private.lock_open_financial_month(
+    p_organization_id, least(v_original.event_date, coalesce(p_new_event_date, v_original.event_date))
+  );
+  IF v_is_fix AND date_trunc('month', p_new_event_date) <> date_trunc('month', v_original.event_date) THEN
+    PERFORM app_private.lock_open_financial_month(
+      p_organization_id, greatest(v_original.event_date, p_new_event_date)
+    );
+  END IF;
   PERFORM 1 FROM public.lease_deposits AS deposit
   WHERE deposit.organization_id = p_organization_id
     AND deposit.id = v_original.lease_deposit_id

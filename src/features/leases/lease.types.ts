@@ -255,6 +255,8 @@ export type LeaseDepositEventContext = {
   reversible: boolean;
   /** Set on a cancel row: the entry it cancels. */
   reversalOfId: string | null;
+  /** The deposit account the entry was saved to, when known. A fix keeps it. */
+  liabilityAccountId?: string | null;
   /** Set on a cancelled entry: the note saved with its cancel, e.g. "Removed: Entered twice". */
   cancelledNote: string | null;
 };

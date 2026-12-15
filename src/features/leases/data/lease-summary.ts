@@ -128,7 +128,7 @@ export type LeaseDepositRow = {
   id: string;
   lease_id: string;
   status: string;
-  events?: Array<{ id: string; event_type: string; event_date: string; amount: number; currency: LeaseRow["monthly_rent_currency"]; reference: string | null; reversal_of_id: string | null }>;
+  events?: Array<{ id: string; event_type: string; event_date: string; amount: number; currency: LeaseRow["monthly_rent_currency"]; reference: string | null; reversal_of_id: string | null; liability_account_id?: string | null }>;
 };
 
 export type LeaseDocumentRow = {
@@ -743,6 +743,7 @@ function toDepositContext(
         reference: event.reference ?? "",
         reversible: !event.reversal_of_id && !reversedIds.has(event.id),
         reversalOfId: event.reversal_of_id ?? null,
+        liabilityAccountId: event.liability_account_id ?? null,
         cancelledNote: cancel ? cancel.reference ?? "" : null,
       };
     }),
