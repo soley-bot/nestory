@@ -1,4 +1,5 @@
 "use server";
+import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 import { withFinancialIntentReadContext } from "@/lib/finance/financial-write-context.server";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
 
@@ -23,16 +24,22 @@ const previewSchema = z.object({
 export type OwnerDistributionRecoveryPreview = z.infer<typeof previewSchema>;
 export type OwnerDistributionRecoveryState = { status: "idle" | "error" | "success"; message?: string; preview?: OwnerDistributionRecoveryPreview };
 
-function recoveryError(message = "") {
-  if (/privileged_email_step_up_required/.test(message)) return "Verify your email for this financial correction, then review the dates again.";
-  if (/forbidden|permission/.test(message)) return "You do not have permission to correct these transactions.";
-  if (/closed|month_locked/.test(message)) return "An affected financial month is closed. Reopen it before reviewing these dates.";
-  if (/underfund|insufficient|held_cash/.test(message)) return "There is not enough owner cash on these dates. Check the actual rent receipt and fee payment dates.";
-  if (/stale|sources_changed|idempotency/.test(message)) return "The financial records changed. Refresh and preview the correction again.";
-  if (/already_reversed|not_correctable/.test(message)) return "A selected transaction was already corrected. Refresh and review the current transactions.";
-  if (/in_future/.test(message)) return "Choose actual payment dates on or before today.";
-  if (/scope_invalid|owner_mismatch/.test(message)) return "These dates or owner records do not match a supported correction. Review the original fee and distribution.";
-  return "The correction could not be confirmed. Refresh the account and review both transactions before trying again.";
+// Plain messages for "Review related fee dates". Checked before the shared catalog.
+const RECOVERY_RULES: readonly FinanceErrorRule[] = [
+  { pattern: /privileged_email_step_up_required/, message: "Check your email to confirm it is you, then review the dates again." },
+  { pattern: /forbidden|permission/, message: "You do not have permission to change these dates. Ask a finance admin." },
+  { pattern: /closed|month_locked/, message: "A month affected by this change is closed. Ask a finance admin to reopen it." },
+  { pattern: /underfund|insufficient|held_cash/, message: "There is not enough owner money on these dates. Check the rent payment date and the fee payment date." },
+  { pattern: /stale|sources_changed|idempotency/, message: "Something changed after the preview. Refresh the page and preview again." },
+  { pattern: /already_reversed|not_correctable/, message: "One of these entries was already corrected. Refresh the page to see the current entries." },
+  { pattern: /in_future/, message: "Choose today or an earlier date." },
+  { pattern: /scope_invalid|owner_mismatch/, message: "These dates do not match this owner and fee. Ask a finance admin." },
+];
+const RECOVERY_FALLBACK = "The change could not be confirmed. Refresh the page and check both entries before you try again.";
+
+function recoveryError(error?: DatabaseErrorLike, where = "ownerDistributionRecovery") {
+  if (!error) return RECOVERY_FALLBACK;
+  return financeErrorMessage(error, { fallback: RECOVERY_FALLBACK, rules: RECOVERY_RULES, where });
 }
 
 export async function previewOwnerDistributionRecoveryAction(_state: OwnerDistributionRecoveryState, formData: FormData): Promise<OwnerDistributionRecoveryState> {
@@ -62,7 +69,7 @@ export async function previewOwnerDistributionRecoveryAction(_state: OwnerDistri
     const active = candidates.filter(candidate => !reversed.has(candidate.id));
     if (active.length !== 1) return { status: "error", message: active.length ? "Several early fee payments may affect this distribution. Ask an administrator to review the fee history before correcting dates." : "The related fee payments were already corrected. Refresh and review the current transactions." };
     const result = await supabase.rpc("preview_owner_distribution_fee_recovery", { p_organization_id: context.organizationId, p_allocation_id: active[0].id, p_payment_date: input.feePaymentDate, p_withdrawal_id: input.withdrawalId, p_distribution_date: input.distributionDate });
-    if (result.error) return { status: "error", message: recoveryError(result.error.message) };
+    if (result.error) return { status: "error", message: recoveryError(result.error) };
     const preview = previewSchema.safeParse(result.data);
     if (!preview.success || preview.data.allocationId !== active[0].id || preview.data.withdrawalId !== input.withdrawalId || preview.data.newDate !== input.feePaymentDate || preview.data.newDistributionDate !== input.distributionDate) return { status: "error", message: "The preview could not be verified. Refresh and review the dates again." };
     return { status: preview.data.canApply ? "success" : "error", message: preview.data.canApply ? "Review both date changes. Nothing has been saved." : recoveryError(preview.data.blockers.join(" ")), preview: preview.data };
@@ -80,7 +87,7 @@ export async function confirmOwnerDistributionRecoveryAction(_state: OwnerDistri
     const withdrawal = await supabase.from("property_withdrawals").select("property_id").eq("organization_id", context.organizationId).eq("id", input.withdrawalId).maybeSingle();
     if (withdrawal.error || !withdrawal.data) return { status: "error", message: "The distribution could not be read. Refresh the account and check your property access." };
     const result = await supabase.rpc("recover_owner_distribution_fee_dates", { p_organization_id: context.organizationId, p_allocation_id: input.allocationId, p_payment_date: input.feePaymentDate, p_withdrawal_id: input.withdrawalId, p_distribution_date: input.distributionDate, p_reason: input.reason, p_preview_hash: input.previewHash, p_idempotency_key: input.idempotencyKey });
-    if (result.error) return { status: "error", message: recoveryError(result.error.message) };
+    if (result.error) return { status: "error", message: recoveryError(result.error) };
     if (!z.object({ correctionId: uuid }).safeParse(result.data).success) return { status: "error", message: recoveryError() };
     revalidatePath(`/properties/${withdrawal.data.property_id}`, "layout");
     for (const path of ["/finance", "/balances", "/reports", "/ledger"]) revalidatePath(path);

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectedReportCommandError } from "@/features/reports/report-command-result";
+import { FINANCE_ERROR_FALLBACK } from "@/lib/finance/finance-error-message";
 
 const mocks = vi.hoisted(() => ({
   requireCorrection: vi.fn(),
@@ -228,7 +229,7 @@ describe("owner balance lifecycle actions", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it("preserves exact downstream source links from a guarded reversal failure", async () => {
+  it("explains a guarded reversal failure in plain words", async () => {
     mocks.rpc.mockResolvedValue({
       data: null,
       error: {
@@ -241,7 +242,7 @@ describe("owner balance lifecycle actions", () => {
       ownerPaymentId: paymentId,
       reason: "Duplicate bank receipt",
       reversalDate: "2026-08-21",
-    }))).rejects.toThrow(`dependent_owner_cash`);
+    }))).rejects.toThrow("This money was already used by a later Pay owner or expense. Reverse that one first, then try again.");
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -277,5 +278,67 @@ describe("owner lifecycle form recovery", () => {
     const result = await reversePropertyWithdrawalFormAction(form({withdrawalId, reversalDate: "2026-10-02", reason: "Synthetic reversal", idempotencyKey: "synthetic-reversal-test"}));
     expect(mocks.requireCorrection).toHaveBeenCalledOnce();
     expect(result).toMatchObject({status: "error", message: expect.stringContaining("already been reversed")});
+  });
+});
+
+describe("owner lifecycle form redirects", () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+  it("lets a sign-in redirect navigate instead of showing an error message", async () => {
+    const { redirect } = await import("next/navigation");
+    mocks.requireOperation.mockImplementation(async () => redirect("/login"));
+    const { recordOwnerDistributionFormAction } = await import("./lifecycle-form-actions");
+    await expect(recordOwnerDistributionFormAction(form({amount: "10", currency: "USD", distributionDate: "2026-10-01", idempotencyKey: "synthetic-redirect-test", ownerPersonId: ownerId, propertyId, reference: "R1"})))
+      .rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT") });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("owner money errors staff see", () => {
+  const draft = { currency: "USD", idempotencyKey: "prepare-pilot-0001", monthStart: "2026-11-01", ownerPersonId: ownerId, propertyId };
+  const allocate = { idempotencyKey: "allocate-pilot-0001", sourceLineId, sourceType: "owner_paid_cost" };
+  beforeEach(() => { vi.clearAllMocks(); mocks.requireOperation.mockResolvedValue({ organizationId }); mocks.requireOwnerClose.mockResolvedValue({ organizationId }); mocks.requireCorrection.mockResolvedValue({ organizationId }); });
+
+  async function shown(promise: Promise<unknown>) {
+    const error = await promise.then(() => null, (caught: unknown) => caught);
+    const result = expectedReportCommandError(error);
+    expect(result?.status).toBe("error");
+    const message = (result as { message: string }).message;
+    expect(message).not.toMatch(/[a-z]+_[a-z_]+/);
+    return message;
+  }
+
+  it("Prepare draft: held money below zero tells staff what to check", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "23514", message: "insufficient_authoritative_held_cash" } });
+    expect(await shown(prepareOwnerStatementDraftAction(form(draft)))).toBe(
+      "This owner's money for this month would go below zero. Check Pay owner and Money from owner for this month, then click Prepare draft again.");
+  });
+
+  it("Prepare draft: unknown database text gives the draft fallback", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "XX000", message: "unexpected_internal_state: relation x" } });
+    expect(await shown(prepareOwnerStatementDraftAction(form(draft)))).toBe(
+      "The draft was not prepared. Refresh the page and click Prepare draft again, or ask a finance admin.");
+  });
+
+  it("Assign to owner balance: no finance access is explained", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "owner_allocation_queue_forbidden" } });
+    expect(await shown(allocateOwnerEventAction(form(allocate)))).toBe(
+      "You cannot see the money for this property, so this was not saved. Ask a finance admin.");
+  });
+
+  it("unknown errors use the shared fallback and busy errors ask to try again", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "brand_new_guard_failed" } });
+    expect(await shown(allocateOwnerEventAction(form(allocate)))).toBe(FINANCE_ERROR_FALLBACK);
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } });
+    expect(await shown(allocateOwnerEventAction(form(allocate)))).toMatch(/busy/i);
+  });
+
+  it("Pay owner and reversal forms return plain messages", async () => {
+    const { recordOwnerDistributionFormAction, reverseOwnerInvoicePaymentFormAction } = await import("./lifecycle-form-actions");
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "23514", message: "insufficient_authoritative_held_cash" } });
+    const pay = await recordOwnerDistributionFormAction(form({ amount: "10.00", currency: "USD", distributionDate: "2026-11-20", idempotencyKey: "pay-owner-pilot-0001", ownerPersonId: ownerId, propertyId, reference: "Bank 1" }));
+    expect(pay).toEqual({ status: "error", message: "There is not enough owner money to pay this amount on this date. Check the amount and the date." });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "22023", message: "financial_month_locked" } });
+    const reversal = await reverseOwnerInvoicePaymentFormAction(form({ idempotencyKey: "reverse-pilot-0001", ownerPaymentId: paymentId, reason: "Wrong date", reversalDate: "2026-11-21" }));
+    expect(reversal).toMatchObject({ status: "error", message: expect.stringContaining("This month is closed.") });
   });
 });

@@ -1,6 +1,6 @@
 "use server";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
-import { financialWriteError } from "@/lib/finance/financial-write-context";
+import { financeErrorMessage } from "@/lib/finance/finance-error-message";
 
 import { MAX_SERVER_UPLOAD_BYTES } from "@/lib/uploads/upload-limits";
 import { revalidatePath } from "next/cache";
@@ -571,7 +571,6 @@ async function deterministicEvidenceDocumentId(
 
 function isExistingObjectError(error: unknown) {
   const details = errorDetails(error);
-  const lifecycle = financialWriteError(details.message); if (lifecycle) return { status: "error", message: lifecycle };
   const statusCode =
     error && typeof error === "object"
       ? String((error as { statusCode?: unknown }).statusCode ?? "")
@@ -669,26 +668,36 @@ function parseReviewResult(
 function unexpectedResponse(): OwnerBalanceActionState {
   return {
     errorCode: "unexpected_response",
-    message: "The opening-balance command returned an unexpected result.",
+    message: "We could not confirm the Starting balance. Refresh the page and check it before you try again.",
     status: "error",
   };
 }
+
+// Plain messages for the Starting balance screens. The error code stays for the UI;
+// staff only see the message.
+const OPENING_ERROR_MESSAGES: Partial<Record<OwnerBalanceActionErrorCode, string>> = {
+  authentication: "You were signed out. Sign in again, then try again.",
+  authorization: "You do not have permission to do this. Ask a finance admin.",
+  financial_month_locked: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it.",
+  evidence: "The file for this Starting balance is missing or was changed. Add the file again, then save.",
+  idempotency_conflict: "This form was already sent with other details. Refresh the page and start again.",
+  stale_target: "This Starting balance was changed by someone else. Refresh the page to see the current one.",
+  ownership_roster: "The owners of this property are not set up for this date. Check the owners and their shares first.",
+  not_found: "This Starting balance no longer exists. Refresh the page.",
+};
+const OPENING_FALLBACK = "The Starting balance was not saved. Refresh the page and try again, or ask a finance admin.";
 
 function databaseError(error: unknown): OwnerBalanceActionState {
   const details = errorDetails(error);
   const normalized = details.message.toLowerCase();
   let errorCode: OwnerBalanceActionErrorCode = "database";
-  let message = "We could not save the opening balance. Review it and try again.";
 
   if (details.code === "28000" || normalized.includes("not authenticated")) {
     errorCode = "authentication";
-    message = "Sign in again before continuing.";
   } else if (details.code === "42501" || normalized.includes("not authorized")) {
     errorCode = "authorization";
-    message = "Your role cannot perform this opening-balance action.";
   } else if (normalized.includes("financial month") && normalized.includes("locked")) {
     errorCode = "financial_month_locked";
-    message = "This financial month is locked.";
   } else if (
     normalized.includes("evidence") ||
     normalized.includes("document") ||
@@ -696,13 +705,11 @@ function databaseError(error: unknown): OwnerBalanceActionState {
     normalized.includes("storage object")
   ) {
     errorCode = "evidence";
-    message = "The verified opening evidence is unavailable or no longer eligible.";
   } else if (
     normalized.includes("idempotency") ||
     normalized.includes("payload conflict")
   ) {
     errorCode = "idempotency_conflict";
-    message = "This replay key belongs to different opening-balance details.";
   } else if (
     normalized.includes("stale") ||
     normalized.includes("current authority") ||
@@ -710,7 +717,6 @@ function databaseError(error: unknown): OwnerBalanceActionState {
     normalized.includes("correction target")
   ) {
     errorCode = "stale_target";
-      message = "The correction target is no longer the current opening balance.";
   } else if (
     normalized.includes("roster") ||
     normalized.includes("owner_share") ||
@@ -718,12 +724,14 @@ function databaseError(error: unknown): OwnerBalanceActionState {
     normalized.includes("owner person")
   ) {
     errorCode = "ownership_roster";
-    message = "Resolve the ownership roster before continuing.";
   } else if (details.code === "23503" || normalized.includes("not found")) {
     errorCode = "not_found";
-    message = "The selected opening-balance record no longer exists.";
   }
 
+  // Anything not classified above goes through the central finance error layer
+  // (session, closed month, busy database, …), never raw database text.
+  const message = OPENING_ERROR_MESSAGES[errorCode]
+    ?? financeErrorMessage(error as Parameters<typeof financeErrorMessage>[0], { fallback: OPENING_FALLBACK, where: "ownerOpeningBalance" });
   return { errorCode, message, status: "error" };
 }
 

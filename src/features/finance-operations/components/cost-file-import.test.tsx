@@ -4,6 +4,7 @@ import { strToU8, zipSync } from "fflate";
 import { afterEach, expect, it, vi } from "vitest";
 import { previewCostFileAction, submitExpenseAction } from "../actions";
 import { CostFileImport } from "./cost-file-import";
+import { FINANCE_BUSY_MESSAGE } from "@/lib/finance/finance-error-message";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("../actions", () => ({ previewCostFileAction: vi.fn(), submitExpenseAction: vi.fn() }));
@@ -92,6 +93,19 @@ it("sends for review when the user cannot post, and reports lines that were not 
   await screen.findByText(/1 line not saved/);
   expect(vi.mocked(submitExpenseAction).mock.calls[0][1].get("expenseIntent")).toBe("review");
   expect(screen.getByRole("alert").textContent).toContain("The month is locked. Rows 3.");
+});
+
+it("shows the busy message with the rows of the group that was not saved", async () => {
+  vi.mocked(submitExpenseAction).mockResolvedValue({ status: "error", message: FINANCE_BUSY_MESSAGE, retryable: true });
+  renderImport(true);
+  await openFile();
+  fireEvent.click(screen.getByLabelText(/These costs were paid from Operating account/));
+  fireEvent.click(screen.getByRole("button", { name: "Post 1 cost" }));
+  await screen.findByText(/1 line not saved/);
+  const alert = screen.getByRole("alert").textContent ?? "";
+  expect(alert).toContain("not saved");
+  expect(alert).toContain("Try again");
+  expect(alert).toContain("Rows 3.");
 });
 
 it("does not offer to post until it knows what is already in Nestory", async () => {

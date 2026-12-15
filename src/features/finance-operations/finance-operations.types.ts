@@ -328,5 +328,7 @@ export type FinanceOperationsActionState = {
   paymentId?: string;
   publicationStatus?: "failed" | "published";
   receiptRequiresReview?: boolean;
+  /** True when the same request can work if sent again a little later (busy database). */
+  retryable?: boolean;
   status?: "error" | "success";
 };
