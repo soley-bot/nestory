@@ -11,6 +11,7 @@ DECLARE
   v_invoice public.tenant_invoices%ROWTYPE;
   v_balance public.tenant_invoice_balances%ROWTYPE;
   v_payload jsonb; v_replay jsonb; v_claim record; v_result jsonb;
+  v_branch uuid; v_month date;
 BEGIN
   SELECT * INTO v_invoice FROM public.tenant_invoices
     WHERE organization_id=p_organization_id AND id=p_invoice_id;
@@ -71,8 +72,19 @@ BEGIN
       AND s.month_start>=date_trunc('month',v_invoice.billing_period_start)::date) THEN
     RAISE EXCEPTION 'rent_bill_route_month_closed' USING ERRCODE='55000';
   END IF;
-  -- The row triggers on tenant_invoices apply the financial write fence and the
-  -- month lock for the bill's own dates.
+  -- The company month lock is not checked by the row triggers and no ledger row
+  -- is written here, so check it for the bill's own dates.
+  SELECT branch_id INTO v_branch FROM public.properties
+    WHERE organization_id=p_organization_id AND id=v_invoice.property_id;
+  FOR v_month IN SELECT DISTINCT date_trunc('month',d)::date
+    FROM unnest(ARRAY[v_invoice.billing_period_start,v_invoice.issue_date]) d ORDER BY 1
+  LOOP
+    -- Takes the month gate first, so a lock set at the same time waits or wins.
+    IF app_private.is_financial_month_locked(p_organization_id,v_branch,v_month) THEN
+      RAISE EXCEPTION 'rent_bill_route_month_closed' USING ERRCODE='55000';
+    END IF;
+  END LOOP;
+  -- The row triggers on tenant_invoices apply the financial write fence.
   UPDATE public.tenant_invoices SET collection_route=p_new_route
     WHERE organization_id=p_organization_id AND id=p_invoice_id;
   v_result := jsonb_build_object('invoice_id',p_invoice_id,'action','collection_route',

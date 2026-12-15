@@ -12,7 +12,9 @@ CREATE TEMP TABLE route_scope (
   month_start date DEFAULT (date_trunc('month',current_date)-interval '2 months')::date
 );
 INSERT INTO route_scope(scenario,route) VALUES
- ('unpaid','direct_to_owner'),('collected','direct_to_owner'),('void','through_ips'),('closed','through_ips');
+ ('unpaid','direct_to_owner'),('collected','direct_to_owner'),('void','through_ips'),('closed','through_ips'),('locked','through_ips');
+-- The locked bill sits in an earlier month, because the company lock covers every property.
+UPDATE route_scope SET month_start=(month_start-interval '2 months')::date WHERE scenario='locked';
 GRANT SELECT ON route_scope TO authenticated;
 SET LOCAL session_replication_role=replica;
 INSERT INTO auth.users(id,aud,role,email,raw_app_meta_data,raw_user_meta_data)
@@ -48,6 +50,9 @@ WITH revision AS (SELECT gen_random_uuid() AS id)
 INSERT INTO public.owner_close_series(organization_id,property_id,owner_person_id,currency,month_start,state,active_revision_id,current_closed_revision_id,created_by,state_changed_by)
 SELECT org,property,person,'USD',month_start,'closed',revision.id,revision.id,
  'c0110000-0000-4000-8000-000000000011','c0110000-0000-4000-8000-000000000011' FROM route_scope,revision WHERE scenario='closed';
+-- The company locked the month of this bill.
+INSERT INTO public.financial_month_locks(organization_id,month_start,is_locked,reason,locked_by)
+SELECT org,month_start,true,'Route fixture lock','c0110000-0000-4000-8000-000000000011' FROM route_scope WHERE scenario='locked';
 SET LOCAL session_replication_role=origin;
 
 SELECT ok(NOT has_function_privilege('anon','public.correct_unpaid_rent_bill_collection_route(uuid,uuid,text,text,text,text)','EXECUTE'),
@@ -75,6 +80,9 @@ SELECT throws_ok($$SELECT public.correct_unpaid_rent_bill_collection_route(org,i
  '23514','rent_bill_route_not_correctable','a void bill is refused');
 SELECT throws_ok($$SELECT public.correct_unpaid_rent_bill_collection_route(org,invoice,'through_ips','direct_to_owner','Owner collects this rent','route-closed-1') FROM route_scope WHERE scenario='closed'$$,
  '55000','rent_bill_route_month_closed','a bill in a closed owner month is refused');
+
+SELECT throws_ok($$SELECT public.correct_unpaid_rent_bill_collection_route(org,invoice,'through_ips','direct_to_owner','Owner collects this rent','route-locked-1') FROM route_scope WHERE scenario='locked'$$,
+ '55000','rent_bill_route_month_closed','a bill in a locked company month is refused');
 
 SELECT is((SELECT public.correct_unpaid_rent_bill_collection_route(org,invoice,'direct_to_owner','through_ips','IPS collects this rent','route-success-1')->>'collection_route'
  FROM route_scope WHERE scenario='unpaid'),'through_ips','an unpaid bill moves to the company route');
