@@ -45,6 +45,7 @@ import { ReportReturnNavigation } from "@/features/reports/components/report-ret
 
 import { createManualTenantChargeAction, publishTenantInvoicePdfAction, recordOwnerPaymentAction, recordWithdrawalAction, recoverLeaseRentPeriodAction, recoverRentGenerationExceptionAction, reverseExpenseAction, reverseOwnerCollectionConfirmationAction, reverseTenantInvoicePaymentAction, retryTenantReceiptPdfAction, reviewExpenseAction, cancelExpenseAction } from "@/features/finance-operations/actions";
 import { FinanceCategorySetupEntry } from "@/features/finance-operations/components/finance-category-manager";
+import { TenantInvoiceRouteControl } from "@/features/finance-operations/components/tenant-invoice-route-control";
 import { TenantInvoiceVoidControl } from "@/features/finance-operations/components/tenant-invoice-void-control";
 import type { TenantPaymentReceiptResult } from "@/features/finance-operations/components/tenant-invoice-payment-form";
 import { getRentInvoiceView, isVisibleTenantInvoice, RentInvoiceFilterBar } from "@/features/finance-operations/components/rent-invoice-filters";
@@ -2714,6 +2715,7 @@ function InvoiceDetails({
                 </Button>
               ) : adminChargeEdit ? <Button asChild variant="outline"><Link href={buildIssuedChargeEditHref(invoice.leaseId, { invoiceId: invoice.id, mode: "rent" }, chargeOrigin)}>Correct issued rent</Link></Button> : null}
               {adminChargeEdit ? <Button asChild variant="outline"><Link href={buildIssuedChargeEditHref(invoice.leaseId, { invoiceId: invoice.id, mode: "management_fee" }, chargeOrigin)}>Correct management fee</Link></Button> : null}
+              <TenantInvoiceRouteControl canCorrectFinance={canCorrectFinance} collectorLabel={getOrganizationShortLabel(organizationName)} invoice={invoice} onSuccess={onVoidSuccess} />
               <TenantInvoiceVoidControl canCorrectFinance={canCorrectFinance} invoice={invoice} onSuccess={onVoidSuccess} />
               {canCorrect ? <Button type="button" onClick={onCorrect} variant="outline">Reverse payment record</Button> : null}
             </div>
