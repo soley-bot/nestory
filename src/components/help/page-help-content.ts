@@ -85,7 +85,7 @@ const leases: PageHelpContent = {
 const rent: PageHelpContent = {
   title: "Rent & collections",
   purpose: "Review tenant invoices and record rent payments.",
-  steps: ["Use the invoice filters to find the tenant and rent period.", "Open the invoice and review its outstanding amount.", "Press Receive payment, enter the payment details, and save."],
+  steps: ["Use the invoice filters to find the tenant and rent period.", "Open the invoice and review its outstanding amount.", "Press Record payment, enter the payment details, and save."],
   example: "Find the tenant's September invoice before recording the September payment.",
   questions: [
     { question: "Why is rent missing?", answer: "Check the filters and lease billing setup. Rent generation issues appear in finance work when available." },
