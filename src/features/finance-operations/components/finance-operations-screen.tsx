@@ -46,7 +46,7 @@ import { financeReturnHref, financeTabHref, propertyFinanceReturnLinks } from "@
 import { workflowReturnHref } from "@/features/leases/workflow-return";
 import { ReportReturnNavigation } from "@/features/reports/components/report-return-navigation";
 
-import { createManualTenantChargeAction, publishTenantInvoicePdfAction, recordOwnerPaymentAction, recordWithdrawalAction, recoverLeaseRentPeriodAction, recoverRentGenerationExceptionAction, reverseExpenseAction, reverseOwnerCollectionConfirmationAction, reverseTenantInvoicePaymentAction, retryTenantReceiptPdfAction, reviewExpenseAction, cancelExpenseAction } from "@/features/finance-operations/actions";
+import { createManualTenantChargeAction, publishTenantInvoicePdfAction, recordOwnerPaymentAction, recordWithdrawalAction, recoverLeaseRentPeriodAction, recoverRentGenerationExceptionAction, reverseExpenseAction, retryTenantReceiptPdfAction, reviewExpenseAction, cancelExpenseAction } from "@/features/finance-operations/actions";
 import { FinanceCategorySetupEntry } from "@/features/finance-operations/components/finance-category-manager";
 import { TenantInvoiceRouteControl } from "@/features/finance-operations/components/tenant-invoice-route-control";
 import { TenantInvoiceVoidControl } from "@/features/finance-operations/components/tenant-invoice-void-control";
@@ -64,6 +64,7 @@ import { categoryLabel, expenseStatusPresentation, formatEvidenceSize, getInvoic
 import { OwnerContributionControl } from "@/features/owner-balances/components/owner-cash-controls";
 import { ownerComponentLabel } from "@/features/owner-balances/owner-balance.types";
 import { TransactionWorkspace } from "./transaction-workspace";
+import { TenantPaymentCorrectionForm, type PaymentCorrectionIntent } from "./tenant-payment-fix-form";
 import { TransactionRowActions } from "./transaction-row-actions";
 import { AccountEntryActions } from "./account-entry-actions";
 import { useManualChargeInvoiceContext } from "./use-manual-charge-invoice-context";
@@ -124,6 +125,8 @@ type ModalState =
       invoice: TenantInvoiceSummary;
       mode: "settlement-reversal";
       fromInvoiceDetails?: boolean;
+      intent?: PaymentCorrectionIntent;
+      settlementId?: string;
     }
   | { mode: "withdrawal"; position: PropertyFinancePosition };
 
@@ -287,6 +290,10 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
   const modalInvoice = modal && "invoice" in modal && modal.invoice;
   const currentModalInvoice = modalInvoice && modal.mode !== "owner-payment"
     ? [...props.tenantInvoices, ...(props.selectedTenantInvoice ? [props.selectedTenantInvoice] : [])].find(invoice => invoice.id === modalInvoice.id)
+      // A payment fix can move the bill out of the current list filter (for
+      // example Paid → Unpaid). Keep the fix popup open on the bill it was
+      // opened for, so staff can finish or retry it.
+      ?? (modal.mode === "settlement-reversal" ? modal.invoice : undefined)
     : undefined;
   const currentModal = modalInvoice && modal?.mode !== "owner-payment"
     ? currentModalInvoice ? { ...modal, invoice: currentModalInvoice } as ModalState : null
@@ -491,11 +498,13 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
               reportReturnHref={props.reportReturnHref}
               pdf={visibleDetailDrawer.invoice.pdf}
               pdfResultHref={invoicePdfResultHref}
-              onCorrect={() =>
+              onCorrect={(intent, settlementId) =>
                 setModal({
                   invoice: visibleDetailDrawer.invoice,
                   mode: "settlement-reversal",
                   fromInvoiceDetails: true,
+                  intent,
+                  settlementId,
                 })
               }
               onRecordPayment={() =>
@@ -674,10 +683,11 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
               submission={visibleActionModal.submission}
             />
           ) : visibleActionModal.mode === "settlement-reversal" ? (
-            <SettlementReversalForm
+            <TenantPaymentCorrectionForm
+              intent={visibleActionModal.intent ?? "fix"}
               invoice={visibleActionModal.invoice}
-              organizationName={organizationName}
               onSuccess={onActionSuccess}
+              settlementId={visibleActionModal.settlementId}
             />
           ) : visibleActionModal.mode === "withdrawal" ? (
             <WithdrawalForm
@@ -2540,7 +2550,7 @@ function InvoiceDetails({
   canViewLeases: boolean;
   canViewPropertyRecords: boolean;
   invoice: TenantInvoiceSummary;
-  onCorrect: () => void;
+  onCorrect: (intent: PaymentCorrectionIntent, settlementId?: string) => void;
   paymentHistoryRef: RefObject<HTMLHeadingElement | null>;
   onPublicationClose: () => void;
   onPublicationSuccess: (state: FinanceOperationsActionState) => void;
@@ -2649,8 +2659,10 @@ function InvoiceDetails({
       />
       {invoice.isProrated ? <Badge tone="accent">Prorated</Badge> : null}
       <SettlementHistory
+        canFix={canRecordPayments}
         canRetryReceipt={canRecordPayments}
         headingRef={paymentHistoryRef}
+        onCorrect={canCorrect && invoice.paymentStatus !== "voided" ? onCorrect : undefined}
         settlements={invoice.settlements}
       />
       {canReviewPaidRent && invoice.paymentStatus === "paid" && invoice.collectionRoute === "through_ips" &&
@@ -2723,7 +2735,7 @@ function InvoiceDetails({
               {adminChargeEdit ? <Button asChild variant="outline"><Link href={buildIssuedChargeEditHref(invoice.leaseId, { invoiceId: invoice.id, mode: "management_fee" }, chargeOrigin)}>Correct management fee</Link></Button> : null}
               <TenantInvoiceRouteControl canCorrectFinance={canCorrectFinance} collectorLabel={getOrganizationShortLabel(organizationName)} invoice={invoice} onSuccess={onVoidSuccess} />
               <TenantInvoiceVoidControl canCorrectFinance={canCorrectFinance} invoice={invoice} onSuccess={onVoidSuccess} />
-              {canCorrect ? <Button type="button" onClick={onCorrect} variant="outline">Reverse payment record</Button> : null}
+              {canCorrect && canRecordPayments ? <Button type="button" onClick={() => onCorrect("fix")} variant="outline">Fix a payment</Button> : null}
             </div>
           </section>
         ) : null}
@@ -2808,12 +2820,16 @@ function InvoicePdfPublicationForm({
 }
 
 function SettlementHistory({
+  canFix,
   canRetryReceipt,
   headingRef,
+  onCorrect,
   settlements,
 }: {
+  canFix: boolean;
   canRetryReceipt: boolean;
   headingRef: RefObject<HTMLHeadingElement | null>;
+  onCorrect?: (intent: PaymentCorrectionIntent, settlementId: string) => void;
   settlements: TenantInvoiceSettlement[];
 }) {
   if (settlements.length === 0) return null;
@@ -2833,13 +2849,19 @@ function SettlementHistory({
               <p className="font-medium">{formatDate(settlement.date)} · <Money amount={settlement.amount} /></p>
               <p className="break-words text-xs text-muted-foreground">{[settlement.receiptNumber ?? (settlement.route === "direct_to_owner" ? "Owner collection" : null), settlement.reference].filter(Boolean).join(" · ")}</p>
               {settlement.isReversed ? (
-                <Badge tone="warning">Reversed</Badge>
+                <Badge tone="warning">Removed</Badge>
               ) : null}
             </div>
-            {settlement.route === "through_ips" ? <ReceiptAction
-              canRetry={canRetryReceipt}
-              settlement={settlement}
-            /> : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {settlement.route === "through_ips" ? <ReceiptAction
+                canRetry={canRetryReceipt}
+                settlement={settlement}
+              /> : null}
+              {onCorrect && !settlement.isReversed ? <>
+                {canFix ? <Button aria-label={`Fix payment of ${formatMoneyDisplay(settlement.amount).primary} on ${formatDate(settlement.date)}`} onClick={() => onCorrect("fix", settlement.id)} size="sm" type="button" variant="outline">Fix</Button> : null}
+                <Button aria-label={`Remove payment of ${formatMoneyDisplay(settlement.amount).primary} on ${formatDate(settlement.date)}`} onClick={() => onCorrect("remove", settlement.id)} size="sm" type="button" variant="ghost">Remove</Button>
+              </> : null}
+            </div>
           </div>
         ))}
       </div>
@@ -3735,121 +3757,6 @@ function ExpenseReversalForm({
   );
 }
 
-function SettlementReversalForm({
-  invoice,
-  onSuccess,
-  organizationName,
-}: {
-  invoice: TenantInvoiceSummary;
-  onSuccess: (message: string) => void;
-  organizationName: string;
-}) {
-  const { getBusinessDateValue } = useBusinessDate();
-  const settlements = invoice.settlements.filter(
-    (settlement) => !settlement.isReversed,
-  );
-  const [selectedId, setSelectedId] = useState(settlements.length === 1 ? settlements[0].id : "");
-  const selectedSettlement = settlements.find(settlement => settlement.id === selectedId);
-  const settlementId = selectedSettlement?.id ?? "";
-  const today = getBusinessDateValue();
-  const [reason, setReason] = useState("");
-  const idempotencyKey = useStableActionId("settlement-reversal");
-  const action =
-    invoice.collectionRoute === "through_ips"
-      ? reverseTenantInvoicePaymentAction
-      : reverseOwnerCollectionConfirmationAction;
-  const [state, formAction, pending] = useActionState(action, actionInitialState);
-  useSuccess(state, onSuccess);
-
-  if (settlements.length === 0) {
-    return (
-      <EmptyState
-        body="Every recorded payment for this invoice is already reversed."
-        kind="empty"
-        title="No payment to reverse"
-      />
-    );
-  }
-
-  return (
-    <FinancialForm draftGuard={{pending, saved: state.status === "success"}} action={formAction} className="space-y-4 p-4">
-      <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
-      <input name="reason" type="hidden" value={reason} />
-      <DefinitionRows
-        rows={[
-          ["Invoice", invoice.invoiceNumber],
-          ["Customer", invoice.recipientLabel],
-          ["Billing month", formatLeaseMonth(invoice.billingPeriodStart, "long")],
-          ["Unit", invoice.unitLabel],
-          [
-            "Collection route",
-            invoice.collectionRoute === "through_ips"
-              ? `Collected by ${getOrganizationShortLabel(organizationName)}`
-              : "Collected by owner",
-          ],
-        ]}
-      />
-      <Field label="Payment record">
-        <SelectControl
-          ariaLabel="Payment record"
-          name="settlementId"
-          onValueChange={setSelectedId}
-          options={settlements.map((settlement) => ({
-            label: settlementOptionLabel(settlement),
-            value: settlement.id,
-          }))}
-          placeholder="Choose a payment record"
-          required
-          value={settlementId}
-        />
-      </Field>
-      <Field label="Reversal date">
-        <DatePickerField
-          ariaLabel="Reversal date"
-          key={settlementId}
-          defaultValue={selectedSettlement && selectedSettlement.date > today ? selectedSettlement.date : today}
-          minValue={selectedSettlement?.date}
-          name="reversalDate"
-          required
-        />
-      </Field>
-      {selectedSettlement ? <p className="text-xs text-muted-foreground">The earliest reversal date is {formatDate(selectedSettlement.date)}, the date of this payment record.</p> : null}
-      <Field label="Reason">
-        <Input
-          onChange={(event) => setReason(event.target.value)}
-          placeholder="Explain the correction"
-          required
-          value={reason}
-        />
-      </Field>
-      <p className="text-xs text-muted-foreground">
-        This reverses the recorded payment and adjusts related balances.
-        The original stays in history. No money is refunded.
-      </p>
-      <ActionMessage state={state} />
-      <FormFooter>
-        <span />
-        <SubmitButton
-          disabled={!settlementId || reason.trim().length < 3}
-          label="Reverse payment record"
-        />
-      </FormFooter>
-    </FinancialForm>
-  );
-}
-
-function settlementOptionLabel(settlement: TenantInvoiceSettlement) {
-  const reference = settlement.reference?.trim();
-  return [
-    formatDate(settlement.date),
-    formatMoneyDisplay(settlement.amount).primary,
-    reference || null,
-    settlement.receiptNumber,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
 function OwnerPaymentForm({
   invoice,
   onSuccess,
@@ -4258,7 +4165,7 @@ function getModalTitle(modal: ModalState) {
       : "Reject paid cost";
   }
   if (modal.mode === "expense-reversal") return "Reverse expense";
-  if (modal.mode === "settlement-reversal") return "Reverse payment record";
+  if (modal.mode === "settlement-reversal") return modal.intent === "remove" ? "Remove payment" : "Fix payment";
   return "Record owner distribution";
 }
 

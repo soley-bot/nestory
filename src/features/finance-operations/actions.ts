@@ -937,7 +937,7 @@ export async function confirmOwnerCollectionAction(
   const allocationResult = parseAllocations(formData);
   if (!allocationResult.success) return validationError(allocationResult.error);
   const allocations = allocationResult.data;
-  const { error } = await supabase.rpc("confirm_owner_collected_rent", {
+  const { data, error } = await supabase.rpc("confirm_owner_collected_rent", {
     p_allocations: allocations.length > 0 ? (allocations as Json) : null,
     p_amount: parsed.data.amount,
     p_confirmed_date: parsed.data.settlementDate,
@@ -948,7 +948,11 @@ export async function confirmOwnerCollectionAction(
   });
   if (error) return databaseActionError(error, "confirm_owner_collected_rent");
   revalidateFinance();
-  return { message: "Owner collection confirmed.", status: "success" };
+  return {
+    message: "Owner collection confirmed.",
+    ...(typeof data === "string" ? { paymentId: data } : {}),
+    status: "success",
+  };
 }
 
 export async function reverseTenantInvoicePaymentAction(
