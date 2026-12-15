@@ -234,7 +234,7 @@ function getPropertyRecordPanelContent({
           {property.unitsList.length === 0 ? (
             <EmptyBlock
               actionLabel="Add unit"
-              label="Property-only record. There are no units attached."
+              label="No units are attached to this property."
               onAction={onAddUnit}
             />
           ) : (
@@ -258,7 +258,7 @@ function getPropertyRecordPanelContent({
                 href={property.hrefs.addMaintenanceCase}
                 icon={<Plus size={14} />}
               >
-                New case
+                New job
               </ActionLink>
             </>
           }
@@ -268,7 +268,7 @@ function getPropertyRecordPanelContent({
         <div className="divide-y divide-border">
           {property.recentMaintenanceCases.length === 0 ? (
             <p className="py-6 text-sm text-muted-foreground">
-              No maintenance cases yet.
+              No repair jobs yet.
             </p>
           ) : null}
           {property.recentMaintenanceCases.map((maintenanceCase) => (
@@ -314,11 +314,11 @@ function getPropertyRecordPanelContent({
         <section id="property-workflow-evidence">
           <SectionTitle
             icon={<ScrollText size={16} />}
-            title="Workflow evidence"
+            title="Files"
           />
           <div className="divide-y divide-border">
             {property.workflowEvidence.length === 0 ? (
-              <p className="py-5 text-sm text-muted-foreground">No workflow evidence yet.</p>
+              <p className="py-5 text-sm text-muted-foreground">No files yet</p>
             ) : null}
             {property.workflowEvidence.map((evidence) => (
               <WorkflowEvidenceRow evidence={evidence} key={evidence.id} />
@@ -468,7 +468,7 @@ type PropertyOverviewRow = {
 type PropertyOverviewFilter = "all" | "occupied" | "vacant" | "unleased";
 
 const propertyOverviewFilterOptions = [
-  { label: "All records", value: "all" },
+  { label: "All items", value: "all" },
   { label: "Occupied / active", value: "occupied" },
   { label: "Vacant", value: "vacant" },
   { label: "No active lease", value: "unleased" },
@@ -567,7 +567,7 @@ function PropertyOverviewUnits({ property, tenantPersonId }: { property: Propert
           <EmptyBlock
             actionHref={property.nextAction.href}
             actionLabel={property.nextAction.label}
-            label="No active unit or lease record is available yet."
+            label="No active unit or lease is available yet."
           />
         </div>
       ) : (
@@ -603,7 +603,7 @@ function PropertyOverviewUnits({ property, tenantPersonId }: { property: Propert
             ))}
             {filteredRows.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
-                No records match this view.
+                No matches. Check the filters.
               </p>
             ) : null}
           </div>
@@ -673,7 +673,7 @@ function PropertyOverviewUnits({ property, tenantPersonId }: { property: Propert
                       className="px-4 py-8 text-center text-sm text-muted-foreground"
                       colSpan={6}
                     >
-                      No records match this view.
+                      No matches. Check the filters.
                     </td>
                   </tr>
                 ) : null}
@@ -990,7 +990,7 @@ export function PropertyRecordNavigation({
 }) {
   return (
     <nav
-      aria-label="Property record sections"
+      aria-label="Property sections"
       className="overflow-x-auto border-b border-border"
     >
       <div className="flex min-w-max items-center gap-1" role="tablist">

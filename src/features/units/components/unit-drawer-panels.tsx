@@ -52,12 +52,12 @@ export function ArchiveUnitPanel({
             </div>
             <UnitPanelSummary unit={unit} />
             <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-              This removes the unit from active views while preserving its records.
+              This hides the unit from active lists and keeps its history.
             </p>
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
-            It will leave active unit views. Its records will remain available.
+            The unit will leave active lists. You can still see its history.
           </p>
         )}
         <PanelMessage state={state} />

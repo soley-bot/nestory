@@ -143,7 +143,7 @@ export const AppearanceEditor = forwardRef<
       <Card className="min-w-0" data-testid="settings-editor" size="sm">
         <CardHeader className="border-b">
           <SettingsSectionHeader
-            description="Preview workspace defaults below. Changes apply after Save changes."
+            description="Preview app defaults below. Changes apply after Save changes."
             title="Appearance"
           />
         </CardHeader>
@@ -164,7 +164,7 @@ export const AppearanceEditor = forwardRef<
               <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(220px,0.65fr)_minmax(0,1.35fr)]">
                 <div className="space-y-2">
                   <label className="text-sm font-medium" id="theme-mode-label">
-                    Workspace default
+                    App default
                   </label>
                   <SelectControl
                     ariaLabel="Theme mode"
@@ -178,7 +178,7 @@ export const AppearanceEditor = forwardRef<
                     value={draft.values.mode}
                   />
                   <p className="text-xs text-muted-foreground">
-                    For your personal display, use Display theme in the workspace header.
+                    For your personal display, use Display theme in the app header.
                   </p>
                 </div>
 

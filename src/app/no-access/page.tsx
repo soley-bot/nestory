@@ -27,20 +27,19 @@ export default async function NoAccessPage({ searchParams }: NoAccessPageProps) 
   if (reason === "capability") {
     return (
       <AuthPageShell
-        description="Your account does not include this area of the workspace."
+        description="Your account does not include this area of the app."
         title="You do not have access to this area"
       >
         <div className="space-y-4">
           <p className="text-sm leading-6 text-muted-foreground">
-            Your access level covers a different part of Nestory. Ask a workspace
-            administrator if you need this added.
+            Your access level covers a different part of Nestory. Ask your manager if you need this added.
           </p>
           <div className="flex flex-wrap gap-2">
             <Link
               className="inline-flex h-9 items-center rounded-md border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
               href={WORKSPACE_ENTRY_PATH}
             >
-              Back to your workspace
+              Back to your app
             </Link>
             <form action={signOutAction}>
               <button
@@ -58,13 +57,12 @@ export default async function NoAccessPage({ searchParams }: NoAccessPageProps) 
 
   return (
     <AuthPageShell
-      description="This account is signed in, but it is not linked to this workspace."
-      title="No workspace access"
+      description="This account is signed in, but it is not linked to this app."
+      title="No app access"
     >
       <div className="space-y-4">
         <p className="text-sm leading-6 text-muted-foreground">
-          Ask a workspace administrator to add this email through Workspace Access,
-          or sign in with an account that already belongs here.
+          Ask your manager to add this email through App access, or sign in with an account that already belongs here.
         </p>
         <div className="flex flex-wrap gap-2">
           <form action={signOutAction}>
@@ -87,4 +85,4 @@ export default async function NoAccessPage({ searchParams }: NoAccessPageProps) 
   );
 }
 
-export const metadata: Metadata = { title: "Access unavailable" };
+export const metadata: Metadata = { title: "Access details didn't load. Refresh the page." };

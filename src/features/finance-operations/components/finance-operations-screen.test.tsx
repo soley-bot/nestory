@@ -522,6 +522,20 @@ describe("FinanceOperationsScreen", () => {
     expect(screen.queryByRole("button", { name: "Cancel expense" })).toBeNull();
   });
 
+  it("keeps the cancel date out of the way and fills it with the original expense date", async () => {
+    const user = userEvent.setup();
+    const input = data();
+    input.expenseSubmissions = [editableExpense("approved")];
+    render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canSubmitExpense: true, canReverseExpense: true })} organizationName="IPS" view="expenses" />);
+    await user.click(screen.getByRole("tab", { name: "Approved (1)" }));
+    await user.click(screen.getByRole("button", { name: "View Sokha Repairs" }));
+    await user.click(screen.getByRole("button", { name: "Edit expense" }));
+    const form = await screen.findByRole("form", { name: "Record property expense form" });
+    const details = screen.getByText(/Only if Finance asks/).closest("details")!;
+    expect(details.open).toBe(false);
+    expect(valueOfNamedInput(form, "reversalDate")).toBe(input.expenseSubmissions[0].date);
+  });
+
   it("marks and focuses a rejected change date on the visible calendar control", async () => {
     const user = userEvent.setup();
     const input = data();
@@ -537,7 +551,7 @@ describe("FinanceOperationsScreen", () => {
     await user.type(screen.getByRole("textbox", { name: /^Reason for change/ }), "Correct receipt date");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     await screen.findByText("Choose a date in the open period.");
-    const date = screen.getByRole("combobox", { name: /^Change date/ });
+    const date = screen.getByRole("combobox", { name: /^Cancel old version on/ });
     await waitFor(() => expect(document.activeElement).toBe(date));
     expect(date.getAttribute("data-invalid")).toBe("true");
     expect(document.getElementById(date.getAttribute("aria-describedby")!)?.textContent).toBe("Choose a date in the open period.");

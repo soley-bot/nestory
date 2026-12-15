@@ -168,7 +168,7 @@ export function AddMemberDialog({
       ]
     : [
         { id: "access" as const, label: "Identity and access" },
-        { id: "staff" as const, label: "Staff record" },
+        { id: "staff" as const, label: "Staff profile" },
         { id: "review" as const, label: "Review invitation" },
       ];
 
@@ -344,7 +344,7 @@ export function AddMemberDialog({
     } catch {
       setUncertain(true);
       setStatus("error");
-      setMessage(`We could not confirm whether the ${savingStage === "staff" ? "Staff record" : "invitation"} was saved. Reload the workspace and check Staff and Invitations before trying again.`);
+      setMessage(`We could not confirm whether the ${savingStage === "staff" ? "Staff profile" : "invitation"} was saved. Reload the app and check Staff and Invitations before trying again.`);
     } finally {
       submitting.current = false;
     }
@@ -458,7 +458,7 @@ export function AddMemberDialog({
             {uncertain ? (
               <div className="space-y-2 border-t px-5 py-3">
                 <p className="text-sm text-danger" role="alert">The save outcome needs checking before another invitation can be sent.</p>
-                <Button onClick={() => window.location.reload()} type="button" variant="outline">Reload workspace</Button>
+                <Button onClick={() => window.location.reload()} type="button" variant="outline">Reload app</Button>
               </div>
             ) : null}
             <DialogFooter className="m-0 rounded-none px-5 py-3">
@@ -558,7 +558,7 @@ function AccessStep({
               : access.customRoleId
           }
         />
-        {roles.length === 0 ? <p className="text-xs text-muted-foreground">No custom roles are available. Create a role in Settings → Roles for ordinary workspace access. Super Admin must be chosen explicitly.</p> : null}
+        {roles.length === 0 ? <p className="text-xs text-muted-foreground">No custom roles are available. Create a role in Settings → Roles for ordinary app access. Super Admin must be chosen explicitly.</p> : null}
         {errors.customRoleId ? (
           <span className="text-xs text-danger" role="alert">
             {errors.customRoleId}
@@ -619,7 +619,7 @@ function StaffStep({
 }) {
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Staff record choice">
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Staff profile choice">
         <Button onClick={() => setStaffMode("existing")} type="button" variant={staffMode === "existing" ? "default" : "outline"}>
           Existing Staff
         </Button>
@@ -703,7 +703,7 @@ function ReviewStep({
           }
         />
         {access.roleKind === "custom" ? (
-          <ReviewRow label="Staff record" value={selectedName ?? "Staff required"} />
+          <ReviewRow label="Staff profile" value={selectedName ?? "Staff required"} />
         ) : null}
       </dl>
       {emailMismatch ? (
@@ -711,7 +711,7 @@ function ReviewStep({
       ) : null}
       {duplicateTarget ? (
         <div className="flex items-center justify-between gap-3 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm">
-          <span>This Staff member already has workspace access.</span>
+          <span>This Staff member already has app access.</span>
           <Button onClick={() => onReviewDuplicate(duplicateTarget)} size="sm" type="button" variant="outline">
             {duplicateTarget.kind === "invitation" ? "Review invitation" : "Review access"}
           </Button>

@@ -37,7 +37,7 @@ describe("quick-view supporting copy", () => {
     );
 
     const related = screen.getByRole("navigation", {
-      name: "Property records",
+      name: "Properties",
     });
 
     expect(
@@ -88,7 +88,7 @@ describe("quick-view supporting copy", () => {
       />,
     );
 
-    const related = screen.getByRole("navigation", { name: "Unit records" });
+    const related = screen.getByRole("navigation", { name: "Units" });
 
     expect(related).not.toBeNull();
     expect(

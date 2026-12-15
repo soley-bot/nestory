@@ -1406,9 +1406,16 @@ function revalidateTenantPayment() {
   revalidatePath("/timeline");
 }
 
-function expenseWorkflowError(message: string) {
+function expenseWorkflowError(message: string): FinanceOperationsActionState {
   const lifecycle = financialWriteError(message); if (lifecycle) return actionError(lifecycle);
   if (message.includes("Upload a new receipt for the replacement")) return actionError("Upload the receipt again for this replacement. The original attachment stays in history.");
+  if (/Reversal date cannot be before the original payment date/i.test(message)) {
+    return {
+      fieldErrors: { reversalDate: ["Pick the old expense date or a later day."] },
+      message: "To fix the date, change only the expense Date. Keep \"Cancel old version on\" as the old date.",
+      status: "error",
+    };
+  }
   if (message.includes("Only the submitter or Super Admin")) return actionError("Only the person who submitted this expense or a Super Admin can edit or cancel it.");
   if (message.includes("status changed") || message.includes("Conflicting expense") || message.includes("Only a pending expense")) return actionError("This expense has changed. Refresh the page before trying again.");
   if (message.includes("The submitter cannot review the same expense transaction")) {

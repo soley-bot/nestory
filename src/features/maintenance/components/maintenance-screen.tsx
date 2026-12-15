@@ -1,5 +1,7 @@
 "use client";
 
+import { MoneyHiddenMessage } from "@/components/ui/money-hidden-message";
+
 import { RecordField } from "@/components/ui/record-form";
 import { FinancialForm, FinancialReportBoundary, useFinancialFormData } from "@/lib/finance/financial-write-provider";
 
@@ -196,7 +198,7 @@ type MaintenanceScreenProps = {
 export function MaintenanceScreen(props: MaintenanceScreenProps) {
   return <FinancialReportBoundary expectedGeneration={props.financialGeneration} fallback={
     <WorkspacePage title={props.title ?? "Maintenance"}>
-      <p className="text-sm text-muted-foreground">Maintenance costs and actions are unavailable until the financial workspace is refreshed.</p>
+      <MoneyHiddenMessage />
     </WorkspacePage>
   }><MaintenanceScreenContent {...props} /></FinancialReportBoundary>;
 }
@@ -207,15 +209,15 @@ function MaintenanceScreenContent({
   branchOptions,
   capabilities,
   cases,
-  createButtonLabel = "New case",
-  emptyLabel = "No maintenance cases found.",
+  createButtonLabel = "New job",
+  emptyLabel = "No repair jobs found.",
   flowLabel = "Current scope",
   initialTaskId,
-  listLabel = "maintenance cases",
+  listLabel = "repair jobs",
   pagination,
   propertyOptions,
   queueCounts,
-  recordLabel = "maintenance case",
+  recordLabel = "repair job",
   reminders = [],
   showFilters = true,
   showCaseViewTabs = false,
@@ -494,7 +496,7 @@ function MaintenanceScreenContent({
                 )}
                 scroll={false}
               >
-                View all cases
+                View all jobs
               </Link>
             ) : hasFilters ? (
               <Link
@@ -509,7 +511,7 @@ function MaintenanceScreenContent({
           body={
             hasFilters
               ? `The current filters return no ${listLabel}.`
-              : `No ${listLabel} are available in this workspace.`
+              : `No ${listLabel} yet.`
           }
           className="h-full"
           kind={hasFilters ? "filtered" : "empty"}
@@ -577,7 +579,7 @@ function MaintenanceScreenContent({
         </>
       }
       breadcrumbCurrent={pathname === "/maintenance" ? "Maintenance" : title}
-      context={`${pagination.totalCount} ${pagination.totalCount === 1 ? "record" : "records"}`}
+      context={`${pagination.totalCount} ${pagination.totalCount === 1 ? "job" : "jobs"}`}
       contextHref={pathname}
       controlsClassName="bg-card"
       headerClassName="bg-card"
@@ -1150,8 +1152,8 @@ function MaintenanceTable({
           fillHeight ? "flex-1" : undefined,
         )}
       >
-        <Table scrollRegionLabel="Maintenance cases table" className="w-full min-w-[760px] table-fixed border-collapse text-left text-sm" mobileContent={(
-          <ul aria-label="Maintenance cases" className="divide-y divide-border text-sm">
+        <Table scrollRegionLabel="Repair jobs table" className="w-full min-w-[760px] table-fixed border-collapse text-left text-sm" mobileContent={(
+          <ul aria-label="Repair jobs" className="divide-y divide-border text-sm">
             {cases.map((maintenanceCase) => (
               <li className={cn("min-w-0 space-y-2 p-3 [overflow-wrap:anywhere]", selectedTaskId === maintenanceCase.id && "bg-accent", maintenanceCase.isArchived && "text-muted-foreground")} key={maintenanceCase.id}>
                 <Link className="block rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" href={maintenanceCase.hrefs.task} prefetch={false}>{maintenanceCase.title}</Link>
@@ -1546,16 +1548,16 @@ export function MaintenanceInspector({
 
 function getDrawerTitle(drawer: DrawerState) {
   if (drawer.mode === "create") {
-    return "New maintenance case";
+    return "New repair job";
   }
 
   if (drawer.mode === "edit") {
-    return "Edit maintenance case";
+    return "Edit repair job";
   }
 
   return drawer.mode === "archive"
-    ? "Archive maintenance case"
-    : "Restore maintenance case";
+    ? "Archive repair job"
+    : "Restore repair job";
 }
 
 function getDrawerDescription(drawer: DrawerState) {
@@ -1568,8 +1570,8 @@ function getDrawerDescription(drawer: DrawerState) {
   }
 
   return drawer.mode === "archive"
-    ? "Hide this case from active views without deleting its history."
-    : "Return this case to active maintenance lists.";
+    ? "Hide this job from active views without deleting its history."
+    : "Return this job to active maintenance lists.";
 }
 
 function LinkGrid({ maintenanceCase }: { maintenanceCase: MaintenanceCase }) {
@@ -1807,7 +1809,7 @@ export function MaintenanceForm({
 
   useEffect(() => {
     if (state.status === "success") {
-      onSuccess(state.message ?? "Maintenance case saved.");
+      onSuccess(state.message ?? "Repair job saved.");
       onClose();
     }
   }, [onClose, onSuccess, state.message, state.status]);
@@ -1980,7 +1982,7 @@ export function MaintenanceForm({
               />
               {existingAssignee ? (
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  A manager must coordinate this task until it is reassigned to a current team member.
+                  A manager must coordinate this job until it is reassigned to a current team member.
                 </p>
               ) : null}
             </Field>
@@ -2481,7 +2483,7 @@ function getOptimisticStatusLabel(status: MaintenanceStatus) {
   }
 
   if (status === "ready_for_review") {
-    return "Ready for review";
+    return "Waiting for manager check";
   }
 
   return status.charAt(0).toUpperCase() + status.slice(1);
@@ -2532,7 +2534,7 @@ function MaintenanceWorkspaceNavigation({ pathname }: { pathname: string }) {
 
   return (
     <nav
-      aria-label="Maintenance workspace"
+      aria-label="Repair jobs"
       className="px-4 py-1.5 sm:px-6 md:hidden"
     >
       <DropdownMenu>
@@ -2769,7 +2771,7 @@ function getMaintenanceScopeFacts(
 ): MaintenanceScopeFact[] {
   const common: Record<string, MaintenanceScopeFact> = {
     blocked: {
-      label: "Blocked",
+      label: "On hold",
       tone: summary.blocked > 0 ? "danger" : "neutral",
       value: summary.blocked,
     },
@@ -2804,7 +2806,7 @@ function getMaintenanceScopeFacts(
       value: summary.reminderDue,
     },
     reviewCompletion: {
-      label: "Ready for review",
+      label: "Waiting for manager check",
       tone: summary.readyForReview > 0 ? "warning" : "neutral",
       value: summary.readyForReview,
     },

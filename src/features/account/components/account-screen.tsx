@@ -130,7 +130,7 @@ export function AccountScreen({
             value={roleScope(identity.role, identity.branchLabel)}
           />
           <AccessFact
-            label="Linked staff record"
+            label="Linked staff profile"
             value={profile?.displayName ?? "Not linked"}
           />
         </dl>
@@ -140,7 +140,7 @@ export function AccountScreen({
               className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               href="/settings/access"
             >
-              Workspace Access
+              App access
             </Link>
           </div>
         ) : null}
@@ -210,7 +210,7 @@ function roleScope(
 }
 
 function roleEffect(role: WorkspaceRole | WorkspaceRoleKind) {
-  if (role === "super_admin") return "Full workspace and settings access.";
+  if (role === "super_admin") return "Full app and settings access.";
   if (role === "custom") return "Access within the assigned branch.";
   if (role === "finance_manager")
     return "View finance and review expenses across all branches.";

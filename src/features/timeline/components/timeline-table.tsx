@@ -46,7 +46,7 @@ export function TimelineTable({
             <tr>
               <th className="px-3 py-2.5 font-semibold" scope="col">Date</th>
               <th className="px-3 py-2.5 font-semibold" scope="col">Type</th>
-              <th className="px-4 py-2.5 font-semibold" scope="col">Record</th>
+              <th className="px-4 py-2.5 font-semibold" scope="col">Item</th>
               <th className="px-3 py-2.5 font-semibold" scope="col">Property</th>
               <th className="px-3 py-2.5 text-right font-semibold" scope="col">Cost</th>
               <th className="px-3 py-2.5 text-right font-semibold" scope="col">Preview</th>

@@ -1254,6 +1254,7 @@ describe("expense approval actions", () => {
     ["Financial period is locked", "statement history"],
     ["Financial month is locked", "statement history"],
     ["FINANCIAL MONTH IS LOCKED", "statement history"],
+    ["Reversal date cannot be before the original payment date", "change only the expense Date"],
   ])("explains correction integrity rejection: %s", async (backendMessage, guidance) => {
     rpc.mockResolvedValue({ error: { message: backendMessage } });
     const form = new FormData();
