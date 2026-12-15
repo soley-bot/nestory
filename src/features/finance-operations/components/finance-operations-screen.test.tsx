@@ -4539,6 +4539,27 @@ describe("FinanceOperationsScreen", () => {
     expect(within(dialog).queryByRole("button", { name: /Void invoice|Reverse payment record/ })).toBeNull();
   });
 
+  it("keeps the fix popup open when the fixed bill leaves the current list", async () => {
+    const user = userEvent.setup();
+    const input = data();
+    const invoice = tenantInvoice();
+    invoice.balanceDue = 0;
+    invoice.paymentStatus = "paid";
+    invoice.settlements = [{ amount: 640, date: "2026-08-08", id: "payment-1", isReversed: false, reference: null, receipt: null, receiptNumber: null, reversalReason: null, route: "through_ips" }];
+    input.tenantInvoices = [invoice];
+    const view = render(
+      <FinanceOperationsScreen {...input} {...financeCapabilities({ canCorrectFinance: true, canRecordPayments: true })} organizationName="Sokha Property Services" view="rent" />,
+    );
+    await user.click(screen.getByRole("button", { name: "View invoice INV-202608-001" }));
+    await user.click(screen.getByRole("button", { name: "Fix payment of USD 640.00 on 08 Aug 2026" }));
+    expect(screen.getByRole("dialog", { name: "Fix payment" })).toBeTruthy();
+
+    view.rerender(
+      <FinanceOperationsScreen {...input} tenantInvoices={[]} {...financeCapabilities({ canCorrectFinance: true, canRecordPayments: true })} organizationName="Sokha Property Services" view="rent" />,
+    );
+    expect(screen.getByRole("dialog", { name: "Fix payment" })).toBeTruthy();
+  });
+
   it("keeps append-only settlement correction separate from ordinary payment authority", async () => {
     const user = userEvent.setup();
     const input = data();

@@ -285,6 +285,10 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
   const modalInvoice = modal && "invoice" in modal && modal.invoice;
   const currentModalInvoice = modalInvoice && modal.mode !== "owner-payment"
     ? [...props.tenantInvoices, ...(props.selectedTenantInvoice ? [props.selectedTenantInvoice] : [])].find(invoice => invoice.id === modalInvoice.id)
+      // A payment fix can move the bill out of the current list filter (for
+      // example Paid → Unpaid). Keep the fix popup open on the bill it was
+      // opened for, so staff can finish or retry it.
+      ?? (modal.mode === "settlement-reversal" ? modal.invoice : undefined)
     : undefined;
   const currentModal = modalInvoice && modal?.mode !== "owner-payment"
     ? currentModalInvoice ? { ...modal, invoice: currentModalInvoice } as ModalState : null

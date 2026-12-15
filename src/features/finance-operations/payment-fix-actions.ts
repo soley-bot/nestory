@@ -58,6 +58,13 @@ export async function fixTenantPaymentAction(
     settlementId: input.settlementId,
     autoKeyPrefix: `${cancelKey}:owner:`,
   });
+  if (!restoreLines) {
+    return {
+      status: "error",
+      message: "We could not read the old payment. Refresh the page and try again.",
+      ...(alreadyCancelled ? { oldCancelled: true } : {}),
+    };
+  }
 
   if (!alreadyCancelled) {
     const { error } = await reverseSettlement(supabase, {

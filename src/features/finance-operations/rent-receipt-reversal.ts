@@ -161,11 +161,12 @@ export async function staffSharedLines(client: Client, input: {
   route: SettlementRoute;
   settlementId: string;
   autoKeyPrefix: string;
-}): Promise<Set<string>> {
+}): Promise<Set<string> | null> {
   const allocations = await ownerAllocations(client, input.organizationId, input.route, input.settlementId);
-  if (!allocations?.length) return new Set();
+  if (!allocations) return null;
+  if (!allocations.length) return new Set();
   const shared = await ownerShares(client, input.organizationId, input.route, allocations.map(row => row.id));
-  if (shared.error) return new Set();
+  if (shared.error) return null;
   const staffShared = new Set((shared.data ?? [])
     .filter(row => !String(row.idempotency_key ?? "").startsWith(input.autoKeyPrefix))
     .map(row => row.source_line_id));

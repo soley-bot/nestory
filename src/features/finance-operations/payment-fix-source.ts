@@ -28,6 +28,17 @@ export async function loadOriginalPayment(client: Client, input: {
     if (links.error || accountIds.length !== 1) {
       return { error: "We could not tell which account this payment went into. Use Remove, then Record payment with the right details." };
     }
+    // A new payment can only go into an open account. Check before anything is cancelled.
+    const [account, source] = await Promise.all([
+      client.from("finance_accounts").select("archived_at")
+        .eq("organization_id", input.organizationId).eq("id", accountIds[0]).maybeSingle(),
+      client.from("financial_reconciliation_sources").select("archived_at")
+        .eq("organization_id", input.organizationId).eq("id", payment.data.reconciliation_source_id).maybeSingle(),
+    ]);
+    if (account.error || source.error || !account.data || !source.data) return unreadable;
+    if (account.data.archived_at || source.data.archived_at) {
+      return { error: "The account this payment went into is closed. Use Remove, then Record payment into an open account." };
+    }
     const allocations = await client.from("tenant_invoice_payment_allocations").select("invoice_line_id, amount, allocation_order")
       .eq("organization_id", input.organizationId).eq("payment_id", input.settlementId).is("reversal_of_allocation_id", null);
     if (allocations.error) return unreadable;

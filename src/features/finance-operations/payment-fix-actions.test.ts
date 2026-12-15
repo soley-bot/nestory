@@ -52,6 +52,8 @@ describe("fix tenant payment", () => {
     mocks.tables = {
       tenant_invoice_payments: { reconciliation_source_id: "source-1" },
       finance_account_source_links: [{ account_id: accountId }],
+      finance_accounts: { archived_at: null },
+      financial_reconciliation_sources: { archived_at: null },
       tenant_invoice_payment_allocations: [{ invoice_line_id: "line-rent", amount: "500.00", allocation_order: 1 }],
       owner_collection_confirmation_allocations: [{ invoice_line_id: "line-rent", amount: "500.00", allocation_order: 1 }],
     };
@@ -122,6 +124,21 @@ describe("fix tenant payment", () => {
   it("checks the record-payment permission before cancelling anything", async () => {
     mocks.operate.mockRejectedValueOnce(new Error("NEXT_REDIRECT /no-access"));
     await expect(fixTenantPaymentAction({}, form({ reference: "ABA 2" }))).rejects.toThrow("no-access");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("does not cancel anything when the old account is closed", async () => {
+    mocks.tables.finance_accounts = { archived_at: "2026-12-01T00:00:00Z" };
+    const result = await fixTenantPaymentAction({}, form({ reference: "ABA 2" }));
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("account this payment went into is closed") });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.record).not.toHaveBeenCalled();
+  });
+
+  it("does not cancel anything when the owner share cannot be read", async () => {
+    mocks.tables.tenant_invoice_payment_allocations = null;
+    const result = await fixTenantPaymentAction({}, form({ reference: "ABA 2" }));
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("could not read the old payment") });
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
