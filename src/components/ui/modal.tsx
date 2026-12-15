@@ -21,6 +21,39 @@ import {
 } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 
+export type ModalSize = "compact" | "default" | "wide"
+
+const modalWidths: Record<ModalSize, string> = {
+  compact: "max-w-md sm:max-w-md",
+  default: "max-w-2xl sm:max-w-2xl",
+  wide: "max-w-4xl sm:max-w-4xl",
+}
+
+/**
+ * The action bar of a Modal. Put it as the last child of the Modal (or the last
+ * child of the form inside it). It stays at the bottom of the popup while the
+ * body scrolls, so the main button and the total are always on screen.
+ */
+export function ModalFooter({
+  children,
+  className,
+}: {
+  children: React.ReactNode
+  className?: string
+}) {
+  return (
+    <div
+      className={cn(
+        "sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t bg-popover px-4 py-3 text-sm",
+        className,
+      )}
+      data-slot="modal-footer"
+    >
+      {children}
+    </div>
+  )
+}
+
 export function Modal({
   children,
   description,
@@ -33,7 +66,13 @@ export function Modal({
   description?: string
   onClose: () => void
   open: boolean
-  size?: "compact" | "default"
+  /**
+   * compact: short confirmations and 1-3 fields.
+   * default: ordinary forms.
+   * wide: lists, tables and Excel imports, so long rows and dropdowns are not squeezed.
+   * The height always follows the content and stops at the screen edge; only the body scrolls.
+   */
+  size?: ModalSize
   title: string
 }) {
   const draftGuardsRef = React.useRef(new Map<symbol, OverlayDraftGuard>())
@@ -115,10 +154,8 @@ export function Modal({
                   : null
             }}
             className={cn(
-              "max-h-[min(82vh,680px)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0",
-              size === "compact"
-                ? "max-w-md sm:max-w-md"
-                : "max-w-2xl sm:max-w-2xl",
+              "max-h-[min(calc(100dvh-2rem),56rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0",
+              modalWidths[size],
             )}
             showCloseButton={false}
           >

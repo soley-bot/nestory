@@ -178,7 +178,7 @@ export function LandingHeader({
       </header>
 
       <DialogContent
-        className="inset-0 left-0 top-0 flex h-svh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-y-auto rounded-none bg-[#090a0c] p-0 text-white ring-0 sm:max-w-none"
+        className="inset-0 left-0 top-0 flex h-svh max-h-none w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-y-auto rounded-none bg-[#090a0c] p-0 text-white ring-0 sm:max-w-none"
         aria-describedby={undefined}
         onOpenAutoFocus={() => { dialogPresent.current = true; }}
         onCloseAutoFocus={(event) => {

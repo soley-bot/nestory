@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePickerField } from "@/components/ui/date-picker-field";
 import { Input } from "@/components/ui/input";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalFooter } from "@/components/ui/modal";
 import { SelectControl } from "@/components/ui/select-control";
 import { UploadFileInput } from "@/components/ui/upload-file-input";
 import { findConfiguredAccountId } from "@/features/finance-accounts/finance-account-selection";
@@ -170,7 +170,7 @@ export function CostFileImport({
 
   return <>
     <Button type="button" variant="outline" disabled={!available} onClick={() => setOpen(true)}>Add costs from Excel</Button>
-    <Modal open={open} title={phase === "results" ? "Costs from Excel: result" : "Add costs from Excel"} onClose={close}>
+    <Modal open={open} size="wide" title={phase === "results" ? "Costs from Excel: result" : "Add costs from Excel"} onClose={close}>
       <div className="space-y-4 p-4 text-sm">
         {phase === "choose" && <>
           <label className="block space-y-1 font-medium">1. Choose the monthly Excel file
@@ -187,8 +187,8 @@ export function CostFileImport({
             <p role="status">
               {ready.length} ready · {already.length} already in Nestory · {notCosts.length} not costs · {toCheck.length} to check
             </p>
-            {ready.length > 0 && <div className="max-h-72 divide-y overflow-y-auto rounded-md border" aria-label="Lines ready to add">
-              {ready.map((line) => <div key={line.rowNumber} className="grid gap-2 p-3 sm:grid-cols-[auto_1fr_11rem_auto] sm:items-start">
+            {ready.length > 0 && <div className="divide-y rounded-md border" aria-label="Lines ready to add">
+              {ready.map((line) => <div key={line.rowNumber} className="grid gap-2 p-3 sm:grid-cols-[auto_1fr_15rem_auto] sm:items-start">
                 <input type="checkbox" className="mt-1" checked={!skipped.has(line.rowNumber)}
                   aria-label={`Add row ${line.rowNumber}: ${line.code} ${line.description}`}
                   onChange={(event) => setSkipped((current) => {
@@ -224,12 +224,12 @@ export function CostFileImport({
                 <input type="checkbox" className="mt-1" checked={confirmedAccount} onChange={(event) => setConfirmedAccount(event.target.checked)} />
                 <span>These costs were paid from {account.displayName} on {formatDate(date)}.</span>
               </label>}
-              <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-3">
+              <ModalFooter className="-mx-4 -mb-4">
                 <strong aria-live="polite">{picked.length} selected · {formatMoney(Number(costLinesTotal(picked)))}</strong>
                 <Button type="button" disabled={!canSend} onClick={() => void send()}>
                   {canPostExpense ? `Post ${picked.length} ${picked.length === 1 ? "cost" : "costs"}` : `Send ${picked.length} for review`}
                 </Button>
-              </div>
+              </ModalFooter>
             </>}
           </>}
         </>}
@@ -239,7 +239,7 @@ export function CostFileImport({
             {countLines(saved)} saved · {formatMoney(saved.reduce((sum, result) => sum + Number(result.group.total), 0))}
             {failed.length > 0 && ` · ${countLines(failed)} not saved`}
           </p>
-          <ul className="max-h-72 divide-y overflow-y-auto rounded-md border">{results.map((result) => <li key={result.group.idempotencyKey} className="p-3">
+          <ul className="divide-y rounded-md border">{results.map((result) => <li key={result.group.idempotencyKey} className="p-3">
             <strong>{result.ok ? "Saved" : "Not saved"} · {result.group.payee.label} · {result.group.lines.length} {result.group.lines.length === 1 ? "line" : "lines"} · {formatMoney(Number(result.group.total))}</strong>
             {!result.ok && <p role="alert">{result.message} Rows {result.group.lines.map((line) => line.rowNumber).join(", ")}.</p>}
           </li>)}</ul>
@@ -260,7 +260,7 @@ function LineList({ lines, title }: { lines: ReturnType<typeof planCostImport>; 
   if (!lines.length) return null;
   return <details>
     <summary className="cursor-pointer font-medium">{title} ({lines.length} · {formatMoney(Number(costLinesTotal(lines)))})</summary>
-    <ul className="max-h-40 space-y-2 overflow-auto pt-2">{lines.map((line) => <li key={line.rowNumber}>
+    <ul className="space-y-2 pt-2">{lines.map((line) => <li key={line.rowNumber}>
       Row {line.rowNumber} · {line.code}{line.unitName && ` · ${line.unitName}`} · {formatMoney(Number(line.amount))} · {line.detail || line.type}
       <span className="block text-xs text-muted-foreground">{line.note}</span>
     </li>)}</ul>
