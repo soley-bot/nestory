@@ -1,3 +1,4 @@
+import { formatCalendarDate } from "@/lib/dates/format";
 import type {
   ReportPropertyOption,
   ReportsViewQuery,
@@ -61,4 +62,18 @@ export function getReportExportFilename(
   return `${report.exportFilenameBase}-${viewQuery.month}-${slugifyReportPart(
     report.scopeLabel,
   )}.${extension}`;
+}
+
+// "2026-12-01", "2026-12-31" -> "01 Dec 2026 - 31 Dec 2026", matching dates on screens.
+export function formatReportDateRange(start: string, end: string) {
+  return `${formatCalendarDate(start)} - ${formatCalendarDate(end)}`;
+}
+
+// Exact cents -> "$1,500.00" / "-$25.00" without floating-point rounding.
+export function formatReportDollars(cents: bigint) {
+  const zero = BigInt(0);
+  const absolute = cents < zero ? -cents : cents;
+  const whole = (absolute / BigInt(100)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const fraction = String(absolute % BigInt(100)).padStart(2, "0");
+  return `${cents < zero ? "-" : ""}$${whole}.${fraction}`;
 }

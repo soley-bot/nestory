@@ -1,6 +1,7 @@
 import { normalizeDepositRentSources, type DepositRentAllocation, type DepositRentEvent } from "./deposit-rent-source";
 import { buildOwnerReportModel, type OwnerReportFact } from "./owner-report-model";
 import { presentOwnerReport } from "./owner-report-presentation";
+import { formatCalendarDate } from "@/lib/dates/format";
 
 type Input = Parameters<typeof buildOwnerReportModel>[0];
 export type DepositRentOwnerBridge = {
@@ -50,9 +51,9 @@ export function buildApprovedDepositRentReport(input: Omit<Input, "facts"> & {
   for (const bridge of bridges.values()) {
     const application = input.deposits.allocations.find(row => row.application_id === bridge.applicationId)!;
     if (application.settlement_date < input.scope.periodStart || application.settlement_date > input.scope.periodEnd) continue;
-    report.rows.push({ id: `owner-bridge:${bridge.applicationId}`, title: "Owner custody reclassification", cells: {
-      date: application.settlement_date, type: "Owner custody reclassification", source: bridge.allocationSetId, amount: "",
-      detail: `Application ${bridge.applicationId}; owner ${bridge.ownerPersonId}; assignment ${bridge.propertyOwnerId}; liability account ${bridge.liabilityAccountId}; ${bridge.custodian} custody. Deposit custody change ${bridge.custodySignedAmount}; IPS-held owner cash change ${bridge.ipsHeldSignedAmount}; new bank receipt 0.00.${application.reversal_of_application_id ? ` Reverses application ${application.reversal_of_application_id}.` : ""}` },
+    report.rows.push({ id: `owner-bridge:${bridge.applicationId}`, title: "Deposit moved to owner balance", cells: {
+      date: formatCalendarDate(application.settlement_date), type: "Deposit moved to owner balance", amount: "",
+      detail: `Deposit now ${bridge.custodian === "ips" ? "held by IPS" : "held by the owner"}. Deposit change ${bridge.custodySignedAmount}; cash IPS holds for the owner change ${bridge.ipsHeldSignedAmount}. No new bank payment.${application.reversal_of_application_id ? " Reverses an earlier deposit use." : ""}` },
       sourceCount: 1, sourceLinks: [], sourceSummary: bridge.allocationSetId });
   }
   return { model, report, sourceCoverage: normalized.sourceCoverage,
