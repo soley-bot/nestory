@@ -76,7 +76,7 @@ const people: PageHelpContent = {
 const leases: PageHelpContent = {
   title: "Leases",
   purpose: "Check the tenant, lease dates, rent, and deposit.",
-  steps: ["Search or filter the Leases list and open a lease.", "Review the tenant, unit, dates, and Rent & deposit section.", "Press End lease, or open Rent & deposit."],
+  steps: ["Search or filter the Leases list and open a lease.", "Review the tenant, unit, dates, and Rent & deposit section.", "Press Terminate lease, or open Rent & deposit."],
   example: "Open a lease and review its rent and deposit before recording new activity.",
   questions: [{ question: "Where do I record rent payments?", answer: "Use Finance → Rent & collections and open the relevant tenant invoice." }, { question: "Why is an action unavailable?", answer: "The message under the button says why. If it says Ask a finance admin, you don't have access." }],
   related: [depositHelp],
@@ -106,7 +106,7 @@ const finance: PageHelpContent = {
 const expenses: PageHelpContent = {
   title: "Expenses",
   purpose: "Record and review property expenses and recoverable costs.",
-  steps: ["Find the expense with the filters and open it.", "Press Record property expense or Charge to tenant.", "Complete the cost details, submit, and review the resulting status."],
+  steps: ["Find the expense with the filters and open it.", "Press Record property expense or Record recoverable cost.", "Complete the cost details, submit, and review the resulting status."],
   example: "Record a property repair with the correct property and files.",
   questions: [{ question: "Why isn't an expense approved yet?", answer: "Submitted expenses can require review. Check the status and available review action." }, { question: "How do I correct an expense?", answer: "The message under the button says why. If it says Ask a finance admin, you don't have access." }],
   terms: [{ term: "Recoverable cost", meaning: "A cost recorded for recovery from the responsible tenant or owner." }],
