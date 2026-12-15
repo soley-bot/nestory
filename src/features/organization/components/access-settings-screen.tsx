@@ -291,7 +291,7 @@ function AccessWorkspace({
       <div className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="min-w-0">
           <h2 className="font-heading text-base font-semibold tracking-tight">
-            Workspace access
+            App access
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Sign-in, role, and branches.
@@ -934,10 +934,10 @@ function MemberAccessForm({
                   value={draft.values.branchId}
                 />
                 <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                  <span>Linked staff record</span>
+                  <span>Linked staff profile</span>
                   <PersonSelect
-                    aria-label="Linked staff record"
-                    context="linked Staff record"
+                    aria-label="Linked staff profile"
+                    context="linked Staff profile"
                     disabled={
                       draft.status === "saving" ||
                       draft.values.roleKind === "super_admin"
@@ -978,7 +978,7 @@ function MemberAccessForm({
                   onDiscard={draft.discard}
                   onSave={saveAccess}
                   saveLabel={
-                    linkingUnlinkedMember ? "Link staff record" : "Save access"
+                    linkingUnlinkedMember ? "Link staff profile" : "Save access"
                   }
                   status={draft.status}
                   statusMessage={draft.message}
@@ -1014,13 +1014,13 @@ function MemberAccessForm({
                 >
                   <p className="font-medium" id={staffChangeTitleId}>
                     {confirmingStaffChange === "unlink"
-                      ? "Unlink this Staff record?"
-                      : "Replace the linked Staff record?"}
+                      ? "Unlink this Staff profile?"
+                      : "Replace the linked Staff profile?"}
                   </p>
                   <p className="mt-1 text-muted-foreground">
                     {confirmingStaffChange === "unlink"
                       ? `Workspace access will remain, but it will no longer be tied to ${linkedPerson?.label ?? "this account"}'s Staff record.`
-                      : "Workspace access will move to the newly selected Staff record without changing either Staff record."}
+                      : "App access will move to the newly selected Staff profile without changing either Staff profile."}
                   </p>
                   <div className="mt-3 flex justify-end gap-2">
                     <button
@@ -1056,11 +1056,10 @@ function MemberAccessForm({
                   role="alertdialog"
                 >
                   <p className="font-medium" id={removeTitleId}>
-                    Remove workspace access?
+                    Remove app access?
                   </p>
                   <p className="mt-1 text-muted-foreground">
-                    This account will lose access to this company immediately.
-                    The Staff record and its history will be kept.
+                    This account will lose access to this company immediately. The Staff profile and its history will be kept.
                   </p>
                   <div className="mt-3 flex justify-end gap-2">
                     <button
@@ -1427,7 +1426,7 @@ function accessRows(
 
   if (values.roleKind === "custom" && values.personId) {
     rows.push({
-      label: "Staff record",
+      label: "Staff profile",
       value: personLabel(values.personId, people),
     });
   }
@@ -1466,7 +1465,7 @@ function personLabel(
 ) {
   return (
     people.find((person) => person.id === personId)?.label ??
-    "Not linked to a Staff record"
+    "Not linked to a Staff profile"
   );
 }
 

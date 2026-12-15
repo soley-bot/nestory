@@ -322,7 +322,7 @@ function toDocumentSummary({
     linkedRecords,
     nextAction: isArchived
       ? {
-          description: "Restore this document if it should return to active evidence.",
+          description: "Restore this file to show it again.",
           href: hrefs.document,
           label: "Review restore",
           tone: "warning",
@@ -335,7 +335,7 @@ function toDocumentSummary({
             tone: "warning",
           }
         : {
-            description: "Open the file or review its linked operational record.",
+            description: "Open the file or review its linked item.",
             href: signedUrl ?? hrefs.document,
             label: "Review file",
             tone: "neutral",
@@ -343,16 +343,16 @@ function toDocumentSummary({
     riskIndicators: [
       {
         description: isArchived
-          ? "Archived documents are hidden from active evidence lists."
-          : "This document appears in active evidence lists.",
+          ? "Archived files are hidden, not deleted. You can restore them."
+          : "This file appears in active lists.",
         id: "archive",
-        label: isArchived ? "Archived" : "Active evidence",
+        label: isArchived ? "Archived" : "Active files",
         tone: isArchived ? "warning" : "success",
       },
       {
         description: linked
-          ? "This document is connected to at least one operational record."
-          : "This document is not connected to a property, unit, lease, ledger, or timeline record.",
+          ? "This document is connected to at least one item."
+          : "This document is not connected to a property, unit, lease, ledger, or event.",
         id: "links",
         label: linked ? "Linked" : "Link missing",
         tone: linked ? "success" : "warning",
@@ -362,7 +362,7 @@ function toDocumentSummary({
           ? "A temporary signed URL is available for review."
           : "The file exists in metadata, but a signed URL was not returned.",
         id: "file",
-        label: signedUrl ? "File available" : "File unavailable",
+        label: signedUrl ? "File available" : "File link missing. Refresh and try again.",
         tone: signedUrl ? "success" : "danger",
       },
     ],

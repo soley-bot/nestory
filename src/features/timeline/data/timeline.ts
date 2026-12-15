@@ -1006,7 +1006,7 @@ function buildTimelineRiskIndicators({
           : "No supporting documents are attached yet.",
       id: "documents",
       label:
-        recordCounts.documents > 0 ? "Evidence attached" : "Evidence missing",
+        recordCounts.documents > 0 ? "Files added" : "No files yet",
       tone: recordCounts.documents > 0 ? "success" : "warning",
     },
     {
@@ -1054,7 +1054,7 @@ function buildTimelineNextAction({
   if (isLedgerLinked) {
     return {
       description:
-        "Use Ledger for edits so the financial record and history stay aligned.",
+        "Use Ledger for edits so the financial entry and history stay aligned.",
       href: hrefs.ledger ?? hrefs.timeline,
       label: "Open ledger",
       tone: "accent",
@@ -1063,7 +1063,7 @@ function buildTimelineNextAction({
 
   if (recordCounts.documents === 0) {
     return {
-      description: "Attach supporting evidence for this timeline event.",
+      description: "Add a file for this event.",
       href: hrefs.documents,
       label: "Attach document",
       tone: "warning",
@@ -1071,7 +1071,7 @@ function buildTimelineNextAction({
   }
 
   return {
-    description: "Review linked records and supporting history.",
+    description: "Review linked items and supporting history.",
     href: hrefs.timeline,
     label: "Review event",
     tone: "neutral",

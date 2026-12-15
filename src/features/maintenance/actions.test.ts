@@ -184,7 +184,7 @@ describe("maintenance action capabilities", () => {
 
   it.each([
     [{ code: "22023", message: "financial_month_locked" }, "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it."],
-    [{ code: "P0001", message: "brand_new_cost_guard: detail" }, "We could not save the maintenance case. Please check the fields and try again."],
+    [{ code: "P0001", message: "brand_new_cost_guard: detail" }, "We could not save the repair job. Check the fields and try again."],
   ])("shows a plain Finance submission error for %j", async (error, message) => {
     requirePermission.mockResolvedValue(authority(["maintenance.review"], {
       userId: "00000000-0000-4000-8000-000000000009",
@@ -237,7 +237,7 @@ describe("maintenance action capabilities", () => {
 
     expect(await createMaintenanceCaseAction({}, formData)).toEqual({
       fieldErrors: {
-        dueDate: ["Choose the first due date for recurring work."],
+        dueDate: ["Choose the first due date for repeating jobs."],
       },
       status: "error",
     });
@@ -311,7 +311,7 @@ describe("maintenance action capabilities", () => {
     const result = await archiveMaintenanceCaseAction({}, formData);
 
     expect(result).toEqual({
-      message: "Only administrators can archive maintenance cases.",
+      message: "Only administrators can archive repair jobs.",
       status: "error",
     });
     expect(rpc).not.toHaveBeenCalled();

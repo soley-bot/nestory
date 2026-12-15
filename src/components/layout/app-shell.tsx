@@ -82,13 +82,13 @@ type GlobalDestinationChild = {
 };
 
 const PROPERTIES_CHILDREN = [
-  { href: "/properties", label: "Register", routes: ["/properties"] },
+  { href: "/properties", label: "Properties", routes: ["/properties"] },
   { href: "/units", label: "Units", routes: ["/units"] },
   { href: "/leases", label: "Leases", routes: ["/leases"] },
 ] satisfies readonly GlobalDestinationChild[];
 
 const PEOPLE_CHILDREN = [
-  { href: "/people", label: "Directory", routes: ["/people"] },
+  { href: "/people", label: "People", routes: ["/people"] },
   { href: "/tenants", label: "Tenants", routes: ["/tenants"] },
   { href: "/owners", label: "Owners", routes: ["/owners"] },
   { href: "/vendors", label: "Vendors", routes: ["/vendors"] },
@@ -106,17 +106,17 @@ const FINANCE_CHILDREN = [
   { href: "/balances", label: "Owner accounts", routes: ["/balances"] },
   {
     href: "/finance/advanced",
-    label: "Advanced",
+    label: "Petty cash & accounts",
     routes: ["/finance/advanced", "/petty-cash", "/ledger"],
   },
 ] satisfies readonly GlobalDestinationChild[];
 
 const MAINTENANCE_CHILDREN = [
-  { href: "/maintenance", label: "Cases", routes: ["/maintenance"] },
-  { href: "/tasks", label: "My work", routes: ["/tasks"] },
+  { href: "/maintenance", label: "Repair jobs", routes: ["/maintenance"] },
+  { href: "/tasks", label: "My jobs", routes: ["/tasks"] },
   {
     href: "/recurring-tasks",
-    label: "Recurring work",
+    label: "Repeating jobs",
     routes: ["/recurring-tasks"],
   },
   { href: "/inspections", label: "Inspections", routes: ["/inspections"] },
@@ -149,7 +149,7 @@ const ADMIN_GLOBAL_DESTINATIONS = [
     id: "overview",
     href: "/overview",
     icon: LayoutDashboard,
-    label: "Dashboard",
+    label: "Overview",
     routes: ["/overview"],
   },
   {
@@ -197,7 +197,7 @@ const ADMIN_GLOBAL_DESTINATIONS = [
     id: "records",
     href: "/timeline",
     icon: History,
-    label: "Records",
+    label: "Files & history",
     routes: [
       "/timeline",
       "/property-timeline",
@@ -428,6 +428,7 @@ function DomainDestinationMenuItem({
             >
               <Link
                 aria-current={active && !hasActiveChild ? "page" : undefined}
+                aria-label={expanded && children.some((child) => child.label === destination.label) ? `${destination.label} menu` : undefined}
                 href={destination.href}
                 prefetch={false}
               >
@@ -484,7 +485,7 @@ export function AppShell({
   children,
   defaultSidebarOpen = true,
   organizationId,
-  organizationName = "Nestory workspace",
+  organizationName = "Nestory",
   permissionKeys,
   role,
   roleKind,
@@ -506,7 +507,7 @@ export function AppShell({
       ? "Custom role"
       : resolvedRoleKind === "super_admin"
         ? formatWorkspaceAccessRole("super_admin")
-        : "Access unavailable");
+        : "Access details didn't load. Refresh the page.");
   const destinations = getGlobalDestinations({
     isSuperAdmin,
     permissionKeys: resolvedPermissionKeys,
@@ -565,7 +566,7 @@ export function AppShell({
               className="flex min-h-0 flex-1 flex-col"
             >
               <SidebarGroup>
-                <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+                <SidebarGroupLabel>Navigation</SidebarGroupLabel>
                 <SidebarGroupContent className="flex flex-col gap-2">
                   {isSuperAdmin || resolvedPermissionKeys.has("properties.write") ? (
                     <SidebarMenu>
@@ -573,14 +574,14 @@ export function AppShell({
                         <SidebarMenuButton
                           asChild
                           className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
-                          tooltip="Quick Create"
+                          tooltip="Quick create"
                         >
                           <Link
                             href="/properties?action=create"
                             prefetch={false}
                           >
                             <PlusCircle />
-                            <span>Quick Create</span>
+                            <span>Quick create</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

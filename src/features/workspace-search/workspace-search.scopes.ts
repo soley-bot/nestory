@@ -29,7 +29,7 @@ const ADMIN_SCOPES = [
 ] satisfies readonly WorkspaceSearchScope[];
 
 const ADMIN_ACTIONS = [
-  action("overview", "Dashboard", "/overview", ["overview", "home"]),
+  action("overview", "Overview", "/overview", ["overview", "home"]),
   ...propertyActions(),
   ...peopleActions(),
   ...leaseActions(),
@@ -57,7 +57,7 @@ const ADMIN_ACTIONS = [
   action("documents", "Documents", "/documents", ["files"]),
   action("import", "Import data", "/import", ["csv", "upload"]),
   action("settings", "Organization settings", "/settings"),
-  action("settings-access", "Workspace Access", "/settings/access", [
+  action("settings-access", "App access", "/settings/access", [
     "access",
     "permissions",
     "users",
@@ -161,17 +161,17 @@ function maintenanceActions({
   manage: boolean;
 }) {
   const actions = [
-    action("maintenance", "Cases", "/maintenance", [
+    action("maintenance", "Repair jobs", "/maintenance", [
       "maintenance",
       "work orders",
     ]),
   ];
   if (complete) {
-    actions.push(action("tasks", "Tasks", "/tasks", ["assignments", "my work"]));
+    actions.push(action("tasks", "My jobs", "/tasks", ["assignments", "my work"]));
   }
   if (manage) {
     actions.push(
-      action("work-orders", "Work Orders", "/work-orders", [
+      action("work-orders", "Work orders", "/work-orders", [
         "maintenance",
         "board",
       ]),
@@ -179,7 +179,7 @@ function maintenanceActions({
         "maintenance",
         "checklist",
       ]),
-      action("recurring-tasks", "Recurring Work", "/recurring-tasks", [
+      action("recurring-tasks", "Repeating jobs", "/recurring-tasks", [
         "maintenance",
       ]),
     );

@@ -203,7 +203,7 @@ export function PersonDetailScreen({
         ) : null}
 
         <div
-          aria-label="Person record details"
+          aria-label="Contact details"
           className="flex-1"
           role="region"
           tabIndex={0}
@@ -299,11 +299,10 @@ export function PersonDetailScreen({
                       className="text-sm font-semibold"
                       id="staff-workspace-access-heading"
                     >
-                      Workspace Access
+                      App access
                     </h2>
                     <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                      Staff records describe operational people. Workspace
-                      Access controls who can sign in.
+                      Staff profiles describe operational people. App access controls who can sign in.
                     </p>
                   </div>
                   <WorkspaceAccessStatus
@@ -328,7 +327,7 @@ export function PersonDetailScreen({
                     <SectionTitle
                       description={getLinkedSummary(person)}
                       icon={<ScrollText size={16} />}
-                      title="Linked records"
+                      title="Linked items"
                     />
                     <div className="grid gap-x-6 gap-y-4 py-4 lg:grid-cols-3">
                       <LinkedGroup
@@ -345,7 +344,7 @@ export function PersonDetailScreen({
                       <LinkedGroup
                         emptyActionHref="/properties"
                         emptyActionLabel="Review properties"
-                        emptyLabel="No ownership record is linked."
+                        emptyLabel="No ownership item is linked."
                         isEmpty={person.linked.ownerProperties.length === 0}
                         title="Ownership"
                       >
@@ -393,10 +392,10 @@ export function PersonDetailScreen({
                         person.documents.length === 1 ? "" : "s"
                       }`}
                       icon={<FileText size={16} />}
-                      title="Related evidence"
+                      title="Files"
                     />
                     {person.documents.length === 0 ? (
-                      <PlainEmptyRow label="No related evidence." />
+                      <PlainEmptyRow label="No files yet" />
                     ) : (
                       <div className="divide-y divide-border">
                         {person.documents.map((document) => (
@@ -516,7 +515,7 @@ function PersonRecordNav({
 }) {
   return (
     <nav
-      aria-label="Person record sections"
+      aria-label="Person sections"
       className="overflow-x-auto py-1"
       data-slot="person-record-tabs"
     >

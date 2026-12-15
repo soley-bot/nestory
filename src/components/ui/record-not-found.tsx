@@ -14,13 +14,13 @@ export function RecordNotFound({
     <main className="grid min-h-[60vh] place-items-center px-4 py-10">
       <section className="w-full max-w-md rounded-lg border border-border bg-card p-5">
         <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
-          Missing record
+          Item missing
         </p>
         <h1 className="mt-2 text-lg font-semibold text-foreground">
           {recordLabel} not found
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          It may have been archived, removed, or outside your workspace.
+          It may be archived or outside your access. Check the filters.
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <Link

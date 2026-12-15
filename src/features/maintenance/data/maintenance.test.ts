@@ -163,7 +163,7 @@ describe("maintenance progress helpers", () => {
       isOpen: true,
       isReminderDue: false,
       status: "ready_for_review",
-      statusLabel: "Ready for review",
+      statusLabel: "Waiting for manager check",
     });
 
     expect(maintenanceMatchesReview(submitted, "open")).toBe(true);
@@ -229,12 +229,12 @@ describe("maintenance role-safe loading", () => {
       details: [],
       entityLabel: "Maintenance task",
       id: row.id,
-      recordLabel: "Source record unavailable",
+      recordLabel: "Source missing. Check the history.",
       target: {
-        actionLabel: "Source unavailable",
+        actionLabel: "Source missing. Check the history.",
         entityLabel: "Maintenance task",
         focusMode: "unavailable",
-        recordLabel: "Source record unavailable",
+        recordLabel: "Source missing. Check the history.",
       },
       tone: "neutral",
     };
