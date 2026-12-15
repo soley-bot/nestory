@@ -10,6 +10,7 @@ import { OpeningBalanceScreen } from "@/features/owner-balances/components/openi
 import { getOpeningBalanceAuthorityData } from "@/features/owner-balances/data/opening-balances";
 import { OwnerCloseScreen } from "@/features/owner-close/components/owner-close-screen";
 import { getOwnerCloseData } from "@/features/owner-close/data/owner-close";
+import { getNotClearEntries } from "@/features/finance-operations/data/not-clear-entries";
 import { requireFinanceContext } from "@/lib/auth/context";
 import { getFinancialWriteContext } from "@/lib/finance/financial-write-context.server";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
@@ -111,7 +112,7 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
         periodStart, periodEnd: periodStart, includeArchivedUnits: true })
     : data;
   const workflowReturnHref = showReport ? statementReturnHref : accountReturnHref;
-  const [openingData, closeData] = await Promise.all([
+  const [openingData, closeData, notClearEntries] = await Promise.all([
     getOpeningBalanceAuthorityData({
       currency: "USD",
       effectiveDate: periodStart,
@@ -124,6 +125,9 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
       ownerPersonId: workflowOwner,
       propertyId: selectedPropertyId,
     }),
+    selectedPropertyId
+      ? getNotClearEntries(context.organizationId, { monthStart: periodStart, propertyId: selectedPropertyId })
+      : Promise.resolve([]),
   ]);
   const carryoverMonth = context.organizationId === PILOT_ORGANIZATION_ID && context.capabilities.canRequestOwnerOpeningBalanceCorrection &&
     workflowOwner && selectedPropertyId &&
@@ -168,6 +172,7 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
       periodIsStale={workflowData.periods.some(period => period.monthStart === periodStart && period.status === "stale")}
       draftPreparation={context.organizationId === PILOT_ORGANIZATION_ID ? context.capabilities.canOperateFinance && context.capabilities.canCloseOwnerMonth : undefined}
       data={closeData}
+      notClearEntries={notClearEntries}
       monthStart={periodStart}
       ownerPersonId={workflowOwner}
       propertyId={selectedPropertyId}

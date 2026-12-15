@@ -1782,6 +1782,82 @@ export type Database = {
           },
         ]
       }
+      finance_entry_flags: {
+        Row: {
+          actual_date: string | null
+          booked_date: string
+          cleared_at: string | null
+          cleared_by: string | null
+          created_at: string
+          created_by: string
+          day_unknown: boolean
+          id: string
+          note: string | null
+          organization_id: string
+          property_id: string
+          source_id: string
+          source_type: string
+          status: string
+          unit_id: string | null
+        }
+        Insert: {
+          actual_date?: string | null
+          booked_date: string
+          cleared_at?: string | null
+          cleared_by?: string | null
+          created_at?: string
+          created_by: string
+          day_unknown?: boolean
+          id?: string
+          note?: string | null
+          organization_id: string
+          property_id: string
+          source_id: string
+          source_type: string
+          status?: string
+          unit_id?: string | null
+        }
+        Update: {
+          actual_date?: string | null
+          booked_date?: string
+          cleared_at?: string | null
+          cleared_by?: string | null
+          created_at?: string
+          created_by?: string
+          day_unknown?: boolean
+          id?: string
+          note?: string | null
+          organization_id?: string
+          property_id?: string
+          source_id?: string
+          source_type?: string
+          status?: string
+          unit_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_entry_flags_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_entry_flags_organization_id_property_id_fkey"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_entry_flags_organization_id_property_id_fkey"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "property_finance_positions"
+            referencedColumns: ["organization_id", "property_id"]
+          },
+        ]
+      }
       finance_expense_items: {
         Row: {
           amount: number
@@ -11503,6 +11579,14 @@ export type Database = {
         }
         Returns: string
       }
+      clear_finance_entry_flag: {
+        Args: {
+          p_actual_date: string
+          p_flag_id: string
+          p_organization_id: string
+        }
+        Returns: undefined
+      }
       close_owner_month: {
         Args: {
           p_close_reason: string
@@ -12306,6 +12390,16 @@ export type Database = {
           p_storage_path: string
         }
         Returns: boolean
+      }
+      flag_finance_entry_not_clear: {
+        Args: {
+          p_day_unknown: boolean
+          p_note: string
+          p_organization_id: string
+          p_source_id: string
+          p_source_type: string
+        }
+        Returns: string
       }
       generate_current_lease_rent: {
         Args: { p_lease_id: string; p_organization_id: string }
@@ -13119,6 +13213,29 @@ export type Database = {
       list_fee_payment_date_candidates: {
         Args: { p_lease_id: string; p_organization_id: string }
         Returns: Json
+      }
+      list_open_finance_entry_flags: {
+        Args: {
+          p_month_start?: string
+          p_organization_id: string
+          p_property_id?: string
+        }
+        Returns: {
+          amount: number
+          booked_date: string
+          created_at: string
+          day_unknown: boolean
+          entry_label: string
+          id: string
+          note: string
+          open_id: string
+          property_id: string
+          property_label: string
+          source_id: string
+          source_type: string
+          unit_id: string
+          unit_label: string
+        }[]
       }
       list_paid_cost_evidence_orphans: {
         Args: { p_grace_seconds?: number }

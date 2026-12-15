@@ -26,6 +26,7 @@ import { useBusinessDate } from "@/lib/dates/business-date-provider";
 
 import { formatMoneyDisplay } from "@/lib/money/format";
 
+import { DayOrMonthField, NotClearField } from "./not-clear-fields";
 import { useStableActionId, useSuccess, ReceiptEvidenceField, Field, ActionMessage, DefinitionRows } from "./finance-form-primitives";
 import type { FinanceOperationsScreenProps } from "./finance-operations-screen";
 const actionInitialState: FinanceOperationsActionState = {};
@@ -427,13 +428,24 @@ function OwnerExpenseTransactionForm({
         title="Payment"
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Paid date">
-            <Input
-              onChange={(event) => setExpenseDate(event.target.value)}
-              type="date"
-              value={expenseDate}
-            />
-          </Field>
+          {replacement ? (
+            <Field label="Paid date">
+              <Input
+                onChange={(event) => setExpenseDate(event.target.value)}
+                type="date"
+                value={expenseDate}
+              />
+            </Field>
+          ) : (
+            <DayOrMonthField label="Paid date" onValueChange={setExpenseDate} value={expenseDate}>
+              <Input
+                aria-label="Paid date"
+                onChange={(event) => setExpenseDate(event.target.value)}
+                type="date"
+                value={expenseDate}
+              />
+            </DayOrMonthField>
+          )}
           <Field label="Pay from">
             <SelectControl
               ariaLabel="Pay from"
@@ -461,6 +473,7 @@ function OwnerExpenseTransactionForm({
           <div className="sm:col-span-2">
             <ReceiptEvidenceField required={Boolean(replacement?.evidence)} />
           </div>
+          {replacement ? null : <NotClearField />}
 
         </div>
       </FormSection>

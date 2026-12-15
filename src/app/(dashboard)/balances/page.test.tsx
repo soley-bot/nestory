@@ -19,6 +19,7 @@ vi.mock("@/lib/auth/context", () => ({
   requireFinanceContext: mocks.requireFinanceContext,
 }));
 vi.mock("@/lib/finance/financial-write-context.server", () => ({ getFinancialWriteContext: mocks.financialContext }));
+vi.mock("@/features/finance-operations/data/not-clear-entries", () => ({ getNotClearEntries: vi.fn(async () => []) }));
 vi.mock("@/features/owner-balances/data/owner-balances", () => ({
   getOwnerBalanceData: mocks.balanceData,
 }));
