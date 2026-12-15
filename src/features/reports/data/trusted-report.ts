@@ -1954,10 +1954,17 @@ function isExpense(entry: LedgerRow) {
   return entry.direction === "expense";
 }
 
+const ownerProfitLossSourceLabels: Record<string, string> = {
+  expense_customer_adjustment: "cost charged to tenant",
+  management_fee_occurrence: "management fee",
+  owner_invoice_line: "owner bill line",
+  tenant_invoice_line: "rent bill line",
+};
+
 function ownerProfitLossEventSource(
   event: OwnerProfitLossEvent,
 ): ReportSourceLink {
-  const sourceLabel = event.sourceType.replaceAll("_", " ");
+  const sourceLabel = ownerProfitLossSourceLabels[event.sourceType] ?? "entry";
   const reportingGroupLabel = normalizeCategory(event.categoryReportingGroup);
   const categoryContext =
     reportingGroupLabel.toLocaleLowerCase() ===

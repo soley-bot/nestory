@@ -23,6 +23,7 @@ import {
 } from "@/features/owner-balances/components/owner-account-controls";
 import { PropertyRecordNavigation } from "@/features/properties/components/property-detail-view";
 import { workflowReturnHref } from "@/features/leases/workflow-return";
+import { ownerSourceTypeLabel } from "@/features/reports/data/owner-statement-cash";
 import {
   recordOwnerCashEventFormAction,
   recordOwnerDistributionFormAction,
@@ -443,8 +444,7 @@ export function OwnerBalanceLedger({
                     </summary>
                     <div className="space-y-2 border-t border-border/60 px-4 py-3 text-xs">
                       <p className="text-muted-foreground">
-                        Ownership at event {source.ownershipPercentSnapshot}% ·{" "}
-                        {source.allocationBasis.replaceAll("_", " ")}
+                        Ownership at event {source.ownershipPercentSnapshot}%
                       </p>
                       {source.reversalOfAllocationSetId ? (
                         <p className="font-medium text-warning">
@@ -1265,13 +1265,13 @@ function PropertyAccountObligation({
 }
 
 function propertyAccountSourceLabel(sourceType: string) {
-  if (sourceType === "tenant_rent_receipt") return "Rent collected by Nestory";
+  if (sourceType === "tenant_rent_receipt") return "Rent collected by IPS";
   if (sourceType === "owner_direct_rent_receipt")
     return "Rent collected by owner";
   if (sourceType === "management_fee_occurrence") return "Management fee";
   if (sourceType === "owner_paid_cost") return "Owner cost";
-  if (sourceType === "owner_distribution") return "Owner distribution";
-  if (sourceType === "owner_contribution") return "Owner contribution";
+  if (sourceType === "owner_distribution") return "Payment to owner";
+  if (sourceType === "owner_contribution") return "Money from owner";
   if (sourceType === "reversal") return "Correction";
   return sourceTypeLabel(sourceType);
 }
@@ -1902,8 +1902,7 @@ function auditEntries(
 }
 
 function sourceTypeLabel(value: string) {
-  const label = value.replaceAll("_", " ");
-  return label.charAt(0).toUpperCase() + label.slice(1);
+  return ownerSourceTypeLabel(value);
 }
 
 function formatMonth(value: string) {
