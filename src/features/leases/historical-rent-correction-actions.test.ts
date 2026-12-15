@@ -165,6 +165,83 @@ describe("historical rent correction actions", () => {
     });
   });
 
+  it("shares unshared rent payments to the owner, then previews again", async () => {
+    const allocationId = "22222222-2222-4222-8222-222222222222";
+    rpc
+      .mockResolvedValueOnce({
+        data: previewData({
+          blockers: [{ code: "historical_rent_settlement_owner_effect_missing", detail: { allocationId, settlementKind: "ips_payment" } }],
+          canApply: false,
+        }),
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: { id: "set" }, error: null })
+      .mockResolvedValueOnce({ data: previewData({ blockers: [], canApply: true }), error: null });
+
+    await expect(previewHistoricalRentCorrectionAction({}, correctionForm())).resolves.toMatchObject({
+      preview: { blockers: [], canApply: true },
+      status: "preview",
+    });
+    expect(rpc).toHaveBeenNthCalledWith(2, "allocate_owner_event", {
+      p_idempotency_key: `historical-rent:12345678:owner:${allocationId}`,
+      p_organization_id: organizationId,
+      p_source_line_id: allocationId,
+      p_source_type: "tenant_rent_receipt",
+    });
+    expect(rpc).toHaveBeenNthCalledWith(3, "preview_historical_rent_correction", expect.any(Object));
+    expect(readBoundary).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not share anything when other blockers remain", async () => {
+    rpc.mockResolvedValueOnce({
+      data: previewData({
+        blockers: [
+          { code: "historical_rent_settlement_owner_effect_missing", detail: { allocationId: "22222222-2222-4222-8222-222222222222", settlementKind: "ips_payment" } },
+          { code: "historical_rent_owner_close_reopen_required" },
+        ],
+        canApply: false,
+      }),
+      error: null,
+    });
+
+    await expect(previewHistoricalRentCorrectionAction({}, correctionForm())).resolves.toMatchObject({
+      preview: { canApply: false },
+      status: "preview",
+    });
+    expect(rpc).toHaveBeenCalledOnce();
+  });
+
+  it("does not share owner-collected settlements", async () => {
+    rpc.mockResolvedValueOnce({
+      data: previewData({
+        blockers: [{ code: "historical_rent_settlement_owner_effect_missing", detail: { allocationId: "22222222-2222-4222-8222-222222222222", settlementKind: "owner_collection" } }],
+        canApply: false,
+      }),
+      error: null,
+    });
+
+    await previewHistoricalRentCorrectionAction({}, correctionForm());
+    expect(rpc).toHaveBeenCalledOnce();
+  });
+
+  it("explains in plain words when sharing the rent payment fails", async () => {
+    rpc
+      .mockResolvedValueOnce({
+        data: previewData({
+          blockers: [{ code: "historical_rent_settlement_owner_effect_missing", detail: { allocationId: "22222222-2222-4222-8222-222222222222", settlementKind: "ips_payment" } }],
+          canApply: false,
+        }),
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: null, error: { message: "owner_event_allocation_failed" } });
+
+    await expect(previewHistoricalRentCorrectionAction({}, correctionForm())).resolves.toEqual({
+      message: expect.stringContaining("could not be shared to the owner"),
+      status: "error",
+    });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
   it("retains a blocked settled decrease as an error without refreshing financial evidence", async () => {
     rpc.mockResolvedValue({ data: null, error: {
       message: "historical_rent_correction_blocked",
@@ -187,4 +264,26 @@ function correctionForm() {
   form.set("invoiceId", invoiceId);
   form.set("reason", "Signed Lease evidence confirms the historical correction.");
   return form;
+}
+
+function previewData(overrides: Record<string, unknown>) {
+  return {
+    blockers: [],
+    canApply: true,
+    correctedDueDate: "2026-11-07",
+    correctedDueDay: 7,
+    correctedRentAmount: 700,
+    immutableEvidence: {},
+    invoiceId,
+    invoiceNumber: "INV-202611-BC53723A",
+    managementFeeDelta: 10,
+    originalDueDate: "2026-11-07",
+    originalDueDay: 7,
+    originalManagementFeeAmount: 46,
+    originalRentAmount: 575,
+    previewHash: "b".repeat(64),
+    projectedTenantCreditAmount: 0,
+    rentDelta: 125,
+    ...overrides,
+  };
 }
