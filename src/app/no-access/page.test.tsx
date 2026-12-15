@@ -49,4 +49,14 @@ describe("NoAccessPage", () => {
 
     expect(html).toContain("not linked to this workspace");
   });
+
+  it("tells a member the system was busy instead of saying they have no access", async () => {
+    const html = renderToStaticMarkup(
+      await NoAccessPage({ searchParams: Promise.resolve({ reason: "busy" }) }),
+    );
+
+    expect(html).toContain("Your access has not changed");
+    expect(html).toContain('href="/workspace"');
+    expect(html).not.toContain("not linked to this workspace");
+  });
 });

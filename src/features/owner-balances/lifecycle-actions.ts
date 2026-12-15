@@ -1,4 +1,5 @@
 "use server";
+import { closedMonthMessageFor, isOwnerCashOrderError } from "@/lib/finance/closed-month-check";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
 import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
@@ -249,6 +250,12 @@ export async function recordOwnerDistributionAction(formData: FormData): Promise
     p_property_id: input.propertyId,
     p_reference: input.reference,
   });
+  if (result.error && isOwnerCashOrderError(result.error)) {
+    const closed = await closedMonthMessageFor(supabase, {
+      date: input.distributionDate, organizationId: context.organizationId, propertyId: input.propertyId,
+    });
+    if (closed) throw new ReportCommandMessageError(closed);
+  }
   finish(result.error, "recordOwnerDistribution", OWNER_DISTRIBUTION_RULES);
 }
 

@@ -14,6 +14,8 @@ import type { FinanceErrorRule } from "@/lib/finance/finance-error-message";
  * fallback message and are logged as unmapped.
  */
 
+export const FINANCE_MONTH_CLOSED_MESSAGE =
+  "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it.";
 const MONTH_CLOSED_FOR_OWNER =
   "This month is closed for this owner. Choose a date in an open month, or ask a finance admin to reopen it.";
 const CHANGED_SINCE_OPENED =
@@ -259,5 +261,5 @@ export const FINANCE_ERROR_CATALOG: readonly FinanceErrorRule[] = [
 
   // ---------------------------------------------------------------- Closed financial month (broad, keep last)
   { codes: ["financial_month_locked"], pattern: /\b(?:financial\s+)?(?:month|period)\s+is\s+(?:locked|closed)\b|month_locked|month_closed/i,
-    message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
+    message: FINANCE_MONTH_CLOSED_MESSAGE },
 ];

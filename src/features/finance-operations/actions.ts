@@ -1,4 +1,5 @@
 "use server";
+import { closedMonthMessageFor, isOwnerCashOrderError } from "@/lib/finance/closed-month-check";
 import { financialFormValues, financialGenerationHeaders, FINANCIAL_GENERATION_HEADER } from "@/lib/finance/financial-write-context";
 import {
   logUnmappedFinanceError,
@@ -1295,6 +1296,12 @@ export async function recordWithdrawalAction(
     p_property_id: parsed.data.propertyId,
     p_reference: parsed.data.reference,
   });
+  if (error && isOwnerCashOrderError(error)) {
+    const closed = await closedMonthMessageFor(supabase, {
+      date: parsed.data.withdrawalDate, organizationId: context.organizationId, propertyId: parsed.data.propertyId,
+    });
+    if (closed) return actionError(closed);
+  }
   if (error) return databaseActionError(error, "record_owner_distribution", ownerDistributionRules);
   revalidateFinance();
   return { message: "Owner distribution recorded.", status: "success" };
