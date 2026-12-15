@@ -45,7 +45,8 @@ export type CostExpenseGroup = {
   total: string;
 };
 
-export const costExpenseLineLimit = 10;
+// Small groups keep each save well inside the database time limit.
+export const costExpenseLineLimit = 5;
 const fallbackVendorName = "general supplier";
 
 export function text(cell: WorkbookCell | undefined) {
