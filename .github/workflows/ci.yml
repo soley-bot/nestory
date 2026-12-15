@@ -426,6 +426,12 @@ jobs:
       - name: Test database
         run: npm run test:database
 
+      # The suite above checks the hourly jobs are scheduled and active. The
+      # concurrency tests below compare existing rows before and after, so an
+      # hourly job firing mid-test would fail them at random.
+      - name: Pause hourly database jobs for the remaining tests
+        run: node scripts/run-database-tests.mjs --pause-scheduled-jobs-for-ci
+
       - name: Test complete reads and isolation through local PostgREST
         env:
           NESTORY_SCALE_DATABASE_CI: "1"

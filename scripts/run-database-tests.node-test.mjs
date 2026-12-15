@@ -225,3 +225,9 @@ test('session fixtures pause only active hourly jobs, wait for in-flight runs an
   }
   assert.match(PAUSE_SCHEDULED_JOBS_SQL, /WHERE j\.active AND j\.jobname LIKE 'nestory-%'/);
 });
+
+test('CI-only pause refuses to run outside GitHub Actions before touching any database', async () => {
+  const { pauseScheduledJobsForCi } = await import('./run-database-tests.mjs');
+  await assert.rejects(pauseScheduledJobsForCi(undefined, {}), /only in the CI database job/);
+  await assert.rejects(pauseScheduledJobsForCi(undefined, { CI: 'true' }), /only in the CI database job/);
+});

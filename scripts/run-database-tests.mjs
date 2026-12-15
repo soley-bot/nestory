@@ -282,6 +282,23 @@ export async function main(repository = path.resolve(import.meta.dirname, '..'))
   console.log(`${plan.session.length} session-authority files, ${assertions} assertions passed.`);
 }
 
+// After the database suite has checked that the hourly jobs are scheduled and
+// active, CI pauses them for the rest of its throwaway database job. Later
+// concurrency fixtures compare existing organizations before and after, and a
+// job firing in between (for example rent generation at :17) changes them.
+export async function pauseScheduledJobsForCi(repository = path.resolve(import.meta.dirname, '..'), env = process.env) {
+  assert.ok(env.CI === 'true' && env.GITHUB_ACTIONS === 'true', 'Scheduled jobs are paused only in the CI database job.');
+  const execute = (command, args, input) => {
+    const result = spawnSync(command, args, { cwd: repository, input, encoding: 'utf8', windowsHide: true, shell: false, timeout: 600_000, maxBuffer: 32 * 1024 * 1024 });
+    if (result.error || result.status !== 0) throw Error(`${command} failed: ${result.stderr || result.error?.message || result.status}`);
+    return result.stdout;
+  };
+  const target = await localDatabaseTestTarget({ config: readFileSync(path.join(repository, 'supabase/config.toml'), 'utf8'), execute, env });
+  target.pauseScheduledJobs();
+  console.log('Hourly scheduled jobs paused for the rest of this CI database job.');
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch(error => { console.error(error.message); process.exitCode = 1; });
+  const run = process.argv[2] === '--pause-scheduled-jobs-for-ci' ? pauseScheduledJobsForCi() : main();
+  run.catch(error => { console.error(error.message); process.exitCode = 1; });
 }
