@@ -281,6 +281,18 @@ describe("owner lifecycle form recovery", () => {
   });
 });
 
+describe("owner lifecycle form redirects", () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+  it("lets a sign-in redirect navigate instead of showing an error message", async () => {
+    const { redirect } = await import("next/navigation");
+    mocks.requireOperation.mockImplementation(async () => redirect("/login"));
+    const { recordOwnerDistributionFormAction } = await import("./lifecycle-form-actions");
+    await expect(recordOwnerDistributionFormAction(form({amount: "10", currency: "USD", distributionDate: "2026-10-01", idempotencyKey: "synthetic-redirect-test", ownerPersonId: ownerId, propertyId, reference: "R1"})))
+      .rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT") });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+
 describe("owner money errors staff see", () => {
   const draft = { currency: "USD", idempotencyKey: "prepare-pilot-0001", monthStart: "2026-11-01", ownerPersonId: ownerId, propertyId };
   const allocate = { idempotencyKey: "allocate-pilot-0001", sourceLineId, sourceType: "owner_paid_cost" };

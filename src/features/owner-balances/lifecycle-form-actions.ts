@@ -1,5 +1,6 @@
 "use server";
 import { expectedReportCommandError, type ReportCommandResult } from "@/features/reports/report-command-result";
+import { unstable_rethrow } from "next/navigation";
 import { financeErrorMessage } from "@/lib/finance/finance-error-message";
 import * as commands from "./lifecycle-actions";
 
@@ -10,6 +11,8 @@ const AMOUNT_FORMAT_PLAIN = "Enter the amount as a number with up to 2 decimals,
 async function run(command: (data: FormData) => Promise<void>, data: FormData, where: string): Promise<ReportCommandResult> {
   try { await command(data); return {status: "success"}; }
   catch (error) {
+    // Sign-in and access redirects must still navigate, not become an error message.
+    unstable_rethrow(error);
     // Database errors are already turned into plain messages by the command.
     const expected = expectedReportCommandError(error);
     if (expected) return expected;
