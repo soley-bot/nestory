@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalFooter } from "@/components/ui/modal";
 import { MonthPickerField } from "@/components/ui/month-picker-field";
 import { SelectControl } from "@/components/ui/select-control";
 import { UploadFileInput } from "@/components/ui/upload-file-input";
@@ -138,7 +138,7 @@ export function RentFileImport({ payFromAccounts, propertyOptions, unitOptions }
 
   return <>
     <Button type="button" variant="outline" disabled={!available} onClick={() => setOpen(true)}>Add rent from Excel</Button>
-    <Modal open={open} title={phase === "results" ? "Rent from Excel: result" : "Add rent from Excel"} onClose={close}>
+    <Modal open={open} size="wide" title={phase === "results" ? "Rent from Excel: result" : "Add rent from Excel"} onClose={close}>
       <div className="space-y-4 p-4 text-sm">
         {phase === "choose" && <>
           <label className="block space-y-1 font-medium">1. Choose the monthly Excel file
@@ -153,7 +153,7 @@ export function RentFileImport({ payFromAccounts, propertyOptions, unitOptions }
           {sheetLines.length > 0 && !loaded && !error && <p role="status">Checking the rent bills of {rentMonthLabel(month)}…</p>}
           {loaded && <>
             <p role="status">{ready.length} ready · {already.length} already paid in Nestory · {toCheck.length} to check</p>
-            {ready.length > 0 && <div className="max-h-72 divide-y overflow-y-auto rounded-md border" aria-label="Payments ready to record">
+            {ready.length > 0 && <div className="divide-y rounded-md border" aria-label="Payments ready to record">
               {ready.map((line) => <div key={line.rowNumber} className="grid gap-2 p-3 sm:grid-cols-[auto_1fr_auto] sm:items-start">
                 <input type="checkbox" className="mt-1" checked={!skipped.has(line.rowNumber)}
                   aria-label={`Record row ${line.rowNumber}: ${line.code} ${line.unitName}`}
@@ -185,12 +185,12 @@ export function RentFileImport({ payFromAccounts, propertyOptions, unitOptions }
                 <input type="checkbox" className="mt-1" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
                 <span>This rent was received into {account.displayName}. Each tenant gets a receipt.</span>
               </label>}
-              <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-3">
+              <ModalFooter className="-mx-4 -mb-4">
                 <strong aria-live="polite">{picked.length} selected · {formatMoney(Number(costLinesTotal(picked)))}</strong>
                 <Button type="button" disabled={!canSend} onClick={() => void send()}>
                   Record {picked.length} {picked.length === 1 ? "payment" : "payments"}
                 </Button>
-              </div>
+              </ModalFooter>
             </>}
           </>}
         </>}
@@ -203,11 +203,11 @@ export function RentFileImport({ payFromAccounts, propertyOptions, unitOptions }
           </p>
           {withoutReceipt.length > 0 && <div>
             <p className="font-medium">Recorded, but the receipt was not made. Open each bill and make the receipt again.</p>
-            <ul className="max-h-40 divide-y overflow-y-auto rounded-md border">{withoutReceipt.map((result) => <li key={result.line.rowNumber} className="p-3">
+            <ul className="divide-y rounded-md border">{withoutReceipt.map((result) => <li key={result.line.rowNumber} className="p-3">
               Row {result.line.rowNumber} · {result.line.code} · {result.line.unitName} · {result.line.invoiceNumber}: {result.message}
             </li>)}</ul>
           </div>}
-          {failed.length > 0 && <ul className="max-h-72 divide-y overflow-y-auto rounded-md border">{failed.map((result) => <li key={result.line.rowNumber} className="p-3" role="alert">
+          {failed.length > 0 && <ul className="divide-y rounded-md border">{failed.map((result) => <li key={result.line.rowNumber} className="p-3" role="alert">
             Row {result.line.rowNumber} · {result.line.code} · {result.line.unitName} · {formatMoney(Number(result.line.amount))}: {result.message}
           </li>)}</ul>}
           <Button type="button" onClick={close}>Done</Button>
@@ -222,7 +222,7 @@ function RentLineList({ lines, title }: { lines: PlannedRentLine[]; title: strin
   if (!lines.length) return null;
   return <details>
     <summary className="cursor-pointer font-medium">{title} ({lines.length} · {formatMoney(Number(costLinesTotal(lines)))})</summary>
-    <ul className="max-h-40 space-y-2 overflow-auto pt-2">{lines.map((line) => <li key={line.rowNumber}>
+    <ul className="space-y-2 pt-2">{lines.map((line) => <li key={line.rowNumber}>
       Row {line.rowNumber} · {line.code} · {line.unitName} · {formatMoney(Number(line.amount))}{line.detail && ` · ${line.detail}`}
       <span className="block text-xs text-muted-foreground">{line.note}</span>
     </li>)}</ul>

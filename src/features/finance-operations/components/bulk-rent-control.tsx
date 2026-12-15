@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalFooter } from "@/components/ui/modal";
 import { MonthPickerField } from "@/components/ui/month-picker-field";
 import { getPreviousBusinessMonthValue } from "@/lib/dates/business-date";
 import { useBusinessDate } from "@/lib/dates/business-date-provider";
@@ -119,7 +119,7 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
 
   return <>
     <Button type="button" variant="outline" disabled={!available} onClick={() => { setOpen(true); onOpenChange?.(true); void review(initialMonth ?? latest); }}>Generate past rent</Button>
-    <Modal open={open} title={phase === "confirm" ? "Confirm past rent invoices" : phase === "results" ? "Rent generation results" : "Generate past rent"}
+    <Modal open={open} size="wide" title={phase === "confirm" ? "Confirm past rent invoices" : phase === "results" ? "Rent generation results" : "Generate past rent"}
       onClose={() => { if (!posting.current) { ++loadId.current; close(); } }}>
       <div className="space-y-4 p-4 text-sm">
         {phase === "select" ? <>
@@ -133,7 +133,7 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
               {fullMonth.length > 0 && <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={allFullSelected}
                 onChange={event => select(fullMonth,event.target.checked)} />
                 {fullMonth.length === 1 ? "Select 1 full-month lease" : `Select all ${fullMonth.length} full-month leases`}{query && " in search results"}</label>}
-              <div className="max-h-64 divide-y overflow-y-auto rounded-md border" aria-label="Leases available to invoice">
+              <div className="divide-y rounded-md border" aria-label="Leases available to invoice">
                 {visible.map(row => <label key={row.leaseId} className="flex cursor-pointer items-start gap-3 p-3">
                   <input type="checkbox" className="mt-1" checked={selected.has(row.leaseId)} onChange={event => select([row],event.target.checked)}
                     aria-label={`Select ${row.property} ${row.unit ?? ""} ${row.tenant}`} />
@@ -143,10 +143,10 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
               </div>
             </>}
             {existing.length > 0 && <details><summary className="cursor-pointer font-medium">Already invoiced ({existing.length})</summary>
-              <ul className="max-h-40 space-y-2 overflow-auto pt-2">{existing.map(row => <li key={row.leaseId}>{row.property} · {row.unit} · {row.tenant} · <Link className="underline" href={`/rent-income?invoiceId=${row.invoiceId}`}>{row.note}</Link></li>)}</ul>
+              <ul className="space-y-2 pt-2">{existing.map(row => <li key={row.leaseId}>{row.property} · {row.unit} · {row.tenant} · <Link className="underline" href={`/rent-income?invoiceId=${row.invoiceId}`}>{row.note}</Link></li>)}</ul>
             </details>}
             {blocked.length > 0 && <details><summary className="cursor-pointer font-medium">Needs review ({blocked.length})</summary>
-              <ul className="max-h-40 space-y-2 overflow-auto pt-2">{blocked.map(row => <li key={row.leaseId}><Link className="underline" href={`/leases/${row.leaseId}`}>{row.property} · {row.unit} · {row.tenant}</Link> · {row.note}</li>)}</ul>
+              <ul className="space-y-2 pt-2">{blocked.map(row => <li key={row.leaseId}><Link className="underline" href={`/leases/${row.leaseId}`}>{row.property} · {row.unit} · {row.tenant}</Link> · {row.note}</li>)}</ul>
             </details>}
             {!rows.length && <p>{leaseId ? `No rent or invoices were found for this lease in ${label}.` : `No leases or invoices were found for ${label}${property ? " at this property" : ""}.`}</p>}
           </>}
@@ -156,15 +156,15 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
           <p>Check these leases against any rent already billed outside Nestory. Rent will appear in {label}.{fees > 0 && ` Linked management fees are dated ${formatDate(month + "-01")}.`}</p>
           {picked[0] && sameIssueDate &&
             <p>Invoices issued and due <strong>{formatDate(picked[0].issueDate)}</strong></p>}
-          <ul className="max-h-64 divide-y overflow-y-auto rounded-md border">{picked.map(row => <li className="p-3" key={row.leaseId}><LeaseDetails collectorLabel={collectorLabel} row={row} />
+          <ul className="divide-y rounded-md border">{picked.map(row => <li className="p-3" key={row.leaseId}><LeaseDetails collectorLabel={collectorLabel} row={row} />
             {!sameIssueDate && <p>Issued and due {formatDate(row.issueDate)}</p>}</li>)}</ul>
         </>}
         {phase === "select" && ready.length > 0 &&
-          <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-3">
+          <ModalFooter className="-mx-4 -mb-4">
             <div aria-live="polite"><strong>{picked.length} selected · Rent {formatMoney(rent)}</strong>
               <div className="text-xs text-muted-foreground">Owner management fees {formatMoney(fees)}</div></div>
             <Button type="button" disabled={!available || !picked.length || loading} onClick={() => setPhase("confirm")}>Review selected invoices</Button>
-          </div>}
+          </ModalFooter>}
         {phase === "confirm" && <div className="rounded-md bg-muted p-3"><strong>Total rent {formatMoney(rent)}</strong>
           <div>Owner management fees {formatMoney(fees)}</div></div>}
         {phase === "confirm" && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setPhase("select")}>Back to selection</Button>
@@ -172,7 +172,7 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
         {phase === "posting" && <p role="status">Generating invoices… {results.length} of {picked.length} checked.</p>}
         {phase === "results" && <>
           <p role="status">{results.filter(r => r.status === "generated").length} generated · {results.filter(r => r.status === "existing").length} already invoiced · {results.filter(r => r.status === "review").length} to review{results.length < picked.length && ` · ${picked.length - results.length} unconfirmed`}</p>
-          <ul className="max-h-64 divide-y overflow-y-auto">{results.map(result => { const row = picked.find(r => r.leaseId === result.leaseId);
+          <ul className="divide-y">{results.map(result => { const row = picked.find(r => r.leaseId === result.leaseId);
             return <li className="py-2" key={result.leaseId}><strong>{row?.property} · {row?.unit} · {row?.tenant}</strong><br />
               {result.invoiceId ? <Link className="underline" href={`/rent-income?invoiceId=${result.invoiceId}`}>{result.message}</Link> : result.message}</li>;
           })}</ul>
