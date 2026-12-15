@@ -219,7 +219,7 @@ function PropertyDetailScreenContent({
           ) : <div className="mt-2">
             <p>You can&apos;t add a lease here yet. First set the rental type.</p>
             {canWrite && !property.isArchived ? (
-              <Button variant="outline" onClick={() => setDrawer({ mode: "edit", property })}>Edit property</Button>
+              <a className="underline" href="#property-overview">Choose rental type</a>
             ) : <p>Ask your manager.</p>}
           </div>}
         </div>

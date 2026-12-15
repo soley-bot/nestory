@@ -40,7 +40,7 @@ try {
   await page.getByRole("button", { name: /filters/i }).click();
   await page.getByText("Filter properties").waitFor();
   await page.getByText("Show archived").waitFor();
-  await page.getByText("Operational review").waitFor();
+  await page.getByText("Needs work").first().waitFor();
   await page.getByText("Sort & rows").waitFor();
   await page.getByRole("button", { name: /done/i }).click();
 
