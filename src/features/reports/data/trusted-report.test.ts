@@ -176,7 +176,7 @@ describe("Monthly Unit Profit & Loss", () => {
       expect.arrayContaining([
         expect.objectContaining({
           id: "owner-expense",
-          label: "Maintenance · Grounds care owner invoice line",
+          label: "Maintenance · Grounds care owner bill line",
         }),
       ]),
     );

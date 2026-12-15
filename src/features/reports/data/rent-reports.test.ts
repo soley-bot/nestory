@@ -175,7 +175,7 @@ describe("rent reporting", () => {
     expect(h.rpc).toHaveBeenCalledWith("get_finance_read_context", {
       p_organization_id: "org",
     });
-    expect(report.periodLabel).toBe("Current snapshot · 2026-09-10");
+    expect(report.periodLabel).toBe("Current snapshot · 10 Sep 2026");
     expect(report.rows[0].cells).toMatchObject({
       tenant: "Tenant A",
       rent: "USD 500.25",
@@ -250,7 +250,7 @@ describe("rent reporting", () => {
       supabase: h.client,
       financeContext: rollover,
     });
-    expect(report.periodLabel).toBe("Current snapshot · 2026-10-01");
+    expect(report.periodLabel).toBe("Current snapshot · 01 Oct 2026");
     expect(report.rows[0].cells).toMatchObject({
       status: "Occupied",
       rent: "USD 900.00",
@@ -345,7 +345,7 @@ describe("rent reporting", () => {
       received: "USD 500.00",
       outstanding: "USD 500.00",
       status: "Overdue",
-      dueDate: "2026-09-05",
+      dueDate: "05 Sep 2026",
     });
     expect(report.rows[1].cells).toMatchObject({
       charges: "USD 100.00",

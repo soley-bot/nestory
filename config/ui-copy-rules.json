@@ -15,6 +15,29 @@
     "Property withdrawal",
     "Distribution / withdrawal"
   ],
+  "prohibitedTechnicalPhrases": [
+    "SOURCE TRACE",
+    "TRACEABLE OPERATING REPORT",
+    "\"Source IDs\"",
+    "\"Source links\"",
+    "Nestory property report",
+    "Rent collected by Nestory"
+  ],
+  "rawCodeHumanizerBaseline": {
+    "src/features/finance-accounts/components/finance-account-activity-screen.tsx": 1,
+    "src/features/finance-accounts/components/finance-accounts-screen.tsx": 1,
+    "src/features/finance-operations/actions.ts": 1,
+    "src/features/finance-operations/components/transaction-workspace.tsx": 2,
+    "src/features/imports/components/cutover-panel.tsx": 1,
+    "src/features/imports/data/cutover.ts": 1,
+    "src/features/ledger/components/ledger-filters.tsx": 1,
+    "src/features/overview/components/maintenance-property-preview-list.tsx": 1,
+    "src/features/owner-balances/components/owner-balance-ledger.tsx": 1,
+    "src/features/owner-close/components/owner-close-screen.tsx": 2,
+    "src/features/properties/data/property-detail.ts": 1,
+    "src/features/property-setup/data/property-setup.ts": 1,
+    "src/features/reports/data/rent-reports.ts": 1
+  },
   "permittedExplanationReasons": [
     "consequence",
     "permission",
@@ -27,5 +50,7 @@
     "formControls": "visible-label",
     "iconActions": "accessible-name"
   },
-  "publicMarketingExclusions": ["src/features/marketing/"]
+  "publicMarketingExclusions": [
+    "src/features/marketing/"
+  ]
 }

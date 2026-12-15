@@ -8,7 +8,7 @@ import type { OwnerCloseData } from "@/features/owner-close/owner-close.types";
 import { readReportSourceById } from "@/features/reports/data/report-source-completeness";
 import { getOwnerCloseData } from "@/features/owner-close/data/owner-close";
 import { loadOwnerStatementPublication } from "@/features/reports/data/owner-statement-report";
-import { ownerStatementCash, type StatementCashView } from "@/features/reports/data/owner-statement-cash";
+import { ownerSourceTypeLabel, ownerStatementCash, type StatementCashView } from "@/features/reports/data/owner-statement-cash";
 import { loadStatementCorrectionSources } from "@/features/reports/data/owner-statement-corrections";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { getOpeningBalanceAuthorityData } from "./data/opening-balances";
@@ -135,7 +135,7 @@ async function readStatementSnapshot(input: StatementScope, organizationId: stri
       sources = original.sources;
       cutoff = original.cutoff;
     } else if (balance.queue?.some(source => source.allocationState !== "allocated")) return null;
-    const lines: OwnerStatementLine[] = sources.flatMap(source => source.movements.map(movement => ({ id: movement.id, lineNumber: 0, businessDate: source.eventDate, component: movement.component, description: source.sourceType.replaceAll("_", " "), lineKind: "movement" as const, signedAmount: movement.signedAmount, sourceCount: 1, sources: [{ id: source.allocationSetId, sourceFingerprint: source.sourceFingerprint, sourceId: source.sourceId, sourceLineId: source.sourceLineId, sourceType: source.sourceType }] }))).map((line, index) => ({ ...line, lineNumber: index + 1 }));
+    const lines: OwnerStatementLine[] = sources.flatMap(source => source.movements.map(movement => ({ id: movement.id, lineNumber: 0, businessDate: source.eventDate, component: movement.component, description: ownerSourceTypeLabel(source.sourceType), lineKind: "movement" as const, signedAmount: movement.signedAmount, sourceCount: 1, sources: [{ id: source.allocationSetId, sourceFingerprint: source.sourceFingerprint, sourceId: source.sourceId, sourceLineId: source.sourceLineId, sourceType: source.sourceType }] }))).map((line, index) => ({ ...line, lineNumber: index + 1 }));
     const unitLabels = Object.fromEntries(sources.flatMap(source => source.movements.map(() => source.unitLabel)).map((label, index) => [index + 1, label]));
     return { unitLabels, ...await display({ components: period.components, lines }, 2, cutoff), statementNumber: "Draft", artifacts: [], stale: oldDraft, published: false };
   }
