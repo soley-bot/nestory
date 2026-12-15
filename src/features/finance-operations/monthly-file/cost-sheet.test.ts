@@ -86,9 +86,9 @@ describe("cost sheet import", () => {
     const ready = planCostImport([...many, lines[6]], options, "2026-11-02");
     const groups = groupCostExpenses(ready, "2026-11-02");
     expect(groups.map((group) => [group.payee.label, group.lines.length, group.total])).toEqual([
-      ["PAT PUTHEA", 10, "400.00"], ["PAT PUTHEA", 2, "80.00"], ["EDC", 1, "4.78"],
+      ["PAT PUTHEA", 5, "200.00"], ["PAT PUTHEA", 5, "200.00"], ["PAT PUTHEA", 2, "80.00"], ["EDC", 1, "4.78"],
     ]);
-    expect(new Set(groups.map((group) => group.idempotencyKey)).size).toBe(3);
+    expect(new Set(groups.map((group) => group.idempotencyKey)).size).toBe(4);
     expect(groupCostExpenses(ready, "2026-11-02").map((group) => group.idempotencyKey)).toEqual(groups.map((group) => group.idempotencyKey));
     expect(groupCostExpenses(ready, "2026-11-03")[0].idempotencyKey).not.toBe(groups[0].idempotencyKey);
     expect(groups[0].idempotencyKey.length).toBeLessThanOrEqual(160);
