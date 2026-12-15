@@ -12,11 +12,14 @@ import { MonthPickerField } from "@/components/ui/month-picker-field";
 import { SearchableSelectControl } from "@/components/ui/searchable-select-control";
 import { SelectControl } from "@/components/ui/select-control";
 
-import { formatCalendarDate } from "@/lib/dates/format";
+import { formatCalendarDate, formatLeaseMonth } from "@/lib/dates/format";
 import { useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 import type { OwnerBalanceData } from "../owner-balance.types";
 import { readStatementReport, readStatementReports } from "../statement-report-action";
 import { PrepareStatementDraft } from "@/features/owner-close/components/prepare-statement-draft";
+
+const STATEMENT_LOAD_GROUP_SIZE = 1;
+const STATEMENT_LOAD_CONCURRENCY = 3;
 
 type Statement = Awaited<ReturnType<typeof readStatementReport>>;
 type Account = { ownerPersonId: string; propertyId: string; ownerLabel: string; propertyLabel: string };
@@ -76,28 +79,40 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
     keys.forEach(key => inFlight.current.add(key));
     setLoading(current => new Set([...current, ...keys]));
     setErrors(current => new Set([...current].filter(key => !keys.includes(key))));
-    try {
-      const results = await readStatementReports(pending.map(account => ({ month, ownerPersonId: account.ownerPersonId,
-        propertyId: account.propertyId, ...(selectedUnitId ? { unitId: selectedUnitId } : {}),
-        ...(expectedGeneration !== undefined ? { expectedGeneration } : {}) })));
-      if (generation !== requestGeneration.current) return;
-      for (const result of results) {
-        const key = `${result.scope.ownerPersonId}:${result.scope.propertyId}`;
-        if (result.failed || (result.statement && result.statement.unit?.id !== selectedUnitId)) setErrors(current => new Set(current).add(key));
-        else {
-          setStatements(current => ({ ...current, [key]: result.statement }));
-          if (result.task) setTasks(current => ({ ...current, [key]: result.task! }));
+    // "Expand all" opens up to a page of accounts. One server call for all of
+    // them could run past the request time limit and fail every account, so
+    // load small groups and show each statement as soon as it is ready.
+    const groups: Account[][] = [];
+    for (let index = 0; index < pending.length; index += STATEMENT_LOAD_GROUP_SIZE) groups.push(pending.slice(index, index + STATEMENT_LOAD_GROUP_SIZE));
+    let next = 0;
+    async function loadGroup(group: Account[]) {
+      const groupKeys = group.map(keyOf);
+      try {
+        const results = await readStatementReports(group.map(account => ({ month, ownerPersonId: account.ownerPersonId,
+          propertyId: account.propertyId, ...(selectedUnitId ? { unitId: selectedUnitId } : {}),
+          ...(expectedGeneration !== undefined ? { expectedGeneration } : {}) })));
+        if (generation !== requestGeneration.current) return;
+        for (const result of results) {
+          const key = `${result.scope.ownerPersonId}:${result.scope.propertyId}`;
+          if (result.failed || (result.statement && result.statement.unit?.id !== selectedUnitId)) setErrors(current => new Set(current).add(key));
+          else {
+            setStatements(current => ({ ...current, [key]: result.statement }));
+            if (result.task) setTasks(current => ({ ...current, [key]: result.task! }));
+          }
+        }
+      } catch {
+        if (generation === requestGeneration.current) setErrors(current => new Set([...current, ...groupKeys]));
+      } finally {
+        if (generation === requestGeneration.current) {
+          groupKeys.forEach(key => inFlight.current.delete(key));
+          setLoading(current => new Set([...current].filter(key => !groupKeys.includes(key))));
         }
       }
-    } catch {
-      if (generation === requestGeneration.current) setErrors(current => new Set([...current, ...keys]));
     }
-    finally {
-      if (generation === requestGeneration.current) {
-        keys.forEach(key => inFlight.current.delete(key));
-        setLoading(current => new Set([...current].filter(key => !keys.includes(key))));
-      }
+    async function worker() {
+      while (next < groups.length && generation === requestGeneration.current) await loadGroup(groups[next++]);
     }
+    await Promise.all(Array.from({ length: Math.min(STATEMENT_LOAD_CONCURRENCY, groups.length) }, worker));
   }
   const refreshStatements = useEffectEvent(() => {
     // A refreshed server payload or another session can invalidate even an
@@ -206,7 +221,7 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
         const showReason = needsTask && !statement && (periodIsStale || !!tasks[key] || !!workflow);
         const actionText = needsTask && tasks[key] ? tasks[key].title : periodIsStale ? "Calculate month again" : "Manage statement";
         return <section key={key} className="overflow-hidden rounded-md border border-border" aria-label={`${account.ownerLabel} statement`}>
-          <button type="button" aria-expanded={open} aria-controls={`statement-${key}`} onClick={()=>toggle(account)} className="flex w-full items-center gap-2 bg-muted/40 px-3 py-3 text-left text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{open?<ChevronDown className="size-3"/>:<ChevronRight className="size-3"/>}<span>{account.propertyLabel} | {account.ownerLabel}</span><span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground">{month}</span></button>
+          <button type="button" aria-expanded={open} aria-controls={`statement-${key}`} onClick={()=>toggle(account)} className="flex w-full items-center gap-2 bg-muted/40 px-3 py-3 text-left text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{open?<ChevronDown className="size-3"/>:<ChevronRight className="size-3"/>}<span>{account.propertyLabel} | {account.ownerLabel}</span><span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground">{formatLeaseMonth(`${month}-01`, "long")}</span></button>
           <div id={`statement-${key}`} hidden={!open} className="space-y-3 p-3">
             {showReason && <div><h3 className="font-semibold">This month is not ready yet</h3>
               {periodIsStale ? <p>New transactions were added after this month was calculated.</p>
