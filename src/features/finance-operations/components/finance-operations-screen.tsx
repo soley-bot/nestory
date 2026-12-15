@@ -51,6 +51,8 @@ import { getRentInvoiceView, isVisibleTenantInvoice, RentInvoiceFilterBar } from
 import { groupPortfolioProperties, isoDayDifference, isFinanceWorkOverdue, matchesReview, PortfolioLink, portfolioHref, PortfolioProperties, workPropertyId, type FinanceWorkItem, type ReviewFilter } from "./portfolio-property-review";
 import { RentUnitList } from "@/features/finance-operations/components/rent-unit-list";
 import { BulkRentControl } from "./bulk-rent-control";
+import { CostFileImport } from "./cost-file-import";
+import { RentFileImport } from "./rent-file-import";
 import { PaidLeaseRentControl } from "./paid-lease-rent-control";
 import { getPreviousBusinessMonthValue } from "@/lib/dates/business-date";
 import type { CommercialDocumentLink, CurrentLeaseRentStatus, ExpenseSubmissionSummary, FinanceLease, FinanceOperationsActionState, FinanceOperationsData, OwnerInvoiceSummary, PropertyAccountEntry, PropertyFinancePosition, RentGenerationException, RentUnitTarget, TenantInvoiceSettlement, TenantInvoiceSummary } from "@/features/finance-operations/finance-operations.types";
@@ -841,6 +843,8 @@ function getScreen(
           <>
             {props.canGeneratePastRent && !scope && !props.hideRentUnitList && !props.initialRentLeaseId && !props.initialBillingLeaseId
               ? <BulkRentControl key={props.selectedPropertyId ?? "portfolio"} collectorLabel={getOrganizationShortLabel(props.organizationName)} property={props.selectedPropertyId ?? null} /> : null}
+            {!scope && !props.selectedPropertyId && !props.hideRentUnitList && !props.initialRentLeaseId && !props.initialBillingLeaseId
+              ? <RentFileImport payFromAccounts={props.payFromAccounts} propertyOptions={props.propertyOptions} unitOptions={props.unitOptions} /> : null}
             {manualRent && props.canRetryCurrentRent && (!props.initialRentLeaseId || focusedLease) ? <Button variant="outline" onClick={() => openModal({ mode: "rent-recovery", lease: focusedLease ?? scopedLease })}>Generate rent invoice</Button> : null}
             {!props.initialRentLeaseId ? (
               <Button
@@ -931,6 +935,14 @@ function getScreen(
           >
             <Plus size={15} /> Record property expense
           </Button>
+          <CostFileImport
+            canPostExpense={props.canPostExpense ?? Boolean(props.canSubmitExpense && props.canReviewExpense && props.canApproveOwnExpense)}
+            expenseAccounts={props.expenseAccounts}
+            payFromAccounts={props.expenseEntryOptions?.payFromAccounts ?? props.payFromAccounts}
+            peopleOptions={props.peopleOptions}
+            propertyOptions={props.expenseEntryOptions?.propertyOptions ?? props.propertyOptions}
+            unitOptions={props.expenseEntryOptions?.unitOptions ?? props.unitOptions}
+          />
           <div className="flex flex-col items-end gap-1">
             <Button
               aria-describedby={
@@ -2636,8 +2648,7 @@ function InvoiceDetails({
       />
       {canReviewPaidRent && invoice.paymentStatus === "paid" && invoice.collectionRoute === "through_ips" &&
         !invoice.generationSource && invoice.billingPeriodStart.slice(0, 7) < businessDate.slice(0, 7) &&
-        invoice.lines.length === 1 && invoice.lines[0].lineType === "other" &&
-        invoice.lines[0].label.trim().toLowerCase() === "rental income" ? (
+        invoice.lines.length === 1 && invoice.lines[0].lineType === "other" ? (
           <PaidLeaseRentControl key={invoice.id} invoiceId={invoice.id} onSuccess={onVoidSuccess} />
         ) : null}
       {pdf.publicationStatus === "published" && pdf.publishedAt ? (

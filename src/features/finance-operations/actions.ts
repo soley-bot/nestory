@@ -6,6 +6,8 @@ import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { transactionCommandError } from "./transaction-delete";
 import { bulkRentMonth, bulkRentOutcome, bulkRentProperty, bulkRentRow, bulkRentSelection,
   type BulkRentOutcome, type BulkRentResponse, type BulkRentRow, type BulkRentSelection } from "./bulk-rent";
+import type { ExistingCostLine } from "./monthly-file/cost-sheet";
+import type { RentFileBill } from "./monthly-file/rent-sheet";
 
 import { retainExpenseEvidence } from "./retain-expense-evidence";
 import { revalidatePath } from "next/cache";
@@ -54,6 +56,11 @@ import {
 
 // PostgreSQL accepts UUID-shaped identifiers regardless of their version nibble.
 // The seeded demo records intentionally use deterministic, non-v4 UUIDs.
+// The API returns at most 1000 rows for one request, so every read below asks
+// for fewer than that and treats a full page as "too many", never as complete.
+const rentFileBillLimit = 500;
+const costFileLineLimit = 500;
+const fileReadPageLimit = 1000;
 const uuid = z
   .string()
   .regex(
@@ -490,6 +497,82 @@ function bulkRentError(message: string) {
   if (message.includes("bulk_rent_choose_past_month")) return "Choose a completed rental month.";
   if (message.includes("bulk_rent_forbidden")) return "Sign in as a Pilot Super Admin to generate past rent.";
   return financialWriteError(message) ?? "Could not verify the billing records. Review the month again before retrying.";
+}
+
+/** Read-only: cost lines already in the books on one paid date, so a file line is not added twice. */
+export async function previewCostFileAction(paidDate: string): Promise<{ data: ExistingCostLine[]; revision: number } | { error: string }> {
+  const context = await requireFinanceSubmissionContext();
+  if (!date.safeParse(paidDate).success) return { error: "Choose a valid date." };
+  const supabase = await createSupabaseServerClient();
+  const [posted, waiting, removed, closed] = await Promise.all([
+    supabase.from("finance_expense_items").select("amount, property_id, unit_id")
+      .eq("organization_id", context.organizationId).eq("paid_date", paidDate).is("archived_at", null).limit(costFileLineLimit + 1),
+    supabase.from("expense_submissions").select("internal_cost_amount, property_id, unit_id")
+      .eq("organization_id", context.organizationId).eq("expense_date", paidDate).eq("status", "submitted").limit(costFileLineLimit + 1),
+    supabase.from("finance_expense_items").select("id", { count: "exact", head: true })
+      .eq("organization_id", context.organizationId).eq("paid_date", paidDate).not("archived_at", "is", null),
+    supabase.from("expense_submissions").select("id", { count: "exact", head: true })
+      .eq("organization_id", context.organizationId).eq("expense_date", paidDate).not("status", "in", "(submitted,approved)"),
+  ]);
+  if (posted.error || waiting.error || removed.error || closed.error || removed.count === null || closed.count === null) return { error: "The costs in Nestory could not be loaded. Try again." };
+  if (posted.data.length > costFileLineLimit || waiting.data.length > costFileLineLimit) return { error: "This date has too many costs for one file." };
+  return {
+    data: [
+      ...posted.data.map((row) => ({ amount: Number(row.amount), date: paidDate, propertyId: row.property_id, unitId: row.unit_id })),
+      ...waiting.data.map((row) => ({ amount: Number(row.internal_cost_amount), date: paidDate, propertyId: row.property_id, unitId: row.unit_id })),
+    ],
+    // Grows when a cost on this date is rejected, cancelled or removed, so the same file lines can be sent again.
+    revision: removed.count + closed.count,
+  };
+}
+
+/** Read-only: the rent bills of one month, for matching the lines of the monthly Excel file. */
+export async function previewRentFileAction(month: string): Promise<{ data: RentFileBill[] } | { error: string }> {
+  const context = await requireFinanceOperationContext();
+  if (!bulkRentMonth.safeParse(month).success) return { error: "Choose a valid month." };
+  const supabase = await createSupabaseServerClient();
+  const [year, monthNumber] = month.split("-").map(Number);
+  const nextMonth = monthNumber === 12 ? `${year + 1}-01-01` : `${year}-${String(monthNumber + 1).padStart(2, "0")}-01`;
+  const invoices = await supabase.from("tenant_invoices")
+    .select("id, invoice_number, property_id, unit_id, collection_route, total_amount")
+    .eq("organization_id", context.organizationId).is("voided_at", null)
+    .gte("billing_period_start", `${month}-01`).lt("billing_period_start", nextMonth)
+    .order("id").limit(rentFileBillLimit + 1);
+  if (invoices.error) return { error: "The rent bills could not be loaded. Try again." };
+  if (invoices.data.length > rentFileBillLimit) return { error: "This month has too many bills for one file." };
+  // Read balance and total from the invoice balance view: it accounts for historical
+  // rent corrections, which keep the original line and add a reversal and a replacement.
+  const balanceByInvoice = new Map<string, { balanceDue: number; totalAmount: number }>();
+  const paymentsByInvoice = new Map<string, number>();
+  for (let start = 0; start < invoices.data.length; start += 50) {
+    const ids = invoices.data.slice(start, start + 50).map((invoice) => invoice.id);
+    const [balances, payments] = await Promise.all([
+      supabase.from("tenant_invoice_balances").select("id, balance_due, total_amount")
+        .eq("organization_id", context.organizationId).in("id", ids).limit(fileReadPageLimit),
+      supabase.from("tenant_invoice_payments").select("invoice_id")
+        .eq("organization_id", context.organizationId).in("invoice_id", ids).limit(fileReadPageLimit),
+    ]);
+    if (balances.error || payments.error || balances.data.length >= fileReadPageLimit || payments.data.length >= fileReadPageLimit) {
+      return { error: "The rent bills could not be loaded. Try again." };
+    }
+    for (const balance of balances.data) {
+      if (!balance.id) continue;
+      balanceByInvoice.set(balance.id, { balanceDue: Number(balance.balance_due ?? 0), totalAmount: Number(balance.total_amount ?? 0) });
+    }
+    for (const payment of payments.data) paymentsByInvoice.set(payment.invoice_id, (paymentsByInvoice.get(payment.invoice_id) ?? 0) + 1);
+  }
+  return {
+    data: invoices.data.map((invoice) => ({
+      balanceDue: balanceByInvoice.get(invoice.id)?.balanceDue ?? 0,
+      collectionRoute: invoice.collection_route === "direct_to_owner" ? "direct_to_owner" : "through_ips",
+      id: invoice.id,
+      invoiceNumber: invoice.invoice_number,
+      paymentCount: paymentsByInvoice.get(invoice.id) ?? 0,
+      propertyId: invoice.property_id,
+      totalAmount: balanceByInvoice.get(invoice.id)?.totalAmount ?? Number(invoice.total_amount),
+      unitId: invoice.unit_id,
+    })),
+  };
 }
 
 export async function previewBulkRentAction(month: string, property: string | null): Promise<BulkRentResponse<BulkRentRow[]>> {
