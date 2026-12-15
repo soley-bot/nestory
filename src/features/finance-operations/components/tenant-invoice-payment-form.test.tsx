@@ -64,7 +64,9 @@ describe("TenantInvoicePaymentForm", () => {
     const key = valueOfNamedInput(view!.container, "idempotencyKey");
     fireEvent.change(screen.getByLabelText("Reference (optional)"), { target: { value: "First reference" } });
     fireEvent.submit(form);
-    await screen.findByText("Check the payment reference");
+    const error = await screen.findByText("Check the payment reference");
+    // The form restores the submitted values in an effect that also focuses the error.
+    await waitFor(() => expect(document.activeElement).toBe(error));
     fireEvent.change(screen.getByLabelText("Reference (optional)"), { target: { value: "Corrected reference" } });
     const allocation = form.querySelector<HTMLInputElement>('input[name^="allocation:"]')!;
     fireEvent.change(allocation, { target: { value: "100" } });
