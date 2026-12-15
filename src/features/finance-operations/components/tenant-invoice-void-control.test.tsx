@@ -18,6 +18,7 @@ vi.mock("../transaction-delete-actions", () => ({
   deleteTransactionAction: mocks.action,
 }));
 
+vi.mock("@/components/ui/select-control", () => ({ SelectControl: (props: { ariaLabel: string; value: string; options: { value: string; label: string }[]; onValueChange: (value: string) => void }) => <select aria-label={props.ariaLabel} value={props.value} onChange={(event) => props.onValueChange(event.target.value)}><option value="" />{props.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> }));
 import { TenantInvoiceVoidControl } from "./tenant-invoice-void-control";
 
 const successMessage =
@@ -104,12 +105,9 @@ describe("TenantInvoiceVoidControl", () => {
     expect(within(dialog).getByText(/current balances and Rent & collections/)).not.toBeNull();
     expect(within(dialog).getByText(/lease controls future rent/)).not.toBeNull();
     expect(within(dialog).getByText(/returns any fee paid from held funds/)).not.toBeNull();
-    expect(within(dialog).getByLabelText("Reason for voiding")).not.toBeNull();
+    expect(within(dialog).getByLabelText("Why void it?")).not.toBeNull();
 
-    await user.type(
-      within(dialog).getByLabelText("Reason for voiding"),
-      "Wrong unit activated",
-    );
+    await user.selectOptions(within(dialog).getByLabelText("Why void it?"), "Wrong unit or lease");
     await user.click(within(dialog).getByRole("button", { name: "Void invoice" }));
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(successMessage));
