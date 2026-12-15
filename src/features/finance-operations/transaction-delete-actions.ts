@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireFinanceCorrectionContext } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { transactionDeleteSchema, transactionCommandError } from "./transaction-delete";
+import { reverseSettlement } from "./rent-receipt-reversal";
 import type { FinanceOperationsActionState } from "./finance-operations.types";
 
 const unconfirmed = "We could not check if this was saved. Refresh the page to see if it changed.";
@@ -26,9 +27,14 @@ export async function deleteTransactionAction(_state: FinanceOperationsActionSta
         ? await client.rpc("void_owner_contribution", { ...common, p_cash_event_id: input.id })
         : input.kind === "tenant-invoice"
           ? await client.rpc("void_tenant_invoice_checked", { ...common, p_invoice_id: input.id, p_expected_issue_date: input.date, p_expected_lines: input.expectedLines! })
-          : input.kind === "tenant-payment"
-            ? await client.rpc("reverse_tenant_invoice_payment", { ...common, p_payment_id: input.id, p_reversal_date: input.date })
-            : await client.rpc("reverse_owner_collection_confirmation", { ...common, p_confirmation_id: input.id, p_reversal_date: input.date });
+          : await reverseSettlement(client, {
+              organizationId: context.organizationId,
+              route: input.kind === "tenant-payment" ? "through_ips" : "direct_to_owner",
+              settlementId: input.id,
+              reversalDate: input.date,
+              reason: input.reason,
+              idempotencyKey: input.idempotencyKey,
+            });
     if (result.error) return { status: "error", message: transactionCommandError(result.error, `delete_transaction:${input.kind}`) };
     const uuid = z.string().uuid();
     const valid = input.kind === "tenant-payment" || input.kind === "owner-collection"
