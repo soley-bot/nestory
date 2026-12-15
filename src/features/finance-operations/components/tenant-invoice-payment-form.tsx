@@ -1,6 +1,6 @@
 "use client";
 
-import { FinancialForm } from "@/lib/finance/financial-write-provider";
+import { FinancialForm, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 
 import {
   useActionState,
@@ -77,6 +77,7 @@ function TenantInvoicePaymentFormStateful({
   showAmountInSubmitLabel,
   submitLabel,
 }: TenantInvoicePaymentFormProps) {
+  const temporarilyUnavailable = useFinancialWriteContext()?.temporarilyUnavailable ?? false;
   const { getBusinessDateValue } = useBusinessDate();
   const today = getBusinessDateValue();
   const [receivedDate, setReceivedDate] = useState(selectedMonth && selectedMonth !== today.slice(0, 7) ? "" : today);
@@ -104,6 +105,7 @@ function TenantInvoicePaymentFormStateful({
     receivingAccounts,
     invoice.propertyId,
   );
+  const [receivingAccountId, setReceivingAccountId] = useState(defaultReceivingAccountId);
 
   const outstandingLines = invoice.lines.filter((line) => line.balanceDue > 0);
   const settlementDateLabel =
@@ -196,7 +198,9 @@ function TenantInvoicePaymentFormStateful({
           />
         </Field>
         <Field label={settlementDateLabel}>
+          {/* Close picker portals and release focus locks on pause; retain their values in this form. */}
           <DatePickerField
+            key={temporarilyUnavailable ? "paused-date" : "active-date"}
             ariaLabel={settlementDateLabel}
             defaultValue={receivedDate}
             initialMonth={selectedMonth}
@@ -209,8 +213,10 @@ function TenantInvoicePaymentFormStateful({
           <Field label="Received into">
             <div className="space-y-1.5">
               <SelectControl
+                key={temporarilyUnavailable ? "paused-account" : "active-account"}
                 ariaLabel="Received into"
-                defaultValue={defaultReceivingAccountId}
+                value={receivingAccountId}
+                onValueChange={setReceivingAccountId}
                 name="receivingAccountId"
                 options={receivingAccounts.map((account) => ({
                   label: account.displayName,
