@@ -55,7 +55,8 @@ describe("historical rent correction input", () => {
     ["privileged_email_step_up_required", "Check your email"],
     ["financial_month_locked", "This month is closed"],
     ["historical_rent_owner_close_reopen_required", "owner statement for this month is closed"],
-    ["historical_rent_settlement_owner_effect_missing", "owner records for this payment are missing"],
+    ["historical_rent_settlement_owner_effect_missing", "not shared to the owner yet"],
+    ["historical_rent_lineage_unsupported", "cannot be changed again here"],
     ["insufficient_authoritative_held_cash", "would make the owner's money for this month go below zero"],
   ] as const)("maps %s to operator copy", (databaseMessage, expected) => {
     expect(
