@@ -1,6 +1,8 @@
 "use client";
 
 import { FinancialFormCancel, FinancialForm, FinancialReportBoundary, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
+import { NotClearList } from "./not-clear-list";
+import type { NotClearEntry } from "@/features/finance-operations/data/not-clear-entries";
 
 import { SearchCombo } from "@/components/ui/search-combo";
 import { matchesSearchText } from "@/lib/search/text";
@@ -136,6 +138,8 @@ type DrawerState =
 
 export type FinanceOperationsScreenProps = FinanceOperationsData & {
   expenseMonth?: string;
+  /** Open "Not clear" entries, shown at the top of the work view. */
+  notClearEntries?: NotClearEntry[];
   currentUserId?: string;
   canApproveOwnExpense?: boolean;
   canPostExpense?: boolean;
@@ -407,6 +411,7 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
             </div>
           </div>
         ) : null}
+        {props.view === "work" && props.notClearEntries ? <NotClearList entries={props.notClearEntries} /> : null}
         {screen.body}
       </div>
 
