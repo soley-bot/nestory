@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { SESSION_TESTS, SINGLE_ADMIN_RUNTIME_BOOTSTRAP_SQL, databaseTestPlan, localDatabaseTestTarget, runSessionTest, syntheticFixtureDiagnostics, verifyPgTapOutput } from './run-database-tests.mjs';
+import { PAUSE_SCHEDULED_JOBS_SQL, SESSION_TESTS, SINGLE_ADMIN_RUNTIME_BOOTSTRAP_SQL, databaseTestPlan, localDatabaseTestTarget, runSessionTest, syntheticFixtureDiagnostics, verifyPgTapOutput } from './run-database-tests.mjs';
 
 test('privileged tests stay classified and every other SQL test remains ordinary', () => {
   const root = new URL('../supabase/tests/', import.meta.url);
@@ -197,4 +197,37 @@ test('committed restart retains only synthetic clone rows and still fails if sou
     assert.ok(f.calls.some(call=>call.input?.startsWith('DROP DATABASE single_admin_test_')));
     assert.ok(f.calls.at(-1).input.startsWith("SELECT jsonb_build_object('rows'"));
   }
+});
+
+test('session fixtures pause only active hourly jobs, wait for in-flight runs and restore exactly those jobs', async () => {
+  for (const scenario of ['paused', 'none', 'stuck']) {
+    const f = fixture(); const execute = f.options.execute;
+    f.options.execute = (command, args, input) => {
+      const result = execute(command, args, input);
+      if (input === PAUSE_SCHEDULED_JOBS_SQL) return scenario === 'none' ? '[]\n' : '[2,5,9]\n';
+      if (input?.startsWith('DO $wait$') && scenario === 'stuck') throw Error('still running');
+      if (input?.startsWith('SELECT count(*) FROM (SELECT cron.alter_job')) return '3\n';
+      return result;
+    };
+    const target = await localDatabaseTestTarget(f.options);
+    const sql = () => f.calls.map(c => c.input ?? '');
+    if (scenario === 'stuck') {
+      assert.throws(() => target.pauseScheduledJobs(), /still running/);
+      assert.ok(sql().at(-1).includes('active := true) FROM cron.job WHERE jobid IN (2,5,9)'));
+      continue;
+    }
+    const resume = target.pauseScheduledJobs();
+    if (scenario === 'none') { resume(); assert.ok(!sql().some(s => s.includes('active := true'))); continue; }
+    assert.ok(sql().some(s => s.startsWith('DO $wait$') && s.includes('jobid IN (2,5,9)')));
+    assert.ok(!sql().some(s => s.includes('active := true')));
+    resume();
+    assert.ok(sql().at(-1).includes('active := true) FROM cron.job WHERE jobid IN (2,5,9) AND NOT active'));
+  }
+  assert.match(PAUSE_SCHEDULED_JOBS_SQL, /WHERE j\.active AND j\.jobname LIKE 'nestory-%'/);
+});
+
+test('CI-only pause refuses to run outside GitHub Actions before touching any database', async () => {
+  const { pauseScheduledJobsForCi } = await import('./run-database-tests.mjs');
+  await assert.rejects(pauseScheduledJobsForCi(undefined, {}), /only in the CI database job/);
+  await assert.rejects(pauseScheduledJobsForCi(undefined, { CI: 'true' }), /only in the CI database job/);
 });
