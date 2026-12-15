@@ -1,0 +1,97 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  context: vi.fn(),
+  revalidate: vi.fn(),
+  rpc: vi.fn(),
+  record: vi.fn(),
+  confirm: vi.fn(),
+}));
+
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
+vi.mock("@/lib/auth/context", () => ({ requireFinanceCorrectionContext: mocks.context }));
+vi.mock("@/lib/db/server", () => ({ createSupabaseServerClient: async () => ({ rpc: mocks.rpc }) }));
+vi.mock("./actions", () => ({ recordTenantInvoicePaymentAction: mocks.record, confirmOwnerCollectionAction: mocks.confirm }));
+
+import { fixTenantPaymentAction } from "./payment-fix-actions";
+import { FINANCIAL_GENERATION_FIELD } from "@/lib/finance/financial-write-context";
+
+const settlementId = "00000000-0000-4000-8000-000000000001";
+const invoiceId = "00000000-0000-4000-8000-000000000002";
+const accountId = "00000000-0000-4000-8000-000000000003";
+
+function form(overrides: Record<string, string | undefined> = {}) {
+  const data = new FormData();
+  const values: Record<string, string | undefined> = {
+    route: "through_ips", settlementId, invoiceId,
+    originalDate: "2026-11-03", originalAmount: "500.00", originalReference: "ABA 1",
+    amount: "500.00", settlementDate: "2026-10-28", reference: "ABA 1",
+    receivingAccountId: accountId, idempotencyKey: "payment-fix-test", oldCancelled: "0",
+    [FINANCIAL_GENERATION_FIELD]: "7",
+    ...overrides,
+  };
+  for (const [key, value] of Object.entries(values)) if (value !== undefined) data.set(key, value);
+  return data;
+}
+
+describe("fix tenant payment", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.context.mockResolvedValue({ organizationId: "org" });
+    mocks.rpc.mockResolvedValue({ data: "reversal", error: null });
+    mocks.record.mockResolvedValue({ status: "success", message: "Payment recorded.", paymentId: "new" });
+    mocks.confirm.mockResolvedValue({ status: "success", message: "Owner collection confirmed." });
+  });
+
+  it("cancels the old payment on its own date, then records the new one", async () => {
+    const result = await fixTenantPaymentAction({}, form());
+    expect(result).toMatchObject({ status: "success", message: "Payment fixed. The old payment is kept in history.", paymentId: "new" });
+    expect(mocks.rpc).toHaveBeenCalledWith("reverse_tenant_invoice_payment", {
+      p_organization_id: "org", p_payment_id: settlementId, p_reversal_date: "2026-11-03",
+      p_reason: "Payment fixed: date 2026-11-03 to 2026-10-28", p_idempotency_key: "payment-fix-test:cancel",
+    });
+    const recorded = mocks.record.mock.calls[0][1] as FormData;
+    expect(Object.fromEntries(recorded)).toEqual({
+      [FINANCIAL_GENERATION_FIELD]: "7", invoiceId, amount: "500.00", settlementDate: "2026-10-28",
+      reference: "ABA 1", idempotencyKey: "payment-fix-test:new", receivingAccountId: accountId,
+    });
+    expect(mocks.rpc.mock.invocationCallOrder[0]).toBeLessThan(mocks.record.mock.invocationCallOrder[0]);
+  });
+
+  it("uses the owner collection commands for owner-collected rent", async () => {
+    await fixTenantPaymentAction({}, form({ route: "direct_to_owner", receivingAccountId: undefined, amount: "450" }));
+    expect(mocks.rpc).toHaveBeenCalledWith("reverse_owner_collection_confirmation", expect.objectContaining({ p_confirmation_id: settlementId, p_reversal_date: "2026-11-03" }));
+    expect(mocks.confirm).toHaveBeenCalledOnce();
+    expect(mocks.record).not.toHaveBeenCalled();
+  });
+
+  it("refuses to save when nothing changed", async () => {
+    const result = await fixTenantPaymentAction({}, form({ settlementDate: "2026-11-03", amount: "500" }));
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("Nothing changed") });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("stops before recording when the old payment cannot be cancelled", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "Financial month is locked" } });
+    const result = await fixTenantPaymentAction({}, form());
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("month is closed") });
+    expect(mocks.record).not.toHaveBeenCalled();
+  });
+
+  it("says the old payment is cancelled when the new one fails, and the retry only records", async () => {
+    mocks.record.mockResolvedValueOnce({ status: "error", message: "This bill is already paid." });
+    const first = await fixTenantPaymentAction({}, form());
+    expect(first).toMatchObject({ status: "error", oldCancelled: true });
+    expect(first.message).toContain("The old payment is cancelled, but the new one was not saved. This bill is already paid.");
+
+    mocks.rpc.mockClear();
+    const retry = await fixTenantPaymentAction({}, form({ oldCancelled: "1" }));
+    expect(retry.status).toBe("success");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("asks where the money went for payments received by the company", async () => {
+    const result = await fixTenantPaymentAction({}, form({ receivingAccountId: "" }));
+    expect(result).toMatchObject({ status: "error", message: "Choose where the money was received." });
+  });
+});

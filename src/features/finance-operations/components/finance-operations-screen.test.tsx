@@ -4094,7 +4094,7 @@ describe("FinanceOperationsScreen", () => {
       screen.getByRole("button", { name: "View invoice INV-202608-001" }),
     );
     const details = screen.getByRole("dialog", { name: "Invoice details" });
-    expect(within(details).getByText("Reversed")).not.toBeNull();
+    expect(within(details).getByText("Removed")).not.toBeNull();
     const receiptDownload = within(details).getByRole("link", {
       name: "Download receipt",
     });
@@ -4569,9 +4569,7 @@ describe("FinanceOperationsScreen", () => {
         view="rent"
       />,
     );
-    expect(
-      screen.queryByRole("button", { name: "Reverse payment record" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /Fix a payment|^Fix payment of/ })).toBeNull();
     readOnly.unmount();
 
     const paymentOnly = render(
@@ -4582,9 +4580,7 @@ describe("FinanceOperationsScreen", () => {
         view="rent"
       />,
     );
-    expect(
-      screen.queryByRole("button", { name: "Reverse payment record" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /Fix a payment|^Fix payment of/ })).toBeNull();
     paymentOnly.unmount();
 
     render(
@@ -4602,25 +4598,46 @@ describe("FinanceOperationsScreen", () => {
     expect(within(invoiceDialog).queryByRole("group", { name: "Invoice payment and documents" })).toBeNull();
     const corrections = within(invoiceDialog).getByRole("region", { name: "Invoice corrections" });
     expect(within(corrections).getByText("Corrections retain the original records in history.")).toBeTruthy();
-    const reverseButton = within(corrections).getByRole("button", { name: "Reverse payment record" });
-    expect(reverseButton.getAttribute("type")).toBe("button");
-    reverseButton.focus();
+    expect(within(corrections).getByRole("button", { name: "Fix a payment" })).toBeTruthy();
+    const fixButton = within(invoiceDialog).getByRole("button", { name: "Fix payment of USD 640.00 on 08 Aug 2026" });
+    expect(fixButton.getAttribute("type")).toBe("button");
+    fixButton.focus();
     await user.keyboard("{Enter}");
 
-    const dialog = screen.getByRole("dialog", { name: "Reverse payment record" });
-    expect(
-      within(dialog).getByRole("combobox", { name: "Payment record" }),
-    ).not.toBeNull();
-    expect(
-      within(dialog).getByText(/original stays in history/i),
-    ).not.toBeNull();
-    expect(
-      (
-        within(dialog).getByRole("button", {
-          name: "Reverse payment record",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+    const dialog = screen.getByRole("dialog", { name: "Fix payment" });
+    // One payment is chosen already; the old values are filled in and there is no reason box or second date.
+    expect(within(dialog).queryByRole("combobox", { name: "Which payment?" })).toBeNull();
+    expect(valueOfNamedInput(dialog, "originalDate")).toBe("2026-08-08");
+    expect(valueOfNamedInput(dialog, "settlementId")).toBe("confirmation-1");
+    expect(within(dialog).queryByText(/Reason/i)).toBeNull();
+    expect(within(dialog).getByText("Change the date, amount or reference to save.")).toBeTruthy();
+    const save = within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    const amount = within(dialog).getByRole("textbox", { name: "Amount" });
+    await user.clear(amount);
+    await user.type(amount, "700");
+    expect(within(dialog).getByText("This bill can take at most USD 640.00.")).toBeTruthy();
+    expect(save.disabled).toBe(true);
+    await user.clear(amount);
+    await user.type(amount, "600");
+    expect(save.disabled).toBe(false);
+  });
+
+  it("removes a rent payment with a picked reason dated on the payment day", async () => {
+    const user = userEvent.setup();
+    const input = data();
+    const invoice = tenantInvoice();
+    invoice.balanceDue = 0;
+    invoice.paymentStatus = "paid";
+    invoice.collectionRoute = "through_ips";
+    invoice.settlements = [{ amount: 640, date: "2026-10-05", id: "payment-1", isReversed: false, reference: "ABA 1", receipt: null, receiptNumber: "RCT-1", reversalReason: null, route: "through_ips" }];
+    input.tenantInvoices = [invoice];
+    render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canCorrectFinance: true })} organizationName="IPS" view="rent" initialInvoiceId={invoice.id} selectedTenantInvoice={invoice} />);
+    await user.click(within(screen.getByRole("dialog", { name: "Invoice details" })).getByRole("button", { name: "Remove payment of USD 640.00 on 05 Oct 2026" }));
+    const dialog = screen.getByRole("dialog", { name: "Remove payment" });
+    expect(valueOfNamedInput(dialog, "reversalDate")).toBe("2026-10-05");
+    expect(within(dialog).getByText("Choose why to remove it.")).toBeTruthy();
+    expect((within(dialog).getByRole("button", { name: "Remove payment" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("opens the payment form for the invoice selected in the rent register", async () => {

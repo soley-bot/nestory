@@ -31,8 +31,8 @@ export type TransactionDeleteEntry = {
 
 export const transactionUndoLabels: Record<TransactionDeleteEntry["kind"], string> = {
   "tenant-invoice": "Void invoice",
-  "tenant-payment": "Reverse payment",
-  "owner-collection": "Reverse owner collection",
+  "tenant-payment": "Remove payment",
+  "owner-collection": "Remove owner collection",
   contribution: "Reverse contribution",
   distribution: "Reverse distribution",
 };
