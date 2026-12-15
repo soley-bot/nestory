@@ -16,6 +16,7 @@ import type { ExistingCostLine } from "./monthly-file/cost-sheet";
 import type { RentFileBill } from "./monthly-file/rent-sheet";
 
 import { retainExpenseEvidence } from "./retain-expense-evidence";
+import { flagEntryNotClear, readNotClearRequest, withNotClearMessage } from "./not-clear";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
@@ -775,6 +776,8 @@ export async function recordTenantInvoicePaymentAction(
 ): Promise<FinanceOperationsActionState> {
   const parsed = paymentSchema.safeParse(financialFormValues(formData));
   if (!parsed.success) return validationError(parsed.error);
+  const notClear = readNotClearRequest(formData, parsed.data.settlementDate);
+  if (notClear && "error" in notClear) return actionError(notClear.error);
   const context = await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
   const allocationResult = parseAllocations(formData);
@@ -797,6 +800,9 @@ export async function recordTenantInvoicePaymentAction(
     revalidateTenantPayment();
     return receiptUnavailableState();
   }
+  const flagged = notClear
+    ? await flagEntryNotClear(supabase, context.organizationId, "tenant_invoice_payment", paymentId, notClear)
+    : false;
 
   try {
     const artifact = await publishTenantReceiptArtifact({
@@ -809,7 +815,7 @@ export async function recordTenantInvoicePaymentAction(
     return {
       artifactHref: artifact.href,
       artifactId: artifact.artifactId,
-      message: "Payment recorded.",
+      message: withNotClearMessage("Payment recorded.", notClear, flagged),
       paymentId,
       publicationStatus: "published",
       status: "success",
@@ -830,11 +836,12 @@ export async function recordTenantInvoicePaymentAction(
     if (error instanceof TenantReceiptHistoryReviewRequiredError) {
       return {
         ...receiptUnavailableState(paymentId),
-        message: `Payment recorded. ${tenantReceiptHistoryReviewMessage}`,
+        message: withNotClearMessage(`Payment recorded. ${tenantReceiptHistoryReviewMessage}`, notClear, flagged),
         receiptRequiresReview: true,
       };
     }
-    return receiptUnavailableState(paymentId);
+    const unavailable = receiptUnavailableState(paymentId);
+    return { ...unavailable, message: withNotClearMessage(unavailable.message ?? "", notClear, flagged) };
   }
 }
 
@@ -1017,6 +1024,11 @@ export async function submitExpenseAction(
   if (formData.has("lines")) {
     const parsed = expenseTransactionSchema.safeParse(financialFormValues(formData));
     if (!parsed.success) return validationError(parsed.error);
+    // Only new expenses can be marked "Not clear"; a correction keeps its own dates.
+    const notClear = formData.has("replacementTransactionId") || formData.has("replacementSubmissionId")
+      ? null
+      : readNotClearRequest(formData, parsed.data.expenseDate);
+    if (notClear && "error" in notClear) return actionError(notClear.error);
     const legacyReplacement = formData.has("replacementSubmissionId");
     if (legacyReplacement && formData.has("replacementTransactionId")) return actionError("Choose one original expense to correct.");
     const replacement = (legacyReplacement || formData.has("replacementTransactionId")) ? z.object({
@@ -1085,7 +1097,7 @@ export async function submitExpenseAction(
       p_responsibility: parsed.data.responsibility,
       p_supporting_document_id: evidenceDocumentId,
     };
-    const { error } = replacement?.success && legacyReplacement
+    const { data: expenseResult, error } = replacement?.success && legacyReplacement
       ? await supabase.rpc("replace_legacy_expense_submission", {
           ...expensePayload,
           p_submission_id: replacement.data.replacementTransactionId,
@@ -1104,9 +1116,14 @@ export async function submitExpenseAction(
       return actionError(privilegedStepUpRequiredActionMessage);
     }
     if (error) return expenseWorkflowError(error, replacement?.success ? legacyReplacement ? "replace_legacy_expense_submission" : "replace_expense_transaction" : posting ? "post_expense_transaction" : "submit_expense_transaction");
+    const transactionId = notClear ? expenseTransactionId(expenseResult) : null;
+    const flagged = notClear && transactionId
+      ? await flagEntryNotClear(supabase, context.organizationId, "expense_transaction", transactionId, notClear)
+      : false;
     revalidateFinance();
+    const message = replacement?.success ? replacement.data.expectedStatus === "approved" ? "Expense corrected. Reports and balances are updated; the original is kept in history." : "Changes saved for review. The previous version is kept in history." : posting ? "Expense posted. Reports and balances are updated." : "Paid cost submitted for Finance review.";
     return {
-      message: replacement?.success ? replacement.data.expectedStatus === "approved" ? "Expense corrected. Reports and balances are updated; the original is kept in history." : "Changes saved for review. The previous version is kept in history." : posting ? "Expense posted. Reports and balances are updated." : "Paid cost submitted for Finance review.",
+      message: withNotClearMessage(message, notClear, flagged),
       status: "success",
     };
   }
@@ -1359,6 +1376,13 @@ function receiptUnavailableState(paymentId?: string): FinanceOperationsActionSta
     publicationStatus: "failed",
     status: "success",
   };
+}
+
+function expenseTransactionId(result: unknown) {
+  const id = result && typeof result === "object" && "transaction_id" in result
+    ? (result as { transaction_id?: unknown }).transaction_id
+    : null;
+  return typeof id === "string" && uuid.safeParse(id).success ? id : null;
 }
 
 /** Takes a message that is already plain English. Never pass database text here. */
