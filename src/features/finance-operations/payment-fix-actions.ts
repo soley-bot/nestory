@@ -10,6 +10,7 @@ import { paymentFixChanges, paymentFixReason, paymentFixSchema } from "./payment
 import { transactionCommandError } from "./transaction-delete";
 import { reverseSettlement, shareSettlement, staffSharedLines } from "./rent-receipt-reversal";
 import { correctedAllocations, loadOriginalPayment } from "./payment-fix-source";
+import { NOT_CLEAR_SAVE_FAILED_MESSAGE } from "./not-clear";
 import { z } from "zod";
 
 export type PaymentFixActionState = FinanceOperationsActionState & { oldCancelled?: boolean };
@@ -130,6 +131,7 @@ export async function fixTenantPaymentAction(
       message: `The old payment is cancelled, but the new one was not saved. ${result.message ?? ""} Check the details and press Save again.`.replace(/\s+/g, " ").trim(),
     };
   }
+  const notClearWarning = result.message?.includes(NOT_CLEAR_SAVE_FAILED_MESSAGE) ? ` ${NOT_CLEAR_SAVE_FAILED_MESSAGE}` : "";
   if (restoreLines.size > 0 && result.paymentId) {
     const shared = await shareSettlement(supabase, {
       organizationId: context.organizationId,
@@ -139,10 +141,10 @@ export async function fixTenantPaymentAction(
       lineIds: restoreLines,
     });
     if (shared !== "ok") {
-      return { ...result, message: "Payment fixed. The owner's share of the new payment was not added. Ask a finance admin to share it in Owner accounts." };
+      return { ...result, message: `Payment fixed. The owner's share of the new payment was not added. Ask a finance admin to share it in Owner accounts.${notClearWarning}` };
     }
   }
-  return { ...result, message: "Payment fixed. The old payment is kept in history." };
+  return { ...result, message: `Payment fixed. The old payment is kept in history.${notClearWarning}` };
 }
 
 const removeSchema = z.object({

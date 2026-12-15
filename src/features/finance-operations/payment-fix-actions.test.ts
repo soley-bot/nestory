@@ -22,6 +22,7 @@ vi.mock("./actions", () => ({ recordTenantInvoicePaymentAction: mocks.record, co
 
 import { fixTenantPaymentAction, removeTenantPaymentAction } from "./payment-fix-actions";
 import { FINANCIAL_GENERATION_FIELD } from "@/lib/finance/financial-write-context";
+import { NOT_CLEAR_SAVE_FAILED_MESSAGE } from "./not-clear";
 
 const settlementId = "00000000-0000-4000-8000-000000000001";
 const invoiceId = "00000000-0000-4000-8000-000000000002";
@@ -147,6 +148,14 @@ describe("fix tenant payment", () => {
     await fixTenantPaymentAction({}, form({ originalDate: "2026-11-01", settlementDate: "2026-11-01", reference: "ABA 2" }));
     const recorded = Object.fromEntries(mocks.record.mock.calls[0][1] as FormData);
     expect(recorded).toMatchObject({ notClear: "1", notClearNote: "Ask Thida which month", dayUnknown: "1" });
+  });
+
+  it("keeps the warning when the new payment could not be added to Not clear", async () => {
+    mocks.tables.finance_entry_flags = { note: "Ask Thida which month", day_unknown: false };
+    mocks.record.mockResolvedValueOnce({ status: "success", paymentId: "new", message: `Payment recorded. ${NOT_CLEAR_SAVE_FAILED_MESSAGE}` });
+    const result = await fixTenantPaymentAction({}, form({ reference: "ABA 2" }));
+    expect(result).toMatchObject({ status: "success", message: expect.stringContaining(NOT_CLEAR_SAVE_FAILED_MESSAGE) });
+    expect(result.message).toContain("Payment fixed.");
   });
 
   it("drops the day-not-known mark when the date is changed, but keeps the note", async () => {
