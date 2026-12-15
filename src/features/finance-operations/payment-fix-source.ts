@@ -47,8 +47,9 @@ function ordered(rows: Array<{ invoice_line_id: string; amount: number | string;
 /**
  * Split the corrected amount across the same charges as before.
  * Same amount: same split. Lower: take the difference off the last charges.
- * Higher on a single charge: put it all on that charge. Higher across several
- * charges: no split, so the normal rule applies (rent first).
+ * Higher: no split, so the normal rule spreads it over charges that are still
+ * open (rent first). Putting the extra on a charge that is already fully paid
+ * would be refused after the old payment is cancelled.
  */
 export function correctedAllocations(original: OriginalPayment["allocations"], amount: number) {
   const cents = (value: number) => Math.round(value * 100);
@@ -56,8 +57,8 @@ export function correctedAllocations(original: OriginalPayment["allocations"], a
   const target = cents(amount);
   if (original.length === 0) return [];
   if (target === total) return original.map(row => ({ lineId: row.lineId, amount: cents(row.amount) }));
-  if (original.length === 1) return [{ lineId: original[0].lineId, amount: target }];
   if (target > total) return [];
+  if (original.length === 1) return [{ lineId: original[0].lineId, amount: target }];
   let remove = total - target;
   const result = original.map(row => ({ lineId: row.lineId, amount: cents(row.amount) }));
   for (let index = result.length - 1; index >= 0 && remove > 0; index -= 1) {

@@ -8,7 +8,7 @@ import { confirmOwnerCollectionAction, recordTenantInvoicePaymentAction } from "
 import type { FinanceOperationsActionState } from "./finance-operations.types";
 import { paymentFixChanges, paymentFixReason, paymentFixSchema } from "./payment-fix";
 import { transactionCommandError } from "./transaction-delete";
-import { reverseRentReceipt } from "./rent-receipt-reversal";
+import { reverseRentReceipt, shareRentReceipt, wasRentReceiptShared } from "./rent-receipt-reversal";
 import { correctedAllocations, loadOriginalPayment } from "./payment-fix-source";
 import { z } from "zod";
 
@@ -40,12 +40,21 @@ export async function fixTenantPaymentAction(
   const original = await loadOriginalPayment(supabase, { organizationId: context.organizationId, route: input.route, settlementId: input.settlementId });
   if ("error" in original) return { status: "error", message: original.error, ...(alreadyCancelled ? { oldCancelled: true } : {}) };
 
+  // If staff had already shared the old payment to the owner, cancelling it
+  // takes that money back off the owner's account, so share the new one too.
+  const cancelKey = `${input.idempotencyKey}:cancel`;
+  const restoreOwnerShare = input.route === "through_ips" && await wasRentReceiptShared(supabase, {
+    organizationId: context.organizationId,
+    paymentId: input.settlementId,
+    autoKeyPrefix: `${cancelKey}:owner:`,
+  });
+
   if (!alreadyCancelled) {
     const common = {
       p_organization_id: context.organizationId,
       p_reason: paymentFixReason(changes),
       p_reversal_date: input.originalDate,
-      p_idempotency_key: `${input.idempotencyKey}:cancel`,
+      p_idempotency_key: cancelKey,
     };
     const { error } = input.route === "through_ips"
       ? await reverseRentReceipt(supabase, { organizationId: context.organizationId, paymentId: input.settlementId, reversalDate: input.originalDate, reason: common.p_reason, idempotencyKey: common.p_idempotency_key })
@@ -75,6 +84,16 @@ export async function fixTenantPaymentAction(
       oldCancelled: true,
       message: `The old payment is cancelled, but the new one was not saved. ${result.message ?? ""} Check the details and press Save again.`.replace(/\s+/g, " ").trim(),
     };
+  }
+  if (restoreOwnerShare && result.paymentId) {
+    const shared = await shareRentReceipt(supabase, {
+      organizationId: context.organizationId,
+      paymentId: result.paymentId,
+      idempotencyKey: `${input.idempotencyKey}:new`,
+    });
+    if (shared !== "ok") {
+      return { ...result, message: "Payment fixed. The owner's share of the new payment was not added. Ask a finance admin to share it in Owner accounts." };
+    }
   }
   return { ...result, message: "Payment fixed. The old payment is kept in history." };
 }

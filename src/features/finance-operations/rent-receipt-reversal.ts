@@ -29,29 +29,59 @@ export async function reverseRentReceipt(client: Client, input: {
   const first = await reverse();
   if (!first.error || first.error.message !== OWNER_ALLOCATION_REQUIRED) return first;
 
+  const shared = await shareRentReceipt(client, {
+    organizationId: input.organizationId,
+    paymentId: input.paymentId,
+    idempotencyKey: input.idempotencyKey,
+  });
+  if (shared === "unreadable") return first;
+  if (shared !== "ok") return shared;
+  return reverse();
+}
+
+type RentAllocation = { id: string };
+
+async function rentAllocations(client: Client, organizationId: string, paymentId: string): Promise<RentAllocation[] | null> {
   const allocations = await client.from("tenant_invoice_payment_allocations")
     .select("id, invoice_line_id")
-    .eq("organization_id", input.organizationId)
-    .eq("payment_id", input.paymentId)
+    .eq("organization_id", organizationId)
+    .eq("payment_id", paymentId)
     .is("reversal_of_allocation_id", null);
-  if (allocations.error || !allocations.data?.length) return first;
+  if (allocations.error || !allocations.data?.length) return null;
   const lines = await client.from("tenant_invoice_lines")
     .select("id, line_type")
-    .eq("organization_id", input.organizationId)
+    .eq("organization_id", organizationId)
     .in("id", allocations.data.map(row => row.invoice_line_id));
-  if (lines.error) return first;
+  if (lines.error) return null;
   const rentLineIds = new Set((lines.data ?? []).filter(line => line.line_type === "rent").map(line => line.id));
-  const rentAllocations = allocations.data.filter(row => rentLineIds.has(row.invoice_line_id));
-  if (!rentAllocations.length) return first;
-  // Share only the rent lines that are not shared yet.
-  const shared = await client.from("owner_event_allocation_sets")
-    .select("source_line_id")
-    .eq("organization_id", input.organizationId)
+  return allocations.data.filter(row => rentLineIds.has(row.invoice_line_id)).map(row => ({ id: row.id }));
+}
+
+async function ownerShares(client: Client, organizationId: string, allocationIds: string[]) {
+  return client.from("owner_event_allocation_sets")
+    .select("source_line_id, idempotency_key")
+    .eq("organization_id", organizationId)
     .eq("source_type", "tenant_rent_receipt")
-    .in("source_line_id", rentAllocations.map(row => row.id));
-  if (shared.error) return first;
+    .is("reversal_of_allocation_set_id", null)
+    .in("source_line_id", allocationIds);
+}
+
+/**
+ * Share the rent lines of one company-collected payment out to the owner, with
+ * the normal checked command, skipping lines that are already shared.
+ */
+export async function shareRentReceipt(client: Client, input: {
+  organizationId: string;
+  paymentId: string;
+  idempotencyKey: string;
+}): Promise<"ok" | "unreadable" | { data: unknown; error: { message: string } | null }> {
+  const allocations = await rentAllocations(client, input.organizationId, input.paymentId);
+  if (!allocations) return "unreadable";
+  if (!allocations.length) return "ok";
+  const shared = await ownerShares(client, input.organizationId, allocations.map(row => row.id));
+  if (shared.error) return "unreadable";
   const alreadyShared = new Set((shared.data ?? []).map(row => row.source_line_id));
-  for (const allocation of rentAllocations.filter(row => !alreadyShared.has(row.id))) {
+  for (const allocation of allocations.filter(row => !alreadyShared.has(row.id))) {
     const result = await client.rpc("allocate_owner_event", {
       p_organization_id: input.organizationId,
       p_source_type: "tenant_rent_receipt",
@@ -60,5 +90,22 @@ export async function reverseRentReceipt(client: Client, input: {
     });
     if (result.error) return result;
   }
-  return reverse();
+  return "ok";
+}
+
+/**
+ * Whether staff had already shared this payment to the owner before a fix.
+ * Shares that the fix itself made (keys starting with autoKeyPrefix) do not
+ * count: those only exist so the payment can be cancelled.
+ */
+export async function wasRentReceiptShared(client: Client, input: {
+  organizationId: string;
+  paymentId: string;
+  autoKeyPrefix: string;
+}): Promise<boolean> {
+  const allocations = await rentAllocations(client, input.organizationId, input.paymentId);
+  if (!allocations?.length) return false;
+  const shared = await ownerShares(client, input.organizationId, allocations.map(row => row.id));
+  if (shared.error) return false;
+  return (shared.data ?? []).some(row => !String(row.idempotency_key ?? "").startsWith(input.autoKeyPrefix));
 }

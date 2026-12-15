@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("@/lib/auth/context", () => ({ requireFinanceCorrectionContext: mocks.context }));
 vi.mock("@/lib/db/server", () => ({ createSupabaseServerClient: async () => ({ rpc: mocks.rpc, from: (table: string) => {
-  const result = () => ({ data: mocks.tables[table] ?? null, error: null });
+  const result = () => { const value = mocks.tables[table]; return { data: (typeof value === "function" ? value() : value) ?? null, error: null }; };
   const query = { select: () => query, eq: () => query, is: () => query, in: () => query,
     maybeSingle: async () => result(), then: (resolve: (value: unknown) => void) => resolve(result()) };
   return query;
@@ -70,6 +70,32 @@ describe("fix tenant payment", () => {
       "allocation:line-rent": "500.00",
     });
     expect(mocks.rpc.mock.invocationCallOrder[0]).toBeLessThan(mocks.record.mock.invocationCallOrder[0]);
+  });
+
+  it("shares the new payment to the owner when staff had shared the old one", async () => {
+    const sets = vi.fn()
+      .mockReturnValueOnce([{ source_line_id: "alloc-old", idempotency_key: "owner-accounts:alloc-old" }])
+      .mockReturnValue([]);
+    mocks.tables.tenant_invoice_payment_allocations = [{ id: "alloc-1", invoice_line_id: "line-rent", amount: "500.00", allocation_order: 1 }];
+    mocks.tables.tenant_invoice_lines = [{ id: "line-rent", line_type: "rent" }];
+    mocks.tables.owner_event_allocation_sets = sets;
+
+    const result = await fixTenantPaymentAction({}, form());
+    expect(result).toMatchObject({ status: "success", message: "Payment fixed. The old payment is kept in history." });
+    expect(mocks.rpc).toHaveBeenLastCalledWith("allocate_owner_event", {
+      p_organization_id: "org", p_source_type: "tenant_rent_receipt", p_source_line_id: "alloc-1",
+      p_idempotency_key: "payment-fix-test:new:owner:alloc-1",
+    });
+    expect(mocks.record.mock.invocationCallOrder[0]).toBeLessThan(mocks.rpc.mock.invocationCallOrder.at(-1)!);
+  });
+
+  it("does not share the new payment when only the fix itself shared the old one", async () => {
+    mocks.tables.tenant_invoice_payment_allocations = [{ id: "alloc-1", invoice_line_id: "line-rent", amount: "500.00", allocation_order: 1 }];
+    mocks.tables.tenant_invoice_lines = [{ id: "line-rent", line_type: "rent" }];
+    mocks.tables.owner_event_allocation_sets = [{ source_line_id: "alloc-1", idempotency_key: "payment-fix-test:cancel:owner:alloc-1" }];
+
+    await fixTenantPaymentAction({}, form({ oldCancelled: "1" }));
+    expect(mocks.rpc).not.toHaveBeenCalledWith("allocate_owner_event", expect.anything());
   });
 
   it("uses the owner collection commands for owner-collected rent", async () => {
