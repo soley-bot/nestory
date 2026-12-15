@@ -12,6 +12,14 @@ export function getBusinessDateValue(
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * Default date for a new entry in a chosen month: today when the month is the
+ * current month, otherwise the 1st of that month (only the month must be right).
+ */
+export function defaultEntryDate(month: string, today = getBusinessDateValue()) {
+  return today.startsWith(`${month}-`) ? today : `${month}-01`;
+}
+
 export function getBusinessMonthValue(
   date = new Date(),
   timeZone = "Asia/Phnom_Penh",

@@ -107,4 +107,29 @@ describe("workspace session identity", () => {
     await expect(requireWorkspaceContext()).rejects.toThrow("REDIRECT:/login");
     expect(mocks.from).not.toHaveBeenCalled();
   });
+
+  it("says the system is busy, not 'no access', when the membership lookup fails", async () => {
+    mocks.getClaims.mockResolvedValue({
+      data: { claims: { email: "admin@example.com", session_id: sessionId, sub: userId } },
+      error: null,
+    });
+    const query = mocks.from();
+    query.maybeSingle.mockResolvedValue({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } });
+    mocks.from.mockClear();
+
+    await expect(requireWorkspaceContext()).rejects.toThrow("REDIRECT:/no-access?reason=busy");
+  });
+
+  it("still sends a user with no membership to the no-access page", async () => {
+    mocks.getClaims.mockResolvedValue({
+      data: { claims: { email: "admin@example.com", session_id: sessionId, sub: userId } },
+      error: null,
+    });
+    const query = mocks.from();
+    query.maybeSingle.mockResolvedValue({ data: null, error: null });
+    mocks.from.mockClear();
+
+    await expect(requireWorkspaceContext()).rejects.toThrow("REDIRECT:/no-access");
+    expect(mocks.redirect).toHaveBeenCalledWith("/no-access");
+  });
 });

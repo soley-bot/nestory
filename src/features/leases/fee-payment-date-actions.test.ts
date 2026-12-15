@@ -87,14 +87,14 @@ describe("fee payment date actions", () => {
   });
 
   it.each([
-    ["financial_month_locked", "financial month affected"],
-    ["fee_payment_date_owner_period_closed", "financial month affected"],
-    ["fee_payment_date_would_underfund_owner_cash", "insufficient owner cash"],
-    ["fee_payment_date_in_future", "today's business date"],
-    ["fee_payment_date_owner_mismatch", "Check the ownership dates"],
-    ["fee_payment_allocation_not_correctable", "choose an eligible settlement"],
+    ["financial_month_locked", "affected by this change is closed"],
+    ["fee_payment_date_owner_period_closed", "affected by this change is closed"],
+    ["fee_payment_date_would_underfund_owner_cash", "without enough money"],
+    ["fee_payment_date_in_future", "today or an earlier date"],
+    ["fee_payment_date_owner_mismatch", "Check the date"],
+    ["fee_payment_allocation_not_correctable", "choose another one"],
     ["fee_payment_date_sources_changed", "Preview the correction again"],
-    ["privileged_email_step_up_required", "Verify this signed-in session by email"],
+    ["privileged_email_step_up_required", "Check your email"],
   ])("explains database rejection %s", async (code, expected) => {
     rpc.mockResolvedValue({ data: null, error: { message: code } });
     expect(await correctFeePaymentDateAction(correction)).toMatchObject({ status: "error", message: expect.stringContaining(expected) });

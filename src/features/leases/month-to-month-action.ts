@@ -3,9 +3,14 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
-import { financialWriteError } from "@/lib/finance/financial-write-context";
+import { financeErrorMessage, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 import { postgresUuid } from "@/lib/validation/postgres-uuid";
 import type { LeaseActionState } from "./actions";
+
+const MONTH_TO_MONTH_RULES: readonly FinanceErrorRule[] = [
+  { pattern: /changed|stale|expected_/, message: "This lease or its rent was changed. Refresh the page and try again." },
+];
+const MONTH_TO_MONTH_FALLBACK = "Month-to-month was not saved. Refresh the page, check the rent and fees, then try again.";
 
 export async function continueLeaseMonthToMonthAction(formData: FormData): Promise<LeaseActionState> {
   const context = await requirePermission("leases.change_terms");
@@ -24,7 +29,7 @@ export async function continueLeaseMonthToMonthAction(formData: FormData): Promi
     p_expected_rent_amount: input.expectedRent, p_expected_fee_mode: input.expectedFeeMode,
     p_expected_fee_value: input.expectedFeeValue, p_idempotency_key: input.idempotencyKey,
   });
-  if (result.error) return { status: "error", message: financialWriteError(result.error.message) ?? "Month-to-month continuation could not be saved. Reload and review the term, billing rule, and any closed financial months before retrying." };
+  if (result.error) return { status: "error", message: financeErrorMessage(result.error, { fallback: MONTH_TO_MONTH_FALLBACK, rules: MONTH_TO_MONTH_RULES, where: "continueLeaseMonthToMonth" }) };
   for (const path of ["/leases", `/leases/${input.leaseId}`, "/rent-income", "/finance", "/balances", "/reports"]) revalidatePath(path);
   return { status: "success", leaseId: input.leaseId, termId: result.data, message: "Month-to-month continuation saved with unchanged rent and fees. Original contract history was kept." };
 }

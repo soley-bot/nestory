@@ -11,6 +11,7 @@ import {
   requirePermission,
 } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
+import { financeErrorMessage, normalizeFinanceError, type DatabaseErrorLike } from "@/lib/finance/finance-error-message";
 import { validateUploadedFileContent } from "@/lib/uploads/upload-content";
 
 type LedgerFieldErrors = {
@@ -101,7 +102,7 @@ export async function setLedgerPeriodLockAction(
 
   if (error) {
     return {
-      message: ledgerActionErrorMessage(error.message),
+      message: ledgerActionErrorMessage(error),
       status: "error",
     };
   }
@@ -275,12 +276,15 @@ export async function attachLedgerReceiptAction(
   };
 }
 
-function ledgerActionErrorMessage(message: string) {
-  if (message.includes("Financial month is locked")) {
+function ledgerActionErrorMessage(error: DatabaseErrorLike) {
+  if (normalizeFinanceError(error).text.includes("Financial month is locked")) {
     return "This month is locked. Unlock it before changing this record.";
   }
 
-  return "We could not save the ledger entry. Please check the fields and try again.";
+  return financeErrorMessage(error, {
+    fallback: "We could not save this change. Please check the fields and try again.",
+    where: "ledgerMonthLock",
+  });
 }
 
 function revalidateLedgerPaths({

@@ -182,6 +182,32 @@ describe("maintenance action capabilities", () => {
     expect(result.message).not.toContain(sentinel);
   });
 
+  it.each([
+    [{ code: "22023", message: "financial_month_locked" }, "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it."],
+    [{ code: "P0001", message: "brand_new_cost_guard: detail" }, "We could not save the repair job. Check the fields and try again."],
+  ])("shows a plain Finance submission error for %j", async (error, message) => {
+    requirePermission.mockResolvedValue(authority(["maintenance.review"], {
+      userId: "00000000-0000-4000-8000-000000000009",
+    }));
+    maybeSingle.mockResolvedValue({
+      data: { property_id: "00000000-0000-4000-8000-000000000002", unit_id: null },
+      error: null,
+    });
+    rpc.mockImplementation(async (name: string) => name === "submit_maintenance_cost"
+      ? { data: null, error }
+      : { data: null, error: null });
+    const formData = new FormData();
+    formData.set("expenseDate", "2026-08-08");
+    formData.set("evidenceFile", new File(["receipt"], "receipt.pdf", { type: "application/pdf" }));
+    formData.set("idempotencyKey", "maintenance-cost-plain-error");
+    formData.set("reference", "Receipt 44");
+    formData.set("taskId", "00000000-0000-4000-8000-000000000003");
+
+    const result = await submitMaintenanceCostAction({}, formData);
+    expect(result).toEqual({ message, status: "error" });
+    expect(result.message).not.toMatch(/[a-z]+_[a-z_]+/);
+  });
+
   it("requires retained receipt evidence before authorization", async () => {
     const formData = new FormData();
     formData.set("expenseDate", "2026-08-08");
