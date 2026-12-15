@@ -1444,6 +1444,15 @@ function expenseWorkflowError(
   where: string,
   rules: readonly FinanceErrorRule[] = expenseErrorRules,
 ): FinanceOperationsActionState {
+  // Editing a posted expense (PR 345): point at the "Cancel old version on" field so the form opens it.
+  const text = typeof error === "string" ? error : error?.message ?? "";
+  if (!rules.includes(reverseExpenseDateRule) && /Reversal date cannot be before the original payment date/i.test(text)) {
+    return {
+      fieldErrors: { reversalDate: ["Pick the old expense date or a later day."] },
+      message: "To fix the date, change only the expense Date. Keep \"Cancel old version on\" as the old date.",
+      status: "error",
+    };
+  }
   return databaseActionError(error, where, rules);
 }
 
