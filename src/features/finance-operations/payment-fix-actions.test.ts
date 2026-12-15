@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   context: vi.fn(),
+  operate: vi.fn(),
   revalidate: vi.fn(),
   rpc: vi.fn(),
   tables: {} as Record<string, unknown>,
@@ -10,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
-vi.mock("@/lib/auth/context", () => ({ requireFinanceCorrectionContext: mocks.context }));
+vi.mock("@/lib/auth/context", () => ({ requireFinanceCorrectionContext: mocks.context, requireFinanceOperationContext: mocks.operate }));
 vi.mock("@/lib/db/server", () => ({ createSupabaseServerClient: async () => ({ rpc: mocks.rpc, from: (table: string) => {
   const result = () => { const value = mocks.tables[table]; return { data: (typeof value === "function" ? value() : value) ?? null, error: null }; };
   const query = { select: () => query, eq: () => query, is: () => query, in: () => query,
@@ -116,6 +117,12 @@ describe("fix tenant payment", () => {
       p_organization_id: "org", p_source_type: "owner_direct_rent_receipt", p_source_line_id: "oc-1",
       p_idempotency_key: "payment-fix-test:new:owner:oc-1",
     });
+  });
+
+  it("checks the record-payment permission before cancelling anything", async () => {
+    mocks.operate.mockRejectedValueOnce(new Error("NEXT_REDIRECT /no-access"));
+    await expect(fixTenantPaymentAction({}, form({ reference: "ABA 2" }))).rejects.toThrow("no-access");
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   it("keeps the old payment marked as cancelled when a retry fails validation", async () => {

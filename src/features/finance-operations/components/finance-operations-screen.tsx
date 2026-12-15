@@ -2649,6 +2649,7 @@ function InvoiceDetails({
       />
       {invoice.isProrated ? <Badge tone="accent">Prorated</Badge> : null}
       <SettlementHistory
+        canFix={canRecordPayments}
         canRetryReceipt={canRecordPayments}
         headingRef={paymentHistoryRef}
         onCorrect={canCorrect && invoice.paymentStatus !== "voided" ? onCorrect : undefined}
@@ -2724,7 +2725,7 @@ function InvoiceDetails({
               {adminChargeEdit ? <Button asChild variant="outline"><Link href={buildIssuedChargeEditHref(invoice.leaseId, { invoiceId: invoice.id, mode: "management_fee" }, chargeOrigin)}>Correct management fee</Link></Button> : null}
               <TenantInvoiceRouteControl canCorrectFinance={canCorrectFinance} collectorLabel={getOrganizationShortLabel(organizationName)} invoice={invoice} onSuccess={onVoidSuccess} />
               <TenantInvoiceVoidControl canCorrectFinance={canCorrectFinance} invoice={invoice} onSuccess={onVoidSuccess} />
-              {canCorrect ? <Button type="button" onClick={() => onCorrect("fix")} variant="outline">Fix a payment</Button> : null}
+              {canCorrect && canRecordPayments ? <Button type="button" onClick={() => onCorrect("fix")} variant="outline">Fix a payment</Button> : null}
             </div>
           </section>
         ) : null}
@@ -2809,11 +2810,13 @@ function InvoicePdfPublicationForm({
 }
 
 function SettlementHistory({
+  canFix,
   canRetryReceipt,
   headingRef,
   onCorrect,
   settlements,
 }: {
+  canFix: boolean;
   canRetryReceipt: boolean;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onCorrect?: (intent: PaymentCorrectionIntent, settlementId: string) => void;
@@ -2845,7 +2848,7 @@ function SettlementHistory({
                 settlement={settlement}
               /> : null}
               {onCorrect && !settlement.isReversed ? <>
-                <Button aria-label={`Fix payment of ${formatMoneyDisplay(settlement.amount).primary} on ${formatDate(settlement.date)}`} onClick={() => onCorrect("fix", settlement.id)} size="sm" type="button" variant="outline">Fix</Button>
+                {canFix ? <Button aria-label={`Fix payment of ${formatMoneyDisplay(settlement.amount).primary} on ${formatDate(settlement.date)}`} onClick={() => onCorrect("fix", settlement.id)} size="sm" type="button" variant="outline">Fix</Button> : null}
                 <Button aria-label={`Remove payment of ${formatMoneyDisplay(settlement.amount).primary} on ${formatDate(settlement.date)}`} onClick={() => onCorrect("remove", settlement.id)} size="sm" type="button" variant="ghost">Remove</Button>
               </> : null}
             </div>

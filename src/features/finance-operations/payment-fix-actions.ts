@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireFinanceCorrectionContext } from "@/lib/auth/context";
+import { requireFinanceCorrectionContext, requireFinanceOperationContext } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { copyFinancialGeneration, financialFormValues } from "@/lib/finance/financial-write-context";
 import { confirmOwnerCollectionAction, recordTenantInvoicePaymentAction } from "./actions";
@@ -41,6 +41,8 @@ export async function fixTenantPaymentAction(
   }
 
   const context = await requireFinanceCorrectionContext();
+  // Fix records a new payment too: check that permission before cancelling anything.
+  await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
   // Keep the account and the charges the old payment paid, so fixing a date
   // or reference never moves money between accounts or charges.

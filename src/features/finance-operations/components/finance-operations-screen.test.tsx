@@ -4583,10 +4583,26 @@ describe("FinanceOperationsScreen", () => {
     expect(screen.queryByRole("button", { name: /Fix a payment|^Fix payment of/ })).toBeNull();
     paymentOnly.unmount();
 
-    render(
+    // Fix records a new payment, so it also needs the record-payment permission; Remove does not.
+    const correctionOnly = render(
       <FinanceOperationsScreen
         {...input}
         {...financeCapabilities({ canCorrectFinance: true })}
+        organizationName="Sokha Property Services"
+        view="rent"
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "View invoice INV-202608-001" }));
+    const correctionOnlyDialog = screen.getByRole("dialog", { name: "Invoice details" });
+    expect(within(correctionOnlyDialog).queryByRole("group", { name: "Invoice payment and documents" })).toBeNull();
+    expect(within(correctionOnlyDialog).queryByRole("button", { name: /Fix a payment|^Fix payment of/ })).toBeNull();
+    expect(within(correctionOnlyDialog).getByRole("button", { name: "Remove payment of USD 640.00 on 08 Aug 2026" })).toBeTruthy();
+    correctionOnly.unmount();
+
+    render(
+      <FinanceOperationsScreen
+        {...input}
+        {...financeCapabilities({ canCorrectFinance: true, canRecordPayments: true })}
         organizationName="Sokha Property Services"
         view="rent"
       />,
@@ -4595,7 +4611,6 @@ describe("FinanceOperationsScreen", () => {
       screen.getByRole("button", { name: "View invoice INV-202608-001" }),
     );
     const invoiceDialog = screen.getByRole("dialog", { name: "Invoice details" });
-    expect(within(invoiceDialog).queryByRole("group", { name: "Invoice payment and documents" })).toBeNull();
     const corrections = within(invoiceDialog).getByRole("region", { name: "Invoice corrections" });
     expect(within(corrections).getByText("Corrections retain the original records in history.")).toBeTruthy();
     expect(within(corrections).getByRole("button", { name: "Fix a payment" })).toBeTruthy();
