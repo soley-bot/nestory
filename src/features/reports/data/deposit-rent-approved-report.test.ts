@@ -30,8 +30,8 @@ describe("approved local deposit policy through model and real renderers",()=>{
     const xlsx=strFromU8(unzipSync(buildTrustedReportXlsx(result.report))["xl/worksheets/sheet1.xml"]!);
     const rawPdf=Buffer.from(buildTrustedReportPdf({organizationName:"Synthetic",report:result.report})).toString("latin1");
     const pdf=[...rawPdf.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map(match=>match[1].replace(/\\([\\()])/g,"$1")).join("");
-    for(const text of [xlsx,pdf]){expect(text).toContain("Cash basis");expect(text).toContain("2026-10-05");expect(text).toContain("allocation1");expect(text.replace(/\s+/g,"")).toContain("nonewcashreceipt");}
-    for(const text of [xlsx,pdf]){expect(text).toContain("owner-set1");expect(text.replace(/\s+/g,"")).toContain("newbankreceipt0.00.");}
+    for(const text of [xlsx,pdf]){expect(text).toContain("Cash basis");expect(text).toContain("05 Oct 2026");expect(text).not.toContain("allocation1");expect(text.replace(/\s+/g,"")).toContain("nonewcashreceipt");}
+    for(const text of [xlsx,pdf]){expect(text).not.toContain("owner-set1");expect(text.replace(/\s+/g,"")).toContain("Nonewbankpayment.");}
     expect(result.sourceCoverage).toBe("unverified");
   });
   it("deposit receipt stays outside September Cash rent; Accrual retains original recognition",()=>{
@@ -52,7 +52,7 @@ describe("approved local deposit policy through model and real renderers",()=>{
   it("owner-held settlement has zero IPS movement; missing or inconsistent bridges are rejected",()=>{
     const owner={...input,deposits:{...input.deposits,allocations:[{...allocation,custodian:"owner" as const,owner_person_id:"owner1"}],ownerBridges:[{...bridge,custodian:"owner" as const,ipsHeldSignedAmount:"0.00"}]}};
     expect(buildApprovedDepositRentReport(owner,options).model.incomeCents).toBe(BigInt(30000));
-    expect(buildApprovedDepositRentReport(owner,options).report.rows.find(row=>row.id==="owner-bridge:application1")?.cells.detail).toContain("IPS-held owner cash change 0.00");
+    expect(buildApprovedDepositRentReport(owner,options).report.rows.find(row=>row.id==="owner-bridge:application1")?.cells.detail).toContain("cash IPS holds for the owner change 0.00");
     expect(()=>buildApprovedDepositRentReport({...input,deposits:{...input.deposits,ownerBridges:[]}},options)).toThrow("coverage mismatch");
     expect(()=>buildApprovedDepositRentReport({...owner,deposits:{...owner.deposits,ownerBridges:[{...owner.deposits.ownerBridges[0],ipsHeldSignedAmount:"300.00"}]}},options)).toThrow("conservation mismatch");
   });

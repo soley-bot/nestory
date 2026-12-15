@@ -2,6 +2,7 @@ import { z } from "zod";
 import { loadScopedFinanceContext, type ScopedFinanceContext } from "@/features/finance-operations/data/scoped-finance-context";
 import { loadScopedLeaseContext } from "@/features/leases/data/scoped-lease-context";
 import { buildApprovedDepositRentReport } from "./deposit-rent-approved-report";
+import { scopeFilenamePart } from "./owner-report-presentation";
 
 export class LocalDepositExportError extends Error {
   constructor(public readonly status: 400 | 401 | 403 | 409, message: string) { super(message); }
@@ -87,11 +88,11 @@ export async function revalidateLocalDepositScope(client: LocalDepositClient, sc
     return { ...root, unit_id: unitId };
   }).filter(lease => !scope.unitId || lease.unit_id === null || lease.unit_id === scope.unitId);
   const leaseIds = leases.map(lease => lease.id).sort();
-  return { checkedClient, leases, leaseIds, leaseContext };
+  return { checkedClient, leases, leaseIds, leaseContext, contexts };
 }
 
 export async function loadLocalDepositReport(client: LocalDepositClient, scope: LocalDepositScope, expectedFingerprint?: string) {
-  const { checkedClient, leases, leaseIds, leaseContext } = await revalidateLocalDepositScope(client, scope);
+  const { checkedClient, leases, leaseIds, leaseContext, contexts } = await revalidateLocalDepositScope(client, scope);
   const response = await checkedClient.rpc("get_local_lease_deposit_report_snapshot", {
     p_organization_id: scope.organizationId, p_property_ids: [...scope.propertyIds].sort(),
     p_period_start: scope.periodStart, p_period_end: scope.periodEnd, p_unit_id: scope.unitId ?? null,
@@ -120,10 +121,11 @@ export async function loadLocalDepositReport(client: LocalDepositClient, scope: 
     const deposit = packet.deposits.find(deposit => deposit.id === row.lease_deposit_id);
     if (!deposit || row.property_id !== deposit.property_id || row.unit_id !== deposit.unit_id) throw new LocalDepositExportError(409, "Deposit source parent scope mismatch.");
   }
+  const scopeName = depositReportScopeName(contexts, scope);
   const projection = buildApprovedDepositRentReport({ basis: "cash", scope, facts: [], deposits: packet,
     sourceRead: { complete: true, consistency: "verified", fingerprint: packet.fingerprint,
       sections: { income: "complete", expenses: "unverified", activity: "complete" } } },
-  { generatedAt: new Date().toISOString(), expectedFingerprint: packet.fingerprint });
+  { generatedAt: new Date().toISOString(), expectedFingerprint: packet.fingerprint, scopeName });
   if (projection.unlinkedAppliedEventIds.length) throw new LocalDepositExportError(409, "Unlinked deposit application requires review.");
   if (projection.model.incomeCents === null) throw new LocalDepositExportError(409, "Deposit settlement attribution is incomplete for this scope.");
   // Normalize all custody events to verify source/reversal lineage, but expose
@@ -135,7 +137,21 @@ export async function loadLocalDepositReport(client: LocalDepositClient, scope: 
   // profit or show absent expense families as zero.
   projection.report.title = "Deposit rent settlements - Cash basis";
   projection.report.description = "Rent settled from existing deposits on the application date, including reversals. No new bank receipt. This report covers deposit settlements only.";
-  projection.report.exportFilenameBase = `deposit-rent-settlements-${scope.periodStart}-${scope.periodEnd}`;
+  projection.report.exportFilenameBase = `deposit-rent-settlements${scopeFilenamePart(scopeName)}-${scope.periodStart}-${scope.periodEnd}`;
   projection.report.summary = projection.report.summary.slice(0, 1).map(metric => ({ ...metric, label: "Rent settled from deposits" }));
   return { ...projection.report, sourceFingerprint: packet.fingerprint };
+}
+
+// Readable scope for exported files: property code + name, and the unit number.
+export function depositReportScopeName(contexts: readonly Pick<ScopedFinanceContext, "properties" | "units">[], scope: Pick<LocalDepositScope, "propertyIds" | "unitId">) {
+  const properties = contexts.flatMap(context => context.properties);
+  const units = contexts.flatMap(context => context.units);
+  const names = scope.propertyIds.map(propertyId => {
+    const property = properties.find(item => item.id === propertyId);
+    return property ? [property.code, property.name].filter(Boolean).join(" ") : null;
+  }).filter((name): name is string => Boolean(name));
+  if (!names.length) return undefined;
+  const propertyText = names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
+  const unit = scope.unitId ? units.find(item => item.id === scope.unitId) : undefined;
+  return unit ? `${propertyText}, unit ${unit.unit_number}` : propertyText;
 }

@@ -65,7 +65,7 @@ describe("unmounted, disabled local source/client/export integration",()=>{
     const bytes=new Uint8Array(await response.arrayBuffer());
     const text=format==="xlsx"?strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]):[...Buffer.from(bytes).toString("latin1").matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map(match=>match[1].replace(/\\([\\()])/g,"$1")).join("");
     expect(text).not.toContain("Activity: custody");expect(text).not.toContain("-USD 300.00");
-    expect(text.replace(/\s+/g,"")).toContain(allocation);expect(text.replace(/\s+/g,"")).toContain("Ownercustodyreclassification");
+    expect(text.replace(/\s+/g,"")).not.toContain(allocation);expect(text.replace(/\s+/g,"")).toContain("Depositmovedtoownerbalance");
   });
   it("keeps receipt-only history verified while exposing no settlement rows",async()=>{
     const h=harness(data=>{
@@ -89,8 +89,11 @@ describe("unmounted, disabled local source/client/export integration",()=>{
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");expect(response.headers.get("X-Nestory-Report-Scope")).toBe("deposit-rent-only");
     const sheet=strFromU8(unzipSync(new Uint8Array(await response.arrayBuffer()))["xl/worksheets/sheet1.xml"]!);
     expect(sheet).toContain("Deposit rent settlements");expect(sheet).toContain("Rent settled from deposits");expect(sheet).toContain("USD 300.00");
-    expect(sheet).toContain(application);expect(sheet).toContain("new bank receipt 0.00");expect(sheet).not.toContain("Net operating income");
+    expect(sheet).not.toContain(application);expect(sheet).toContain("No new bank payment");expect(sheet).not.toContain("Net operating income");
     expect(h.dependencies.membership).toHaveBeenCalledTimes(2);
+    // The file names the property and unit in words, so it still makes sense once downloaded.
+    expect(sheet).toContain("P1 Synthetic property, unit 1");expect(sheet).not.toContain(property);
+    expect(response.headers.get("Content-Disposition")).toContain('filename="deposit-rent-settlements-P1-Synthetic-property-unit-1-');
   });
   it("renders real PDF under the same authorization and bounded scope",async()=>{
     const h=harness();const response=await h.handle(request("pdf"));expect(response.status).toBe(200);
@@ -112,7 +115,7 @@ describe("unmounted, disabled local source/client/export integration",()=>{
     const response=await h.handle(request());expect(response.status).toBe(200);
     expect(h.rpc.mock.calls[1][1].p_lease_ids).toEqual([lease]);
     const sheet=strFromU8(unzipSync(new Uint8Array(await response.arrayBuffer()))["xl/worksheets/sheet1.xml"]!);
-    expect(sheet).toContain(application);expect(sheet).toContain("USD 300.00");
+    expect(sheet).toContain("Deposit moved to owner balance");expect(sheet).not.toContain(application);expect(sheet).toContain("USD 300.00");
   });
   it("rejects recovery roots whose checked unit relationship is outside the property",async()=>{
     const h=harness(data=>{

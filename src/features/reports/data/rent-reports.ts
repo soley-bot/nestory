@@ -10,6 +10,8 @@ import {
 } from "@/features/finance/data/property-cash-events.money";
 import { getEffectiveRentPolicyCalendarDate } from "@/features/leases/data/leases";
 import { getReportDateRange } from "@/features/reports/reports.filters";
+import { formatCalendarDate } from "@/lib/dates/format";
+import { formatReportDateRange } from "@/features/reports/data/report-format";
 import { compareReportKeys, maxReportSourceRows, readReportSource, readReportSourceBatches } from "@/features/reports/data/report-source-completeness";
 import type {
   ReportsViewQuery,
@@ -356,7 +358,7 @@ export async function getRentReport({
       title: "Rent roll",
       description:
         "Current snapshot of units and single-space properties with effective lease rent. Rental spaces without a current lease carry no contracted rent; date-range filters do not reconstruct historical occupancy.",
-      periodLabel: `Current snapshot · ${today}`,
+      periodLabel: `Current snapshot · ${formatCalendarDate(today)}`,
       emptyTitle: "No rental spaces match",
       emptyDescription: "Adjust the property, unit, status or search filters.",
       columns: [
@@ -608,8 +610,8 @@ export async function getRentReport({
               : "Property-wide",
             tenant: invoice.recipient_label ?? "Recipient not recorded",
             invoice: invoice.invoice_number,
-            issued: invoice.issue_date,
-            dueDate: invoice.due_date,
+            issued: formatCalendarDate(invoice.issue_date),
+            dueDate: formatCalendarDate(invoice.due_date),
             charges: usd(charges),
             received: usd(received),
             depositsApplied: usd(depositsApplied),
@@ -633,7 +635,7 @@ export async function getRentReport({
     title: "Rent collections",
     description:
       "Rent lines on invoices issued in the selected range. Receipts and deposits applied are shown separately in current settlement balances, including reversals; this is not cash received within the date range.",
-    periodLabel: `Issued ${period.start} – ${period.end} · Balances current at ${today}`,
+    periodLabel: `Issued ${formatReportDateRange(period.start, period.end)} · Balances current at ${formatCalendarDate(today)}`,
     emptyTitle: "No rent invoices match",
     emptyDescription:
       "Adjust the issue-date range, property, unit, status or search filters.",

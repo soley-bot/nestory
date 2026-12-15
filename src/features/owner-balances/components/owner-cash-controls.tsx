@@ -28,7 +28,7 @@ function OwnerCashDialog({ scope, propertyId, correction }: { scope?: Scope; pro
   const label = correction ? "Correct date" : "Record owner contribution";
   return <>
     <Button type="button" size="sm" variant="outline" onClick={() => { setSaved(null); setOpen(true); }}>{label}</Button>
-    <Modal open={open} size="compact" onClose={() => setOpen(false)} title={correction ? "Correct owner distribution date" : label} description={correction ? "Confirm the new date and reason. This reverses the original distribution and records its replacement for the same amount." : "Use this when the owner pays new money into the property account."}>
+    <Modal open={open} size="compact" onClose={() => setOpen(false)} title={correction ? "Correct payment to owner date" : label} description={correction ? "Confirm the new date and reason. This reverses the original payment to owner and records it again for the same amount." : "Use this when the owner pays new money into the property account."}>
       {open ? <OwnerCashForm scope={scope} propertyId={propertyId} correction={correction} onClose={() => setOpen(false)} onSuccess={(value) => { setSaved(value); setOpen(false); }} /> : null}
     </Modal>
     {saved ? <p role="status" className="basis-full text-sm text-success">
