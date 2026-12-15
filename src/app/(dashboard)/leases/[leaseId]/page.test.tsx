@@ -31,6 +31,9 @@ vi.mock("@/features/leases/data/leases", () => ({
   getHistoricalRentCorrectionCandidates,
   getLeasesScreenData,
 }));
+vi.mock("@/features/leases/data/closed-financial-months", () => ({
+  getClosedFinancialMonths: async () => ["2026-09"],
+}));
 vi.mock("@/features/leases/components/lease-detail-screen", () => ({
   LeaseDetailScreen: (props: Record<string, unknown>) => {
     detailSpy(props);
@@ -226,6 +229,7 @@ describe("lease detail route", () => {
     expect(detailSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         activeSection: "files",
+        closedMonths: ["2026-09"],
         lease: { id: leaseId, isArchived: false },
         propertyOptions: [{ id: "property-1" }],
         tenantOptions: [{ id: "tenant-1" }],
@@ -235,6 +239,7 @@ describe("lease detail route", () => {
           canArchive: true,
           canChangeTerms: true,
           canClose: true,
+          canCorrectDeposits: false,
           canCorrectFinance: false,
           canCorrectHistoricalRent: false,
           canEditCurrentRent: false,
