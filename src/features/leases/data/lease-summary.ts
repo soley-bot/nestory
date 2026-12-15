@@ -732,7 +732,20 @@ function toDepositContext(
     heldBalanceCents,
     heldBalanceDisplay: formatMoneyDisplay(held, deposit.currency),
     receivedAmount,
-    events: (deposit.events ?? []).map((event) => ({ id: event.id, eventDate: event.event_date, eventType: event.event_type, amountDisplay: formatMoneyDisplay(event.amount, event.currency), reference: event.reference ?? "", reversible: !event.reversal_of_id && !reversedIds.has(event.id) })),
+    events: (deposit.events ?? []).map((event) => {
+      const cancel = (deposit.events ?? []).find((candidate) => candidate.reversal_of_id === event.id);
+      return {
+        id: event.id,
+        eventDate: event.event_date,
+        eventType: event.event_type,
+        amountCents: Math.round(Number(event.amount) * 100),
+        amountDisplay: formatMoneyDisplay(event.amount, event.currency),
+        reference: event.reference ?? "",
+        reversible: !event.reversal_of_id && !reversedIds.has(event.id),
+        reversalOfId: event.reversal_of_id ?? null,
+        cancelledNote: cancel ? cancel.reference ?? "" : null,
+      };
+    }),
     statusLabel: isZeroDeposit
       ? zeroDepositHasEvidence
         ? "Needs review"

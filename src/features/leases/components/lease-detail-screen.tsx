@@ -7,6 +7,7 @@ import Link from "next/link";
 import {
   startTransition,
   useActionState,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -41,6 +42,7 @@ import {
   RestoreLeasePanel,
 } from "@/features/leases/components/lease-drawer-panels";
 import { LeaseDetailView } from "@/features/leases/components/lease-detail-view";
+import { closedMonthMessage, DepositEntryHistory } from "@/features/leases/components/deposit-entry-history";
 import { LeasePaymentResolutionView } from "@/features/leases/components/lease-payment-resolution-view";
 import { LeaseBillingRuleFields } from "@/features/leases/components/lease-billing-rule-fields";
 import { findConfiguredAccountId } from "@/features/finance-accounts/finance-account-selection";
@@ -49,7 +51,6 @@ import {
   recordLeaseDepositEventAction,
   recordCompletedDraftLeaseAction,
   renewAndActivateDraftLeaseAction,
-  reverseLeaseDepositEventAction,
   scheduleLeaseActivationAction,
   scheduleFutureRentTermAction,
   saveLeaseBillingRulesAction,
@@ -140,6 +141,8 @@ export type LeaseActionPermissions = {
   canEditCurrentRent?: boolean;
   canCorrectHistoricalRent?: boolean;
   canCorrectFinance?: boolean;
+  /** Fix or remove deposit entries. The database allows this for super admins only. */
+  canCorrectDeposits?: boolean;
 };
 
 type LeaseRouteNotice = {
@@ -164,6 +167,7 @@ export function LeaseDetailScreen({
   canRecordPayments,
   canViewFinance,
   canViewPropertyRecords = false,
+  closedMonths = [],
   currentRentEditInvoiceId,
   issuedChargeEdit,
   historicalRentCorrectionCandidates = [],
@@ -181,6 +185,8 @@ export function LeaseDetailScreen({
   returnTo?: string;
   billingFormConfig?: LeaseBillingFormConfig;
   canViewPropertyRecords?: boolean;
+  /** Closed financial months as "YYYY-MM". */
+  closedMonths?: readonly string[];
   currentRentEditInvoiceId?: string;
   issuedChargeEdit?: IssuedChargeEdit;
   historicalRentCorrectionCandidates?: HistoricalRentCorrectionCandidate[];
@@ -472,6 +478,8 @@ export function LeaseDetailScreen({
               canManage={permissions.canChangeTerms && (
                 !lease.isArchived || ["ended", "terminated", "cancelled"].includes(lease.statusValue)
               )}
+              canCorrectDeposits={Boolean(permissions.canCorrectDeposits)}
+              closedMonths={closedMonths}
               lease={lease}
               leaseDepositAccounts={leaseDepositAccounts}
               onClose={() => setDrawer(null)}
@@ -614,11 +622,15 @@ function LeaseDepositPanel({
   onUseForRent,
   onConfirmCustody,
   canManage,
+  canCorrectDeposits,
+  closedMonths,
   lease,
   leaseDepositAccounts,
   onClose,
   onSuccess,
 }: {
+  canCorrectDeposits: boolean;
+  closedMonths: readonly string[];
   canReadSettlements: boolean;
   canUseForRent: boolean;
   canConfirmCustody: boolean;
@@ -639,32 +651,35 @@ function LeaseDepositPanel({
     recordLeaseDepositEventAction,
     initialActionState,
   );
-  const [reversalState, reverseDepositEvent, reversalPending] = useActionState(
-    reverseLeaseDepositEventAction,
-    initialActionState,
-  );
-  const pending = depositPending || reversalPending;
-  const depositDraftActive = depositDirty || depositState.status === "error" || reversalState.status === "error";
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [newEventDate, setNewEventDate] = useState(() => getBusinessDateValue());
+  const pending = depositPending;
+  const depositDraftActive = depositDirty || correctionOpen || depositState.status === "error";
   useDrawerDraftGuard(useMemo(() => ({
     status: pending ? "saving" as const
-      : depositState.status === "error" || reversalState.status === "error" ? "error" as const
-      : depositDirty ? "dirty" as const : "clean" as const,
+      : depositState.status === "error" ? "error" as const
+      : depositDirty || correctionOpen ? "dirty" as const : "clean" as const,
     onDiscard: () => { if (!pending) onClose(); },
-  }), [pending, depositDirty, depositState.status, reversalState.status, onClose]));
+  }), [pending, depositDirty, correctionOpen, depositState.status, onClose]));
 
   useEffect(() => {
-    const successState =
-      depositState.status === "success"
-        ? depositState
-        : reversalState.status === "success"
-          ? reversalState
-          : null;
-    if (!successState) return;
-
-    onSuccess(successState.message ?? "Security deposit updated.");
+    if (depositState.status !== "success") return;
+    onSuccess(depositState.message ?? "Security deposit updated.");
     onClose();
     router.refresh();
-  }, [depositState, onClose, onSuccess, reversalState, router]);
+  }, [depositState, onClose, onSuccess, router]);
+
+  const handleCorrectionSaved = useCallback((message: string) => {
+    onSuccess(message);
+    onClose();
+    router.refresh();
+  }, [onClose, onSuccess, router]);
+  const defaultDepositAccountId = findConfiguredAccountId(
+    leaseDepositAccounts,
+    "security_deposits",
+    lease.propertyId,
+  ) ?? leaseDepositAccounts[0]?.id;
+  const newEventMonthClosed = closedMonths.includes(newEventDate.slice(0, 7));
 
   if (!lease.deposits.length) {
     return (
@@ -703,51 +718,19 @@ function LeaseDepositPanel({
               <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
                 History
               </p>
-              {deposit.events.length ? (
-                <div className="mt-2 divide-y divide-border border-y border-border">
-                  {deposit.events.map((event) => (
-                    <div
-                      className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
-                      key={event.id}
-                    >
-                      <span>
-                        {getDepositActivityLabel(event.eventType)} on{" "}
-                        {formatDate(event.eventDate)} ·{" "}
-                        <MoneyDisplay value={event.amountDisplay} />
-                        {event.reference ? (
-                          <span className="text-muted-foreground">
-                            {" "}
-                            · {event.reference}
-                          </span>
-                        ) : null}
-                      </span>
-                      {canManage && event.reversible && (!lease.isArchived || event.eventType === "refunded") ? (
-                        <FinancialForm action={reverseDepositEvent}>
-                          <input name="eventId" type="hidden" value={event.id} />
-                          <input
-                            name="eventDate"
-                            type="hidden"
-                            value={getBusinessDateValue()}
-                          />
-                          <Button
-                            disabled={pending}
-                            size="sm"
-                            type="submit"
-                            variant="outline"
-                          >
-                            Reverse entry
-                          </Button>
-                          <p className="mt-1 max-w-xs text-xs text-muted-foreground">Reverses this record; the original stays in history. No money is transferred.</p>
-                        </FinancialForm>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  No deposit changes recorded.
-                </p>
-              )}
+              <DepositEntryHistory
+                accounts={leaseDepositAccounts}
+                canCorrect={canManage && canCorrectDeposits}
+                closedMonths={closedMonths}
+                defaultAccountId={defaultDepositAccountId}
+                deposit={deposit}
+                isArchived={lease.isArchived}
+                onDraftChange={setCorrectionOpen}
+                onSaved={handleCorrectionSaved}
+              />
+              {canManage && !canCorrectDeposits && deposit.events.some((event) => event.reversible) ? (
+                <p className="mt-2 text-xs text-muted-foreground">To fix or remove a deposit entry, ask a super admin.</p>
+              ) : null}
             </div>
 
             {canManage && activityOptions.length ? (
@@ -772,31 +755,29 @@ function LeaseDepositPanel({
                     options={activityOptions}
                   />
                 </DepositField>
-                <DepositField label="Liability account">
-                  <SelectControl
-                    ariaLabel="Deposit liability account"
-                    defaultValue={
-                      findConfiguredAccountId(
-                        leaseDepositAccounts,
-                        "security_deposits",
-                        lease.propertyId,
-                      ) ?? leaseDepositAccounts[0]?.id
-                    }
-                    name="liabilityAccountId"
-                    onValueChange={() => setDepositDirty(true)}
-                    options={leaseDepositAccounts.map((account) => ({
-                      label: account.displayName,
-                      value: account.id,
-                    }))}
-                    required
-                  />
-                </DepositField>
+                {leaseDepositAccounts.length > 1 ? (
+                  <DepositField label="Deposit account">
+                    <SelectControl
+                      ariaLabel="Deposit liability account"
+                      defaultValue={defaultDepositAccountId}
+                      name="liabilityAccountId"
+                      onValueChange={() => setDepositDirty(true)}
+                      options={leaseDepositAccounts.map((account) => ({
+                        label: account.displayName,
+                        value: account.id,
+                      }))}
+                      required
+                    />
+                  </DepositField>
+                ) : (
+                  <input name="liabilityAccountId" type="hidden" value={defaultDepositAccountId ?? ""} />
+                )}
                 <DepositField label="Date">
                   <DatePickerField
                     ariaLabel="Deposit activity date"
                     defaultValue={getBusinessDateValue()}
                     name="eventDate"
-                    onValueChange={() => setDepositDirty(true)}
+                    onValueChange={(value) => { setDepositDirty(true); setNewEventDate(value); }}
                   />
                 </DepositField>
                 <DepositField label="Amount">
@@ -805,8 +786,13 @@ function LeaseDepositPanel({
                 <DepositField label="Receipt or note">
                   <Input name="reference" />
                 </DepositField>
+                {newEventMonthClosed ? (
+                  <p className="text-sm text-muted-foreground sm:col-span-2" role="note">{closedMonthMessage(newEventDate)}</p>
+                ) : !defaultDepositAccountId ? (
+                  <p className="text-sm text-muted-foreground sm:col-span-2" role="note">Ask a finance admin to set up the deposit account first.</p>
+                ) : null}
                 <div className="flex justify-end sm:col-span-2">
-                  <Button disabled={pending} type="submit">
+                  <Button disabled={pending || correctionOpen || newEventMonthClosed || !defaultDepositAccountId} type="submit">
                     {depositPending ? "Saving..." : "Save deposit activity"}
                   </Button>
                 </div>
@@ -829,7 +815,6 @@ function LeaseDepositPanel({
       {canReadSettlements ? pending || depositDraftActive
         ? <span aria-disabled="true" className="text-sm text-muted-foreground">Deposit settlement report — save or cancel this draft first.</span>
         : <Link className="text-sm font-medium underline underline-offset-4" href={`/reports/deposit-rent?propertyId=${lease.propertyId}&month=${getBusinessDateValue().slice(0, 7)}`}>Deposit settlement report</Link> : null}
-      <DepositActionMessage state={reversalState} />
       <div className="flex justify-end">
         <Button onClick={requestClose} type="button" variant="ghost">Cancel</Button>
       </div>
@@ -884,14 +869,6 @@ function getDepositActivityOptions(deposit: LeaseDepositContext, isArchived: boo
         ]
       : []),
   ];
-}
-
-function getDepositActivityLabel(eventType: string) {
-  if (eventType === "received") return "Deposit received";
-  if (eventType === "applied") return "Deposit used";
-  if (eventType === "retained") return "Deposit retained";
-  if (eventType === "refunded") return "Deposit refunded";
-  return "Deposit updated";
 }
 
 function LeaseHeaderActions({

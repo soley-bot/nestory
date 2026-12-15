@@ -60,6 +60,11 @@ vi.mock("@/lib/dates/format", async (importOriginal) => {
   };
 });
 
+vi.mock("@/features/leases/deposit-correction-actions", () => ({
+  fixLeaseDepositEventAction: async () => ({}),
+  removeLeaseDepositEventAction: async () => ({}),
+}));
+
 vi.mock("@/features/leases/actions", () => ({
   carryForwardLeaseRenewalBillingAction: (...args: unknown[]) => leaseEditorMocks.carryBilling(...args),
   recordCompletedDraftLeaseAction: async () => ({}),
@@ -70,7 +75,6 @@ vi.mock("@/features/leases/actions", () => ({
   recordCurrentLeaseOccupancyEvidenceAction: async () => ({}),
   recordLeaseDepositEventAction: (...args: unknown[]) => depositActionMocks.record(...args),
   restoreLeaseAction: async () => ({}),
-  reverseLeaseDepositEventAction: async () => ({}),
   scheduleLeaseActivationAction: async () => ({}),
   scheduleFutureRentTermAction: (...args: unknown[]) => leaseEditorMocks.term(...args),
   saveLeaseBillingRulesAction: (...args: unknown[]) => leaseEditorMocks.billing(...args),
@@ -1296,6 +1300,9 @@ describe("LeaseDetailScreen", () => {
         id: "deposit-event-1",
         reference: "RCPT-1",
         reversible: true,
+        amountCents: 50000,
+        reversalOfId: null,
+        cancelledNote: null,
       },
     ];
 
@@ -1331,7 +1338,10 @@ describe("LeaseDetailScreen", () => {
       drawer.querySelector<HTMLInputElement>('input[name="liabilityAccountId"]')?.value,
     ).toBe("account-liability-deposits");
     expect(
-      within(drawer).getByRole("button", { name: "Reverse entry" }),
+      within(drawer).getByRole("button", { name: /^Fix deposit received/ }),
+    ).not.toBeNull();
+    expect(
+      within(drawer).getByRole("button", { name: /^Remove deposit received/ }),
     ).not.toBeNull();
     expect(screen.queryByText(/received \/ /)).toBeNull();
   });
@@ -1402,7 +1412,7 @@ describe("LeaseDetailScreen", () => {
     await user.click(screen.getByRole("button", { name: "Settle deposit" }));
     const drawer = screen.getByRole("dialog", { name: "Manage security deposit" });
     expect(within(drawer).getByRole("button", { name: "Save deposit activity" })).not.toBeNull();
-    expect(within(drawer).queryByRole("button", { name: "Reverse entry" })).toBeNull();
+    expect(within(drawer).queryByRole("button", { name: /^Fix / })).toBeNull();
     await user.click(within(drawer).getByRole("combobox", { name: "Deposit activity" }));
     expect(screen.getByRole("option", { name: "Deposit refunded" })).not.toBeNull();
     expect(screen.queryByRole("option", { name: "Deposit received" })).toBeNull();
@@ -1449,14 +1459,14 @@ describe("LeaseDetailScreen", () => {
     const lease = makeLease();
     Object.assign(lease, { isArchived: true, statusValue: "ended", statusLabel: "Ended" });
     lease.deposits[0]!.events = [
-      { id: "received-event", eventType: "received", eventDate: "2026-09-28", amountDisplay: lease.deposits[0]!.amountDisplay, reference: "Receipt", reversible: true },
-      { id: "refunded-event", eventType: "refunded", eventDate: "2026-09-29", amountDisplay: lease.deposits[0]!.amountDisplay, reference: "Mistaken refund", reversible: true },
+      { id: "received-event", eventType: "received", eventDate: "2026-09-28", amountDisplay: lease.deposits[0]!.amountDisplay, reference: "Receipt", reversible: true, amountCents: 50000, reversalOfId: null, cancelledNote: null },
+      { id: "refunded-event", eventType: "refunded", eventDate: "2026-09-29", amountDisplay: lease.deposits[0]!.amountDisplay, reference: "Mistaken refund", reversible: true, amountCents: 50000, reversalOfId: null, cancelledNote: null },
     ];
     renderDetail("rent", lease);
     await user.click(screen.getByRole("button", { name: "View deposit" }));
     const drawer = screen.getByRole("dialog", { name: "Manage security deposit" });
-    expect(within(drawer).getAllByRole("button", { name: "Reverse entry" })).toHaveLength(1);
-    expect(within(drawer).getByRole("button", { name: "Reverse entry" }).closest("form")?.querySelector<HTMLInputElement>('input[name="eventId"]')?.value).toBe("refunded-event");
+    expect(within(drawer).getAllByRole("button", { name: /^Fix / })).toHaveLength(1);
+    expect(within(drawer).getByRole("button", { name: /^Fix deposit refunded/ })).not.toBeNull();
   });
 
   it("keeps archived deposit settlement unavailable to a view-only role", async () => {
@@ -1481,6 +1491,9 @@ describe("LeaseDetailScreen", () => {
         id: "deposit-event-1",
         reference: "Created with lease",
         reversible: true,
+        amountCents: 50000,
+        reversalOfId: null,
+        cancelledNote: null,
       },
     ];
     lease.deposits[0]!.heldBalance = 1200;
@@ -1492,7 +1505,7 @@ describe("LeaseDetailScreen", () => {
     const drawer = screen.getByRole("dialog", {
       name: "Manage security deposit",
     });
-    expect(within(drawer).getByRole("button", { name: "Reverse entry" })).not.toBeNull();
+    expect(within(drawer).getByRole("button", { name: /^Fix deposit received/ })).not.toBeNull();
     await user.click(
       within(drawer).getByRole("combobox", { name: "Deposit activity" }),
     );
@@ -1532,6 +1545,9 @@ describe("LeaseDetailScreen", () => {
         id: "deposit-event-received",
         reference: "Full receipt",
         reversible: true,
+        amountCents: 50000,
+        reversalOfId: null,
+        cancelledNote: null,
       },
       {
         amountDisplay: { primary: "USD 200.00" },
@@ -1540,6 +1556,9 @@ describe("LeaseDetailScreen", () => {
         id: "deposit-event-refunded",
         reference: "Partial refund",
         reversible: true,
+        amountCents: 50000,
+        reversalOfId: null,
+        cancelledNote: null,
       },
     ];
     lease.deposits[0]!.heldBalance = 1000;
@@ -1948,6 +1967,7 @@ const allLeasePermissions: LeaseActionPermissions = {
   canChangeTerms: true,
   canClose: true,
   canPrepare: true,
+  canCorrectDeposits: true,
 };
 
 function renderDetail(

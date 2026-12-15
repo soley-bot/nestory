@@ -244,7 +244,20 @@ export type LeaseDepositContext = {
   typeValue: string;
 };
 
-export type LeaseDepositEventContext = { id: string; eventDate: string; eventType: string; amountDisplay: MoneyDisplayValue; reference: string; reversible: boolean };
+export type LeaseDepositEventContext = {
+  id: string;
+  eventDate: string;
+  eventType: string;
+  /** Exact amount in cents, used to prefill a fix and check balances before saving. */
+  amountCents: number;
+  amountDisplay: MoneyDisplayValue;
+  reference: string;
+  reversible: boolean;
+  /** Set on a cancel row: the entry it cancels. */
+  reversalOfId: string | null;
+  /** Set on a cancelled entry: the note saved with its cancel, e.g. "Removed: Entered twice". */
+  cancelledNote: string | null;
+};
 
 export type LeaseDocumentContext = LinkedDocument & {
   linkedRecordLabel: string;

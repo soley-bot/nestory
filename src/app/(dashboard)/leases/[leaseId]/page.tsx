@@ -10,6 +10,7 @@ import {
   getHistoricalRentCorrectionCandidates,
   getLeasesScreenData,
 } from "@/features/leases/data/leases";
+import { getClosedFinancialMonths } from "@/features/leases/data/closed-financial-months";
 import { parseLeaseSearchParams } from "@/features/leases/lease.filters";
 import { canCorrectIssuedCharge, parseLeaseDetailQuery } from "@/features/leases/lease-detail-route";
 import { requirePermission } from "@/lib/auth/context";
@@ -29,7 +30,7 @@ export default async function LeasePage({ params, searchParams }: LeasePageProps
     ...parseLeaseSearchParams({ archiveState: "all" }),
     leaseId,
   };
-  const [leaseData, paymentResolution, financeAccountData] = await Promise.all([
+  const [leaseData, paymentResolution, financeAccountData, closedMonths] = await Promise.all([
     getLeasesScreenData(context.organizationId, viewQuery),
     paymentInvoiceId
       ? getLeasePaymentResolutionData({
@@ -40,6 +41,7 @@ export default async function LeasePage({ params, searchParams }: LeasePageProps
         })
       : Promise.resolve(null),
     getFinanceAccountsData(context.organizationId),
+    getClosedFinancialMonths(context.organizationId),
   ]);
   const {
     billingFormConfig,
@@ -110,6 +112,7 @@ export default async function LeasePage({ params, searchParams }: LeasePageProps
       canRecordPayments={context.permissionKeys.has("finance.record_payments")}
       canViewFinance={canViewFinance}
       canViewPropertyRecords={context.permissionKeys.has("properties.view")}
+      closedMonths={closedMonths}
       permissions={{
         canActivate: context.permissionKeys.has("leases.activate"),
         canArchive: context.permissionKeys.has("leases.archive"),
@@ -120,6 +123,8 @@ export default async function LeasePage({ params, searchParams }: LeasePageProps
           context.permissionKeys.has("finance.correct_records") && canViewFinance,
         canCorrectHistoricalRent: context.roleKind === "super_admin",
         canCorrectFinance: context.permissionKeys.has("finance.correct_records"),
+        // The deposit cancel command is limited to super admins in the database.
+        canCorrectDeposits: context.roleKind === "super_admin",
       }}
       historicalRentCorrectionCandidates={historicalRentCorrectionCandidates}
       issuedChargeEdit={scopedEdit}
