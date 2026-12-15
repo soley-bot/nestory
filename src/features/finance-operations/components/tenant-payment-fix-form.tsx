@@ -40,6 +40,10 @@ export function TenantPaymentCorrectionForm({
   // and the form must stay mounted to report success.
   const [selected, setSelected] = useState<TenantInvoiceSettlement | undefined>(() =>
     settlementId ? active.find(settlement => settlement.id === settlementId) : active.length === 1 ? active[0] : undefined);
+  // While a fix is saving, or the old payment is cancelled but the new one is
+  // not saved yet, stay on this payment so Save can finish the job.
+  const [locked, setLocked] = useState(false);
+  const choices = selected && !active.some(settlement => settlement.id === selected.id) ? [selected, ...active] : active;
 
   if (!selected && active.length === 0) {
     return <p className="p-4 text-sm text-muted-foreground">This bill has no payment to fix. Every payment is already removed.</p>;
@@ -56,23 +60,25 @@ export function TenantPaymentCorrectionForm({
         <Field label="Which payment?">
           <SelectControl
             ariaLabel="Which payment?"
-            onValueChange={value => setSelected(active.find(settlement => settlement.id === value))}
-            options={active.map(settlement => ({ label: paymentLabel(settlement), value: settlement.id }))}
+            disabled={locked}
+            onValueChange={value => setSelected(choices.find(settlement => settlement.id === value))}
+            options={choices.map(settlement => ({ label: paymentLabel(settlement), value: settlement.id }))}
             placeholder="Choose a payment"
             value={selected?.id ?? ""}
           />
         </Field>
       ) : null}
       {selected ? intent === "fix"
-        ? <PaymentFixFields key={selected.id} invoice={invoice} onSuccess={onSuccess} settlement={selected} />
+        ? <PaymentFixFields key={selected.id} invoice={invoice} onLockChange={setLocked} onSuccess={onSuccess} settlement={selected} />
         : <PaymentRemoveFields key={selected.id} onSuccess={onSuccess} settlement={selected} />
         : null}
     </div>
   );
 }
 
-function PaymentFixFields({ invoice, onSuccess, settlement }: {
+function PaymentFixFields({ invoice, onLockChange, onSuccess, settlement }: {
   invoice: TenantInvoiceSummary;
+  onLockChange: (locked: boolean) => void;
   onSuccess: (message: string) => void;
   settlement: TenantInvoiceSettlement;
 }) {
@@ -87,6 +93,7 @@ function PaymentFixFields({ invoice, onSuccess, settlement }: {
   const oldCancelled = state.status === "error" && state.oldCancelled === true;
   useOverlayDraftGuard(useMemo<OverlayDraftGuard>(() => ({ status: pending ? "saving" : state.status === "success" ? "saved" : oldCancelled ? "dirty" : "clean" }), [oldCancelled, pending, state.status]));
   useSuccessMessage(state, onSuccess);
+  useEffect(() => { onLockChange(pending || oldCancelled); }, [oldCancelled, onLockChange, pending]);
 
   // The old payment goes back on the bill, so it can be paid up to this much.
   const maxAmount = Math.round((invoice.balanceDue + settlement.amount) * 100) / 100;
