@@ -231,6 +231,24 @@ describe("authoritative owner balance loader", () => {
     expect(data.withdrawalCapacity).toBeNull();
   });
 
+  it("keeps movements from one allocation grouped by their effective dates across months", async () => {
+    const existingRpc = mocks.rpc.getMockImplementation()!;
+    const original = sourceLedgerRows()[1];
+    mocks.rpc.mockImplementation((name: string, args: unknown) => name === "get_owner_balance_source_ledger"
+      ? query({ data: [
+        { ...original, event_date: "2026-09-20", movement_id: "later-credit", signed_amount: "70.00" },
+        { ...original, event_date: "2026-08-31", movement_id: "earlier-credit", signed_amount: "70.00" },
+        { ...original, event_date: "2026-09-20", movement_id: "later-cancellation", signed_amount: "-70.00" },
+      ], error: null }) : existingRpc(name, args));
+    const data = await getOwnerBalanceData({ currency: "USD", periodStart: "2026-08-01", periodEnd: "2026-09-01",
+      propertyId, ownerPersonId: ownerId });
+    expect(data.sources.map(source => ({ id: source.allocationSetId, date: source.eventDate,
+      movements: source.movements.map(item => [item.id, item.signedAmount]) }))).toEqual([
+      { id: reversalSetId, date: "2026-08-31", movements: [["earlier-credit", "70.00"]] },
+      { id: reversalSetId, date: "2026-09-20", movements: [["later-credit", "70.00"], ["later-cancellation", "-70.00"]] },
+    ]);
+  });
+
   it("deduplicates payment allocations into real payment choices and excludes legacy and later-reversed records", async () => {
     const existingRpc = mocks.rpc.getMockImplementation()!;
     const legacyInvoiceId = "00000000-0000-4000-8000-000000000050";
