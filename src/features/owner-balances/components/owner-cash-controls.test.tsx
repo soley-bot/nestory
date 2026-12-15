@@ -22,6 +22,15 @@ describe("owner cash controls", () => {
     expect(screen.getByLabelText("Amount (USD)")).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Contribution date" })).toBeTruthy();
   });
+  it("lets staff save money from the owner for a month only and mark it Not clear", () => {
+    render(<BusinessDateProvider businessDate="2026-11-27" timeZone="Asia/Phnom_Penh"><OwnerContributionControl canRecordOwnerCash propertyId="property" ownerPersonId="owner" ownerLabel="Owner" selectedMonth="2026-10" /></BusinessDateProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Record owner contribution" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "I don't know the day" }));
+    expect((document.querySelector('input[name="eventDate"]') as HTMLInputElement).value).toBe("2026-10-01");
+    expect((screen.getByRole("button", { name: "Record contribution" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Not clear, check later" }));
+    expect(screen.getByLabelText("What is not clear?")).toBeTruthy();
+  });
   it("shows original amount/date and explicit confirmation", () => {
     render(<OwnerDistributionDateControl canCorrectFinance propertyId="property" withdrawalId="actual-withdrawal" originalDate="2026-09-01" amount="20.00" />);
     fireEvent.click(screen.getByRole("button", { name: "Correct date" }));

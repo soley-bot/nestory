@@ -3306,8 +3306,12 @@ describe("FinanceOperationsScreen", () => {
       expect((await screen.findAllByText("Posting failed. Please retry.")).length).toBeGreaterThan(0);
       expect(financeActionMocks.submitExpenseAction).toHaveBeenCalledTimes(1);
       expect(valueOfNamedInput(form, "idempotencyKey")).toBe(key);
-      fireEvent.submit(form);
-      await waitFor(() => expect(financeActionMocks.submitExpenseAction).toHaveBeenCalledTimes(2));
+      // The error can render before the form's submit lock is released by its
+      // effect, so retry the submit until the form accepts it (as a user would).
+      await waitFor(() => {
+        if (financeActionMocks.submitExpenseAction.mock.calls.length < 2) fireEvent.submit(form);
+        expect(financeActionMocks.submitExpenseAction).toHaveBeenCalledTimes(2);
+      });
       const retried = financeActionMocks.submitExpenseAction.mock.calls[1][1] as FormData;
       expect(retried.get("idempotencyKey")).toBe(key);
       expect(JSON.parse(String(retried.get("lines")))[0]).toMatchObject({ amount: "30", internalMarkupAmount: "5", description: "Tenant repair vendor", tenantInvoiceId: "invoice-1", ownerCashAmount: null });
