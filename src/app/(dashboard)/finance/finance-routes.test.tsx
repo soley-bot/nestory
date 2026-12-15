@@ -24,6 +24,7 @@ vi.mock("@/features/finance-operations/data/finance-operations", () => ({
   scopeFinanceOperationsData,
 }));
 vi.mock("@/features/units/data/units", () => ({ getUnitDetail }));
+vi.mock("@/features/finance-operations/data/not-clear-entries", () => ({ getNotClearEntries: vi.fn(async () => []) }));
 vi.mock(
   "@/features/finance-operations/components/finance-operations-screen",
   () => ({

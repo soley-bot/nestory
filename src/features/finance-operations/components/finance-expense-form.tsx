@@ -26,6 +26,7 @@ import { useBusinessDate } from "@/lib/dates/business-date-provider";
 
 import { formatMoneyDisplay } from "@/lib/money/format";
 
+import { DayOrMonthField, NotClearField } from "./not-clear-fields";
 import { useStableActionId, useSuccess, ReceiptEvidenceField, Field, ActionMessage, DefinitionRows } from "./finance-form-primitives";
 import type { FinanceOperationsScreenProps } from "./finance-operations-screen";
 const actionInitialState: FinanceOperationsActionState = {};
@@ -224,9 +225,14 @@ function OwnerExpenseTransactionForm({
           ? "Save updates the expense and its financial effects together. The original, correction reason, and replacement remain in history."
           : "Your changes replace the pending submission. The previous version remains in history."}</p>
         {replacement.status === "approved" ? (
-          <RecordField error={state.fieldErrors?.reversalDate?.[0]} label="Change date" name="reversalDate" required>
-            <DatePickerField name="reversalDate" defaultValue={replacement.date} required />
-          </RecordField>
+          <details className="text-sm" open={Boolean(state.fieldErrors?.reversalDate?.[0])}>
+            <summary className="cursor-pointer text-muted-foreground">Only if Finance asks: cancel the old version on another day</summary>
+            <div className="mt-2">
+              <RecordField error={state.fieldErrors?.reversalDate?.[0]} label="Cancel old version on" name="reversalDate" required>
+                <DatePickerField name="reversalDate" defaultValue={replacement.date} required />
+              </RecordField>
+            </div>
+          </details>
         ) : <input name="reversalDate" type="hidden" value={getBusinessDateValue()} />}
         <RecordField error={state.fieldErrors?.replacementReason?.[0]} label="Reason for change" name="replacementReason" required>
           <Input name="replacementReason" minLength={3} maxLength={500} required />
@@ -422,13 +428,24 @@ function OwnerExpenseTransactionForm({
         title="Payment"
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Paid date">
-            <Input
-              onChange={(event) => setExpenseDate(event.target.value)}
-              type="date"
-              value={expenseDate}
-            />
-          </Field>
+          {replacement ? (
+            <Field label="Paid date">
+              <Input
+                onChange={(event) => setExpenseDate(event.target.value)}
+                type="date"
+                value={expenseDate}
+              />
+            </Field>
+          ) : (
+            <DayOrMonthField label="Paid date" onValueChange={setExpenseDate} value={expenseDate}>
+              <Input
+                aria-label="Paid date"
+                onChange={(event) => setExpenseDate(event.target.value)}
+                type="date"
+                value={expenseDate}
+              />
+            </DayOrMonthField>
+          )}
           <Field label="Pay from">
             <SelectControl
               ariaLabel="Pay from"
@@ -456,6 +473,7 @@ function OwnerExpenseTransactionForm({
           <div className="sm:col-span-2">
             <ReceiptEvidenceField required={Boolean(replacement?.evidence)} />
           </div>
+          {replacement ? null : <NotClearField />}
 
         </div>
       </FormSection>
