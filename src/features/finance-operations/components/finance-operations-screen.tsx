@@ -419,7 +419,7 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
             </div>
           </div>
         ) : null}
-        {props.view === "work" && props.notClearEntries ? <NotClearList entries={props.notClearEntries} /> : null}
+        {props.view === "work" && props.notClearEntries ? <NotClearList entries={props.notClearEntries} canApplyRetainedDeposit={props.canRecordPayments && props.canConfigureRent} /> : null}
         {screen.body}
       </div>
 

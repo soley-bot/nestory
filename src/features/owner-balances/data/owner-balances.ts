@@ -1,4 +1,5 @@
 import { requireOwnerBalanceReadContext } from "@/lib/auth/context";
+import { retainedDepositStatementDetail, type RetainedDepositStatementClient } from "@/features/reports/data/retained-deposit-statement-detail";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { readAllRowsByIds } from "@/lib/db/read-all-rows";
 import { readReportSource } from "@/features/reports/data/report-source-completeness";
@@ -321,6 +322,13 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
     for (const event of result.data ?? []) contributionUnits.set(event.id, event.unit_id);
   }
   const unitLabels = new Map((readContext.units ?? []).map(unit => [unit.id, unit.unit_number]));
+  const retainedUnits = new Map(await Promise.all(sources.filter(source => source.sourceType === "retained_deposit_owner_credit").map(async source => {
+    const detail = await retainedDepositStatementDetail(supabase as unknown as RetainedDepositStatementClient, {
+      organizationId: context.organizationId, propertyId, ownerPersonId,
+      depositEventId: source.sourceLineId, sourceFingerprint: source.sourceFingerprint,
+    }, { properties: readContext.properties, units: readContext.units ?? [] });
+    return [source.sourceLineId, detail] as const;
+  })));
 
   return {
     accountPage: 1,
@@ -346,6 +354,8 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
       sourceType: row.source_type,
     })),
     sources: sources.map(source => {
+      const retained = retainedUnits.get(source.sourceLineId);
+      if (source.sourceType === "retained_deposit_owner_credit" && retained) return { ...source, unitId: retained.unitId, unitLabel: retained.unit };
       const unitId = contributionUnits.get(source.sourceLineId);
       return unitId ? { ...source, unitId, unitLabel: unitLabels.get(unitId) ?? "Unit contribution" } : source;
     }),

@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({ clear: vi.fn() }));
 vi.mock("@/features/finance-operations/not-clear-actions", () => ({ clearNotClearEntryAction: mocks.clear }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { NotClearList } from "./not-clear-list";
 import type { NotClearEntry } from "@/features/finance-operations/data/not-clear-entries";
@@ -49,8 +50,27 @@ describe("Not clear list", () => {
     expect(within(firstRow).getByText("Add the day")).toBeTruthy();
     expect(within(secondRow).getAllByRole("cell")[0].textContent).toBe("Whole propertyPM-0005");
     expect(within(secondRow).getByText("Paid by owner or tenant?")).toBeTruthy();
+    expect(within(secondRow).getByText("Check payment history before entering anything.")).toBeTruthy();
     expect(within(secondRow).getByRole("link", { name: "Fix" }).getAttribute("href")).toBe("/rent-income?invoiceId=invoice-1");
     expect(screen.getByRole("heading", { name: "Not clear (2)" })).toBeTruthy();
+  });
+
+  it("gives short next steps for received deposits and old bills", () => {
+    render(<NotClearList entries={[
+      { ...question, id: "00000000-0000-4000-8000-000000000003", sourceType: "lease_deposit_event", entryLabel: "Deposit received" },
+      { ...question, id: "00000000-0000-4000-8000-000000000004", sourceType: "tenant_invoice_line", entryLabel: "Old bill" },
+    ]} />);
+    expect(screen.getByText("Check the receipt date. Don’t enter the deposit again.")).toBeTruthy();
+    expect(screen.getByText("Check the bill. If it’s wrong, fix it first.")).toBeTruthy();
+  });
+
+  it("keeps a clear-only choice beside the kept deposit action", () => {
+    render(<NotClearList canApplyRetainedDeposit entries={[{
+      ...question, amount: 500, sourceType: "lease_deposit_event", entryLabel: "Deposit kept", canApplyRetainedDeposit: true,
+    }]} />);
+    expect(screen.getByRole("button", { name: "Apply to owner statement" })).toBeTruthy();
+    expect(screen.getByText("Already credited or nothing due? Mark as clear.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mark as clear" })).toBeTruthy();
   });
 
   it.each(["tenant_invoice_line", "tenant_invoice_correction", "lease_lifecycle_event"] as const)("shows %s as a review question without money or a Fix link", (sourceType) => {

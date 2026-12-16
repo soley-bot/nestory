@@ -41,6 +41,7 @@ type OwnerCloseScreenProps = {
   periodIsStale?: boolean;
   draftPreparation?: boolean;
   canClose: boolean;
+  canApplyRetainedDeposit?: boolean;
   canPublish?: boolean;
   canReopen: boolean;
   data: OwnerCloseData;
@@ -61,6 +62,7 @@ export function OwnerCloseScreen({
   periodIsStale = false,
   draftPreparation,
   canClose,
+  canApplyRetainedDeposit = false,
   canPublish = false,
   canReopen,
   data,
@@ -137,7 +139,8 @@ export function OwnerCloseScreen({
           {presentation !== "embedded" && <SavedStatements data={data} compact={presentation === "statements"} periodIsStale={periodIsStale || step.kind === "changedClosed"} />}
 
           <NotClearList
-            description="Saved on a best guess. Check each one before you publish this statement: add the day, fix it, or mark it clear."
+            canApplyRetainedDeposit={canApplyRetainedDeposit}
+            description="Check each item before publishing. Mark as clear only closes the question."
             entries={notClearEntries}
             title="Check before publishing"
           />

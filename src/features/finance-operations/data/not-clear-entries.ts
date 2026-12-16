@@ -1,5 +1,6 @@
 import { ownerCashActivityHref } from "@/features/owner-balances/owner-account-view";
 import { createSupabaseServerClient } from "@/lib/db/server";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { NOT_CLEAR_SOURCE_TYPES, type NotClearSourceType } from "@/features/finance-operations/not-clear";
 
 const NOT_CLEAR_REVIEW_SOURCE_TYPES = [
@@ -22,6 +23,7 @@ export type NotClearEntry = {
   propertyLabel: string;
   sourceType: NotClearListedSourceType;
   unitLabel: string | null;
+  canApplyRetainedDeposit?: boolean;
 };
 
 /**
@@ -56,6 +58,9 @@ export async function getNotClearEntries(
       propertyLabel: row.property_label,
       sourceType,
       unitLabel: row.unit_label,
+      canApplyRetainedDeposit: organizationId === PILOT_ORGANIZATION_ID
+        && sourceType === "lease_deposit_event" && row.entry_label === "Deposit kept"
+        && row.day_unknown === false && Number(row.amount) > 0,
     }];
   });
 }

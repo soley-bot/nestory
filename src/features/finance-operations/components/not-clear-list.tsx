@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { RetainedDepositControl } from "./retained-deposit-control";
 import type { NotClearEntry } from "@/features/finance-operations/data/not-clear-entries";
 import { clearNotClearEntryAction } from "@/features/finance-operations/not-clear-actions";
 import type { FinanceOperationsActionState } from "@/features/finance-operations/finance-operations.types";
@@ -15,15 +16,18 @@ import { formatMoneyDisplay } from "@/lib/money/format";
  * mark it clear, or open the entry to fix anything else.
  */
 export function NotClearList({
-  description = "Check each note against the latest records before entering money. Mark it as clear once verified.",
+  description = "Mark as clear only closes the question. If you’re unsure, leave it open.",
   entries,
+  canApplyRetainedDeposit = false,
   title = "Not clear",
 }: {
   description?: string;
   entries: NotClearEntry[];
+  canApplyRetainedDeposit?: boolean;
   title?: string;
 }) {
-  if (entries.length === 0) return null;
+  const [appliedMessage, setAppliedMessage] = useState("");
+  if (entries.length === 0 && !appliedMessage) return null;
   return (
     <section aria-labelledby="not-clear-heading" className="border-b border-border bg-card px-4 py-3 sm:px-6">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
@@ -32,7 +36,8 @@ export function NotClearList({
         </h2>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
-      <div className="max-h-80 overflow-auto">
+      {appliedMessage ? <p className="mb-2 text-sm text-success" role="status">{appliedMessage}</p> : null}
+      {entries.length > 0 ? <div className="max-h-80 overflow-auto">
         <table className="w-full min-w-[56rem] text-sm">
           <thead className="bg-[var(--table-header-bg)] text-left text-xs text-muted-foreground">
             <tr>
@@ -45,15 +50,15 @@ export function NotClearList({
             </tr>
           </thead>
           <tbody>
-            {entries.map((entry) => <NotClearRow entry={entry} key={`${entry.id}:${entry.propertyLabel}`} />)}
+            {entries.map((entry) => <NotClearRow entry={entry} canApplyRetainedDeposit={canApplyRetainedDeposit} onApplied={setAppliedMessage} key={`${entry.id}:${entry.propertyLabel}`} />)}
           </tbody>
         </table>
-      </div>
+      </div> : null}
     </section>
   );
 }
 
-function NotClearRow({ entry }: { entry: NotClearEntry }) {
+function NotClearRow({ entry, canApplyRetainedDeposit, onApplied }: { entry: NotClearEntry; canApplyRetainedDeposit: boolean; onApplied: (message: string) => void }) {
   const [state, action, pending] = useActionState<FinanceOperationsActionState, FormData>(clearNotClearEntryAction, {});
   const [day, setDay] = useState("");
   const monthStart = entry.bookedDate;
@@ -75,8 +80,14 @@ function NotClearRow({ entry }: { entry: NotClearEntry }) {
           </>
         ) : formatDate(entry.bookedDate)}
       </td>
-      <td className="py-2 pr-3">{entry.note ?? (entry.dayUnknown ? "Add the day" : "")}</td>
+      <td className="py-2 pr-3">
+        {entry.note ?? (entry.dayUnknown ? "Add the day" : "")}
+        <span className="block text-xs text-muted-foreground">{reviewHint(entry)}</span>
+      </td>
       <td className="py-2">
+        {entry.canApplyRetainedDeposit && canApplyRetainedDeposit ? (
+          <RetainedDepositControl flagId={entry.id} expectedAmount={entry.amount} onApplied={onApplied} />
+        ) : null}
         <form action={action} className="flex flex-wrap items-center justify-end gap-2">
           <input name="flagId" type="hidden" value={entry.id} />
           {entry.dayUnknown ? (
@@ -94,9 +105,7 @@ function NotClearRow({ entry }: { entry: NotClearEntry }) {
           {entry.dayUnknown && day ? (
             <Button disabled={pending} size="sm" type="submit">Save day</Button>
           ) : (
-            <Button disabled={pending} size="sm" type="submit" variant="outline">
-              Mark as clear
-            </Button>
+            <Button disabled={pending} size="sm" type="submit" variant="outline">Mark as clear</Button>
           )}
           {entry.fixHref ? (
             <Link className="text-sm font-medium text-primary underline-offset-2 hover:underline" href={entry.fixHref}>
@@ -110,6 +119,24 @@ function NotClearRow({ entry }: { entry: NotClearEntry }) {
       </td>
     </tr>
   );
+}
+
+export function reviewHint(entry: Pick<NotClearEntry, "sourceType" | "entryLabel" | "dayUnknown">): string {
+  if (entry.dayUnknown) return "Check the actual date, then save it.";
+  switch (entry.sourceType) {
+    case "lease_deposit_event":
+      if (entry.entryLabel === "Deposit kept") return "Already credited or nothing due? Mark as clear.";
+      if (entry.entryLabel === "Deposit received") return "Check the receipt date. Don’t enter the deposit again.";
+      return "Check the refund or rent payment against the deposit history.";
+    case "tenant_invoice_payment": return "Check payment history before entering anything.";
+    case "tenant_invoice_line":
+    case "tenant_invoice_correction": return "Check the bill. If it’s wrong, fix it first.";
+    case "expense_transaction": return "Check the bill and receipt. Fix any mistake first.";
+    case "lease_lifecycle_event": return "Check the lease dates and terms.";
+    case "owner_cash_event":
+    case "property_withdrawal": return "Check the owner account history before entering anything.";
+    case "owner_profile_question": return "Check the owner’s details before closing the statement.";
+  }
 }
 
 function lastDayOfMonth(monthStart: string) {

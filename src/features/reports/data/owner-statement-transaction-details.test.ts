@@ -48,6 +48,25 @@ const rent: Records = {
   units: [{ id: "unit", unit_number: "The PEAK #2807" }],
 };
 describe("statement source unit attribution", () => {
+  it("enriches a retained deposit credit through checked lineage without changing frozen money", async () => {
+    const model = fixture("retained_deposit_owner_credit");
+    model.organizationId = "00000000-0000-4000-8000-000000000001";
+    model.propertyId = "00000000-0000-4000-8000-000000000002";
+    model.ownerPersonId = "00000000-0000-4000-8000-000000000003";
+    const eventId = "00000000-0000-4000-8000-000000000090";
+    const unitId = "00000000-0000-4000-8000-000000000091";
+    model.lines[0].sources[0].sourceLineId = eventId;
+    model.lines[0].sources[0].sourceFingerprint = "a".repeat(64);
+    const before = structuredClone(model);
+    const records = { units: [{ id: unitId, unit_number: "E1" }] };
+    const rpc = vi.fn(async () => ({ data: {
+      organizationId: model.organizationId, propertyId: model.propertyId, ownerPersonId: model.ownerPersonId,
+      depositEventId: eventId, sourceFingerprint: "a".repeat(64), unitId,
+    }, error: null }));
+    expect(await loadStatementTransactionDetails(client(model, {}, rpc), model, identity, finance(model, records)))
+      .toEqual({ 1: { unit: "E1", name: "", category: "Retained Deposit Credit" } });
+    expect(model).toEqual(before);
+  });
   it("follows rent allocation to its unit and tenant without changing frozen money", async () => {
     const model = fixture("tenant_rent_receipt");
     const before = structuredClone(model);
