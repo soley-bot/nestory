@@ -41,9 +41,9 @@ INSERT INTO public.leases(id, organization_id, property_id, unit_id, primary_ten
 SELECT lease, org, property, unit, tenant FROM money_scope;
 INSERT INTO public.lease_deposits(id, organization_id, lease_id, amount, currency) SELECT deposit, org, lease, 800, 'USD'::public.currency_code FROM money_scope;
 INSERT INTO public.lease_deposit_events(id, organization_id, property_id, lease_deposit_id, event_type, event_date, amount, created_by, reference)
-SELECT deposit_received, org, property, deposit, 'received', month_start, 800, admin, NULL FROM money_scope
-UNION ALL SELECT deposit_reversed, org, property, deposit, 'received', month_start, 50, admin, NULL FROM money_scope
-UNION ALL SELECT deposit_kept, org, property, deposit, 'retained', month_start + 14, 100, admin, NULL FROM money_scope;
+SELECT deposit_received, org, property, deposit, 'received', month_start, 800, admin, 'Opening amount. Not clear: when received?' FROM money_scope
+UNION ALL SELECT deposit_reversed, org, property, deposit, 'received', month_start, 50, admin, 'Old entry. Not clear: duplicate?' FROM money_scope
+UNION ALL SELECT deposit_kept, org, property, deposit, 'retained', month_start + 14, 100, admin, 'Kept. Not clear: check this' FROM money_scope;
 INSERT INTO public.lease_deposit_events(organization_id, property_id, lease_deposit_id, event_type, event_date, amount, created_by, reversal_of_id)
 SELECT org, property, deposit, 'reversed', month_start, 50, admin, deposit_reversed FROM money_scope;
 INSERT INTO public.owner_cash_events(id, organization_id, property_id, owner_person_id, currency, event_type, event_date, amount,
@@ -152,6 +152,36 @@ SELECT results_eq($$SELECT entry_label, note FROM public.list_open_finance_entry
     ('Payment to owner', 'not clear - which bank account'),
     ('Deposit kept', 'Why was it kept?')$$,
   'their text becomes the note');
+RESET ROLE;
+
+-- Older deposit notes also put an explicit question after the explanation.
+-- The fixtures above include an already cleared receipt, a reversed receipt
+-- and a retention with a newer open note. Leave all three alone.
+SET LOCAL session_replication_role = replica;
+INSERT INTO public.lease_deposit_events(organization_id, property_id, lease_deposit_id, event_type, event_date, amount, created_by, reference)
+SELECT org, property, deposit, 'received', month_start, 35, admin, 'Held earlier. Not clear: which day?' FROM money_scope
+UNION ALL SELECT org, property, deposit, 'retained', month_start + 5, 15, admin, 'Moved to owner. NOT CLEAR: already credited?' FROM money_scope
+UNION ALL SELECT org, property, deposit, 'received', month_start, 45, admin, 'The payment did not clear: bank rejected it' FROM money_scope
+UNION ALL SELECT org, property, deposit, 'received', month_start, 55, admin, 'Bank note. Not clear later' FROM money_scope;
+SET LOCAL session_replication_role = origin;
+SELECT ok(NOT has_function_privilege('authenticated', 'app_private.flag_inline_deposit_questions(uuid)', 'EXECUTE'),
+  'the deposit backfill is not callable by staff');
+SELECT is(app_private.flag_inline_deposit_questions(gen_random_uuid()), 0,
+  'the backfill stays within the selected organization');
+SELECT is((SELECT app_private.flag_inline_deposit_questions(org) FROM money_scope), 2,
+  'only new live entries with explicit inline questions are flagged');
+SELECT is((SELECT app_private.flag_inline_deposit_questions(org) FROM money_scope), 0,
+  'the backfill never duplicates an open flag or reopens a cleared one');
+SET LOCAL ROLE authenticated;
+SELECT results_eq(
+  $$SELECT entry_label, amount, booked_date - s.month_start, note FROM money_scope s,
+    public.list_open_finance_entry_flags(s.org, s.property, s.month_start) f
+    WHERE source_type = 'lease_deposit_event' ORDER BY amount$$,
+  $$VALUES ('Deposit kept'::text, 15::numeric, 5, 'Moved to owner. NOT CLEAR: already credited?'::text),
+    ('Deposit received', 25, 2, 'Not clear: pet deposit or security?'),
+    ('Deposit received', 35, 0, 'Held earlier. Not clear: which day?'),
+    ('Deposit kept', 100, 14, 'Why was it kept?')$$,
+  'statement review keeps the original amounts, dates, context and staff notes');
 RESET ROLE;
 
 SELECT * FROM finish();

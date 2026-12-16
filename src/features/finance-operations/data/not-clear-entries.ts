@@ -2,8 +2,16 @@ import { ownerCashActivityHref } from "@/features/owner-balances/owner-account-v
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { NOT_CLEAR_SOURCE_TYPES, type NotClearSourceType } from "@/features/finance-operations/not-clear";
 
+const NOT_CLEAR_REVIEW_SOURCE_TYPES = [
+  "tenant_invoice_line",
+  "tenant_invoice_correction",
+  "lease_lifecycle_event",
+] as const;
+
+type NotClearListedSourceType = NotClearSourceType | (typeof NOT_CLEAR_REVIEW_SOURCE_TYPES)[number];
+
 export type NotClearEntry = {
-  amount: number;
+  amount: number | null;
   bookedDate: string;
   dayUnknown: boolean;
   entryLabel: string;
@@ -11,13 +19,13 @@ export type NotClearEntry = {
   id: string;
   note: string | null;
   propertyLabel: string;
-  sourceType: NotClearSourceType;
+  sourceType: NotClearListedSourceType;
   unitLabel: string | null;
 };
 
 /**
- * Open "Not clear" money entries (expenses, rent payments, deposit activity
- * and owner money), unit first. Pass a property and
+ * Open "Not clear" money entries and historical review questions, unit first.
+ * Pass a property and
  * month to see only one owner statement's entries. A read failure shows no
  * list rather than breaking the page around it.
  */
@@ -33,26 +41,27 @@ export async function getNotClearEntries(
   });
   if (error || !Array.isArray(data)) return [];
   return data.flatMap((row) => {
-    const sourceType = NOT_CLEAR_SOURCE_TYPES.find((type) => type === row.source_type);
+    const question = NOT_CLEAR_REVIEW_SOURCE_TYPES.find((type) => type === row.source_type);
+    const sourceType = question ?? NOT_CLEAR_SOURCE_TYPES.find((type) => type === row.source_type);
     if (!sourceType) return [];
     return [{
-    amount: Number(row.amount ?? 0),
-    bookedDate: row.booked_date,
-    dayUnknown: row.day_unknown,
-    entryLabel: row.entry_label,
-    fixHref: notClearFixHref(sourceType, row.open_id, row.property_id, row.booked_date),
-    id: row.id,
-    note: row.note,
-    propertyLabel: row.property_label,
-    sourceType,
-    unitLabel: row.unit_label,
+      amount: question || row.amount == null ? null : Number(row.amount),
+      bookedDate: row.booked_date,
+      dayUnknown: question ? false : row.day_unknown,
+      entryLabel: row.entry_label,
+      fixHref: notClearFixHref(sourceType, row.open_id, row.property_id, row.booked_date),
+      id: row.id,
+      note: row.note,
+      propertyLabel: row.property_label,
+      sourceType,
+      unitLabel: row.unit_label,
     }];
   });
 }
 
 /** Where "Fix" goes: the expense, the rent bill, the lease or the owner's account for that month. */
 export function notClearFixHref(
-  sourceType: NotClearSourceType,
+  sourceType: NotClearListedSourceType,
   openId: string | null,
   propertyId: string,
   bookedDate: string,
@@ -68,5 +77,9 @@ export function notClearFixHref(
     case "owner_cash_event":
     case "property_withdrawal":
       return ownerCashActivityHref(propertyId, bookedDate.slice(0, 7), openId);
+    case "tenant_invoice_line":
+    case "tenant_invoice_correction":
+    case "lease_lifecycle_event":
+      return null;
   }
 }
