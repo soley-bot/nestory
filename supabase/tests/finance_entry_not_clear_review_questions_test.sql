@@ -188,5 +188,104 @@ SELECT is((SELECT jsonb_agg(to_jsonb(l) ORDER BY l.id) FROM public.tenant_invoic
 SELECT is((SELECT count(*) FROM public.tenant_invoice_payments WHERE organization_id = (SELECT org FROM flag_scope)),
   (SELECT payments FROM review_money_before), 'review questions never create a payment');
 
+-- Owner profile notes remain private even to finance staff in the same branch.
+CREATE TEMP TABLE owner_question_cases AS
+SELECT kind, gen_random_uuid() AS person_id, gen_random_uuid() AS assignment_id,
+  CASE WHEN kind = 'eligible' THEN s.property ELSE gen_random_uuid() END AS property_id,
+  CASE WHEN kind = 'eligible' THEN s.unit ELSE gen_random_uuid() END AS unit_id
+FROM flag_scope s CROSS JOIN unnest(ARRAY['eligible', 'general', 'inline', 'too_long',
+  'no_author', 'archived_person', 'ambiguous', 'future', 'ended',
+  'archived_assignment', 'archived_property']) AS kind;
+GRANT SELECT ON owner_question_cases TO authenticated;
+SET LOCAL session_replication_role = replica;
+INSERT INTO public.properties(id, organization_id, name, code, property_type, branch_id, archived_at)
+SELECT c.property_id, s.org, 'Owner question ' || c.kind, 'OWNER-' || c.kind, 'apartment', s.branch_one,
+  CASE WHEN c.kind = 'archived_property' THEN now() END
+FROM owner_question_cases c CROSS JOIN flag_scope s WHERE c.kind <> 'eligible';
+INSERT INTO public.units(id, organization_id, property_id, unit_number)
+SELECT c.unit_id, s.org, c.property_id, 'OWNER-1'
+FROM owner_question_cases c CROSS JOIN flag_scope s WHERE c.kind <> 'eligible';
+INSERT INTO public.people(id, organization_id, display_name, notes, created_by, archived_at)
+SELECT c.person_id, s.org, 'Owner ' || c.kind,
+  CASE c.kind WHEN 'general' THEN 'Private owner contact and background details.'
+    WHEN 'inline' THEN 'Private background. Not clear: do not copy general owner notes.'
+    WHEN 'too_long' THEN 'Not clear: ' || repeat('x', 300)
+    ELSE 'Not clear: verify owner account details.' END,
+  CASE WHEN c.kind <> 'no_author' THEN s.admin END,
+  CASE WHEN c.kind = 'archived_person' THEN now() END
+FROM owner_question_cases c CROSS JOIN flag_scope s;
+INSERT INTO public.property_owners(id, organization_id, property_id, person_id, ownership_percent, started_on, ended_on, archived_at, created_by)
+SELECT c.assignment_id, s.org, c.property_id, c.person_id, 100,
+  CASE c.kind WHEN 'future' THEN current_date + 1 ELSE s.month_start END,
+  CASE WHEN c.kind = 'ended' THEN current_date - 1 END,
+  CASE WHEN c.kind = 'archived_assignment' THEN now() END, s.admin
+FROM owner_question_cases c CROSS JOIN flag_scope s;
+-- An assignment ending next month still makes attribution ambiguous today.
+INSERT INTO public.property_owners(organization_id, property_id, person_id, ownership_percent, started_on, ended_on, created_by)
+SELECT s.org, s.property_two, c.person_id, 100, s.month_start, current_date + 30, s.admin
+FROM owner_question_cases c CROSS JOIN flag_scope s WHERE c.kind = 'ambiguous';
+SET LOCAL session_replication_role = origin;
+CREATE TEMP TABLE owner_question_before AS SELECT
+  (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.people p WHERE p.organization_id = s.org) AS people,
+  (SELECT jsonb_agg(to_jsonb(o) ORDER BY o.id) FROM public.property_owners o WHERE o.organization_id = s.org) AS assignments,
+  (SELECT jsonb_agg(to_jsonb(e) ORDER BY e.id) FROM public.owner_cash_events e WHERE e.organization_id = s.org) AS owner_cash
+FROM flag_scope s;
+
+SELECT ok(NOT has_function_privilege('authenticated', 'app_private.flag_owner_profile_questions(uuid)', 'EXECUTE'),
+  'staff cannot invoke the owner profile backfill');
+SELECT ok(NOT has_function_privilege('anon', 'app_private.flag_owner_profile_questions(uuid)', 'EXECUTE'),
+  'anonymous callers cannot invoke the owner profile backfill');
+SELECT ok(NOT (SELECT prosecdef FROM pg_proc WHERE oid = 'app_private.flag_owner_profile_questions(uuid)'::regprocedure),
+  'owner profile backfill runs with invoker privileges');
+SELECT is(app_private.flag_owner_profile_questions((SELECT org FROM flag_scope)), 1,
+  'only an explicit short question with one current owner assignment is copied');
+SELECT results_eq($$SELECT source_id, property_id, unit_id, booked_date, note FROM public.finance_entry_flags
+  WHERE organization_id = (SELECT org FROM flag_scope) AND source_type = 'owner_profile_question'$$,
+  $$SELECT c.assignment_id, c.property_id, c.unit_id, s.month_start, 'Not clear: verify owner account details.'::text
+    FROM owner_question_cases c CROSS JOIN flag_scope s WHERE c.kind = 'eligible'$$,
+  'question uses assignment identity, its start date, and the single active unit');
+SELECT is(app_private.flag_owner_profile_questions((SELECT org FROM flag_scope)), 0,
+  'owner question backfill is idempotent while open');
+CREATE TEMP TABLE owner_question_flag AS SELECT id FROM public.finance_entry_flags
+WHERE organization_id = (SELECT org FROM flag_scope) AND source_type = 'owner_profile_question';
+GRANT SELECT ON owner_question_flag TO authenticated;
+
+SELECT set_config('request.jwt.claim.sub', 'c0190000-0000-4000-8000-000000000013', true);
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*) FROM public.finance_entry_flags WHERE source_type = 'owner_profile_question'), 0::bigint,
+  'same-branch expense staff cannot directly read private owner questions');
+SELECT is((SELECT count(*) FROM public.list_open_finance_entry_flags((SELECT org FROM flag_scope))
+  WHERE source_type = 'owner_profile_question'), 0::bigint,
+  'same-branch expense staff cannot list private owner questions');
+SELECT throws_ok($$SELECT public.clear_finance_entry_flag(s.org, f.id, NULL) FROM flag_scope s CROSS JOIN owner_question_flag f$$,
+  '42501', NULL, 'same-branch expense staff cannot clear private owner questions');
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', 'c0190000-0000-4000-8000-000000000011', true);
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*) FROM public.finance_entry_flags WHERE source_type = 'owner_profile_question'), 1::bigint,
+  'Super Admin can directly read the private owner question');
+SELECT results_eq($$SELECT source_id, amount, open_id, day_unknown FROM public.list_open_finance_entry_flags((SELECT org FROM flag_scope))
+  WHERE source_type = 'owner_profile_question'$$,
+  $$SELECT assignment_id, NULL::numeric, NULL::uuid, false FROM owner_question_cases WHERE kind = 'eligible'$$,
+  'Super Admin sees a review-only question without money or an edit target');
+SELECT lives_ok($$SELECT public.clear_finance_entry_flag(s.org, f.id, NULL) FROM flag_scope s CROSS JOIN owner_question_flag f$$,
+  'Super Admin can clear the private owner question');
+SELECT is((SELECT count(*) FROM public.list_open_finance_entry_flags((SELECT org FROM flag_scope))
+  WHERE source_type = 'owner_profile_question'), 0::bigint, 'cleared owner question leaves the list');
+RESET ROLE;
+SELECT is(app_private.flag_owner_profile_questions((SELECT org FROM flag_scope)), 0,
+  'owner profile backfill preserves cleared decisions');
+SELECT results_eq($$SELECT status FROM public.finance_entry_flags WHERE organization_id = (SELECT org FROM flag_scope)
+  AND source_type = 'owner_profile_question'$$, $$VALUES ('cleared'::text)$$,
+  'one cleared history row remains without duplication');
+SELECT is((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.people p WHERE p.organization_id = (SELECT org FROM flag_scope)),
+  (SELECT people FROM owner_question_before), 'review preserves original private owner notes');
+SELECT is((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.id) FROM public.property_owners o WHERE o.organization_id = (SELECT org FROM flag_scope)),
+  (SELECT assignments FROM owner_question_before), 'review preserves owner assignments');
+SELECT is((SELECT jsonb_agg(to_jsonb(e) ORDER BY e.id) FROM public.owner_cash_events e WHERE e.organization_id = (SELECT org FROM flag_scope)),
+  (SELECT owner_cash FROM owner_question_before), 'owner questions do not create or change owner cash');
+SELECT is((SELECT count(*) FROM public.tenant_invoice_payments WHERE organization_id = (SELECT org FROM flag_scope)),
+  (SELECT payments FROM review_money_before), 'owner questions do not create tenant payments');
+
 SELECT * FROM finish();
 ROLLBACK;

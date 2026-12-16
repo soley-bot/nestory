@@ -6,6 +6,7 @@ const NOT_CLEAR_REVIEW_SOURCE_TYPES = [
   "tenant_invoice_line",
   "tenant_invoice_correction",
   "lease_lifecycle_event",
+  "owner_profile_question",
 ] as const;
 
 type NotClearListedSourceType = NotClearSourceType | (typeof NOT_CLEAR_REVIEW_SOURCE_TYPES)[number];
@@ -80,6 +81,7 @@ export function notClearFixHref(
     case "tenant_invoice_line":
     case "tenant_invoice_correction":
     case "lease_lifecycle_event":
+    case "owner_profile_question":
       return null;
   }
 }
