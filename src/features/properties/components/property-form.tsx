@@ -273,7 +273,7 @@ export function PropertyForm({
 
       {!isOwnerScope ? (
       <FormSection title="Property details">
-        {!isEditMode && creationBranchOptions !== undefined ? (
+        {!isEditMode && creationBranchOptions !== undefined && creationBranchOptions.length > 0 ? (
           <RecordField
             error={state.fieldErrors?.branchId?.[0]}
             label="Branch"

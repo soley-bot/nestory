@@ -67,6 +67,16 @@ describe("Pilot draft preparation", () => {
     expect(ownerStatementStep(month([]), false, true).kind).toBe("close");
   });
 
+  it("prepares a month where a fee payment only waits for its fee to be assigned", () => {
+    const waiting = { state: "blocked", remediation_code: "legacy_owner_cash_settlement_source_unallocated" };
+    expect(ownerStatementStep(month([{ code: "source_allocation_incomplete", sources: [{ state: "pending" }, waiting] }]), true, true).kind).toBe("prepare");
+    // Nothing in this month for it to wait for: a person must look.
+    expect(ownerStatementStep(month([{ code: "source_allocation_incomplete", sources: [waiting] }]), false, true).kind).toBe("check");
+    // Ownership problems still need a person.
+    expect(ownerStatementStep(month([{ code: "source_allocation_incomplete", sources: [{ state: "pending" },
+      { state: "blocked", remediation_code: "owner_roster_missing" }] }]), false, true).kind).toBe("check");
+  });
+
   it("leaves other workspaces on the manual steps", () => {
     expect(ownerStatementStep(month([pending]), false, false).kind).toBe("check");
   });
