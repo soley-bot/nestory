@@ -83,6 +83,19 @@ SELECT throws_ok($$SELECT public.preview_retained_deposit_credit(org,kept_flag) 
 RESET ROLE;
 UPDATE public.property_owners SET started_on=s.month_start-365 FROM retained_scope s WHERE property_id=s.property;
 
+-- An imported net remainder may have one matching receipt and one retention,
+-- but a larger lease requirement. It needs the complete settlement first.
+SET LOCAL session_replication_role=replica;
+UPDATE public.lease_deposits d SET amount=900 FROM retained_scope s WHERE d.id=s.deposit;
+SET LOCAL session_replication_role=origin;
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT public.preview_retained_deposit_credit(org,kept_flag) FROM retained_scope$$,'23514',NULL,'a partial deposit recorded as fully retained is ineligible');
+SELECT throws_ok($$SELECT public.apply_retained_deposit_to_owner(org,kept_flag,preview->>'fingerprint',true) FROM retained_scope$$,'23514',NULL,'a prior preview cannot post an imported remainder');
+RESET ROLE;
+SET LOCAL session_replication_role=replica;
+UPDATE public.lease_deposits d SET amount=750.25 FROM retained_scope s WHERE d.id=s.deposit;
+SET LOCAL session_replication_role=origin;
+
 INSERT INTO public.financial_month_locks(organization_id,month_start,is_locked,reason,locked_by)
 SELECT org,month_start,true,'Protect retained credit month',admin FROM retained_scope;
 SET LOCAL ROLE authenticated;

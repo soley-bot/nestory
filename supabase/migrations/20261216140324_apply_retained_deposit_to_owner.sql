@@ -134,7 +134,10 @@ BEGIN
   JOIN public.units u ON u.organization_id=p.organization_id AND u.property_id=p.id AND u.id=l.unit_id
   WHERE d.id=e.lease_deposit_id AND d.organization_id=f.organization_id AND d.currency=e.currency
     AND p.id=f.property_id AND u.id=f.unit_id AND l.archived_at IS NULL AND p.archived_at IS NULL
-    AND u.archived_at IS NULL AND l.status='ended' AND d.status='forfeited';
+    AND u.archived_at IS NULL AND l.status='ended' AND d.status='forfeited'
+    -- An imported remainder can look fully settled when the refund and rent
+    -- split have not been recorded. Never treat it as a full forfeiture.
+    AND d.amount=e.amount;
   IF NOT FOUND THEN RAISE EXCEPTION 'Check the lease and unit' USING ERRCODE='23514'; END IF;
 
   -- Only a fully retained, single-receipt settlement. Partial refunds,
