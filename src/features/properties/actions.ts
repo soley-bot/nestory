@@ -5,6 +5,7 @@ import { MAX_SERVER_UPLOAD_BYTES } from "@/lib/uploads/upload-limits";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createAssetPhotoAction } from "@/features/photos/actions";
+import { getActivePropertyBranchOptions } from "@/features/properties/data/property-branches";
 import { requirePermission, requireWorkspaceContext } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { validateUploadedFileContent } from "@/lib/uploads/upload-content";
@@ -257,13 +258,19 @@ export async function createPropertyAction(
     return invalidFormState(parsed.error);
   }
 
-  const parsedBranchId = propertyBranchIdSchema.safeParse(
-    context.isSuperAdmin
-      ? readString(formData, "branchId")
-      : context.branchId ?? "",
-  );
+  const submittedBranchId = context.isSuperAdmin
+    ? readString(formData, "branchId")
+    : context.branchId ?? "";
+  // A workspace that has not set up any branch cannot offer one to choose.
+  // Its Super Admin adds the Property without a branch, which the database
+  // allows only for a Super Admin and only while ordinary access is off.
+  const createsWithoutBranch =
+    context.isSuperAdmin &&
+    submittedBranchId === "" &&
+    (await getActivePropertyBranchOptions(context.organizationId)).length === 0;
+  const parsedBranchId = propertyBranchIdSchema.safeParse(submittedBranchId);
 
-  if (!parsedBranchId.success) {
+  if (!createsWithoutBranch && !parsedBranchId.success) {
     return {
       fieldErrors: {
         branchId: [
@@ -289,7 +296,8 @@ export async function createPropertyAction(
   const createPayload = {
     p_address: nullableString(parsed.data.address),
     p_code: nullableString(parsed.data.code),
-    p_branch_id: parsedBranchId.data,
+    // Leaving the branch out selects the Property RPC without a branch.
+    ...(parsedBranchId.success ? { p_branch_id: parsedBranchId.data } : {}),
     p_idempotency_key: parsed.data.idempotencyKey,
     p_name: parsed.data.name,
     p_organization_id: context.organizationId,

@@ -246,7 +246,7 @@ describe("PropertyScreen redesign contract", () => {
     expect(screen.getByRole("option", { name: "Riverside" })).toBeTruthy();
   });
 
-  it("shows an empty required branch choice when no active branch is available", () => {
+  it("leaves the branch out when the workspace has no active branch", () => {
     render(
       <PropertyForm
         creationBranchOptions={[]}
@@ -256,11 +256,8 @@ describe("PropertyScreen redesign contract", () => {
       />,
     );
 
-    const branch = screen.getByRole("combobox", { name: /^Branch/ });
-    expect(branch.getAttribute("aria-required")).toBe("true");
-    fireEvent.click(branch);
-    expect(screen.getAllByRole("option")).toHaveLength(1);
-    expect(screen.getByRole("option", { name: "Select branch" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: /^Branch/ })).toBeNull();
+    expect(screen.getByRole("textbox", { name: /Property name/ })).toBeTruthy();
   });
 
   it("keeps an ordinary writer's authenticated branch implicit", () => {
