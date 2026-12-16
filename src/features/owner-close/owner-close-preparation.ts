@@ -61,15 +61,27 @@ function canPrepareDraft(checks: OwnerCloseBlocker[]): boolean {
     checks.every(item => item.code !== "source_allocation_incomplete" || hasOnlyPendingSources(item));
 }
 
-// The draft command assigns only sources still waiting to be assigned. A source in
-// any other state needs a person, so the manual review stays the next step.
+// The draft command assigns every source still waiting to be assigned, in order,
+// and rereads the list after each one. A source that only waits for an earlier
+// source (a fee payment before its fee is assigned) is assigned in the same
+// command, so it does not need a person. Any other state does.
+const WAITS_FOR_EARLIER_SOURCE = [
+  "legacy_owner_cash_settlement_source_unallocated",
+  "legacy_owner_cash_reversal_source_unallocated",
+];
+
 function hasOnlyPendingSources(blocker: OwnerCloseBlocker): boolean {
   const detail = blocker.detail;
   const sources = Array.isArray(blocker.sources) ? blocker.sources
     : detail && typeof detail === "object" && Array.isArray((detail as { sources?: unknown }).sources)
       ? (detail as { sources: unknown[] }).sources : null;
-  return !sources || sources.every(source =>
-    !!source && typeof source === "object" && (source as { state?: unknown }).state === "pending");
+  if (!sources) return true;
+  const state = (source: unknown) => !!source && typeof source === "object" ? (source as { state?: unknown }).state : null;
+  const waits = (source: unknown) => state(source) === "blocked" &&
+    WAITS_FOR_EARLIER_SOURCE.includes(String((source as { remediation_code?: unknown }).remediation_code));
+  // A waiting source needs a pending one in the same month to wait for.
+  return sources.every(source => state(source) === "pending" || waits(source)) &&
+    (sources.some(source => state(source) === "pending") || !sources.some(waits));
 }
 
 export function isCalculationCheck(code: string): boolean {
