@@ -53,6 +53,23 @@ describe("Not clear list", () => {
     expect(screen.getByRole("heading", { name: "Not clear (2)" })).toBeTruthy();
   });
 
+  it.each(["tenant_invoice_line", "tenant_invoice_correction", "lease_lifecycle_event"] as const)("shows %s as a review question without money or a Fix link", (sourceType) => {
+    const review: NotClearEntry = {
+      ...question,
+      amount: null,
+      entryLabel: "Historical entry to verify",
+      fixHref: null,
+      note: "Please verify the source record",
+      sourceType,
+    };
+    render(<NotClearList entries={[review]} />);
+    const row = screen.getAllByRole("row")[1];
+    expect(within(row).getAllByRole("cell")[2].textContent).toBe("—");
+    expect(within(row).getByText("Please verify the source record")).toBeTruthy();
+    expect(within(row).queryByRole("link", { name: "Fix" })).toBeNull();
+    expect(within(row).getByRole("button", { name: "Mark as clear" })).toBeTruthy();
+  });
+
   it("keeps the day inside the booked month and saves it from the row", async () => {
     mocks.clear.mockResolvedValue({ status: "success", message: "Day saved." });
     const user = userEvent.setup();

@@ -15,7 +15,7 @@ import { formatMoneyDisplay } from "@/lib/money/format";
  * mark it clear, or open the entry to fix anything else.
  */
 export function NotClearList({
-  description = "Saved on a best guess. Add the missing day, or open the entry to fix it, then mark it clear.",
+  description = "Check each note against the latest records before entering money. Mark it as clear once verified.",
   entries,
   title = "Not clear",
 }: {
@@ -66,7 +66,7 @@ function NotClearRow({ entry }: { entry: NotClearEntry }) {
         <span className="block text-xs text-muted-foreground">{entry.propertyLabel}</span>
       </td>
       <td className="py-2 pr-3">{entry.entryLabel}</td>
-      <td className="py-2 pr-3 text-right tabular-nums">{formatMoneyDisplay(entry.amount).primary}</td>
+      <td className="py-2 pr-3 text-right tabular-nums">{entry.amount === null ? "—" : formatMoneyDisplay(entry.amount).primary}</td>
       <td className="py-2 pr-3 whitespace-nowrap">
         {entry.dayUnknown ? (
           <>
