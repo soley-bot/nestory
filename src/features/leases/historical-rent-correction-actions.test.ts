@@ -195,6 +195,19 @@ describe("historical rent correction actions", () => {
     await expect(previewHistoricalRentCorrectionAction({}, form)).resolves.toMatchObject({ status: "error" });
   });
 
+  it("accepts a signed held fee increase without allocating rent", async () => {
+    const form = correctionForm();
+    form.set("correctedManagementFeeAmount", "50");
+    rpc.mockResolvedValue({ data: previewData({
+      correctionMode: "management_fee", originalManagementFeeAmount: 48, correctedManagementFeeAmount: 50,
+      heldFeeCorrection: { previousAmount: 48, correctedAmount: 50, ownerBalanceIncrease: -2, paymentDate: "2026-10-08" },
+    }), error: null });
+    await expect(previewHistoricalRentCorrectionAction({}, form)).resolves.toMatchObject({
+      status: "preview", preview: { heldFeeCorrection: { ownerBalanceIncrease: -2 } },
+    });
+    expect(rpc).toHaveBeenCalledOnce();
+  });
+
   it("shares unshared rent payments to the owner, then previews again", async () => {
     const allocationId = "22222222-2222-4222-8222-222222222222";
     rpc

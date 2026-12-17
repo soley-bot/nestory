@@ -194,11 +194,11 @@ SELECT is((SELECT preview->'heldFeeCorrection' FROM held_cases WHERE name='reduc
  FROM held_cases WHERE name='reduce'),'preview explains the 35 cash release and original payment date');
 SELECT is((SELECT (preview->'heldFeeCorrection'->>'ownerBalanceIncrease')::numeric FROM held_cases WHERE name='zero'),100::numeric,
  'zero fee preview releases the full 100');
-UPDATE held_cases SET target=200 WHERE name='reduce';
-SELECT ok((pg_temp.held_preview('reduce')->'blockers') @> '[{"code":"management_fee_held_increase"}]'::jsonb,
- 'an increase to an already held fee is blocked');
+UPDATE held_cases SET target=100000 WHERE name='reduce';
+SELECT ok((pg_temp.held_preview('reduce')->'blockers') @> '[{"code":"management_fee_held_insufficient_cash"}]'::jsonb,
+ 'an increase beyond available held funds is blocked');
 UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name='reduce';
-SELECT throws_ok($$SELECT pg_temp.held_apply('reduce')$$,'55000','historical_rent_correction_blocked','apply cannot bypass held increase blocker');
+SELECT throws_ok($$SELECT pg_temp.held_apply('reduce')$$,'55000','historical_rent_correction_blocked','apply cannot bypass insufficient held funds');
 UPDATE held_cases SET target=155,preview=NULL WHERE name='reduce';
 UPDATE held_cases SET preview=pg_temp.held_preview(name);
 SELECT public.set_financial_month_lock((SELECT organization_id FROM lease_rent_state),
@@ -437,5 +437,208 @@ SELECT is((SELECT sum(r.consumed_amount) FROM public.owner_cash_source_consumpti
  WHERE m.property_id=s.property_id AND NOT EXISTS (SELECT 1 FROM public.owner_component_movements rev
  WHERE rev.reversal_of_movement_id=m.id)),465::numeric,'three active fees reserve only the three replacement amounts')
  FROM lease_rent_state s;
+
+-- Four independent increases exercise assignment and payment timing without
+-- changing the reduction fixtures or their statement expectations above.
+RESET ROLE;
+CREATE TEMP TABLE increase_cases (LIKE held_cases INCLUDING DEFAULTS);
+INSERT INTO increase_cases(name,month_start,rent,previous,target)
+SELECT n,(s.current_period_start-interval '1 month')::date,480,48,50
+FROM lease_rent_state s CROSS JOIN unnest(ARRAY[
+ 'increase_assigned_same','increase_unassigned_same',
+ 'increase_assigned_late','increase_unassigned_late']) n;
+INSERT INTO public.units(id,organization_id,property_id,unit_number)
+SELECT unit_id,organization_id,property_id,name FROM increase_cases CROSS JOIN lease_rent_state;
+INSERT INTO public.people(id,organization_id,display_name)
+SELECT tenant_id,organization_id,'Tenant '||name FROM increase_cases CROSS JOIN lease_rent_state;
+INSERT INTO public.person_roles(organization_id,person_id,role,status)
+SELECT organization_id,tenant_id,'tenant','active' FROM increase_cases CROSS JOIN lease_rent_state;
+SET LOCAL session_replication_role=replica;
+INSERT INTO public.leases(id,organization_id,property_id,unit_id,primary_tenant_person_id,status,created_by,updated_by)
+SELECT lease_id,organization_id,property_id,unit_id,tenant_id,'active',super_admin_id,super_admin_id
+FROM increase_cases CROSS JOIN lease_rent_state;
+SET LOCAL session_replication_role=origin;
+INSERT INTO public.lease_terms(organization_id,lease_id,term_sequence,start_date,end_date,rent_amount,rent_currency,
+ rent_due_day,payment_frequency,status,authority_kind,confirmed_at,confirmed_by,created_by,updated_by)
+SELECT organization_id,lease_id,2,current_period_start-200,current_period_start+90,rent,'USD',5,'monthly','active',
+ 'authoritative',now(),super_admin_id,super_admin_id,super_admin_id FROM increase_cases CROSS JOIN lease_rent_state;
+INSERT INTO public.lease_billing_terms(organization_id,lease_id,property_id,effective_from,effective_to,
+ collection_route,management_fee_mode,management_fee_value,charge_management_fee_when_active,
+ full_management_fee_during_proration,billing_recipient_kind,billing_recipient_person_id,
+ rent_calculation_timezone,short_month_due_day_rule,lease_start_proration_rule,lease_end_proration_rule,
+ mid_period_rent_change_rule,charge_through_lease_end,rule_source,confirmed_at,confirmed_by,created_by,updated_by)
+SELECT organization_id,lease_id,property_id,current_period_start-200,current_period_start+90,
+ 'through_ips','percentage',10,true,false,'individual',tenant_id,'Asia/Bangkok','last_calendar_day',
+ 'actual_days','actual_days','next_full_month',true,'lease_default_v1',now(),super_admin_id,super_admin_id,super_admin_id
+FROM increase_cases CROSS JOIN lease_rent_state;
+
+
+UPDATE increase_cases c SET payment_date=CASE WHEN c.name LIKE '%late'
+ THEN (c.month_start+interval '1 month')::date+7 ELSE c.month_start+7 END,
+ invoice_id=app_private.generate_simple_lease_rent_invoice(s.organization_id,c.lease_id,
+ c.month_start,c.month_start,'manual_recovery',s.super_admin_id) FROM lease_rent_state s;
+-- Settle from the property's existing cash before new receipts auto-apply open charges.
+UPDATE increase_cases c SET fee_id=f.id FROM public.management_fee_occurrences f WHERE f.tenant_invoice_id=c.invoice_id;
+INSERT INTO public.owner_charge_cash_allocations(organization_id,property_id,owner_invoice_line_id,allocation_date,amount,created_by)
+SELECT s.organization_id,s.property_id,l.id,c.payment_date,c.previous,s.super_admin_id
+FROM increase_cases c JOIN public.owner_invoice_lines l ON l.source_type='management_fee' AND l.source_id=c.fee_id
+CROSS JOIN lease_rent_state s;
+UPDATE public.management_fee_occurrences f SET settlement_status='held_cash'
+FROM increase_cases c WHERE f.id=c.fee_id;
+UPDATE increase_cases c SET cash_id=a.id FROM public.owner_charge_cash_allocations a
+JOIN public.owner_invoice_lines l ON l.id=a.owner_invoice_line_id WHERE l.source_id=c.fee_id;
+UPDATE increase_cases c SET payment_id=public.record_tenant_invoice_payment_with_account(s.organization_id,
+ c.invoice_id,c.rent,c.month_start+5,
+ (SELECT account_id FROM public.finance_account_source_links WHERE organization_id=s.organization_id AND source_id=s.source_id),
+ 'Synthetic increase funding',jsonb_build_array(jsonb_build_object('lineId',l.id,'amount',c.rent)),
+ 'held-fee-receipt-'||c.name)
+FROM lease_rent_state s,public.tenant_invoice_lines l WHERE l.invoice_id=c.invoice_id AND l.line_type='rent';
+SELECT public.allocate_owner_event(s.organization_id,'tenant_rent_receipt',a.id,'held-receipt-owner-'||a.id::text)
+FROM public.tenant_invoice_payment_allocations a JOIN increase_cases c ON c.payment_id=a.payment_id
+CROSS JOIN lease_rent_state s;
+SELECT public.allocate_owner_event(s.organization_id,'management_fee_occurrence',c.fee_id,'held-increase-charge-'||c.name)
+FROM increase_cases c CROSS JOIN lease_rent_state s WHERE c.name LIKE 'increase_assigned%';
+SELECT public.allocate_owner_event(s.organization_id,'owner_invoice_payment',c.cash_id,'held-increase-cash-'||c.name)
+FROM increase_cases c CROSS JOIN lease_rent_state s WHERE c.name LIKE 'increase_assigned%';
+INSERT INTO held_cases SELECT * FROM increase_cases;
+UPDATE held_cases c SET original_tenant=pg_temp.held_tenant_evidence(c.invoice_id),
+ original_fee=(SELECT to_jsonb(f) FROM public.management_fee_occurrences f WHERE f.id=c.fee_id),
+ original_cash=(SELECT to_jsonb(a) FROM public.owner_charge_cash_allocations a WHERE a.id=c.cash_id)
+WHERE name LIKE 'increase_%';
+
+-- The exception subtransaction restores only synthetic fixture changes. The
+-- pgTAP assertion is outside it, so its assertion number cannot roll back.
+CREATE FUNCTION pg_temp.held_later_reservations_block() RETURNS boolean LANGUAGE plpgsql AS $$
+DECLARE s lease_rent_state%ROWTYPE; c held_cases%ROWTYPE; available numeric; result boolean; consumer uuid;
+BEGIN
+ SELECT * INTO s FROM lease_rent_state;
+ SELECT * INTO c FROM held_cases WHERE name='increase_assigned_same';
+ BEGIN
+  -- Reserve every currently available dollar on a later day. Add subsequent
+  -- cash afterwards so the aggregate history can still cover the extra $2,
+  -- while none of that new receipt existed on the fee's original cash date.
+  SELECT sum(signed_amount) INTO available FROM public.owner_component_movements
+  WHERE property_id=s.property_id AND owner_person_id=s.owner_id AND currency='USD'
+   AND component='ips_held_owner_cash' AND event_date<=s.current_period_start+8;
+  -- Add a synthetic later consumer, then use the real source reservation
+  -- routine so all historical source dates and remaining amounts are checked.
+  SET LOCAL session_replication_role=replica;
+  INSERT INTO public.owner_component_movements(organization_id,property_id,owner_person_id,currency,
+   event_date,month_start,component,signed_amount,owner_event_owner_allocation_id,movement_order,created_by)
+  SELECT s.organization_id,s.property_id,s.owner_id,'USD',s.current_period_start+8,s.current_period_start,
+   'ips_held_owner_cash',-available,m.owner_event_owner_allocation_id,99,s.super_admin_id
+  FROM public.owner_component_movements m JOIN public.owner_event_owner_allocations oa ON oa.id=m.owner_event_owner_allocation_id
+  JOIN public.owner_event_allocation_sets e ON e.id=oa.allocation_set_id
+  JOIN public.tenant_invoice_payment_allocations receipt ON receipt.id=e.source_line_id
+  WHERE e.source_type='tenant_rent_receipt' AND receipt.payment_id=c.payment_id AND m.component='ips_held_owner_cash'
+  RETURNING id INTO consumer;
+  SET LOCAL session_replication_role=origin;
+  PERFORM app_private.consume_owner_held_cash(s.organization_id,s.property_id,s.owner_id,'USD',
+   s.current_period_start+8,consumer,available,s.super_admin_id);
+  SET LOCAL session_replication_role=replica;
+  INSERT INTO public.owner_component_movements(organization_id,property_id,owner_person_id,currency,
+   event_date,month_start,component,signed_amount,owner_event_owner_allocation_id,movement_order,created_by)
+  SELECT s.organization_id,s.property_id,s.owner_id,'USD',s.current_period_start+8,s.current_period_start,
+   'ips_held_owner_cash',100,m.owner_event_owner_allocation_id,100,s.super_admin_id
+  FROM public.owner_component_movements m WHERE m.id=consumer;
+  SET LOCAL session_replication_role=origin;
+  result := pg_temp.held_preview(c.name)->'blockers' @> '[{"code":"management_fee_held_insufficient_cash"}]'::jsonb;
+  RAISE EXCEPTION USING ERRCODE='PFT01';
+ EXCEPTION WHEN SQLSTATE 'PFT01' THEN NULL;
+ END;
+ RETURN result;
+END;
+$$;
+SELECT ok(pg_temp.held_later_reservations_block(),
+ 'later consumers reserve historical sources even when later cash keeps the running balance positive');
+
+SET LOCAL ROLE authenticated;
+SELECT ok((SELECT bool_and(a.amount=48 AND c.previous=48) FROM held_cases c
+ JOIN public.owner_charge_cash_allocations a ON a.id=c.cash_id WHERE c.name LIKE 'increase_%'),
+ 'all four increase cases begin with exactly 48 fully deducted');
+SELECT is((SELECT count(*) FROM public.owner_event_allocation_sets e JOIN held_cases c ON e.source_line_id=c.cash_id
+ WHERE c.name LIKE 'increase_%' AND e.source_type='owner_invoice_payment'),2::bigint,
+ 'two original deductions are assigned and two remain unassigned');
+UPDATE held_cases SET target=100000 WHERE name LIKE 'increase_%';
+SELECT ok(pg_temp.held_preview(name)->'blockers' @> '[{"code":"management_fee_held_insufficient_cash"}]'::jsonb,
+ name||' rejects insufficient held funding') FROM held_cases WHERE name LIKE 'increase_%';
+UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name LIKE 'increase_%';
+SELECT throws_ok(format('SELECT pg_temp.held_apply(%L)',name),'55000','historical_rent_correction_blocked',
+ name||' cannot bypass funding blocker') FROM held_cases WHERE name LIKE 'increase_%';
+UPDATE held_cases SET target=50 WHERE name LIKE 'increase_%';
+UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name LIKE 'increase_%';
+SELECT ok((preview->>'canApply')::boolean,name||' allows a funded increase') FROM held_cases WHERE name LIKE 'increase_%';
+SELECT is(preview->'heldFeeCorrection',jsonb_build_object('previousAmount',48,'correctedAmount',50,
+ 'ownerBalanceIncrease',-2,'paymentDate',payment_date),name||' preview shows the extra 2 deduction on the original day')
+ FROM held_cases WHERE name LIKE 'increase_%';
+SELECT lives_ok($$UPDATE held_cases SET result=pg_temp.held_apply(name) WHERE name='increase_assigned_same'$$,
+ 'assigned same-month fee increases from 48 to 50');
+SELECT throws_ok($$SELECT pg_temp.held_apply('increase_unassigned_same')$$,'40001','historical_rent_preview_stale',
+ 'a funding change invalidates a previously checked increase');
+UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name='increase_unassigned_same';
+SELECT lives_ok($$UPDATE held_cases SET result=pg_temp.held_apply(name) WHERE name='increase_unassigned_same'$$,
+ 'unassigned same-month fee increases from 48 to 50');
+UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name='increase_assigned_late';
+SELECT lives_ok($$UPDATE held_cases SET result=pg_temp.held_apply(name) WHERE name='increase_assigned_late'$$,
+ 'assigned next-month deduction increases from 48 to 50');
+UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name='increase_unassigned_late';
+SELECT lives_ok($$UPDATE held_cases SET result=pg_temp.held_apply(name) WHERE name='increase_unassigned_late'$$,
+ 'unassigned next-month deduction increases from 48 to 50');
+SELECT is(pg_temp.held_apply(name),result,name||' retry returns the same correction') FROM held_cases WHERE name LIKE 'increase_%';
+SELECT ok(original_tenant=pg_temp.held_tenant_evidence(invoice_id),name||' preserves every tenant receipt and invoice field')
+ FROM held_cases WHERE name LIKE 'increase_%';
+SELECT ok(c.original_fee=to_jsonb(f) AND c.original_cash=to_jsonb(a),c.name||' preserves original fee and deduction rows')
+ FROM held_cases c JOIN public.management_fee_occurrences f ON f.id=c.fee_id
+ JOIN public.owner_charge_cash_allocations a ON a.id=c.cash_id WHERE c.name LIKE 'increase_%';
+SELECT is((SELECT count(*) FROM public.tenant_invoice_corrections t WHERE t.tenant_invoice_id=c.invoice_id
+ AND t.action='management_fee'),1::bigint,c.name||' creates one correction despite retry')
+ FROM held_cases c WHERE name LIKE 'increase_%';
+SELECT is((SELECT sum(f.amount) FROM public.management_fee_occurrences f WHERE f.tenant_invoice_id=c.invoice_id),50::numeric,
+ c.name||' signed fee occurrences net to 50') FROM held_cases c WHERE name LIKE 'increase_%';
+SELECT is((SELECT sum(a.amount) FROM public.owner_charge_cash_allocations a JOIN public.owner_invoice_lines l ON l.id=a.owner_invoice_line_id
+ JOIN public.management_fee_occurrences f ON f.id=l.source_id WHERE l.source_type='management_fee' AND f.tenant_invoice_id=c.invoice_id),50::numeric,
+ c.name||' original reversal and replacement deductions net to 50') FROM held_cases c WHERE name LIKE 'increase_%';
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m
+ JOIN public.owner_event_owner_allocations oa ON oa.id=m.owner_event_owner_allocation_id
+ JOIN public.owner_event_allocation_sets e ON e.id=oa.allocation_set_id
+ JOIN public.owner_charge_cash_allocations a ON a.id=e.source_line_id
+ JOIN public.owner_invoice_lines l ON l.id=a.owner_invoice_line_id
+ JOIN public.management_fee_occurrences f ON f.id=l.source_id
+ WHERE f.tenant_invoice_id=c.invoice_id AND m.component='ips_held_owner_cash'),-50::numeric,
+ c.name||' owner cash movements net to exactly minus 50') FROM held_cases c WHERE name LIKE 'increase_%';
+SELECT ok(NOT EXISTS (SELECT 1 FROM public.owner_charge_cash_allocations a JOIN public.owner_invoice_lines l ON l.id=a.owner_invoice_line_id
+ JOIN public.management_fee_occurrences f ON f.id=l.source_id WHERE f.tenant_invoice_id=c.invoice_id AND a.allocation_date<>c.payment_date),
+ c.name||' retains the original deduction date') FROM held_cases c WHERE name LIKE 'increase_%';
+SELECT is((SELECT sum(r.consumed_amount) FROM public.owner_cash_source_consumptions r
+ JOIN public.owner_component_movements m ON m.id=r.consumer_movement_id
+ JOIN public.owner_event_owner_allocations oa ON oa.id=m.owner_event_owner_allocation_id
+ JOIN public.owner_event_allocation_sets e ON e.id=oa.allocation_set_id
+ WHERE e.source_line_id=(c.result->>'replacementAllocationId')::uuid
+ AND NOT EXISTS (SELECT 1 FROM public.owner_component_movements rev WHERE rev.reversal_of_movement_id=m.id)),50::numeric,
+ c.name||' reserves the full replacement amount exactly once') FROM held_cases c WHERE name LIKE 'increase_%';
+-- Pilot supports a further checked edit with a new idempotency identity.
+CREATE FUNCTION pg_temp.held_apply_again(p_name text) RETURNS jsonb LANGUAGE sql AS $$
+ SELECT public.correct_historical_rent(s.organization_id,c.invoice_id,c.rent,
+ extract(day from i.due_date)::integer,'Verified further held management fee correction',
+ c.preview->>'previewHash','held-fee-correction-again-'||c.name,c.target)
+ FROM held_cases c CROSS JOIN lease_rent_state s JOIN public.tenant_invoices i ON i.organization_id=s.organization_id
+ WHERE c.name=p_name AND i.id=c.invoice_id;
+$$;
+UPDATE held_cases SET target=49 WHERE name='increase_assigned_same';
+UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name='increase_assigned_same';
+SELECT ok((SELECT (preview->>'canApply')::boolean FROM held_cases WHERE name='increase_assigned_same'),
+ 'a fresh Pilot preview permits a subsequent decrease after the increase');
+SELECT lives_ok($$UPDATE held_cases SET result=pg_temp.held_apply_again(name) WHERE name='increase_assigned_same'$$,
+ 'a fresh idempotency key corrects the already corrected fee from 50 to 49');
+SELECT is(pg_temp.held_apply_again(name),result,'repeated correction retry is idempotent')
+ FROM held_cases WHERE name='increase_assigned_same';
+SELECT is((SELECT sum(a.amount) FROM public.owner_charge_cash_allocations a
+ JOIN public.owner_invoice_lines l ON l.id=a.owner_invoice_line_id
+ JOIN public.management_fee_occurrences f ON f.id=l.source_id JOIN held_cases c ON c.invoice_id=f.tenant_invoice_id
+ WHERE c.name='increase_assigned_same' AND l.source_type='management_fee'),49::numeric,
+ 'successive increase then decrease leaves exactly 49 deducted');
+SELECT ok((SELECT original_tenant=pg_temp.held_tenant_evidence(invoice_id) FROM held_cases
+ WHERE name='increase_assigned_same'),'successive fee edits preserve the original tenant evidence');
+
 SELECT * FROM finish();
 ROLLBACK;

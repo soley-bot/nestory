@@ -86,6 +86,8 @@ export function parseHistoricalRentCorrectionPreviewInput(input: {
 // Plain messages for "Correct historical rent" (Preview and Apply). Checked before the shared catalog.
 // Patterns look at message + details + hint.
 const HISTORICAL_RENT_RULES: readonly FinanceErrorRule[] = [
+  { pattern: /management_fee_held_insufficient_cash/,
+    message: "There is not enough owner money left on the deduction date. Check the owner’s payments and expenses." },
   { pattern: /management_fee_held_review|owner_cash_consumption_incomplete|legacy_owner_cash_settlement_owner_ambiguous/,
     message: "The deduction could not be matched to the owner’s funds. Ask a finance admin to check the fee payment." },
   { pattern: /management_fee_held_locked/,

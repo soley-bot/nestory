@@ -252,7 +252,7 @@ function isHistoricalRentCorrectionPreview(
     if (!held || preview.correctionMode !== "management_fee" ||
         typeof held.previousAmount !== "number" || held.previousAmount !== preview.originalManagementFeeAmount ||
         typeof held.correctedAmount !== "number" || held.correctedAmount !== preview.correctedManagementFeeAmount ||
-        typeof held.ownerBalanceIncrease !== "number" || held.ownerBalanceIncrease < 0 ||
+        typeof held.ownerBalanceIncrease !== "number" || !Number.isFinite(held.ownerBalanceIncrease) ||
         Math.round(held.ownerBalanceIncrease * 100) !==
           Math.round(held.previousAmount * 100) - Math.round(held.correctedAmount * 100) ||
         typeof held.paymentDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(held.paymentDate)) return false;

@@ -950,8 +950,39 @@ describe("LeaseDetailScreen", () => {
     expect(saved.get("correctedRentAmount")).toBe("1900.00");
   });
 
+  it("shows only the additional deduction for a held fee increase", async () => {
+    const user = userEvent.setup();
+    const invoiceId = "11111111-1111-4111-8111-111111111111";
+    historicalCorrectionMocks.preview.mockResolvedValue({ status: "preview", preview: {
+      invoiceId, invoiceNumber: "INV-202609-001", originalDueDay: 5, correctedDueDay: 5,
+      originalDueDate: "2026-09-05", correctedDueDate: "2026-09-05",
+      originalRentAmount: 1900, correctedRentAmount: 1900,
+      originalManagementFeeAmount: 48, correctedManagementFeeAmount: 50,
+      correctionMode: "management_fee", managementFeeDelta: 2,
+      heldFeeCorrection: { previousAmount: 48, correctedAmount: 50, ownerBalanceIncrease: -2, paymentDate: "2026-09-10" },
+      projectedTenantCreditAmount: 0, previewHash: "a".repeat(64), blockers: [], canApply: true,
+    } });
+    renderDetail("rent", makeLease(), { ...allLeasePermissions, canCorrectHistoricalRent: true }, {
+      historicalRentCorrectionCandidates: [{ billingPeriodEnd: "2026-09-30", billingPeriodStart: "2026-09-01",
+        currency: "USD", invoiceId, invoiceNumber: "INV-202609-001", originalDueDate: "2026-09-05",
+        originalDueDay: 5, originalRentAmount: 1900, originalManagementFeeAmount: 48,
+        paymentStatus: "paid", settledAmount: 1900 }],
+    });
+    await user.click(screen.getByRole("button", { name: "Manage lease" }));
+    await user.click(screen.getByRole("menuitem", { name: "Correct management fee" }));
+    const dialog = screen.getByRole("dialog", { name: "Correct management fee" });
+    fireEvent.change(within(dialog).getByLabelText("Corrected management fee amount"), { target: { value: "50" } });
+    const preview = await within(dialog).findByRole("region", { name: "Correction preview" });
+    expect(within(preview).getByText("USD 2.00 additional deduction from the owner balance.")).not.toBeNull();
+    expect(within(preview).getByText(/adjusts the deduction from.*Sep/)).not.toBeNull();
+    expect(within(preview).getByText(/No separate credit is needed/)).not.toBeNull();
+    expect(within(preview).getByText(/Tenant rent and receipt stay unchanged/)).not.toBeNull();
+    expect(within(preview).queryByText(/USD 50.00 additional deduction/)).toBeNull();
+  });
+
   it.each([
     ["management_fee_held_increase", /You can lower it here/],
+    ["management_fee_held_insufficient_cash", /not enough owner money left/],
     ["management_fee_held_review", /needs a finance review/],
     ["management_fee_held_locked", /month is locked/],
   ])("explains held fee blocker %s without offering apply", async (code, message) => {
