@@ -23,8 +23,8 @@ SELECT n,CASE WHEN n=0 THEN s.invoice ELSE gen_random_uuid() END invoice,
 FROM moveout_scope s CROSS JOIN generate_series(0,2) n;
 GRANT SELECT ON moveout_void_bills TO authenticated;
 INSERT INTO auth.users(id,aud,role,email,raw_app_meta_data,raw_user_meta_data)
-SELECT admin,'authenticated','authenticated','moveout-admin@test.invalid','{}','{}' FROM moveout_scope
-UNION ALL SELECT outsider,'authenticated','authenticated','moveout-outsider@test.invalid','{}','{}' FROM moveout_scope;
+SELECT admin,'authenticated','authenticated','moveout-admin@test.invalid','{}'::jsonb,'{}'::jsonb FROM moveout_scope
+UNION ALL SELECT outsider,'authenticated','authenticated','moveout-outsider@test.invalid','{}'::jsonb,'{}'::jsonb FROM moveout_scope;
 INSERT INTO public.organizations(id,name,slug)
 SELECT org,'Synthetic preopening correction','synthetic-preopening-correction' FROM moveout_scope
 ON CONFLICT(id) DO NOTHING;
