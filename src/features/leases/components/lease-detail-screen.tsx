@@ -1247,6 +1247,7 @@ function HistoricalRentCorrectionModal({
 }) {
   const router = useRouter();
   const feeOnly = mode === "management_fee";
+  const feeFormKey = useRef<HTMLInputElement>(null);
   const initialCandidate = candidates[0] ?? null;
   const [correctedManagementFeeAmount, setCorrectedManagementFeeAmount] = useState(initialCandidate?.originalManagementFeeAmount?.toFixed(2) ?? "0.00");
   const [invoiceId, setInvoiceId] = useState(initialCandidate?.invoiceId ?? "");
@@ -1278,6 +1279,25 @@ function HistoricalRentCorrectionModal({
     correctedRentAmount,
     invoiceId,
   });
+  const validFee = /^\d+(?:\.\d{1,2})?$/.test(correctedManagementFeeAmount);
+  const checkFee = feeOnly && selectedCandidate !== null && validFee &&
+    Number(correctedManagementFeeAmount) !== (selectedCandidate.originalManagementFeeAmount ?? 0);
+
+  // Check the exact amount in the background. Only the separate Save form
+  // posts changes. Keep the reason editable while the check is running.
+  useEffect(() => {
+    if (!checkFee) return;
+    const timer = window.setTimeout(() => {
+      const form = feeFormKey.current?.form;
+      if (!form) return;
+      const data = new FormData(form);
+      if (data.get("correctedManagementFeeAmount") !== correctedManagementFeeAmount ||
+          data.get("invoiceId") !== invoiceId) return;
+      data.delete("reason");
+      startTransition(() => previewAction(data));
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [checkFee, correctedManagementFeeAmount, invoiceId, previewAction]);
 
   useEffect(() => {
     if (applyState.status !== "success") return;
@@ -1322,7 +1342,7 @@ function HistoricalRentCorrectionModal({
 
         <p className="text-sm text-muted-foreground">
           {feeOnly
-            ? "Set the owner’s management fee for the selected month."
+            ? "Only this month’s fee will change. The lease rate stays the same."
             : currentMonthOnly
               ? "Adjust the rent on this month’s invoice."
               : "Adjust the rent or due day for one issued month."}
@@ -1337,8 +1357,8 @@ function HistoricalRentCorrectionModal({
                 : "No eligible issued historical rent period is available for this Lease."}
           </div>
         ) : (
-          <GuardedFinancialForm action={previewAction} className="space-y-4" pending={previewPending || applyPending} saved={applyState.status === "success"}>
-            <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
+          <GuardedFinancialForm action={previewAction} className="space-y-4" pending={(!feeOnly && previewPending) || applyPending} saved={applyState.status === "success"}>
+            <input name="idempotencyKey" ref={feeFormKey} type="hidden" value={idempotencyKey} />
             <label className="grid gap-1.5 text-sm font-medium">
               Issued rent period
               <SelectControl
@@ -1376,7 +1396,7 @@ function HistoricalRentCorrectionModal({
             {feeOnly ? (<>
               <input type="hidden" name="correctedRentAmount" value={correctedRentAmount} />
               <input type="hidden" name="correctedDueDay" value={correctedDueDay} />
-              <p className="text-sm text-muted-foreground">Current management fee: {formatCorrectionMoney(selectedCandidate?.originalManagementFeeAmount ?? 0, selectedCandidate?.currency ?? "USD")}</p>
+              <p className="text-sm text-muted-foreground">Current fee {formatCorrectionMoney(selectedCandidate?.originalManagementFeeAmount ?? 0, selectedCandidate?.currency ?? "USD")}</p>
               <label className="grid gap-1.5 text-sm font-medium">Corrected management fee amount
                 <NumberInput min="0" name="correctedManagementFeeAmount" onChange={(event) => setCorrectedManagementFeeAmount(event.target.value)} required value={correctedManagementFeeAmount} />
               </label>
@@ -1422,12 +1442,12 @@ function HistoricalRentCorrectionModal({
                 minLength={8}
                 name="reason"
                 onChange={(event) => setReason(event.target.value)}
-                placeholder="Why is this charge changing?"
+                placeholder={feeOnly ? "Why is the fee changing? (8 characters minimum)" : "Why is this charge changing?"}
                 required
                 value={reason}
               />
             </label>
-            {previewState.message ? (
+            {previewState.message && (!feeOnly || (checkFee && !previewPending && previewState.status === "error")) ? (
               <p
                 className={
                   previewState.status === "error"
@@ -1439,16 +1459,28 @@ function HistoricalRentCorrectionModal({
                 {previewState.message}
               </p>
             ) : null}
-            <div className="flex justify-end gap-2">
+            {feeOnly ? (
+              <div className="flex items-center justify-end gap-2">
+                {correctedManagementFeeAmount && !validFee ? (
+                  <p className="mr-auto text-sm text-danger" role="alert">Enter a fee of zero or more with up to two decimal places.</p>
+                ) : null}
+                {!checkFee && validFee ? <p className="mr-auto text-sm text-muted-foreground">Enter a new amount to change this fee.</p> : null}
+                {previewPending ? <p className="mr-auto text-sm text-muted-foreground" role="status">Checking fee…</p> : null}
+                {(!checkFee || !previewMatches || !preview?.canApply) ? <GuardedCancelButton onClose={onClose} /> : null}
+                {checkFee && !previewPending && (previewState.status === "error" || applyState.status === "error") ? (
+                  <Button type="submit" variant="outline">Check again</Button>
+                ) : null}
+              </div>
+            ) : <div className="flex justify-end gap-2">
               <GuardedCancelButton onClose={onClose} />
               <Button disabled={previewPending || zeroRent} type="submit" variant="outline">
                 {previewPending ? "Checking..." : "Preview correction"}
               </Button>
-            </div>
+            </div>}
           </GuardedFinancialForm>
         )}
 
-        {preview && previewMatches ? (
+        {preview && previewMatches && (!feeOnly || checkFee) ? (
           <HistoricalRentCorrectionPreviewPanel
             correctedManagementFeeAmount={feeOnly ? correctedManagementFeeAmount : undefined}
             applyAction={applyAction}
@@ -1461,10 +1493,13 @@ function HistoricalRentCorrectionModal({
             currentMonthOnly={currentMonthOnly}
             idempotencyKey={idempotencyKey}
             invoiceId={invoiceId}
+            onClose={onClose}
+            selectedMonth={selectedCandidate ? formatLeaseMonth(selectedCandidate.billingPeriodStart, "long") : ""}
+            currency={selectedCandidate?.currency ?? "USD"}
             preview={preview}
             reason={reason}
           />
-        ) : preview ? (
+        ) : preview && !feeOnly ? (
           <p className="text-sm text-warning" role="status">
             The inputs changed after preview. Preview again before applying.
           </p>
@@ -1486,6 +1521,9 @@ function HistoricalRentCorrectionPreviewPanel({
   currentMonthOnly,
   idempotencyKey,
   invoiceId,
+  onClose,
+  selectedMonth,
+  currency,
   preview,
   reason,
 }: {
@@ -1500,6 +1538,9 @@ function HistoricalRentCorrectionPreviewPanel({
   currentMonthOnly: boolean;
   idempotencyKey: string;
   invoiceId: string;
+  onClose: () => void;
+  selectedMonth: string;
+  currency: string;
   preview: HistoricalRentCorrectionPreview;
   reason: string;
 }) {
@@ -1512,7 +1553,7 @@ function HistoricalRentCorrectionPreviewPanel({
   );
   return (
     <section className="space-y-3 border-t border-border pt-4" aria-label="Correction preview">
-      <h3 className="text-sm font-semibold">Review correction</h3>
+      <h3 className="text-sm font-semibold">{correctedManagementFeeAmount !== undefined ? `${selectedMonth} only` : "Review correction"}</h3>
       <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 gap-y-2 text-sm">
         {correctedManagementFeeAmount === undefined ? <>
           <span className="text-muted-foreground">Rent</span>
@@ -1539,18 +1580,26 @@ function HistoricalRentCorrectionPreviewPanel({
           </span>
         </> : null}
       </div>
-      <p className="text-xs text-muted-foreground">
+      {correctedManagementFeeAmount !== undefined && preview.canApply && preview.heldFeeCorrection ? (
+        <div className="space-y-1 rounded-md bg-muted p-3 text-sm" role="status">
+          <p className="font-semibold">{formatCorrectionMoney(preview.heldFeeCorrection.ownerBalanceIncrease, currency)} goes back to the owner balance.</p>
+          <p className="text-muted-foreground">This adjusts the deduction from {formatDate(preview.heldFeeCorrection.paymentDate)}. No separate credit is needed.</p>
+        </div>
+      ) : null}
+      {correctedManagementFeeAmount !== undefined ? (
+        <p className="text-xs text-muted-foreground">Tenant rent and receipt stay unchanged.</p>
+      ) : <p className="text-xs text-muted-foreground">
         {preview.blockers.length > 0
           ? "This correction cannot be applied. No refund or tenant credit has been recorded."
-          : correctedManagementFeeAmount !== undefined ? "This fee applies to the selected rental month." : "Collected cash stays unchanged. This correction adjusts rent and management fees while retaining the original receipts and statements."}
-      </p>
-      {preview.blockers.length > 0 ? (
+          : "Collected cash stays unchanged. This correction adjusts rent and management fees while retaining the original receipts and statements."}
+      </p>}
+      {!preview.canApply || preview.blockers.length > 0 ? (
         <div className="border-l-2 border-danger pl-3">
           <p className="text-sm font-medium text-danger">Cannot apply yet</p>
           <ul className="mt-1 list-disc space-y-1 pl-4 text-sm">
             {preview.blockers.map((blocker, index) => (
               <li key={`${blocker.code}-${index}`}>
-                {historicalRentBlockerLabel(blocker.code)}
+                {historicalRentBlockerLabel(blocker.code, correctedManagementFeeAmount !== undefined)}
               </li>
             ))}
           </ul>
@@ -1573,12 +1622,13 @@ function HistoricalRentCorrectionPreviewPanel({
               {applyMessage}
             </p>
           ) : null}
-          <div className="flex justify-end">
-            <Button disabled={previewPending || applyPending} type="submit" variant="destructive">
+          <div className="flex justify-end gap-2">
+            {correctedManagementFeeAmount !== undefined ? <GuardedCancelButton onClose={onClose} /> : null}
+            <Button disabled={previewPending || applyPending || reason.trim().length < 8} type="submit" variant={correctedManagementFeeAmount !== undefined ? "default" : "destructive"}>
               {applyPending
                 ? "Applying..."
                 : correctedManagementFeeAmount !== undefined
-                  ? "Apply management fee correction"
+                  ? "Save fee"
                   : currentMonthOnly
                     ? "Save this month's rent"
                     : "Apply historical correction"}
@@ -1608,7 +1658,16 @@ function previewMatchesInput(
   );
 }
 
-function historicalRentBlockerLabel(code: string) {
+function historicalRentBlockerLabel(code: string, feeOnly = false) {
+  if (code === "management_fee_held_increase") {
+    return "The owner already paid this fee. You can lower it here. Ask a finance admin to review an increase.";
+  }
+  if (code === "management_fee_held_review") {
+    return "This fee payment needs a finance review before it can be corrected. Ask a finance admin to review the owner balance.";
+  }
+  if (code === "management_fee_held_locked") {
+    return "The month is locked. Ask a finance admin to review the closed month or owner statement.";
+  }
   if (code === "historical_rent_dependent_owner_cash") {
     return "Collected rent has funded another owner charge or distribution. Reverse that dependent transaction through its correction workflow, then preview again.";
   }
@@ -1628,7 +1687,9 @@ function historicalRentBlockerLabel(code: string) {
     return "Reopen the affected Owner Close month; prior statements remain immutable.";
   }
   if (code === "owner_invoice_settlement_active") {
-    return "Reverse the management-fee owner settlement first.";
+    return feeOnly
+      ? "This fee payment needs a finance review before it can be corrected. Ask a finance admin to review the owner balance."
+      : "Reverse the management-fee owner settlement first.";
   }
   if (code === "historical_rent_owner_custody_changed") {
     return "The direct-rent owner has changed; preserve custody by resolving that handoff first.";

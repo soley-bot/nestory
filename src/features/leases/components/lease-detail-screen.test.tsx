@@ -788,6 +788,7 @@ describe("LeaseDetailScreen", () => {
         originalRentAmount: 900,
         managementFeeDelta: -10,
         projectedTenantCreditAmount: blocked ? 100 : 0,
+        canApply: !blocked,
         previewHash: "a".repeat(64),
         blockers: blocked ? [{ code: "historical_rent_tenant_credit_unsupported" }] : [],
       },
@@ -888,24 +889,95 @@ describe("LeaseDetailScreen", () => {
     expect(within(dialog).queryByLabelText("Corrected due day")).toBeNull();
     fireEvent.change(screen.getByLabelText("Corrected management fee amount"), { target: { value: "48.33" } });
     await user.type(screen.getByLabelText("Reason"), "Missing management fee on issued invoice");
-    await user.click(screen.getByRole("button", { name: "Preview correction" }));
-    expect(await screen.findByRole("button", { name: "Apply management fee correction" })).not.toBeNull();
+    expect(await screen.findByRole("button", { name: "Save fee" })).not.toBeNull();
     expect(within(screen.getByRole("region", { name: "Correction preview" })).queryByText("Due date")).toBeNull();
-    expect(screen.getByText("This fee applies to the selected rental month.")).not.toBeNull();
-    const form = within(dialog).getByRole("button", { name: "Apply management fee correction" }).closest("form");
+    expect(screen.getByText("September 2026 only")).not.toBeNull();
+    const form = within(dialog).getByRole("button", { name: "Save fee" }).closest("form");
     const payload = new FormData(form!);
     expect(payload.get("correctedRentAmount")).toBe("1450.00");
     expect(payload.get("correctedDueDay")).toBe("5");
     expect(payload.get("correctedManagementFeeAmount")).toBe("48.33");
     let finishPreview!: (value: unknown) => void;
     historicalCorrectionMocks.preview.mockReturnValueOnce(new Promise(resolve => { finishPreview = resolve; }));
-    await user.click(within(dialog).getByRole("button", { name: "Preview correction" }));
-    expect((within(dialog).getByRole("button", { name: "Apply management fee correction" }) as HTMLButtonElement).disabled).toBe(true);
-    const refreshedPreview = await historicalCorrectionMocks.preview.mock.results[0].value;
-    await act(async () => finishPreview(refreshedPreview));
     fireEvent.change(screen.getByLabelText("Corrected management fee amount"), { target: { value: "50" } });
-    expect(screen.queryByRole("button", { name: "Apply management fee correction" })).toBeNull();
-    expect(screen.getByText(/inputs changed after preview/)).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Save fee" })).toBeNull();
+    await waitFor(() => expect(historicalCorrectionMocks.preview).toHaveBeenCalledTimes(2));
+    const oldPreview = await historicalCorrectionMocks.preview.mock.results[0].value;
+    await act(async () => finishPreview(oldPreview));
+    expect(screen.queryByRole("button", { name: "Save fee" })).toBeNull();
+    expect(historicalCorrectionMocks.apply).not.toHaveBeenCalled();
+  });
+
+  it("shows a held fee reduction for one month and the amount returned to the owner", async () => {
+    const user = userEvent.setup();
+    const invoiceId = "11111111-1111-4111-8111-111111111111";
+    historicalCorrectionMocks.preview.mockResolvedValue({ status: "preview", preview: {
+      invoiceId, invoiceNumber: "INV-202609-001", originalDueDay: 5, correctedDueDay: 5,
+      originalDueDate: "2026-09-05", correctedDueDate: "2026-09-05",
+      originalRentAmount: 1900, correctedRentAmount: 1900,
+      originalManagementFeeAmount: 190, correctedManagementFeeAmount: 155,
+      correctionMode: "management_fee", managementFeeDelta: -35,
+      heldFeeCorrection: { previousAmount: 190, correctedAmount: 155, ownerBalanceIncrease: 35, paymentDate: "2026-09-10" },
+      projectedTenantCreditAmount: 0, previewHash: "a".repeat(64), blockers: [], canApply: true,
+    } });
+    renderDetail("rent", makeLease(), { ...allLeasePermissions, canCorrectHistoricalRent: true }, {
+      historicalRentCorrectionCandidates: [{ billingPeriodEnd: "2026-09-30", billingPeriodStart: "2026-09-01",
+        currency: "USD", invoiceId, invoiceNumber: "INV-202609-001", originalDueDate: "2026-09-05",
+        originalDueDay: 5, originalRentAmount: 1900, originalManagementFeeAmount: 190,
+        paymentStatus: "paid", settledAmount: 1900 }],
+    });
+    await user.click(screen.getByRole("button", { name: "Manage lease" }));
+    await user.click(screen.getByRole("menuitem", { name: "Correct management fee" }));
+    const dialog = screen.getByRole("dialog", { name: "Correct management fee" });
+    expect(within(dialog).getByText("Current fee USD 190.00")).not.toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Corrected management fee amount"), { target: { value: "155" } });
+    const preview = await within(dialog).findByRole("region", { name: "Correction preview" });
+    expect(within(preview).getByText("September 2026 only")).not.toBeNull();
+    expect(within(preview).getByText("USD 35.00 goes back to the owner balance.")).not.toBeNull();
+    expect(within(preview).getByText(/Tenant rent and receipt stay unchanged/)).not.toBeNull();
+    expect(historicalCorrectionMocks.apply).not.toHaveBeenCalled();
+    const save = within(preview).getByRole<HTMLButtonElement>("button", { name: "Save fee" });
+    expect(save.disabled).toBe(true);
+    await user.type(within(dialog).getByLabelText("Reason"), "Correct owner fee for September");
+    expect(save.disabled).toBe(false);
+    historicalCorrectionMocks.apply.mockResolvedValue({ status: "success", message: "Saved" });
+    await user.click(save);
+    expect(historicalCorrectionMocks.apply).toHaveBeenCalledOnce();
+    const saved = historicalCorrectionMocks.apply.mock.calls[0][1] as FormData;
+    expect(saved.get("correctedManagementFeeAmount")).toBe("155");
+    expect(saved.get("previewHash")).toBe("a".repeat(64));
+    expect(saved.get("invoiceId")).toBe(invoiceId);
+    expect(saved.get("correctedRentAmount")).toBe("1900.00");
+  });
+
+  it.each([
+    ["management_fee_held_increase", /You can lower it here/],
+    ["management_fee_held_review", /needs a finance review/],
+    ["management_fee_held_locked", /month is locked/],
+  ])("explains held fee blocker %s without offering apply", async (code, message) => {
+    const user = userEvent.setup();
+    const invoiceId = "11111111-1111-4111-8111-111111111111";
+    historicalCorrectionMocks.preview.mockResolvedValue({ status: "preview", preview: {
+      invoiceId, invoiceNumber: "INV-202609-001", originalDueDay: 5, correctedDueDay: 5,
+      originalDueDate: "2026-09-05", correctedDueDate: "2026-09-05",
+      originalRentAmount: 1900, correctedRentAmount: 1900,
+      originalManagementFeeAmount: 190, correctedManagementFeeAmount: 155,
+      correctionMode: "management_fee", managementFeeDelta: -35,
+      projectedTenantCreditAmount: 0, previewHash: "a".repeat(64), blockers: [{ code }], canApply: false,
+    } });
+    renderDetail("rent", makeLease(), { ...allLeasePermissions, canCorrectHistoricalRent: true }, {
+      historicalRentCorrectionCandidates: [{ billingPeriodEnd: "2026-09-30", billingPeriodStart: "2026-09-01",
+        currency: "USD", invoiceId, invoiceNumber: "INV-202609-001", originalDueDate: "2026-09-05",
+        originalDueDay: 5, originalRentAmount: 1900, originalManagementFeeAmount: 190,
+        paymentStatus: "paid", settledAmount: 1900 }],
+    });
+    await user.click(screen.getByRole("button", { name: "Manage lease" }));
+    await user.click(screen.getByRole("menuitem", { name: "Correct management fee" }));
+    const dialog = screen.getByRole("dialog", { name: "Correct management fee" });
+    fireEvent.change(within(dialog).getByLabelText("Corrected management fee amount"), { target: { value: "155" } });
+    await user.type(within(dialog).getByLabelText("Reason"), "Correct owner fee for September");
+    expect(await within(dialog).findByText(message)).not.toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Save fee" })).toBeNull();
   });
 
   it("offers Activate today or a scheduled date without asking for an explanation", async () => {

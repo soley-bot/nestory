@@ -107,6 +107,8 @@ describe("historical rent correction actions", () => {
     });
     expect(revalidatePath).toHaveBeenCalledWith("/ledger");
     expect(revalidatePath).toHaveBeenCalledWith("/reports");
+    expect(revalidatePath).toHaveBeenCalledWith("/reports", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/balances", "layout");
   });
 
   it("applies a one-off management fee through the checked overload", async () => {
@@ -115,7 +117,7 @@ describe("historical rent correction actions", () => {
     form.set("previewHash", "b".repeat(64));
     form.set("correctedManagementFeeAmount", "48.33");
     await expect(applyHistoricalRentCorrectionAction({}, form)).resolves.toMatchObject({
-      status: "success", message: "Management fee corrected for this issued period. The recurring billing rule is unchanged.",
+      status: "success", message: "Fee saved for this month only. Tenant rent and receipts are unchanged.",
     });
     expect(rpc).toHaveBeenCalledWith("correct_historical_rent", expect.objectContaining({
       p_corrected_management_fee_amount: 48.33, p_corrected_rent_amount: 850,
@@ -163,6 +165,34 @@ describe("historical rent correction actions", () => {
       message: expect.stringContaining("owner statement for this month is closed"),
       status: "error",
     });
+  });
+
+  it("only reads during fee checks, even if a rent receipt has no owner assignment", async () => {
+    const form = correctionForm();
+    form.set("correctedManagementFeeAmount", "155");
+    form.delete("reason");
+    rpc.mockResolvedValue({ data: previewData({
+      correctionMode: "management_fee", correctedManagementFeeAmount: 155,
+      blockers: [{ code: "historical_rent_settlement_owner_effect_missing",
+        detail: { allocationId: invoiceId, settlementKind: "ips_payment" } }], canApply: false,
+    }), error: null });
+    await expect(previewHistoricalRentCorrectionAction({}, form)).resolves.toMatchObject({
+      status: "preview", preview: { canApply: false },
+    });
+    form.set("previewHash", "a".repeat(64));
+    await expect(applyHistoricalRentCorrectionAction({}, form)).resolves.toMatchObject({ status: "error" });
+    expect(rpc).toHaveBeenCalledOnce();
+    expect(rpc).toHaveBeenCalledWith("preview_historical_rent_correction", expect.any(Object));
+  });
+
+  it("rejects an inconsistent owner cash difference", async () => {
+    const form = correctionForm();
+    form.set("correctedManagementFeeAmount", "155");
+    rpc.mockResolvedValue({ data: previewData({
+      correctionMode: "management_fee", originalManagementFeeAmount: 190, correctedManagementFeeAmount: 155,
+      heldFeeCorrection: { previousAmount: 190, correctedAmount: 155, ownerBalanceIncrease: 190, paymentDate: "2026-10-08" },
+    }), error: null });
+    await expect(previewHistoricalRentCorrectionAction({}, form)).resolves.toMatchObject({ status: "error" });
   });
 
   it("shares unshared rent payments to the owner, then previews again", async () => {

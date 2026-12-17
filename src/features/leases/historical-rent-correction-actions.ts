@@ -18,6 +18,12 @@ export type HistoricalRentCorrectionBlocker = {
 export type HistoricalRentCorrectionPreview = {
   correctedManagementFeeAmount?: number;
   correctionMode?: "management_fee";
+  heldFeeCorrection?: {
+    previousAmount: number;
+    correctedAmount: number;
+    ownerBalanceIncrease: number;
+    paymentDate: string;
+  };
   blockers: HistoricalRentCorrectionBlocker[];
   canApply: boolean;
   correctedDueDate: string;
@@ -121,6 +127,9 @@ export async function previewHistoricalRentCorrectionAction(
   });
 
   const first = await runPreview();
+  // Fee checks run as the amount changes. Never invoke rent's owner assignment
+  // fallback from this path, even if an older database returns that blocker.
+  if (parsed.data.correctedManagementFeeAmount !== undefined) return first;
   const unshared = unsharedRentReceiptAllocations(first.preview);
   if (!unshared.length) return first;
 
@@ -222,10 +231,12 @@ export async function applyHistoricalRentCorrectionAction(
   ]) {
     revalidatePath(path);
   }
+  revalidatePath("/balances", "layout");
+  revalidatePath("/reports", "layout");
 
   return {
     message: parsed.data.correctedManagementFeeAmount !== undefined
-      ? "Management fee corrected for this issued period. The recurring billing rule is unchanged."
+      ? "Fee saved for this month only. Tenant rent and receipts are unchanged."
       : "Issued rent updated. Payments and future recurring rent were retained.",
     status: "success",
   };
@@ -236,6 +247,16 @@ function isHistoricalRentCorrectionPreview(
 ): value is HistoricalRentCorrectionPreview {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const preview = value as Record<string, unknown>;
+  if (preview.heldFeeCorrection !== undefined) {
+    const held = preview.heldFeeCorrection as Record<string, unknown> | null;
+    if (!held || preview.correctionMode !== "management_fee" ||
+        typeof held.previousAmount !== "number" || held.previousAmount !== preview.originalManagementFeeAmount ||
+        typeof held.correctedAmount !== "number" || held.correctedAmount !== preview.correctedManagementFeeAmount ||
+        typeof held.ownerBalanceIncrease !== "number" || held.ownerBalanceIncrease < 0 ||
+        Math.round(held.ownerBalanceIncrease * 100) !==
+          Math.round(held.previousAmount * 100) - Math.round(held.correctedAmount * 100) ||
+        typeof held.paymentDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(held.paymentDate)) return false;
+  }
   return (
     Array.isArray(preview.blockers) &&
     typeof preview.canApply === "boolean" &&
