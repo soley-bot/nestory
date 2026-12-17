@@ -48,8 +48,8 @@ describe("delete financial transaction", () => {
     ["distribution", "reverse_property_withdrawal", { property_withdrawal_id: reversal, reversal_of_id: id }],
     ["contribution", "void_owner_contribution", { originalId: id, reversalId: reversal }],
     ["tenant-invoice", "void_tenant_invoice_checked", { action: "void", correction_id: reversal, invoice_id: id }],
-    ["tenant-payment", "reverse_tenant_invoice_payment", reversal],
-    ["owner-collection", "reverse_owner_collection_confirmation", reversal],
+    ["tenant-payment", "reverse_rent_payment", reversal],
+    ["owner-collection", "reverse_rent_payment", reversal],
   ])("uses one atomic %s command", async (kind, name, resultData) => {
     mocks.rpc.mockResolvedValue({ data: resultData, error: null });
 

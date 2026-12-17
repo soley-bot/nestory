@@ -39,6 +39,14 @@ export const transactionUndoLabels: Record<TransactionDeleteEntry["kind"], strin
 
 /** Messages for the reverse / void buttons. They win over the shared finance catalog. */
 export const transactionCommandRules: readonly FinanceErrorRule[] = [
+  { codes: ["payment_correction_funding_review"],
+    message: "A later charge or payout may need this money. Check how it was paid before changing this receipt." },
+  { codes: ["payment_correction_source_changed"],
+    message: "This payment changed. Refresh the invoice and check its history." },
+  { codes: ["payment_correction_inputs_invalid"],
+    message: "Check the amount and choose today or an earlier date." },
+  { codes: ["tenant_rent_date_owner_assignment_required", "tenant_rent_date_owner_roster_changed"],
+    message: "Check who owned the property on the payment date before changing it." },
   { pattern: /privileged_email_step_up_required/, message: "Verify your email first, then try again." },
   { codes: ["tenant_payment_owner_allocation_required"],
     message: "This rent payment is not linked to the owner yet. Open it in Owner accounts first, then reverse the payment." },

@@ -62,6 +62,7 @@ export function useBusinessDate() {
   const { businessDate, getCurrentTime, hasServerClock, timeZone } = useContext(BusinessDateContext);
   return {
     getCurrentTime,
+    hasServerClock,
     getBusinessDateValue: (date?: Date) =>
       date
         ? getBusinessDateValue(date, timeZone)
