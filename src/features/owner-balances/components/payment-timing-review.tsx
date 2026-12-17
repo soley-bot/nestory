@@ -120,6 +120,12 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
           </div>)}
           {waiting.map((row, index) => <p key={row.invoiceId + ":" + index}><Receipt row={row} back={back} /> is waiting for assignment.
             {" "}Keep this payment.{!earlierMonthPending && " Prepare the draft to include eligible rent."}</p>)}
+          {earlierMonthPending && result.assignedRent.length > 0 && (
+            <details open={result.assignedRent.length <= 3}>
+              <summary className="cursor-pointer font-medium">Rent already assigned ({result.assignedRent.length})</summary>
+              {result.assignedRent.map((row, index) => <p key={row.invoiceId + ":" + index}><Receipt row={row} back={back} /></p>)}
+            </details>
+          )}
           {earlierMonthPending ? null : first ? <div className="space-y-1">
             <h4 className="font-semibold">{formatDate(first.date)} · {money(first.gap)} short</h4>
             <p className="text-muted-foreground">{money(first.available)} available for {money(first.total + first.earlier)} in deductions.</p>
@@ -137,11 +143,15 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
             <summary hidden={!!editing} className="cursor-pointer px-3 py-2 font-medium">{formatDate(day.date)} · {day.lines.length} pending · {money(day.total)}</summary>
             <ul className="divide-y border-t">{day.lines.filter(line => !editing || line.id === editing).map(line => {
               const href = expenseLink(line, back);
+              const parts = line.kind === "expense" && result.expenseParts.get(line.lineId);
               return <li key={line.id} className="space-y-3 p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="min-w-0 flex-1 basis-48 break-words">
                     {line.unit && <p className="text-xs text-muted-foreground">{line.unit}</p>}
                     {href && !editing ? <Link className={linkStyle} href={href}>{line.label}</Link> : <span>{line.label}</span>}
+                    {parts && parts.count > 1 && <p className="text-xs font-medium">
+                      {parts.count} parts of one bill · {money(parts.total)} pending this month
+                    </p>}
                     {line.expenseDate && <p className="text-xs text-muted-foreground">Vendor paid {formatDate(line.expenseDate)}</p>}
                     {editing && <p className="text-xs text-muted-foreground">Current deduction {formatDate(line.date)}</p>}
                     {line.expenseDate && line.expenseDate < monthStart && (
