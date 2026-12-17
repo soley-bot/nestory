@@ -11797,6 +11797,16 @@ export type Database = {
         }
         Returns: Json
       }
+      correct_preopening_move_out: {
+        Args: {
+          p_expected_date: string
+          p_flag_id: string
+          p_new_date: string
+          p_organization_id: string
+          p_reason: string
+        }
+        Returns: string
+      }
       correct_tenant_invoice: {
         Args: {
           p_action: string

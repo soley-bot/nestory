@@ -153,6 +153,7 @@ export type FinanceOperationsScreenProps = FinanceOperationsData & {
   canConfigureRent: boolean;
   canManageFinanceCategories?: boolean;
   canCorrectFinance: boolean;
+  canCorrectMoveOut?: boolean;
   isSuperAdmin?: boolean;
   canRecordOwnerCash: boolean;
   canRecordPayments: boolean;
@@ -419,7 +420,7 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
             </div>
           </div>
         ) : null}
-        {props.view === "work" && props.notClearEntries ? <NotClearList entries={props.notClearEntries} canApplyRetainedDeposit={props.canRecordPayments && props.canConfigureRent} /> : null}
+        {props.view === "work" && props.notClearEntries ? <NotClearList entries={props.notClearEntries} canCorrectMoveOut={props.canCorrectMoveOut} canApplyRetainedDeposit={props.canRecordPayments && props.canConfigureRent} /> : null}
         {screen.body}
       </div>
 

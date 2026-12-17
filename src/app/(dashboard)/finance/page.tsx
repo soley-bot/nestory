@@ -26,6 +26,8 @@ export default async function FinancePage(_props: {
       canCorrectExpense={context.capabilities.canCorrectExpense}
       {...data}
       notClearEntries={notClearEntries}
+      canCorrectMoveOut={context.capabilities.canOperateFinance && context.permissionKeys.has("leases.close")
+        && context.permissionKeys.has("leases.change_terms") && context.permissionKeys.has("finance.correct_records")}
       canConfigureRent={context.permissionKeys.has("leases.change_terms")}
       canManageFinanceCategories={context.isSuperAdmin}
       canCorrectFinance={context.capabilities.canCorrectFinance}

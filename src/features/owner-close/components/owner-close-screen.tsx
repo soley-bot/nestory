@@ -42,6 +42,7 @@ type OwnerCloseScreenProps = {
   draftPreparation?: boolean;
   canClose: boolean;
   canApplyRetainedDeposit?: boolean;
+  canCorrectMoveOut?: boolean;
   canPublish?: boolean;
   canReopen: boolean;
   data: OwnerCloseData;
@@ -63,6 +64,7 @@ export function OwnerCloseScreen({
   draftPreparation,
   canClose,
   canApplyRetainedDeposit = false,
+  canCorrectMoveOut = false,
   canPublish = false,
   canReopen,
   data,
@@ -140,6 +142,7 @@ export function OwnerCloseScreen({
 
           <NotClearList
             canApplyRetainedDeposit={canApplyRetainedDeposit}
+            canCorrectMoveOut={canCorrectMoveOut}
             description="Check each item before publishing. Mark as clear only closes the question."
             entries={notClearEntries}
             title="Check before publishing"

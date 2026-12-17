@@ -163,6 +163,8 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
       key={`${selectedPropertyId}:${workflowOwner}:${periodStart}`}
       canClose={context.capabilities.canCloseOwnerMonth}
       canApplyRetainedDeposit={context.capabilities.canOperateFinance && context.permissionKeys.has("leases.change_terms")}
+      canCorrectMoveOut={context.capabilities.canOperateFinance && context.permissionKeys.has("leases.close")
+        && context.permissionKeys.has("leases.change_terms") && context.permissionKeys.has("finance.correct_records")}
       canLockMonth={context.capabilities.canLockFinancialMonth}
       startingBalancesApproved={startingBalancesApproved(openingData.groups, periodStart, selectedPropertyId, workflowOwner)}
       openingAuthority={openingAuthority}
