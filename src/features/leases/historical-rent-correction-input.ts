@@ -51,6 +51,8 @@ const historicalRentCorrectionSchema = z.object({
 
 const historicalRentCorrectionPreviewSchema =
   historicalRentCorrectionSchema.omit({ previewHash: true });
+// The fee editor checks the amount while staff type. Saving still requires a reason.
+const feePreviewSchema = historicalRentCorrectionPreviewSchema.omit({ reason: true });
 
 export type HistoricalRentCorrectionInput = z.infer<
   typeof historicalRentCorrectionSchema
@@ -76,12 +78,18 @@ export function parseHistoricalRentCorrectionPreviewInput(input: {
   invoiceId: string;
   reason: string;
 }) {
-  return historicalRentCorrectionPreviewSchema.safeParse(input);
+  return input.correctedManagementFeeAmount === undefined
+    ? historicalRentCorrectionPreviewSchema.safeParse(input)
+    : feePreviewSchema.safeParse(input);
 }
 
 // Plain messages for "Correct historical rent" (Preview and Apply). Checked before the shared catalog.
 // Patterns look at message + details + hint.
 const HISTORICAL_RENT_RULES: readonly FinanceErrorRule[] = [
+  { pattern: /management_fee_held_review|owner_cash_consumption_incomplete|legacy_owner_cash_settlement_owner_ambiguous/,
+    message: "The deduction could not be matched to the owner’s funds. Ask a finance admin to check the fee payment." },
+  { pattern: /management_fee_held_locked/,
+    message: "The month is locked. Ask a finance admin to review the closed month or owner statement." },
   { pattern: /management_fee_correction_inputs_invalid/,
     message: "Enter a management fee with up to 2 decimals. Keep the rent and due day the same." },
   { pattern: /management_fee_correction_authority_required/,
