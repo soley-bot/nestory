@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
@@ -59,7 +59,8 @@ describe("transaction correction review", () => {
     expect(payload.get("originalId")).toBe(entry.id);
     expect(payload.get("kind")).toBe("contribution");
     expect(payload.get("reference")).toBe("Corrected reference");
-    expect(close).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(close).toHaveBeenCalledWith(false));
+    expect(mocks.action).toHaveBeenCalledOnce();
   });
   it.each(["0", "-2", "1.001", "1e2"])("rejects invalid exact amount %s before saving", async amount => {
     const user = userEvent.setup(); mount();

@@ -6,10 +6,11 @@ import { BACKGROUND_CHECK_MS, FinancialDraftBoundary, FinancialForm, FinancialRe
 import { FINANCIAL_GENERATION_FIELD, type FinancialWriteContext } from "./financial-write-context";
 const open = { generation: 2, status: "open" as const, financial_start_date: "2026-10-01", enforced: true };
 const fetchContext = vi.fn();
-beforeEach(() => { vi.stubGlobal("fetch", fetchContext); fetchContext.mockResolvedValue({ ok: true, json: async () => ({ organizationId: "org", context: open }) }); });
+beforeEach(() => { vi.stubGlobal("fetch", fetchContext); fetchContext.mockReset().mockResolvedValue({ ok: true, json: async () => ({ organizationId: "org", context: open }) }); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); vi.useRealTimers(); });
 describe("financial status poll recovery", () => {
-  it("preserves and disables an unsaved payment draft across a failed poll", async () => {
+  it("retains a disabled payment draft through automatic recovery without submitting it", async () => {
+    vi.useFakeTimers();
     const submit = vi.fn(event => event.preventDefault());
     function PaymentDraft() {
       const [amount, setAmount] = useState("500");
@@ -36,8 +37,10 @@ describe("financial status poll recovery", () => {
     fireEvent.submit(originalForm);
     expect(submit).not.toHaveBeenCalled();
 
-    await act(async () => { fireEvent.focus(window); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
     expect(screen.queryAllByRole("alert")).toHaveLength(0);
+    expect(submit).not.toHaveBeenCalled();
+    expect(originalForm.closest("[inert]")).toBeNull();
     expect((screen.getByRole("textbox", { name: "Amount" }) as HTMLInputElement).value).toBe("450");
     expect((screen.getByRole("textbox", { name: "Reference" }) as HTMLInputElement).value).toBe("Unsaved bank reference");
     expect(screen.getByRole("form", { name: "payment draft" })).toBe(originalForm);
@@ -81,17 +84,120 @@ describe("financial status poll recovery", () => {
     expect(submit).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["interval", "visibility"])("recovers on the next %s check", async (trigger) => {
+  it("hides a statement draft during recovery and only restores it in the original session", async () => {
+    const submit = vi.fn(e => e.preventDefault());
+    render(<FinancialWriteProvider organizationId="org" context={open}>
+      <FinancialReportBoundary expectedGeneration={2} preserveDraft>
+        <FinancialForm aria-label="Deduction" onSubmit={submit}><input aria-label="Reason" name="reason" /></FinancialForm>
+      </FinancialReportBoundary>
+    </FinancialWriteProvider>);
+    const form = screen.getByRole("form", { name: "Deduction" });
+    const input = screen.getByRole("textbox") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "Rent received six days later" } });
+    await act(async () => {});
+    fetchContext.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { window.dispatchEvent(new Event("offline")); window.dispatchEvent(new Event("focus")); });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(input.matches(":disabled")).toBe(true);
+    fireEvent.submit(form);
+    expect(submit).not.toHaveBeenCalled();
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(screen.getByRole("textbox")).toBe(input);
+    expect(input.value).toBe("Rent received six days later");
+    expect(submit).not.toHaveBeenCalled();
+    fetchContext.mockResolvedValueOnce({ ok: true, json: async () => ({ organizationId: "org", context: { ...open, generation: 3 } }) });
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(input.isConnected).toBe(false);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("uses bounded backoff, keeps one notice and only retries the status read", async () => {
+    vi.useFakeTimers();
+    fetchContext.mockRejectedValue(new Error("offline"));
+    const { form, submit } = await renderWorkspace();
+    const notice = screen.getByRole("alert");
+    expect(screen.queryByText(/reload/i)).toBeNull();
+    for (const [index, delay] of [1_000, 3_000, 8_000].entries()) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(delay - 1); });
+      expect(fetchContext).toHaveBeenCalledTimes(index + 1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(fetchContext).toHaveBeenCalledTimes(index + 2);
+      expect(screen.getByRole("alert")).toBe(notice);
+      fireEvent.submit(form);
+    }
+    await act(async () => { await vi.advanceTimersByTimeAsync(BACKGROUND_CHECK_MS - 12_001); });
+    expect(fetchContext).toHaveBeenCalledTimes(4);
+    expect(submit).not.toHaveBeenCalled();
+    expect(fetchContext.mock.calls.every(([url]) => url === "/api/workspace/financial-context")).toBe(true);
+    fetchContext.mockResolvedValueOnce({ ok: true, json: async () => ({ organizationId: "org", context: open }) });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(screen.getByText("USD 975.00")).toBeTruthy();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("rechecks on demand without overlapping requests or resubmitting money", async () => {
+    vi.useFakeTimers();
+    fetchContext.mockRejectedValueOnce(new Error("offline"));
+    const { form, submit } = await renderWorkspace();
+    let resolve!: () => void;
+    fetchContext.mockImplementationOnce(() => new Promise(done => {
+      resolve = () => done({ ok: true, json: async () => ({ organizationId: "org", context: open }) });
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent(window, new Event("online"));
+    fireEvent.focus(window);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(fetchContext).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("USD 975.00")).toBeNull();
+    fireEvent.submit(form);
+    expect(submit).not.toHaveBeenCalled();
+    await act(async () => { resolve(); });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("USD 975.00")).toBeTruthy();
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.submit(form);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels delayed checks and listeners when leaving the workspace", async () => {
+    vi.useFakeTimers();
+    fetchContext.mockRejectedValueOnce(new Error("offline"));
+    await renderWorkspace();
+    cleanup();
+    fireEvent(window, new Event("online"));
+    fireEvent.focus(window);
+    await vi.advanceTimersByTimeAsync(BACKGROUND_CHECK_MS);
+    expect(fetchContext).toHaveBeenCalledTimes(1);
+  });
+
+  it("times out a stalled check and recovers without another interaction", async () => {
+    vi.useFakeTimers();
+    fetchContext.mockImplementationOnce((_url, { signal }: RequestInit) => new Promise((_resolve, reject) => {
+      signal!.addEventListener("abort", () => reject(new Error("timeout")));
+    }));
+    const { submit, form } = await renderWorkspace();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(screen.queryByText("USD 975.00")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    fireEvent.submit(form);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(screen.getByText("USD 975.00")).toBeTruthy();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it.each(["online", "visibility", "focus"])("recovers on the next %s check and cancels the scheduled retry", async (trigger) => {
     vi.useFakeTimers();
     fetchContext.mockRejectedValueOnce(new Error("offline"));
     await renderWorkspace();
     expect(screen.queryByText("USD 975.00")).toBeNull();
     await act(async () => {
-      if (trigger === "interval") await vi.advanceTimersByTimeAsync(BACKGROUND_CHECK_MS);
+      if (trigger === "online") fireEvent(window, new Event("online"));
+      else if (trigger === "focus") fireEvent.focus(window);
       else fireEvent(document, new Event("visibilitychange"));
     });
-    expect(fetchContext).toHaveBeenCalledTimes(2);
     expect(screen.getByText("USD 975.00")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(12_000); });
+    expect(fetchContext).toHaveBeenCalledTimes(2);
   });
 
   it.each([
@@ -115,7 +221,8 @@ describe("financial status poll recovery", () => {
     ["generation", "org", { ...open, generation: 3 }],
     ["organization", "other-org", open],
     ["freeze", "org", { ...open, status: "frozen" }],
-  ])("discards paused content when recovery confirms a %s change", async (_name, organizationId, context) => {
+  ])("discards paused content when a retry confirms a %s change", async (_name, organizationId, context) => {
+    vi.useFakeTimers();
     await act(async () => {
       render(<FinancialWriteProvider context={open} organizationId="org">
         <FinancialDraftBoundary expectedGeneration={2}><FinancialForm aria-label="payment draft"><input aria-label="Reference" defaultValue="Unsaved" /></FinancialForm></FinancialDraftBoundary>
@@ -125,7 +232,9 @@ describe("financial status poll recovery", () => {
     await act(async () => { fireEvent.focus(window); });
     expect(screen.getByRole("form", { name: "payment draft" }).closest("[inert]")).not.toBeNull();
     fetchContext.mockResolvedValueOnce({ ok: true, json: async () => ({ organizationId, context }) });
-    await act(async () => { fireEvent.focus(window); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(screen.getByRole("button", { name: "Reload page" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByRole("form", { name: "payment draft" })).toBeNull();
     await act(async () => { fireEvent.focus(window); });
     expect(screen.queryByRole("form", { name: "payment draft" })).toBeNull();

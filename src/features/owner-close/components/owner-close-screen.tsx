@@ -134,7 +134,8 @@ export function OwnerCloseScreen({
         ) : null}
       </header>}
 
-      <FinancialReportBoundary expectedGeneration={data.financialGeneration}>
+      <FinancialReportBoundary expectedGeneration={data.financialGeneration}
+        preserveDraft={!!(draftPreparation && hasPendingDeductions)}>
       {!hasExactScope || !step ? (
         <div className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
           Select an exact property and owner assignment to inspect close readiness.
@@ -392,11 +393,11 @@ function ReadinessCard({
       </div>
 
       <div className="space-y-3 text-sm">
-        {step.kind === "prepare" && (draftPreparation
+        {step.kind === "prepare" && !(draftPreparation && hasPendingDeductions) && (draftPreparation
           ? <PrepareStatementDraft monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} />
           : <p>Ask a finance admin to prepare this draft.</p>)}
         {draftPreparation && hasPendingDeductions && (step.kind === "prepare" || (blocker && (rentCheck || blocker.code === "source_allocation_incomplete" || isCalculationCheck(blocker.code)))) &&
-          <PaymentTimingReview propertyId={propertyId} ownerPersonId={ownerPersonId} monthStart={monthStart} />}
+          <PaymentTimingReview propertyId={propertyId} ownerPersonId={ownerPersonId} monthStart={monthStart} offerDraft={step.kind === "prepare"} />}
         {step.kind === "calculateApprovedBalances" && (canClose
           ? <>
               <p>Starting balances are approved. Calculate the month again.</p>

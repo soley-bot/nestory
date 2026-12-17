@@ -12,47 +12,85 @@ const FinancialContext = createContext<FinancialSession | null>(null);
 // every 30 seconds made each open tab call the server about 120 times an hour.
 // Returning to the tab (focus or visibility) still checks right away.
 export const BACKGROUND_CHECK_MS = 5 * 60_000;
+const RETRY_DELAYS_MS = [1_000, 3_000, 8_000];
+const CHECK_TIMEOUT_MS = 10_000;
 
 export function FinancialWriteProvider({ children, context, organizationId }: {
   children: ReactNode; context: FinancialWriteContext; organizationId: string;
 }) {
   const [initial] = useState(context);
+  const [initialOrganizationId] = useState(organizationId);
   const [invalid, setInvalid] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const retry = useRef<(() => void) | null>(null);
   useEffect(() => {
     let disposed = false;
-    let running = false;
-    const check = async () => {
-      if (running || document.visibilityState === "hidden") return;
-      running = true;
+    let running: AbortController | undefined;
+    let retryTimer: number | undefined;
+    let attempt = 0;
+    // Only retry this read. Recovery must never repeat a form submission.
+    const check = async (manual = false) => {
+      if (disposed || running || document.visibilityState === "hidden") return;
+      window.clearTimeout(retryTimer);
+      const controller = new AbortController();
+      running = controller;
+      const timeout = window.setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
+      if (manual) setRetrying(true);
       try {
-        const response = await fetch("/api/workspace/financial-context", { cache: "no-store" });
+        const response = await fetch("/api/workspace/financial-context", { cache: "no-store", signal: controller.signal });
         if (!response.ok) throw new Error("Financial context unavailable");
         const body = await response.json();
         const latest = financialWriteContextSchema.parse(body.context);
         if (!disposed) {
           // A healthy check clears uncertainty, but never revives a known stale session.
+          attempt = 0;
           setUnavailable(false);
-          if (body.organizationId !== organizationId || financialContextKey(latest) !== financialContextKey(initial)) setInvalid(true);
+          if (body.organizationId !== initialOrganizationId || financialContextKey(latest) !== financialContextKey(initial)) setInvalid(true);
         }
       } catch {
         // A failed status check cannot certify that an old form remains current.
-        if (!disposed) setUnavailable(true);
-      } finally { running = false; }
+        if (disposed) return;
+        setUnavailable(true);
+        if (attempt < RETRY_DELAYS_MS.length) {
+          retryTimer = window.setTimeout(() => void check(), RETRY_DELAYS_MS[attempt++]);
+        }
+      } finally {
+        window.clearTimeout(timeout);
+        running = undefined;
+        if (manual && !disposed) setRetrying(false);
+      }
     };
     const onVisible = () => { void check(); };
+    retry.current = () => void check(true);
     window.addEventListener("focus", onVisible);
+    window.addEventListener("online", onVisible);
     document.addEventListener("visibilitychange", onVisible);
     const timer = window.setInterval(onVisible, BACKGROUND_CHECK_MS);
     void check();
-    return () => { disposed = true; clearInterval(timer); window.removeEventListener("focus", onVisible); document.removeEventListener("visibilitychange", onVisible); };
-  }, [initial, organizationId]);
-  const contextInvalid = invalid || initial.status === "frozen" || financialContextKey(context) !== financialContextKey(initial);
+    return () => {
+      disposed = true;
+      retry.current = null;
+      running?.abort();
+      window.clearTimeout(retryTimer);
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("online", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [initial, initialOrganizationId]);
+  const contextInvalid = invalid || initial.status === "frozen" || organizationId !== initialOrganizationId
+    || financialContextKey(context) !== financialContextKey(initial);
   const blocked = contextInvalid || unavailable;
   return <FinancialContext.Provider value={{ context: initial, invalid: blocked, temporarilyUnavailable: unavailable && !contextInvalid, organizationId }}>
     {blocked ? <div role="alert" className="border-b border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-      {initial.status === "frozen" ? "Financial changes and reports are paused while this workspace is being reset." : "The workspace’s financial session changed or could not be verified. Reload before entering transactions or using reports."}
-      <button className="ml-3 underline" onClick={() => window.location.reload()} type="button">Reload page</button>
+      {contextInvalid ? <>
+        {initial.status === "frozen" ? "Financial changes and reports are paused while this workspace is being reset." : "The workspace’s financial session changed. Reload before entering transactions or using reports."}
+        <button className="ml-3 underline" onClick={() => window.location.reload()} type="button">Reload page</button>
+      </> : <>
+        Saving and reports are paused until we reconnect.
+        <button className="ml-3 underline" disabled={retrying} onClick={() => retry.current?.()} type="button">{retrying ? "Checking…" : "Try again"}</button>
+      </>}
     </div> : null}
     {children}
   </FinancialContext.Provider>;
@@ -60,8 +98,20 @@ export function FinancialWriteProvider({ children, context, organizationId }: {
 
 export function useFinancialWriteContext() { return useContext(FinancialContext); }
 
-export function FinancialReportBoundary({ children, fallback, expectedGeneration }: { children: ReactNode; fallback?: ReactNode; expectedGeneration?: number }) {
+export function FinancialReportBoundary({ children, fallback, expectedGeneration, preserveDraft }: {
+  children: ReactNode; fallback?: ReactNode; expectedGeneration?: number; preserveDraft?: boolean;
+}) {
   const session = useFinancialWriteContext();
+  // A prepared owner workflow may have an unfinished correction. Keep its
+  // inputs and their portals in a disabled, hidden subtree during reconnect.
+  if (preserveDraft && session && expectedGeneration !== undefined && expectedGeneration === session.context.generation &&
+      (!session.invalid || session.temporarilyUnavailable)) {
+    return <div className={session.temporarilyUnavailable ? "hidden" : "contents"} hidden={session.temporarilyUnavailable}>
+      <FinancialDraftBoundary expectedGeneration={expectedGeneration}>{children}</FinancialDraftBoundary>
+    </div>;
+  }
+  // The workspace already shows one retry control. Keep reports and portals unmounted.
+  if (session?.temporarilyUnavailable && (expectedGeneration === undefined || session.context.generation === expectedGeneration)) return fallback ?? null;
   if (session?.invalid || (session && expectedGeneration !== undefined && session.context.generation !== expectedGeneration)) return <><p role="alert" className="p-4 text-sm">Reload the page to verify the financial session before using this report.</p>{fallback}</>;
   return children;
 }
@@ -75,6 +125,7 @@ export function FinancialDraftBoundary({ children, expectedGeneration }: { child
   const blocked = session?.invalid || !generationMatches;
   // Only retain a draft when its loaded page certifies the original generation.
   const paused = session?.temporarilyUnavailable && expectedGeneration !== undefined && generationMatches;
+  if (session?.temporarilyUnavailable && expectedGeneration === undefined) return null;
   if (blocked && !paused) return <p role="alert" className="p-4 text-sm">Reload the page to verify the financial session before continuing this payment.</p>;
   return <div className="contents" inert={paused ? true : undefined} ref={setPortalContainer}>
     <OverlayPortalContainerProvider value={portalContainer}>

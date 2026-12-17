@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
 import { FINANCIAL_GENERATION_FIELD } from "@/lib/finance/financial-write-context";
@@ -18,16 +19,18 @@ const charge: TimingCharge = {
 const context = { generation: 3, status: "open" as const, enforced: true, financial_start_date: "2026-10-01" };
 const reason = "Checked the payment record";
 
-function mount(item = charge, expectedGeneration = 3) {
+function mount(item = charge, expectedGeneration = 3, suggestedDate?: string, monthStart = scope.monthStart) {
   const onSaved = vi.fn();
   const onCancel = vi.fn();
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ organizationId: "org", context }) }));
+  const check = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ organizationId: "org", context }) });
+  vi.stubGlobal("fetch", check);
   render(<FinancialWriteProvider context={context} organizationId="org">
     <BusinessDateProvider businessDate="2026-12-17" serverTime="2026-12-17T03:00:00Z" timeZone="Asia/Phnom_Penh">
-      <ExpenseDeductionForm charge={item} scope={{ ...scope, expectedGeneration }} onSaved={onSaved} onCancel={onCancel} />
+      <ExpenseDeductionForm charge={item} scope={{ ...scope, expectedGeneration, monthStart }} suggestedDate={suggestedDate}
+        onSaved={onSaved} onCancel={onCancel} />
     </BusinessDateProvider>
   </FinancialWriteProvider>);
-  return { onSaved, onCancel };
+  return { onSaved, onCancel, check };
 }
 const dateOption = () => screen.getByRole("radio", { name: "Change deduction date" });
 const owedOption = () => screen.getByRole("radio", { name: "Leave owed to IPS" });
@@ -46,14 +49,125 @@ afterEach(() => {
 });
 
 describe("correct one pending expense deduction", () => {
-  it("focuses the first option without choosing for staff and lets them cancel", () => {
+  it("focuses an empty date picker and requires a deliberate date before saving", () => {
     const { onCancel } = mount();
-    expect(document.activeElement).toBe(dateOption());
-    expect(screen.queryByRole("radio", { checked: true })).toBeNull();
+    expect(document.activeElement).toBe(datePicker());
+    expect(screen.getByRole("radio", { checked: true })).toBe(dateOption());
+    expect(datePicker().textContent).toContain("Select date");
+    expect(screen.getByRole("button", { name: "Save date" }).matches(":disabled")).toBe(true);
     fireEvent.submit(form());
     expect(save).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("uses the rent date by keyboard only when chosen and saves the visible date once", async () => {
+    const user = userEvent.setup();
+    const { onSaved } = mount(charge, 3, "2026-10-09");
+    save.mockResolvedValue({ status: "success", message: "Date saved" });
+    expect(datePicker().textContent).toContain("Select date");
+    await user.tab();
+    const suggestion = screen.getByRole("button", { name: "Use 09 Oct 2026 rent date" });
+    expect(document.activeElement).toBe(suggestion);
+    expect(form().textContent).toMatch(/rent arrived.*may not cover/i);
+    await user.keyboard("{Enter}");
+    expect(datePicker().textContent).toContain("09 Oct 2026");
+    expect(screen.getByRole("status").textContent).toContain("09 Oct 2026");
+    expect(save).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Save date" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(save).toHaveBeenCalledOnce();
+    expect(Object.fromEntries(save.mock.calls[0][0])).toMatchObject({
+      newDate: "2026-10-09", mode: "date", reason: "Correct owner deduction date",
+    });
+  });
+
+  it("lets staff override a rent date using the calendar", async () => {
+    const { onSaved } = mount(charge, 3, "2026-10-09");
+    save.mockResolvedValue({ status: "success", message: "Date saved" });
+    fireEvent.click(screen.getByRole("button", { name: "Use 09 Oct 2026 rent date" }));
+    fireEvent.click(datePicker());
+    fireEvent.click(screen.getByRole("grid").querySelector('[data-day="2026-10-12"] button')!);
+    expect(datePicker().textContent).toContain("12 Oct 2026");
+    fireEvent.click(screen.getByRole("button", { name: "Save date" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0][0].get("newDate")).toBe("2026-10-12");
+  });
+
+  it.each(["2026-10-02", "2026-10-05", "2026-10-32", "2026-11-03"])("hides unusable rent date %s", value => {
+    mount(charge, 3, value);
+    expect(datePicker().textContent).toContain("Select date");
+    expect(screen.queryByRole("button", { name: /rent date/ })).toBeNull();
+  });
+
+  it("never offers a rent date in the future or before payment of the expense", () => {
+    mount({ ...charge, date: "2026-12-05" }, 3, "2026-12-18", "2026-12-01");
+    expect(datePicker().textContent).toContain("Select date");
+    expect(screen.queryByRole("button", { name: /rent date/ })).toBeNull();
+    cleanup();
+    mount({ ...charge, expenseDate: "2026-10-08" }, 3, "2026-10-07");
+    expect(datePicker().textContent).toContain("Select date");
+    expect(screen.queryByRole("button", { name: /rent date/ })).toBeNull();
+  });
+
+  it("keeps each choice and its reason separate for keyboard users", async () => {
+    // jsdom lacks CSS.escape, which user-event uses for the plain radio name "mode".
+    vi.stubGlobal("CSS", { escape: (name: string) => name });
+    const user = userEvent.setup();
+    mount(charge, 3, "2026-10-09");
+    setReason(reason);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(dateOption());
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("radio", { checked: true })).toBe(owedOption());
+    expect(screen.queryByRole("button", { name: /rent date/ })).toBeNull();
+    expect(reasonField().value).toBe("Owner reimbursement still due to IPS");
+    await user.keyboard("{ArrowLeft}");
+    expect(reasonField().value).toBe(reason);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("preserves and pauses the draft and calendar during an outage, then resumes the original session", async () => {
+    const { check, onSaved } = mount(charge, 3, "2026-10-09");
+    await act(async () => {});
+    save.mockResolvedValue({ status: "success", message: "Date saved" });
+    fireEvent.click(screen.getByRole("button", { name: "Use 09 Oct 2026 rent date" }));
+    setReason(reason);
+    const picker = datePicker();
+    fireEvent.click(picker);
+    const calendar = screen.getByRole("grid");
+    const saveButton = screen.getByRole("button", { name: "Save date" });
+    check.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { fireEvent.focus(window); });
+    expect(calendar.closest("[inert]")).not.toBeNull();
+    expect(saveButton.matches(":disabled")).toBe(true);
+    expect(reasonField().matches(":disabled")).toBe(true);
+    expect(reasonField().value).toBe(reason);
+    expect(datePicker()).toBe(picker);
+    fireEvent.submit(form());
+    expect(save).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.focus(window); });
+    expect(saveButton.matches(":disabled")).toBe(false);
+    expect(datePicker().textContent).toContain("09 Oct 2026");
+    fireEvent.click(saveButton);
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(Object.fromEntries(save.mock.calls[0][0])).toMatchObject({
+      [FINANCIAL_GENERATION_FIELD]: "3", newDate: "2026-10-09", reason,
+    });
+  });
+
+  it("retires an old edit if verification resumes in a different generation", async () => {
+    const { check } = mount();
+    await act(async () => {});
+    setDate("2026-10-09");
+    check.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { fireEvent.focus(window); });
+    check.mockResolvedValueOnce({ ok: true, json: async () => ({ organizationId: "org", context: { ...context, generation: 4 } }) });
+    await act(async () => { fireEvent.focus(window); });
+    await act(async () => { fireEvent.focus(window); });
+    expect(screen.queryByRole("button", { name: "Save date" })).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("opens the right month and confirms one deduction without changing the vendor bill", async () => {

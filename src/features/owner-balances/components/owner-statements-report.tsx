@@ -179,8 +179,10 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
   const downloads = accounts.length < 2 || pendingFilters ? [] : accounts.filter(account => expanded.has(keyOf(account))).flatMap(account =>
     accountDownloads(account).map(file => ({ ...file,
       name: [account.ownerLabel, statements[keyOf(account)]?.unit?.label ?? account.propertyLabel, file.label].join(" · ") })));
-  if (sessionBlocked) return <section aria-label="Owner statements report" className="workspace-gutter-x py-6"><p role="alert">Reload the page to verify the current financial session before viewing statements or saved files.</p><Button variant="outline" onClick={() => window.location.reload()}>Reload page</Button></section>;
-  return <section className="w-full pb-6" aria-label="Owner statements report">
+  const reconnecting = financialSession?.temporarilyUnavailable && expectedGeneration !== undefined &&
+    financialSession.context.generation === expectedGeneration && financialSession.context.status === "open";
+  if (sessionBlocked && !reconnecting) return <section aria-label="Owner statements report" className="workspace-gutter-x py-6"><p role="alert">Reload the page to verify the current financial session before viewing statements or saved files.</p><Button variant="outline" onClick={() => window.location.reload()}>Reload page</Button></section>;
+  return <section className="w-full pb-6" aria-label="Owner statements report" hidden={reconnecting} inert={reconnecting}>
     <header className="workspace-gutter-x flex min-h-12 items-center gap-3 border-b py-2">
       <Link href="/reports" className="flex items-center gap-1 text-xs text-muted-foreground"><ArrowLeft className="size-4" />All reports</Link>
       <h1 className="text-sm font-semibold">Owner statement</h1>
@@ -249,13 +251,13 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
               {!statement.published && (statement.stale || periodIsStale) && <p role="status" className="rounded-md border p-3">This month changed. The numbers below are old. Update the month to see new numbers.</p>}
               {statement.published && (statement.stale || periodIsStale) ? <p role="status" className="text-sm text-muted-foreground">The saved files show this month before it changed.</p> : null}
               <StatementTables statement={statement} property={account.propertyLabel} view={view} month={month}/>
-            </>:offerDraft ? (
+            </>:offerDraft && selectedUnitId ? (
               <PrepareStatementDraft propertyId={account.propertyId} ownerPersonId={account.ownerPersonId} monthStart={`${month}-01`} />
             ):loaded && !showReason && !workflow ? <p className="py-3 text-sm text-muted-foreground">No draft is available for this month.</p> : null}
             {/* Keep an unsaved correction mounted while focus refreshes the statement. */}
             {!workflow && canPrepareDraft && !statement?.published && !selectedUnitId &&
               <div hidden={!loaded}>
-                <PaymentTimingReview available={!!tasks[key]?.hasPendingDeductions}
+                <PaymentTimingReview available={!!tasks[key]?.hasPendingDeductions} offerDraft={offerDraft}
                   propertyId={account.propertyId} ownerPersonId={account.ownerPersonId} monthStart={`${month}-01`} />
               </div>}
             {loaded && !offerDraft && !workflow ? <div className="flex justify-end"><Link href={manageHref} className="text-sm font-medium underline underline-offset-4">{actionText}</Link></div> : null}
