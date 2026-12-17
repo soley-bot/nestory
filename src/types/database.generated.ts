@@ -11808,6 +11808,20 @@ export type Database = {
         }
         Returns: Json
       }
+      correct_pending_expense_deduction_date: {
+        Args: {
+          p_allocation_id: string
+          p_amount: number
+          p_idempotency_key: string
+          p_new_date: string
+          p_organization_id: string
+          p_original_date: string
+          p_owner_person_id: string
+          p_property_id: string
+          p_reason: string
+        }
+        Returns: Json
+      }
       correct_preopening_move_out: {
         Args: {
           p_expected_date: string

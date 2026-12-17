@@ -166,6 +166,44 @@ describe("BalancesPage opening balance integration", () => {
     expect(mocks.closeData).toHaveBeenCalledWith(expect.objectContaining({ propertyId, ownerPersonId: ownerId, monthStart: "2026-10-01" }));
   });
 
+  it("takes a unit's pending deductions to the same owner's all-unit timing review", async () => {
+    const context = await mocks.requireFinanceContext();
+    mocks.requireFinanceContext.mockResolvedValue({ ...context, organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
+    mocks.financialContext.mockResolvedValue({ financial_start_date: "2026-10-01" });
+    const unit = { id: "00000000-0000-4000-8000-000000000009", propertyId, label: "E1" };
+    mocks.balanceData.mockResolvedValue({ ...await mocks.balanceData(), accountTotal: 1, accounts: [{ propertyId, ownerPersonId: ownerId }],
+      unitOptions: [unit], queue: [{ sourceType: "owner_invoice_payment", allocationState: "unallocated" }] });
+    mocks.closeData.mockResolvedValue({ corrections: [], revisions: [], publications: [], readiness: {
+      isReady: false, components: [], blockers: [{ code: "source_allocation_incomplete" }] } });
+    const page = render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements", month: "2026-10", unitId: unit.id }) }));
+    const link = screen.getByRole("link", { name: "Review payment timing for all units" });
+    expect(screen.queryByRole("button", { name: "Review payment timing" })).toBeNull();
+    const url = new URL(link.getAttribute("href")!, "http://localhost");
+    expect(url.pathname).toBe("/balances");
+    const filters = Object.fromEntries(url.searchParams);
+    expect(filters).toEqual({ view: "statements", month: "2026-10", propertyId, ownerPersonId: ownerId });
+
+    page.rerender(await BalancesPage({ searchParams: Promise.resolve(filters) }));
+    expect(screen.getByRole("button", { name: "Review payment timing" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Review payment timing for all units" })).toBeNull();
+  });
+
+  it.each([
+    [false, "unallocated"],
+    [true, "allocated"],
+  ] as const)("hides the all-unit timing link when draft access is %s and the deduction is %s", async (canOperateFinance, allocationState) => {
+    const context = await mocks.requireFinanceContext();
+    mocks.requireFinanceContext.mockResolvedValue({ ...context, organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot",
+      capabilities: { ...context.capabilities, canOperateFinance } });
+    mocks.financialContext.mockResolvedValue({ financial_start_date: "2026-10-01" });
+    const unit = { id: "00000000-0000-4000-8000-000000000009", propertyId, label: "E1" };
+    mocks.balanceData.mockResolvedValue({ ...await mocks.balanceData(), unitOptions: [unit],
+      queue: [{ sourceType: "owner_invoice_payment", allocationState }] });
+    render(await BalancesPage({ searchParams: Promise.resolve({ view: "statements", month: "2026-10", propertyId, ownerPersonId: ownerId, unitId: unit.id }) }));
+    expect(screen.queryByRole("link", { name: "Review payment timing for all units" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review payment timing" })).toBeNull();
+  });
+
   it("returns from managing the month to the selected unit and All owners", async () => {
     const unitId = "00000000-0000-4000-8000-000000000009";
     const back = `/balances?view=statements&month=2026-10&propertyId=${propertyId}&unitId=${unitId}`;

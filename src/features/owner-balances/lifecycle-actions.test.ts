@@ -310,7 +310,7 @@ describe("owner money errors staff see", () => {
   it("Prepare draft: held money below zero tells staff what to check", async () => {
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "23514", message: "insufficient_authoritative_held_cash" } });
     expect(await shown(prepareOwnerStatementDraftAction(form(draft)))).toBe(
-      "This owner's money for this month would go below zero. Check Pay owner and Money from owner for this month, then click Prepare draft again.");
+      "The owner had too little money on a deduction date. Check the existing receipts and deductions under Review payment timing.");
   });
 
   it("Prepare draft: unknown database text gives the draft fallback", async () => {

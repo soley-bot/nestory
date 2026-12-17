@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { SelectControl } from "@/components/ui/select-control";
 import { formatDate } from "@/lib/dates/format";
 import { PrepareStatementDraft } from "./prepare-statement-draft";
+import { PaymentTimingReview } from "@/features/owner-balances/components/payment-timing-review";
 import { isCalculationCheck, isRentCheck, ownerStatementStep, preparationTask, statementStepTitle, type StatementStep } from "@/features/owner-close/owner-close-preparation";
 import {
   closeReportMonthAction,
@@ -39,6 +40,7 @@ type OwnerCloseScreenProps = {
   unitOptions?: { id: string; label: string }[];
   returnTo?: string;
   periodIsStale?: boolean;
+  hasPendingDeductions?: boolean;
   draftPreparation?: boolean;
   canClose: boolean;
   canApplyRetainedDeposit?: boolean;
@@ -61,6 +63,7 @@ type OwnerCloseScreenProps = {
 export function OwnerCloseScreen({
   organizationName = "the company", unitOptions = [], returnTo,
   periodIsStale = false,
+  hasPendingDeductions,
   draftPreparation,
   canClose,
   canApplyRetainedDeposit = false,
@@ -149,6 +152,7 @@ export function OwnerCloseScreen({
           />
           <ReadinessCard unitOptions={unitOptions} returnTo={returnTo} data={data} step={step} organizationName={organizationName}
             canClose={canClose} canLockMonth={canLockMonth} canPublish={canPublish} draftPreparation={draftPreparation}
+            hasPendingDeductions={hasPendingDeductions}
             openingAuthority={openingAuthority} sourceAuthority={sourceAuthority} reopenForm={reopenForm}
             monthStart={monthStart} propertyId={propertyId!} ownerPersonId={ownerPersonId!}>
             {step.kind === "close" && canClose ? (
@@ -349,7 +353,7 @@ function PublicationStep({ step, canPublish }: { step: Extract<StatementStep, { 
 
 function ReadinessCard({
   children, unitOptions, returnTo,
-  step, organizationName, canPublish, draftPreparation, reopenForm,
+  step, organizationName, canPublish, draftPreparation, hasPendingDeductions, reopenForm,
   data,
   canClose, canLockMonth, openingAuthority, sourceAuthority, monthStart, propertyId, ownerPersonId,
 }: {
@@ -360,6 +364,7 @@ function ReadinessCard({
   organizationName: string;
   canPublish: boolean;
   draftPreparation?: boolean;
+  hasPendingDeductions?: boolean;
   reopenForm?: ReactNode;
   data: OwnerCloseData;
   canClose: boolean;
@@ -390,6 +395,8 @@ function ReadinessCard({
         {step.kind === "prepare" && (draftPreparation
           ? <PrepareStatementDraft monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} />
           : <p>Ask a finance admin to prepare this draft.</p>)}
+        {draftPreparation && hasPendingDeductions && (step.kind === "prepare" || (blocker && (rentCheck || blocker.code === "source_allocation_incomplete" || isCalculationCheck(blocker.code)))) &&
+          <PaymentTimingReview propertyId={propertyId} ownerPersonId={ownerPersonId} monthStart={monthStart} />}
         {step.kind === "calculateApprovedBalances" && (canClose
           ? <>
               <p>Starting balances are approved. Calculate the month again.</p>

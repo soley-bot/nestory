@@ -31,7 +31,7 @@ type StatementReport = {
   frozen?: boolean;
 };
 
-type Task = { title: string; description?: string; changed: boolean };
+type Task = { title: string; description?: string; changed: boolean; hasPendingDeductions?: boolean };
 type AccountReport = { statement: StatementReport | null; task?: Task };
 
 export async function readStatementReports(scopes: StatementScope[]) {
@@ -86,6 +86,8 @@ async function readAccountReport(input: StatementScope, includeTask: boolean): P
       step = ownerStatementStep(close, changed, pilot, startingBalancesApproved(opening.groups, monthStart, scope.propertyId, scope.ownerPersonId));
     }
     return { statement, task: { title: statementStepTitle(step, monthStart), changed,
+      ...(pilot && balance?.queue.some(row => row.sourceType === "owner_invoice_payment" && row.allocationState !== "allocated")
+        ? { hasPendingDeductions: true } : {}),
       description: step.kind === "check" ? preparationTask(step.blocker.code, monthStart).description : undefined } };
   }, `${input.month}-01`);
 }

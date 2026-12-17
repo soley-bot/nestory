@@ -17,6 +17,7 @@ import { useFinancialWriteContext } from "@/lib/finance/financial-write-provider
 import type { OwnerBalanceData } from "../owner-balance.types";
 import { readStatementReport, readStatementReports } from "../statement-report-action";
 import { PrepareStatementDraft } from "@/features/owner-close/components/prepare-statement-draft";
+import { PaymentTimingReview } from "./payment-timing-review";
 
 // The server reads each group's accounts in parallel and reports failures per
 // account. Server Actions from the client run one at a time, so groups load in
@@ -251,6 +252,12 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
             </>:offerDraft ? (
               <PrepareStatementDraft propertyId={account.propertyId} ownerPersonId={account.ownerPersonId} monthStart={`${month}-01`} />
             ):loaded && !showReason && !workflow ? <p className="py-3 text-sm text-muted-foreground">No draft is available for this month.</p> : null}
+            {/* Keep an unsaved correction mounted while focus refreshes the statement. */}
+            {!workflow && canPrepareDraft && !statement?.published && !selectedUnitId &&
+              <div hidden={!loaded}>
+                <PaymentTimingReview available={!!tasks[key]?.hasPendingDeductions}
+                  propertyId={account.propertyId} ownerPersonId={account.ownerPersonId} monthStart={`${month}-01`} />
+              </div>}
             {loaded && !offerDraft && !workflow ? <div className="flex justify-end"><Link href={manageHref} className="text-sm font-medium underline underline-offset-4">{actionText}</Link></div> : null}
           </div>
         </section>;

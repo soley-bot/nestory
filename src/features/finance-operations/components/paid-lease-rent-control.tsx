@@ -46,15 +46,26 @@ export function PaidLeaseRentControl({ invoiceId, onSuccess }: { invoiceId: stri
   }
 
   return <section aria-label="Monthly rent correction" className="space-y-2">
-    {review ? <>
-      <p className="font-medium">{formatLeaseMonth(review.month, "long")} rent · {formatMoney(review.rent)}</p>
-      <p className="text-sm">Owner management fee of {formatMoney(review.fee)} on {formatDate(review.month)}.</p>
-      <p className="text-sm">Use the payment received on {formatDate(review.receivedDate)} · {review.receipt}.</p>
-      <div className="flex gap-2">
-        <Button type="button" disabled={!available || pending} onClick={handleConfirm}>Confirm monthly rent</Button>
+    {review ? <div className="space-y-3 rounded-lg border p-3 text-sm">
+      <div aria-live="polite" className="space-y-1">
+        <p className="flex flex-wrap justify-between gap-x-3 font-medium">
+          <span>{formatLeaseMonth(review.month, "long")} rent</span>
+          <span className="tabular-nums">{formatMoney(review.rent)}</span>
+        </p>
+        <p className="break-words text-muted-foreground">Received {formatDate(review.receivedDate)} · {review.receipt}</p>
+        <p>Pilot counts this receipt once as rent. Do not enter another payment or deposit.</p>
+      </div>
+      {review.fee > 0 ? (
+        <div className="space-y-1 border-l-2 border-warning pl-3">
+          <p>Management fee · <strong>{formatMoney(review.fee)} due from the owner</strong> on {formatDate(review.month)}. No cash is deducted.</p>
+          <p>Check this unit and month first. If someone already entered this fee manually, cancel to avoid charging twice.</p>
+        </div>
+      ) : <p>No management fee will be added.</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" disabled={!available || pending} onClick={handleConfirm}>{pending ? "Confirming…" : "Confirm monthly rent"}</Button>
         <Button type="button" variant="outline" disabled={pending} onClick={() => setReview(undefined)}>Cancel</Button>
       </div>
-    </> : <Button type="button" variant="outline" disabled={pending || !available} onClick={handleReview}>Review as monthly rent</Button>}
+    </div> : <Button type="button" variant="outline" disabled={pending || !available} onClick={handleReview}>{pending ? "Checking…" : "Review as monthly rent"}</Button>}
     {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
   </section>;
 }
