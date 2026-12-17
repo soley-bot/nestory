@@ -95,6 +95,21 @@ SET LOCAL session_replication_role=replica;
 INSERT INTO public.finance_entry_flags(id,organization_id,source_type,source_id,property_id,unit_id,booked_date,note,created_by)
 SELECT flag,org,'lease_deposit_event',retained,property,unit,'2026-10-15','Verify deposit split',admin FROM split_scope;
 SET LOCAL session_replication_role=origin;
+-- Two pre-existing owner costs were advanced by the manager in different months.
+-- Their dates affect the report without consuming cash in this command.
+SET LOCAL session_replication_role=replica;
+WITH made AS (
+ INSERT INTO public.finance_expense_items(organization_id,property_id,amount,category,invoice_date,vendor_label,status,currency)
+ SELECT org,property,amt,'Other',d,'Synthetic vendor','paid','USD' FROM split_scope
+ CROSS JOIN (VALUES (422,date '2026-10-02'),(527,date '2026-11-02')) fixture(amt,d)
+ RETURNING *
+)
+INSERT INTO public.ips_expense_responsibilities(id,organization_id,property_id,finance_expense_item_id,responsibility,responsible_person_id,
+customer_category,customer_label,internal_cost_amount,customer_total_amount,held_cash_amount,ips_advance_amount,owner_invoice_line_id,idempotency_key)
+SELECT link.id,s.org,s.property,i.id,'owner',s.owner,'Other','Synthetic service',i.amount,i.amount,0,i.amount,
+app_private.create_owner_invoice_line(s.org,s.property,s.owner,i.invoice_date,'owner_expense',link.id,'Building','Service',i.amount,s.admin),
+'fixture-unpaid-service-'||i.id FROM made i CROSS JOIN split_scope s CROSS JOIN LATERAL (SELECT gen_random_uuid() AS id WHERE i.id IS NOT NULL) link;
+SET LOCAL session_replication_role=origin;
 UPDATE split_scope s SET original_receipt=(SELECT to_jsonb(e) FROM public.lease_deposit_events e WHERE e.id=s.received),
  original_lease=(SELECT to_jsonb(l) FROM public.leases l WHERE l.id=s.lease);
 SELECT ok((SELECT NOT app_private.is_confirmed_rent_split(org,flag) FROM split_scope),
@@ -198,8 +213,21 @@ SELECT is((SELECT sum(e.signed_amount) FROM split_scope s CROSS JOIN LATERAL pub
  s.org,s.property,'USD','2026-10-01','2026-10-31',NULL,NULL,NULL,100) e WHERE e.economic_class='owner_income'),
  1100::numeric,'owner report includes rent and key income once');
 SELECT is((SELECT sum(e.signed_amount) FROM split_scope s CROSS JOIN LATERAL public.get_owner_profit_loss_events_page(
- s.org,s.property,'USD','2026-10-01','2026-10-31',NULL,NULL,NULL,100) e WHERE e.economic_class='owner_expense'),
+ s.org,s.property,'USD','2026-10-01','2026-10-31',NULL,NULL,NULL,100) e WHERE e.source_type='management_fee_occurrence'),
  100::numeric,'owner report includes the management fee');
+SELECT is((SELECT count(*) FROM public.property_account_entries e JOIN split_scope s ON s.property=e.property_id
+ WHERE e.source_type='deposit_rent_application' AND e.category='rent_income' AND e.event_date='2026-10-15'
+ AND e.unit_id=s.unit AND e.lease_id=s.lease AND e.amount=1000 AND e.balance_effect=1000),1::bigint,
+ 'one deposit-funded rent entry carries the original lease and unit');
+SELECT is((SELECT e.running_balance FROM public.property_account_entries e JOIN split_scope s ON s.property=e.property_id
+ WHERE e.event_date<'2026-11-01' ORDER BY e.event_date DESC,e.created_at DESC,e.source_type DESC,e.source_id DESC LIMIT 1),
+ 578::numeric,'October closing and November opening include rent, key income, fee and only the first cost');
+SELECT ok((SELECT p.running_balance=51 AND p.cash_held_by_ips=1000 AND p.available_withdrawal=0 AND p.owner_owes_ips=949
+ AND p.rent_income=1000 AND p.management_fee_expense=100 AND p.owner_expense=949
+ FROM public.property_finance_positions p JOIN split_scope s ON s.property=p.property_id),
+ 'both costs appear in the current balance without settling them or raising the withdrawal limit');
+SELECT is((SELECT count(*) FROM public.property_account_entries e JOIN split_scope s ON s.property=e.property_id
+ WHERE e.source_type IN ('owner_contribution','tenant_invoice_payment')),0::bigint,'no new contribution or rent receipt');
 SELECT public.prepare_pilot_owner_statement_draft(org,property,owner,'2026-10-01','split-draft-first') FROM split_scope;
 SELECT public.prepare_pilot_owner_statement_draft(org,property,owner,'2026-10-01','split-draft-second') FROM split_scope;
 SELECT is((SELECT sum(b.closing_amount) FROM public.owner_balance_periods p
@@ -233,5 +261,20 @@ SELECT is((SELECT public.correct_historical_rent(org,invoice,1000,
  (SELECT extract(day from i.due_date)::integer FROM public.tenant_invoices i WHERE i.id=s.invoice),
  'Verified fee waiver after deposit conversion',fee_preview->>'previewHash','split-waive-fee',0) FROM split_scope s),
  (SELECT fee_result FROM split_scope),'waiver retry does not release money twice');
+SELECT is((SELECT p.cash_held_by_ips FROM public.property_finance_positions p JOIN split_scope s ON s.property=p.property_id),
+ 1100::numeric,'a fee waiver returns exactly the fee in the cash display');
+-- As with the journal, only the backend can invoke the low-level reversal.
+RESET ROLE;
+SELECT public.reverse_deposit_rent_application(s.org,
+ (SELECT e.source_id FROM public.property_account_entries e WHERE e.property_id=s.property AND e.source_type='deposit_rent_application'),
+ '2026-11-18','Synthetic later reversal','split-later-reversal') FROM split_scope s;
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT sum(e.balance_effect) FROM public.property_account_entries e JOIN split_scope s ON s.property=e.property_id
+ WHERE e.source_type='deposit_rent_application'),0::numeric,'signed reversal offsets the deposit-funded rent once');
+SELECT is((SELECT e.running_balance FROM public.property_account_entries e JOIN split_scope s ON s.property=e.property_id
+ WHERE e.event_date<'2026-11-01' ORDER BY e.event_date DESC,e.created_at DESC,e.source_type DESC,e.source_id DESC LIMIT 1),
+ 678::numeric,'later reversal leaves the earlier closing after waiver intact');
+SELECT is((SELECT p.cash_held_by_ips FROM public.property_finance_positions p JOIN split_scope s ON s.property=p.property_id),
+ 100::numeric,'reversing a waived deposit-funded bill leaves only the key income');
 SELECT * FROM finish();
 ROLLBACK;

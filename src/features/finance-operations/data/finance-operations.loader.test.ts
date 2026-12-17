@@ -280,6 +280,20 @@ describe("finance operations initial reads", () => {
     expect(query?.filters).toContainEqual(["lt:expense_date", "2026-09-01"]);
     expect(monthly.queries.some(query => query.table === "expense_transactions")).toBe(false);
   });
+  it("preserves a deposit rent application's archived unit and signed reversal without payment actions", async () => {
+    const application = { source_id: "application", source_type: "deposit_rent_application", property_id: "property-1", unit_id: "unit-1", lease_id: "lease-1", event_date: "2026-10-15", created_at: "2026-12-17", amount: 1000, balance_effect: 1000, running_balance: 1000, category: "rent_income", label: "Deposit applied to rent" };
+    const harness = createFinanceReadHarness({
+      properties: { data: [{ id: "property-1", code: "P", name: "Property", archived_at: null }] },
+      units: { data: [{ id: "unit-1", property_id: "property-1", unit_number: "23A06", archived_at: "2026-10-10" }] },
+      property_account_entries: { data: [application, { ...application, source_id: "reversal", event_date: "2026-11-01", amount: -1000, balance_effect: -1000, running_balance: 0, label: "Reversal of deposit applied to rent" }] },
+    });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(harness.client as never);
+    const result = await getFinanceOperationsData("organization-1", "property-1", { completeTransactionHistory: true, includeAccountSources: true });
+    expect(result.accountEntries).toHaveLength(2);
+    expect(result.accountEntries.every(entry => entry.unitId === "unit-1" && entry.unitLabel?.includes("23A06") && !entry.source && !entry.sourceWithdrawalId)).toBe(true);
+    expect(result.accountEntries.find(entry => entry.id === "reversal")).toMatchObject({ amount: -1000, balanceEffect: -1000 });
+    expect(harness.queries.some(query => ["deposit_rent_applications", "deposit_rent_custody_confirmations", "deposit_rent_owner_bridges"].includes(query.table))).toBe(false);
+  });
   it("retains an archived contribution unit's display label without offering it for new entries", async () => {
     const harness = createFinanceReadHarness({
       properties: { data: [{ id: "property-1", code: "P", name: "Property", archived_at: null }] },

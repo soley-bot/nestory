@@ -8,6 +8,22 @@ export const invoice = (overrides: Partial<TenantInvoiceSummary> = {}): TenantIn
 });
 const input = (overrides: Partial<FinanceOperationsData> = {}) => ({ tenantInvoices: [invoice()], expenseSubmissions: [], accountEntries: [], ...overrides });
 describe("transaction workspace projection", () => {
+  it("shows deposit-funded rent once in its unit without turning it into a payment", () => {
+    const application: PropertyAccountEntry = { id: "application", sourceType: "deposit_rent_application", category: "rent_income", label: "Deposit applied to rent", amount: 1000, balanceEffect: 1000, date: "2026-10-15", createdAt: "2026-10-15", propertyId: "property-a", unitId: "unit-a", unitLabel: "23A06", runningBalance: 1000, note: "Previously held deposit; no new receipt" };
+    const rows = projectTransactions(input({ tenantInvoices: [invoice({ settlements: [] })], accountEntries: [
+      application,
+      { ...application, id: "reversal", amount: -1000, balanceEffect: -1000, date: "2026-11-01", label: "Reversal of deposit applied to rent" },
+    ] }));
+    const visible = filterTransactions(rows, { propertyId: "property-a", unitId: "unit-a", month: "2026-10" });
+    expect(visible).toEqual([expect.objectContaining({ sourceId: "application", kind: "account", unitLabel: "23A06", amount: 1000, status: "posted" })]);
+    expect(rows.some(row => row.kind === "payment")).toBe(false);
+    expect(application.source).toBeUndefined();
+    expect(filterTransactions(rows, { propertyId: "property-a", unitId: "unit-b" })).toEqual([]);
+    expect(filterTransactions(rows, { propertyId: "property-a", unitId: "unit-a", month: "2026-11" })).toEqual([]);
+    expect(filterTransactions(rows, { propertyId: "property-a", unitId: "unit-a", month: "2026-11", includeHistory: true })).toEqual([
+      expect.objectContaining({ sourceId: "reversal", kind: "account", amount: -1000, status: "reversed", history: true }),
+    ]);
+  });
   it("keeps an archived lease fee in the original unit history", () => {
     const rows=projectTransactions({...input({tenantInvoices:[],accountEntries:[{id:"fee",sourceType:"management_fee_occurrence",source:{kind:"lease",id:"old-lease",reference:null},amount:40,date:"2025-01-01",createdAt:"",category:"fee",label:"Management fee",propertyId:"property-a",runningBalance:0,note:null}]}),leases:[],historicalLeases:[{id:"old-lease",propertyId:"property-a",unitId:"unit-a",unitLabel:"101",tenantLabel:"Former tenant"}]});
     expect(filterTransactions(rows,{propertyId:"property-a",unitId:"unit-a"})).toEqual([expect.objectContaining({kind:"management_fee",tenant:"Former tenant",unitLabel:"101"})]);
