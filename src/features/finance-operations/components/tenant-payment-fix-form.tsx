@@ -18,7 +18,7 @@ import { paymentFixChanges } from "../payment-fix";
 import { removeReasonOptions } from "../reason-options";
 import { ReasonChoice } from "./reason-choice";
 
-export type PaymentCorrectionIntent = "fix" | "remove";
+export type PaymentCorrectionIntent = "fix" | "change_date" | "remove";
 
 /**
  * One place to correct a rent payment. "Fix" edits the payment in one form;
@@ -29,11 +29,13 @@ export function TenantPaymentCorrectionForm({
   invoice,
   onSuccess,
   settlementId,
+  canChangeRentReceiptDate = false,
 }: {
   intent: PaymentCorrectionIntent;
   invoice: TenantInvoiceSummary;
   onSuccess: (message: string) => void;
   settlementId?: string;
+  canChangeRentReceiptDate?: boolean;
 }) {
   const active = invoice.settlements.filter(settlement => !settlement.isReversed);
   // Keep the chosen payment after saving: the page refresh marks it removed,
@@ -68,15 +70,17 @@ export function TenantPaymentCorrectionForm({
           />
         </Field>
       ) : null}
-      {selected ? intent === "fix"
-        ? <PaymentFixFields key={selected.id} invoice={invoice} onLockChange={setLocked} onSuccess={onSuccess} settlement={selected} />
+      {selected ? intent !== "remove"
+        ? <PaymentFixFields canChangeRentReceiptDate={canChangeRentReceiptDate} dateOnly={intent === "change_date"} key={selected.id} invoice={invoice} onLockChange={setLocked} onSuccess={onSuccess} settlement={selected} />
         : <PaymentRemoveFields key={selected.id} onSuccess={onSuccess} settlement={selected} />
         : null}
     </div>
   );
 }
 
-function PaymentFixFields({ invoice, onLockChange, onSuccess, settlement }: {
+function PaymentFixFields({ canChangeRentReceiptDate, dateOnly, invoice, onLockChange, onSuccess, settlement }: {
+  canChangeRentReceiptDate: boolean;
+  dateOnly: boolean;
   invoice: TenantInvoiceSummary;
   onLockChange: (locked: boolean) => void;
   onSuccess: (message: string) => void;
@@ -85,7 +89,7 @@ function PaymentFixFields({ invoice, onLockChange, onSuccess, settlement }: {
   const [idempotencyKey] = useState(() => `payment-fix-${globalThis.crypto.randomUUID()}`);
   const [state, action, pending] = useActionState<PaymentFixActionState, FormData>(fixTenantPaymentAction, {});
   const originalAmount = settlement.amount.toFixed(2);
-  const originalReference = settlement.reference ?? "";
+  const originalReference = settlement.reference?.trim() ?? "";
   const [amount, setAmount] = useState(originalAmount);
   const [date, setDate] = useState(settlement.date);
   const [reference, setReference] = useState(originalReference);
@@ -104,33 +108,35 @@ function PaymentFixFields({ invoice, onLockChange, onSuccess, settlement }: {
       ? `This bill can take at most ${formatMoneyDisplay(maxAmount).primary}.`
       : null;
   const changes = paymentFixChanges({ amount: amount || "0", originalAmount, originalDate: settlement.date, originalReference, reference, settlementDate: date });
-  const missing = amountProblem
+  const dateOnlyIntent = !oldCancelled && (dateOnly || (canChangeRentReceiptDate && throughIps && changes.length === 1 && changes[0].startsWith("date ")));
+  const missing = (dateOnly ? null : amountProblem)
     ?? (!date ? "Choose the date the money was received." : null)
-    ?? (!oldCancelled && changes.length === 0 ? "Change the date, amount or reference to save." : null);
+    ?? (!oldCancelled && changes.length === 0 ? dateOnly ? "Choose a different date to save." : "Change the date, amount or reference to save." : null);
 
   return (
     <FinancialForm action={action} className="space-y-4">
+      {dateOnlyIntent ? <input name="intent" type="hidden" value="dateOnly" /> : null}
       {Object.entries({
         route: settlement.route, settlementId: settlement.id, invoiceId: invoice.id,
         originalDate: settlement.date, originalAmount, originalReference,
         idempotencyKey, oldCancelled: oldCancelled ? "1" : "0",
       }).map(([name, value]) => <input key={name} name={name} type="hidden" value={value} />)}
-      <p className="text-sm text-muted-foreground">Change only what is wrong, then save.</p>
+      <p className="text-sm text-muted-foreground">{dateOnly ? "Choose the date the money was actually received." : "Change only what is wrong, then save."}</p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Amount">
+        {dateOnly ? <input name="amount" type="hidden" value={originalAmount} /> : <Field label="Amount">
           <NumberInput aria-invalid={amountProblem ? true : undefined} name="amount" onChange={event => setAmount(event.target.value)} required value={amount} />
-        </Field>
+        </Field>}
         <Field label={throughIps ? "Received date" : "Confirmed date"}>
           <DatePickerField ariaLabel={throughIps ? "Received date" : "Confirmed date"} defaultValue={settlement.date} name="settlementDate" onValueChange={setDate} required />
         </Field>
-        <Field label="Reference (optional)">
+        {dateOnly ? <input name="reference" type="hidden" value={originalReference} /> : <Field label="Reference (optional)">
           <Input maxLength={160} name="reference" onChange={event => setReference(event.target.value)} value={reference} />
-        </Field>
+        </Field>}
       </div>
       <p className="text-xs text-muted-foreground">Was {formatCalendarDate(settlement.date)} · {formatMoneyDisplay(settlement.amount).primary}{originalReference ? ` · ${originalReference}` : ""}. It stays in the same {throughIps ? "account" : "owner record"} and pays the same charges. The old payment stays in history.</p>
       {state.status === "error" && state.message ? <p className="rounded-md border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">{state.message}</p> : null}
       {missing && !pending ? <p className="text-sm text-muted-foreground" aria-live="polite">{missing}</p> : null}
-      <Footer><SubmitButton disabled={Boolean(missing)} label="Save" /></Footer>
+      <Footer><SubmitButton disabled={Boolean(missing)} label={dateOnly ? "Save date" : "Save"} /></Footer>
     </FinancialForm>
   );
 }

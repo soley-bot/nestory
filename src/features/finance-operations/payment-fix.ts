@@ -12,6 +12,7 @@ const money = z.string().trim().regex(/^(0|[1-9]\d{0,11})(\.\d{1,2})?$/, "Enter 
  * corrected payment. Staff only see one form with the old values filled in.
  */
 export const paymentFixSchema = z.object({
+  intent: z.literal("dateOnly").optional(),
   route: z.enum(["through_ips", "direct_to_owner"]),
   settlementId: z.string().uuid("Choose a payment."),
   invoiceId: z.string().uuid("Choose a bill."),

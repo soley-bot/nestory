@@ -71,6 +71,7 @@ export default async function RentIncomePage({
       {...data}
       canConfigureRent={context.permissionKeys.has("leases.change_terms")}
       canCorrectFinance={context.capabilities.canCorrectFinance}
+      canChangeRentReceiptDate={context.organizationId === PILOT_ORGANIZATION_ID}
       canRecordOwnerCash={context.capabilities.canOperateFinance}
       canRecordPayments={context.capabilities.canOperateFinance}
       canReadFinanceReports={context.capabilities.canReadFinanceReports}

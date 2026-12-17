@@ -11588,6 +11588,17 @@ export type Database = {
         }
         Returns: string
       }
+      change_tenant_rent_receipt_date: {
+        Args: {
+          p_corrected_date: string
+          p_idempotency_key: string
+          p_invoice_id: string
+          p_organization_id: string
+          p_original_date: string
+          p_payment_id: string
+        }
+        Returns: string
+      }
       clear_finance_entry_flag: {
         Args: {
           p_actual_date: string

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 
 const mocks = vi.hoisted(() => ({
   context: vi.fn(),
@@ -8,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   tables: {} as Record<string, unknown>,
   record: vi.fn(),
   confirm: vi.fn(),
+  pdf: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
@@ -18,7 +20,7 @@ vi.mock("@/lib/db/server", () => ({ createSupabaseServerClient: async () => ({ r
     maybeSingle: async () => result(), then: (resolve: (value: unknown) => void) => resolve(result()) };
   return query;
 } }) }));
-vi.mock("./actions", () => ({ recordTenantInvoicePaymentAction: mocks.record, confirmOwnerCollectionAction: mocks.confirm }));
+vi.mock("./actions", () => ({ recordTenantInvoicePaymentAction: mocks.record, confirmOwnerCollectionAction: mocks.confirm, retryTenantReceiptPdfAction: mocks.pdf }));
 
 import { fixTenantPaymentAction, removeTenantPaymentAction } from "./payment-fix-actions";
 import { FINANCIAL_GENERATION_FIELD } from "@/lib/finance/financial-write-context";
@@ -58,6 +60,74 @@ describe("fix tenant payment", () => {
       tenant_invoice_payment_allocations: [{ invoice_line_id: "line-rent", amount: "500.00", allocation_order: 1 }],
       owner_collection_confirmation_allocations: [{ invoice_line_id: "line-rent", amount: "500.00", allocation_order: 1 }],
     };
+  });
+
+  describe("Pilot rent date corrections", () => {
+    const replacement = "00000000-0000-4000-8000-000000000010";
+    beforeEach(() => {
+      mocks.context.mockResolvedValue({ organizationId: PILOT_ORGANIZATION_ID });
+      mocks.rpc.mockResolvedValue({ data: replacement, error: null });
+      mocks.pdf.mockResolvedValue({ status: "success", publicationStatus: "published" });
+    });
+
+    it("uses a single checked save, then publishes only the replacement receipt", async () => {
+      const result = await fixTenantPaymentAction({}, form({ intent: "dateOnly" }));
+      expect(result).toMatchObject({ status: "success", paymentId: replacement, publicationStatus: "published" });
+      expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("change_tenant_rent_receipt_date", {
+        p_organization_id: PILOT_ORGANIZATION_ID, p_invoice_id: invoiceId, p_payment_id: settlementId,
+        p_original_date: "2026-11-03", p_corrected_date: "2026-10-28", p_idempotency_key: "payment-fix-test",
+      });
+      expect(mocks.operate).toHaveBeenCalledOnce();
+      expect(mocks.record).not.toHaveBeenCalled();
+      expect(Object.fromEntries(mocks.pdf.mock.calls[0][1])).toEqual({
+        paymentId: replacement, [FINANCIAL_GENERATION_FIELD]: "7",
+      });
+      for (const path of ["/balances", "/reports", "/rent-income"]) {
+        expect(mocks.revalidate).toHaveBeenCalledWith(path, "layout");
+      }
+    });
+
+    it.each([
+      ["financial_month_locked", "closed"],
+      ["financial_generation_stale", "earlier financial session"],
+      ["tenant_rent_date_dependent_cash", "funds another payment"],
+      ["tenant_rent_date_owner_roster_changed", "owner record"],
+      ["tenant_rent_date_source_changed", "payment changed"],
+      ["tenant_rent_date_account_review", "receiving account"],
+      ["tenant_rent_date_unsupported", "other charges"],
+      ["tenant_rent_date_owner_period_closed", "owner statement is closed"],
+      ["tenant_rent_date_fee_changed", "owner deduction"],
+      ["tenant_rent_date_intervening_deduction", "before the new date"],
+    ])("does not fall back to cancel and re-enter on %s", async (message, operatorText) => {
+      mocks.rpc.mockResolvedValue({ data: null, error: { message } });
+      expect(await fixTenantPaymentAction({}, form({ intent: "dateOnly" }))).toMatchObject({
+        status: "error", message: expect.stringContaining(operatorText),
+      });
+      expect(mocks.rpc).toHaveBeenCalledOnce();
+      expect(mocks.record).not.toHaveBeenCalled();
+      expect(mocks.pdf).not.toHaveBeenCalled();
+    });
+
+    it.each([{ amount: "400" }, { reference: "edited" }, { route: "direct_to_owner" },
+      { oldCancelled: "1" }, { settlementDate: "2026-11-03" }])("rejects date-only changes with %o", async override => {
+      expect(await fixTenantPaymentAction({}, form({ intent: "dateOnly", ...override }))).toMatchObject({ status: "error" });
+      expect(mocks.rpc).not.toHaveBeenCalled();
+      expect(mocks.record).not.toHaveBeenCalled();
+    });
+
+    it("rejects the Pilot shortcut in another organization", async () => {
+      mocks.context.mockResolvedValue({ organizationId: "other" });
+      expect(await fixTenantPaymentAction({}, form({ intent: "dateOnly" }))).toMatchObject({ status: "error" });
+      expect(mocks.rpc).not.toHaveBeenCalled();
+    });
+
+    it("does not invite a second posting if the PDF fails after saving", async () => {
+      mocks.pdf.mockResolvedValue({ status: "error", message: "Receipt PDF unavailable." });
+      expect(await fixTenantPaymentAction({}, form({ intent: "dateOnly" }))).toMatchObject({
+        status: "success", paymentId: replacement, publicationStatus: "failed", message: expect.stringContaining("date saved"),
+      });
+      expect(mocks.rpc).toHaveBeenCalledOnce();
+    });
   });
 
   it("cancels the old payment on its own date, then records the new one", async () => {
