@@ -144,7 +144,7 @@ const ALLOCATE_RULES: readonly FinanceErrorRule[] = [
 // "Prepare draft" for an owner statement.
 const PREPARE_DRAFT_RULES: readonly FinanceErrorRule[] = [
   { codes: ["insufficient_authoritative_held_cash"],
-    message: "This owner's money for this month would go below zero. Check Pay owner and Money from owner for this month, then click Prepare draft again." },
+    message: "The owner had too little money on a deduction date. Check the existing receipts and deductions under Review payment timing." },
   { codes: ["owner_allocation_queue_forbidden"],
     message: "You cannot see this owner's money, so the draft was not prepared. Ask a finance admin." },
   { codes: ["owner_balance_generation_forbidden"],

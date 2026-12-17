@@ -174,6 +174,7 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
       organizationName={context.organizationName}
       periodIsStale={workflowData.periods.some(period => period.monthStart === periodStart && period.status === "stale")}
       draftPreparation={context.organizationId === PILOT_ORGANIZATION_ID ? context.capabilities.canOperateFinance && context.capabilities.canCloseOwnerMonth : undefined}
+      hasPendingDeductions={workflowData.queue.some(row => row.sourceType === "owner_invoice_payment" && row.allocationState !== "allocated")}
       data={closeData}
       notClearEntries={notClearEntries}
       monthStart={periodStart}
