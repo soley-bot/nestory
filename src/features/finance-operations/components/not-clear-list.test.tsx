@@ -37,6 +37,16 @@ const question: NotClearEntry = {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("Not clear list", () => {
+  it("offers correction only for an eligible move-out question with permission", () => {
+    const entry: NotClearEntry = { ...question, sourceType: "lease_lifecycle_event", unitLabel: "Unit 12", canCorrectMoveOut: true };
+    const view = render(<NotClearList entries={[entry]} />);
+    expect(screen.queryByRole("button", { name: "Correct move-out" })).toBeNull();
+    view.rerender(<NotClearList entries={[entry]} canCorrectMoveOut />);
+    expect(screen.getByRole("button", { name: "Correct move-out" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mark as clear" })).toBeTruthy();
+    view.rerender(<NotClearList entries={[{ ...entry, canCorrectMoveOut: false }]} canCorrectMoveOut />);
+    expect(screen.queryByRole("button", { name: "Correct move-out" })).toBeNull();
+  });
   it("shows nothing when every entry is clear", () => {
     const { container } = render(<NotClearList entries={[]} />);
     expect(container.innerHTML).toBe("");

@@ -24,6 +24,7 @@ export type NotClearEntry = {
   sourceType: NotClearListedSourceType;
   unitLabel: string | null;
   canApplyRetainedDeposit?: boolean;
+  canCorrectMoveOut?: boolean;
 };
 
 /**
@@ -58,6 +59,7 @@ export async function getNotClearEntries(
       propertyLabel: row.property_label,
       sourceType,
       unitLabel: row.unit_label,
+      canCorrectMoveOut: organizationId === PILOT_ORGANIZATION_ID && sourceType === "lease_lifecycle_event" && Boolean(row.unit_label),
       canApplyRetainedDeposit: organizationId === PILOT_ORGANIZATION_ID
         && sourceType === "lease_deposit_event" && row.entry_label === "Deposit kept"
         && row.day_unknown === false && Number(row.amount) > 0,

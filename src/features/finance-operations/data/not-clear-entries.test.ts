@@ -7,6 +7,12 @@ import { getNotClearEntries } from "./not-clear-entries";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 
 describe("Not clear review entries", () => {
+  it("offers move-out correction only on a Pilot lifecycle question with a unit", async () => {
+    const row = { amount: null, booked_date: "2026-10-04", day_unknown: false, entry_label: "Move-out question", id: "flag", note: "Confirm", open_id: null, property_id: "property", property_label: "Property", source_type: "lease_lifecycle_event", unit_label: "Unit 12" };
+    rpc.mockResolvedValue({ error: null, data: [row, { ...row, unit_label: null }, { ...row, source_type: "tenant_invoice_line" }] });
+    expect((await getNotClearEntries(PILOT_ORGANIZATION_ID)).map(entry => entry.canCorrectMoveOut)).toEqual([true, false, false]);
+    expect((await getNotClearEntries("another")).some(entry => entry.canCorrectMoveOut)).toBe(false);
+  });
   it("offers owner credit only for a dated, positive retained deposit in Pilot", async () => {
     const kept = {
       amount: 450, booked_date: "2026-11-10", day_unknown: false, entry_label: "Deposit kept",

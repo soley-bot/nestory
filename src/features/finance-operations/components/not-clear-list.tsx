@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { RetainedDepositControl } from "./retained-deposit-control";
+import { MoveOutCorrectionControl } from "./move-out-correction-control";
 import type { NotClearEntry } from "@/features/finance-operations/data/not-clear-entries";
 import { clearNotClearEntryAction } from "@/features/finance-operations/not-clear-actions";
 import type { FinanceOperationsActionState } from "@/features/finance-operations/finance-operations.types";
@@ -19,11 +20,13 @@ export function NotClearList({
   description = "Mark as clear only closes the question. If you’re unsure, leave it open.",
   entries,
   canApplyRetainedDeposit = false,
+  canCorrectMoveOut = false,
   title = "Not clear",
 }: {
   description?: string;
   entries: NotClearEntry[];
   canApplyRetainedDeposit?: boolean;
+  canCorrectMoveOut?: boolean;
   title?: string;
 }) {
   const [appliedMessage, setAppliedMessage] = useState("");
@@ -50,7 +53,7 @@ export function NotClearList({
             </tr>
           </thead>
           <tbody>
-            {entries.map((entry) => <NotClearRow entry={entry} canApplyRetainedDeposit={canApplyRetainedDeposit} onApplied={setAppliedMessage} key={`${entry.id}:${entry.propertyLabel}`} />)}
+            {entries.map((entry) => <NotClearRow entry={entry} canCorrectMoveOut={canCorrectMoveOut} canApplyRetainedDeposit={canApplyRetainedDeposit} onApplied={setAppliedMessage} key={`${entry.id}:${entry.propertyLabel}`} />)}
           </tbody>
         </table>
       </div> : null}
@@ -58,7 +61,7 @@ export function NotClearList({
   );
 }
 
-function NotClearRow({ entry, canApplyRetainedDeposit, onApplied }: { entry: NotClearEntry; canApplyRetainedDeposit: boolean; onApplied: (message: string) => void }) {
+function NotClearRow({ entry, canCorrectMoveOut, canApplyRetainedDeposit, onApplied }: { entry: NotClearEntry; canCorrectMoveOut: boolean; canApplyRetainedDeposit: boolean; onApplied: (message: string) => void }) {
   const [state, action, pending] = useActionState<FinanceOperationsActionState, FormData>(clearNotClearEntryAction, {});
   const [day, setDay] = useState("");
   const monthStart = entry.bookedDate;
@@ -85,6 +88,7 @@ function NotClearRow({ entry, canApplyRetainedDeposit, onApplied }: { entry: Not
         <span className="block text-xs text-muted-foreground">{reviewHint(entry)}</span>
       </td>
       <td className="py-2">
+        {entry.canCorrectMoveOut && canCorrectMoveOut && entry.sourceType === "lease_lifecycle_event" && entry.unitLabel ? <MoveOutCorrectionControl flagId={entry.id} expectedDate={entry.bookedDate} unitLabel={entry.unitLabel} onApplied={onApplied} /> : null}
         {entry.canApplyRetainedDeposit && canApplyRetainedDeposit ? (
           <RetainedDepositControl flagId={entry.id} expectedAmount={entry.amount} onApplied={onApplied} />
         ) : null}
