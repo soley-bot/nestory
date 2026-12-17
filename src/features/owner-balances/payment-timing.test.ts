@@ -21,7 +21,7 @@ describe("Owner payment timing", () => {
     });
     expect(result.first?.date).toBe("2026-10-02");
     expect(result.dates.map(d => d.gap)).toEqual([17300, 101000, 47000]);
-    expect(result.nextRent?.date).toBe("2026-10-06");
+    expect(result.sameDayRent[0]?.date).toBe("2026-10-06");
   });
   it("keeps two real same-day receipts on different bills separate", () => {
     const receipts = ["oct", "nov"].map(invoiceId => ({ ...receipt, invoiceId, date: "2026-11-19", amount: 42500, assigned: false }));

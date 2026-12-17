@@ -6,7 +6,7 @@ import { useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { buildLeaseRecordHref } from "@/features/leases/lease-detail-route";
 import { withReportReturn } from "@/features/reports/report-return";
-import { formatDate } from "@/lib/dates/format";
+import { formatDate, formatLeaseMonth } from "@/lib/dates/format";
 import { useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 import { reviewTiming, type TimingCharge, type TimingReceipt, type TimingScope } from "../payment-timing";
 import { readPaymentTiming } from "../payment-timing-action";
@@ -18,7 +18,8 @@ const linkStyle = "font-medium underline underline-offset-4";
 
 function Receipt({ row, back }: { row: TimingReceipt; back: string }) {
   return <Link className={linkStyle} href={withReportReturn(`/rent-income?invoiceId=${row.invoiceId}`, back)}>
-    {row.unit ? row.unit + " · " : ""}{money(row.amount)} received {formatDate(row.date)}
+    {row.unit ? row.unit + " · " : ""}{row.billingMonth ? formatLeaseMonth(row.billingMonth, "long") + " · " : ""}
+    {money(row.amount)} received {formatDate(row.date)}
   </Link>;
 }
 
@@ -28,12 +29,13 @@ function expenseLink(line: TimingCharge, back: string) {
   if (line.leaseId) return buildLeaseRecordHref({ leaseId: line.leaseId, section: "rent", returnTo: back });
 }
 
-export function PaymentTimingReview(props: TimingScope) {
+type Props = TimingScope & { available?: boolean };
+export function PaymentTimingReview(props: Props) {
   // Discard the prior account's response and form on a month/owner switch.
   return <TimingPanel key={`${props.propertyId}:${props.ownerPersonId}:${props.monthStart}`} {...props} />;
 }
 
-function TimingPanel({ propertyId, ownerPersonId, monthStart }: TimingScope) {
+function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true }: Props) {
   const session = useFinancialWriteContext();
   const [expectedGeneration] = useState(session?.context.generation);
   const scope = { propertyId, ownerPersonId, monthStart, expectedGeneration };
@@ -77,6 +79,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart }: TimingScope) {
   const other = result?.unassigned.filter(r => r.kind === "other") ?? [];
   const waiting = result?.unassigned.filter(r => r.kind === "rent") ?? [];
   const review = first ?? result?.dates[0];
+  if (!available && !open) return null;
   return <div className="min-w-0 text-sm">
     <Button size="sm" type="button" variant="outline" aria-controls={regionId} aria-expanded={open}
       disabled={busy || blocked || !!editing} onClick={() => open ? setOpen(false) : load()}>
@@ -88,19 +91,21 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart }: TimingScope) {
       {blocked ? <p role="alert">Reload the statement to check this account again.</p> : <>
         {failure && <p role="alert">Could not verify the saved payments. Recheck before making a change.</p>}
         {result && <>
-          {other.map(row => <div key={row.invoiceId} className="space-y-1 rounded-lg border p-3">
+          {other.map((row, index) => <div key={row.invoiceId + ":" + index} className="space-y-1 rounded-lg border p-3">
             <h4 className="font-semibold">Check this receipt first</h4>
             <Receipt row={row} back={back} />
-            <p>Saved under Other. If it was rent, open the receipt and choose <strong>Review as monthly rent</strong>. Check the fee before confirming. Use the existing receipt.</p>
+            <p>Saved under Other. If it was rent, open this receipt and choose <strong>Review as monthly rent</strong> if available. Check the fee before confirming. Otherwise ask a finance admin.</p>
           </div>)}
-          {waiting.map(row => <p key={row.invoiceId}><Receipt row={row} back={back} /> is waiting for assignment.
+          {waiting.map((row, index) => <p key={row.invoiceId + ":" + index}><Receipt row={row} back={back} /> is waiting for assignment.
             {" "}Keep this payment. Prepare the draft to include eligible rent.</p>)}
           {first ? <div className="space-y-1">
-            <h4 className="font-semibold">{formatDate(first.date)} · {money(first.gap)} more in pending deductions than posted funds</h4>
+            <h4 className="font-semibold">{formatDate(first.date)} · {money(first.gap)} short for pending deductions</h4>
             <p className="text-muted-foreground">The owner had {money(first.available)} available.
               {" "}Pending deductions through that day total {money(first.total + first.earlier)}. No new receipt is needed to review them.</p>
-            {result.nextRent && <p>Rent arrived later · <Receipt row={result.nextRent} back={back} />.
-              {" "}Change the receipt date only if it was recorded incorrectly.</p>}
+            {result.sameDayRent.length > 0 && <div className="space-y-1">
+              <p>Rent arrived later. Check the rental month before editing a receipt.</p>
+              {result.sameDayRent.map((row, index) => <p key={row.invoiceId + ":" + index}><Receipt row={row} back={back} /></p>)}
+            </div>}
           </div> : <p>{review ? "Posted funds cover the pending deductions shown here."
             : "No pending expense or fee deductions found for this owner this month."}</p>}
           {review && <p className="text-muted-foreground">Check who paid first. Choose an expense to correct the owner deduction. Deposits held for tenants stay separate.</p>}
@@ -115,6 +120,9 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart }: TimingScope) {
                     {line.unit && <p className="text-xs text-muted-foreground">{line.unit}</p>}
                     {href && !editing ? <Link className={linkStyle} href={href}>{line.label}</Link> : <span>{line.label}</span>}
                     {line.expenseDate && <p className="text-xs text-muted-foreground">Vendor paid {formatDate(line.expenseDate)}</p>}
+                    {line.expenseDate && line.expenseDate < monthStart && (
+                      <p className="text-xs text-muted-foreground">Carried over from an earlier month. Review the original bill before changing anything.</p>
+                    )}
                   </div>
                   <span className="font-semibold tabular-nums">{money(line.amount)}</span>
                   {line.canCorrect && !editing && line.kind === "expense" &&

@@ -121,7 +121,7 @@ export function ExpenseDeductionForm({ charge, scope, onSaved, onCancel }: Props
           {(mode === "owed" || !dateIssue) && <p role="status" className="rounded-md bg-muted p-2">
             {mode === "date"
               ? `Move the ${amount} deduction from ${formatDate(charge.date)} to ${formatDate(newDate)}.`
-              : `The owner will owe IPS ${amount}. No deduction now and no automatic deduction later.`}
+              : `Leave ${amount} owed to IPS. No automatic deduction later for any balance on this expense.`}
             {" "}The vendor bill stays unchanged.
           </p>}
           {(badDate || badReason || failure) && <p id={errorId} role="alert" tabIndex={-1} ref={errorBox} className="text-destructive">

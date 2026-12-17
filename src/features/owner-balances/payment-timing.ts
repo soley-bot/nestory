@@ -20,6 +20,7 @@ export type TimingCharge = {
 };
 export type TimingReceipt = {
   invoiceId: string;
+  billingMonth?: string;
   date: string;
   amount: number;
   unit?: string;
@@ -62,10 +63,11 @@ export function reviewTiming({ charges, cashByDate, receipts }: TimingFacts) {
   });
   const byDate = (a: TimingReceipt, b: TimingReceipt) => a.date.localeCompare(b.date);
   const first = dates.find(day => day.gap > 0);
+  const nextRent = first && receipts.filter(r => r.assigned && r.kind === "rent" && r.date > first.date).sort(byDate)[0];
   return {
     dates,
     first,
     unassigned: receipts.filter(r => !r.assigned).sort(byDate),
-    nextRent: first && receipts.filter(r => r.assigned && r.kind === "rent" && r.date > first.date).sort(byDate)[0],
+    sameDayRent: nextRent ? receipts.filter(r => r.assigned && r.kind === "rent" && r.date === nextRent.date) : [],
   };
 }

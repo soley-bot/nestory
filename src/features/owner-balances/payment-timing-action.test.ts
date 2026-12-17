@@ -11,7 +11,7 @@ const scope = {
   ownerPersonId: "80000000-0000-4000-8000-000000000001", propertyId: "10000000-0000-4000-8000-000000000001",
   monthStart: "2026-10-01", expectedGeneration: 2,
 };
-const owner = { property_id: scope.propertyId, person_id: scope.ownerPersonId, started_on: scope.monthStart, ended_on: null };
+const owner = { property_id: scope.propertyId, person_id: scope.ownerPersonId, started_on: scope.monthStart, ended_on: null as string | null };
 const day = "2026-10-02";
 const deduction = (id: string, amount: string, fee = false) => ({
   id, amount, allocation_date: day, owner_invoice_line_id: "line-" + id, reversal_of_id: null,
@@ -117,6 +117,14 @@ describe("Read owner payment timing", () => {
     const deduction = rows.owner_charge_cash_allocations[0] as { owner_invoice_lines: { recognized_on: string } };
     deduction.owner_invoice_lines.recognized_on = date;
     expect((await readPaymentTiming(scope)).charges[0]).toMatchObject({ canCorrect: false, expenseDate: day });
+  });
+
+  it("respects the exclusive ownership end date and refuses ambiguous existing assignments", async () => {
+    const { roster, queue } = setup();
+    roster.assignments.push({ ...owner, person_id: "prior", started_on: "2026-09-01", ended_on: scope.monthStart });
+    expect((await readPaymentTiming(scope)).receipts).toHaveLength(2);
+    queue.find(row => row.source_line_id === "rent")!.allocation_state = "blocked";
+    await expect(readPaymentTiming(scope)).rejects.toThrow(/assignment/);
   });
 
   it("keeps co-owner and mixed payments out of the suggested receipts", async () => {

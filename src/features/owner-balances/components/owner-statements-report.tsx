@@ -252,8 +252,12 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
             </>:offerDraft ? (
               <PrepareStatementDraft propertyId={account.propertyId} ownerPersonId={account.ownerPersonId} monthStart={`${month}-01`} />
             ):loaded && !showReason && !workflow ? <p className="py-3 text-sm text-muted-foreground">No draft is available for this month.</p> : null}
-            {loaded && !workflow && canPrepareDraft && !statement?.published && !selectedUnitId && tasks[key]?.hasPendingDeductions &&
-              <PaymentTimingReview propertyId={account.propertyId} ownerPersonId={account.ownerPersonId} monthStart={`${month}-01`} />}
+            {/* Keep an unsaved correction mounted while focus refreshes the statement. */}
+            {!workflow && canPrepareDraft && !statement?.published && !selectedUnitId &&
+              <div hidden={!loaded}>
+                <PaymentTimingReview available={!!tasks[key]?.hasPendingDeductions}
+                  propertyId={account.propertyId} ownerPersonId={account.ownerPersonId} monthStart={`${month}-01`} />
+              </div>}
             {loaded && !offerDraft && !workflow ? <div className="flex justify-end"><Link href={manageHref} className="text-sm font-medium underline underline-offset-4">{actionText}</Link></div> : null}
           </div>
         </section>;

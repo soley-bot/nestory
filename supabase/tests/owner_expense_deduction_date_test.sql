@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SELECT no_plan();
 
--- Two independent owners. IPS paid a cleaner on day 2. The owner's first
+-- Three independent owners. IPS paid a cleaner on day 2. The owner's first
 -- receipt came on day 6. Only one owner also reimbursed IPS on day 7.
 CREATE TEMP TABLE timing_case (
   scenario text PRIMARY KEY,
@@ -19,7 +19,7 @@ CREATE TEMP TABLE timing_case (
   rent_invoice uuid DEFAULT gen_random_uuid(), rent_line uuid DEFAULT gen_random_uuid(),
   income uuid DEFAULT gen_random_uuid(), result jsonb
 );
-INSERT INTO timing_case(scenario) VALUES ('later'),('owed');
+INSERT INTO timing_case(scenario) VALUES ('later'),('owed'),('split');
 GRANT SELECT,UPDATE ON timing_case TO authenticated;
 
 -- Only seed the historical inputs. Run every command below with the actual
@@ -103,7 +103,8 @@ SELECT owner_invoice,org,property_id,owner_id,'OWNER-'||scenario,month_start,mon
 INSERT INTO public.owner_invoice_lines(id,organization_id,invoice_id,property_id,source_type,source_id,customer_label,amount,sort_order,recognized_on)
 SELECT owner_line,org,owner_invoice,property_id,'owner_expense',responsibility_id,'Cleaning',85.25,1,month_start+1 FROM timing_case;
 INSERT INTO public.owner_charge_cash_allocations(id,organization_id,property_id,owner_invoice_line_id,allocation_date,amount,created_by)
-SELECT original,org,property_id,owner_line,month_start+1,85.25,reviewer FROM timing_case;
+SELECT original,org,property_id,owner_line,month_start+1,CASE WHEN scenario='split' THEN 60 ELSE 85.25 END,reviewer FROM timing_case
+UNION ALL SELECT gen_random_uuid(),org,property_id,owner_line,month_start+5,25.25,reviewer FROM timing_case WHERE scenario='split';
 SET LOCAL session_replication_role=origin;
 
 CREATE FUNCTION pg_temp.change_timing(which_case text, target_offset int, request_key text, original_amount numeric DEFAULT 85.25)
@@ -161,6 +162,24 @@ SELECT public.allocate_owner_event(t.org,'tenant_rent_receipt',a.id,'timing-rent
 SELECT throws_ok(format('SELECT public.prepare_pilot_owner_statement_draft(%L,%L,%L,%L,%L)',
  org,property_id,owner_id,month_start,'before-timing-'||scenario),'23514','insufficient_authoritative_held_cash',
  'the actual draft cannot spend money before the receipt for '||scenario) FROM timing_case;
+
+-- One bill, two deductions. Keep the independently funded amount intact
+-- when the earlier unfunded portion is left payable to IPS.
+SELECT pg_temp.change_timing('split',NULL,'timing-split-owed',60);
+SELECT public.prepare_pilot_owner_statement_draft(org,property_id,owner_id,month_start,'timing-split-draft-'||n)
+ FROM timing_case CROSS JOIN generate_series(1,2) n WHERE scenario='split';
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m
+ WHERE m.property_id=t.property_id AND m.component='ips_held_owner_cash'),74.75::numeric,
+ 'only the funded part of one bill comes out of rent once') FROM timing_case t WHERE scenario='split';
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m
+ WHERE m.property_id=t.property_id AND m.component='owner_due_to_ips'),60::numeric,
+ 'only the selected unfunded part stays owed to IPS') FROM timing_case t WHERE scenario='split';
+SELECT ok(r.held_cash_amount=25.25 AND r.ips_advance_amount=60,
+ 'the expense split still matches the owner statement') FROM timing_case t
+ JOIN public.ips_expense_responsibilities r ON r.id=t.responsibility_id WHERE scenario='split';
+RESET ROLE;
+DELETE FROM timing_case WHERE scenario='split';
+SET LOCAL ROLE authenticated;
 
 SELECT set_config('request.jwt.claim.sub',(SELECT reviewer::text FROM timing_case LIMIT 1),true);
 SELECT throws_ok($$SELECT pg_temp.change_timing('later',6,'timing-outsider')$$,'42501',NULL,'a nonmember cannot make corrections');

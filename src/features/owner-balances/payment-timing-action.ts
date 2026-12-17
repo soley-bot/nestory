@@ -100,7 +100,7 @@ async function readCharges({ client, organizationId, propertyId, ownerPersonId, 
     }
     const expense = cost.finance_expense_items;
     return { ...charge, kind: "expense", unit: units.get(expense.unit_id ?? ""),
-      expenseDate: expense.paid_date ?? expense.invoice_date,
+      expenseDate: expense.paid_date ?? undefined,
       canCorrect: canCorrect && cost.responsibility === "owner" && expense.status === "paid" && !expense.archived_at &&
         expense.currency === "USD" && line.owner_invoices.currency === "USD" &&
         expense.paid_date != null && expense.paid_date >= monthStart && expense.paid_date <= charge.date &&
@@ -113,7 +113,7 @@ async function readReceipts({ client, organizationId, propertyId, monthStart, en
   isSoleOwner: (date: string) => boolean) {
   const rows = await readReportSourceById("Rent receipts", (from, to) =>
     client.from("tenant_invoice_payment_allocations")
-      .select("id,payment_id,invoice_id,signed_amount::text,tenant_invoice_payments!inner(received_date,amount::text),tenant_invoices!inner(unit_id,property_id),tenant_invoice_lines!inner(line_type,finance_category_id)", { count: "exact" })
+      .select("id,payment_id,invoice_id,signed_amount::text,tenant_invoice_payments!inner(received_date,amount::text),tenant_invoices!inner(unit_id,property_id,billing_period_start),tenant_invoice_lines!inner(line_type,finance_category_id)", { count: "exact" })
       .eq("organization_id", organizationId).eq("tenant_invoices.property_id", propertyId)
       .eq("tenant_invoices.lifecycle", "issued").eq("tenant_invoices.collection_route", "through_ips")
       .eq("tenant_invoices.currency", "USD").is("reversal_of_allocation_id", null)
@@ -142,10 +142,14 @@ async function readReceipts({ client, organizationId, propertyId, monthStart, en
     if (removed.has(row.payment_id) || !isSoleOwner(date) || !row.signed_amount || cents(amount) !== cents(row.signed_amount)) continue;
     if (kind !== "rent" && !(kind === "other" && category && rentalCategories.has(category))) continue;
     const q = rents.get(row.id);
+    if (q && (kind !== "rent" || !["pending", "allocated"].includes(q.allocation_state) ||
+        (q.allocation_state === "allocated") !== !!q.allocation_set_id)) {
+      throw new Error("The rent assignment needs a fresh review.");
+    }
     if (kind === "rent" && (!q || q.source_id !== row.payment_id || q.event_date !== date || cents(q.gross_signed_amount) !== cents(amount))) {
       throw new Error("The rent receipt changed. Reload the statement.");
     }
-    receipts.push({ invoiceId: row.invoice_id, amount: cents(amount), date, kind,
+    receipts.push({ invoiceId: row.invoice_id, billingMonth: row.tenant_invoices.billing_period_start, amount: cents(amount), date, kind,
       unit: units.get(row.tenant_invoices.unit_id ?? ""), assigned: q?.allocation_state === "allocated" });
   }
   return receipts;
@@ -190,7 +194,7 @@ export async function readPaymentTiming(input: TimingScope): Promise<TimingFacts
     endDate.setUTCMonth(endDate.getUTCMonth() + 1, 0);
     const end = endDate.toISOString().slice(0, 10);
     const assignments = context.assignments.filter(a => a.property_id === scope.propertyId && a.started_on &&
-      a.started_on <= end && (!a.ended_on || a.ended_on >= scope.monthStart));
+      a.started_on <= end && (!a.ended_on || a.ended_on > scope.monthStart));
     if (!context.properties.some(p => p.id === scope.propertyId) || !assignments.some(a => a.person_id === scope.ownerPersonId)) {
       throw new Error("Select the owner for this property and month.");
     }
@@ -200,7 +204,7 @@ export async function readPaymentTiming(input: TimingScope): Promise<TimingFacts
     const [charges, receipts] = await Promise.all([
       readCharges(read, queue),
       readReceipts(read, queue, date => {
-        const roster = assignments.filter(a => a.started_on! <= date && (!a.ended_on || a.ended_on >= date));
+        const roster = assignments.filter(a => a.started_on! <= date && (!a.ended_on || a.ended_on > date));
         return roster.length === 1 && roster[0].person_id === scope.ownerPersonId;
       }),
     ]);
