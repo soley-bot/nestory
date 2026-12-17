@@ -947,7 +947,7 @@ function buildUnitProfitLossReport(context: ReportContext): TrustedReport {
               recognitionBasis: event.recognitionBasis,
               sourceType: event.sourceType,
               name: event.partyName ?? "",
-              type: event.isReversal ? (context.pilotMonthlyProfitLoss ? "Credit" : "Correction") : event.economicClass === "owner_income" ? "Invoice" : "Expense",
+              type: event.sourceType === "retained_deposit_owner_credit" ? "Credit" : event.isReversal ? (context.pilotMonthlyProfitLoss ? "Credit" : "Correction") : event.economicClass === "owner_income" ? "Invoice" : "Expense",
               amountCents: event.signedAmountCents,
               category: event.categoryLabel,
               categoryCode: event.categoryCode,
@@ -1959,6 +1959,7 @@ const ownerProfitLossSourceLabels: Record<string, string> = {
   management_fee_occurrence: "management fee",
   owner_invoice_line: "owner bill line",
   tenant_invoice_line: "rent bill line",
+  retained_deposit_owner_credit: "retained deposit credit",
 };
 
 function ownerProfitLossEventSource(
@@ -2533,6 +2534,9 @@ async function loadReportPeople(
 }
 
 function ownerProfitLossEventHref(event: OwnerProfitLossEvent): string | undefined {
+  if (event.sourceType === "retained_deposit_owner_credit" && event.leaseId) {
+    return `/leases/${encodeURIComponent(event.leaseId)}?section=rent`;
+  }
   if (event.sourceParentType === "tenant_invoice" && event.sourceParentId) {
     return `/rent-income?invoiceId=${encodeURIComponent(event.sourceParentId)}${event.leaseId ? `&leaseId=${encodeURIComponent(event.leaseId)}` : ""}`;
   }

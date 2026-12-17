@@ -12,6 +12,42 @@ import {
 type TrustedReportInput = Parameters<typeof buildTrustedReport>[0];
 
 describe("Monthly Unit Profit & Loss", () => {
+  it("includes a retained key credit once in property and unit income, with a credit detail and source link", () => {
+    const input = reportInput();
+    input.ownerProfitLossEvents!.push(event("key", {
+      sourceType: "retained_deposit_owner_credit", sourceParentType: "lease_deposit",
+      sourceParentId: "key-deposit", leaseId: "key-lease", signedAmountCents: BigInt(10000),
+      categoryCode: "key_deposit_retained", categoryLabel: "Key deposit retained",
+      categoryReportingGroup: "other", description: "Key deposit retained for owner",
+      recognitionBasis: "retained_deposit_owner_credit",
+    }));
+    const all = buildTrustedReport(input);
+    expect(all.summary.find(row => row.label === "Income")?.value).toBe("USD 500.00");
+    expect(all.unitProfitLossLines?.filter(line => line.sourceType === "retained_deposit_owner_credit")).toEqual([
+      expect.objectContaining({ type: "Credit", amountCents: BigInt(10000), reportingGroup: "other",
+        sourceHref: "/leases/key-lease?section=rent", unitId: "unit-1" }),
+    ]);
+    input.viewQuery.unitId = "unit-1";
+    const unit = buildTrustedReport(input);
+    expect(unit.summary.find(row => row.label === "Income")?.value).toBe("USD 500.00");
+    expect(unit.unitProfitLossLines?.filter(line => line.sourceType === "retained_deposit_owner_credit")).toHaveLength(1);
+    input.pilotMonthlyProfitLoss = true;
+    const pilot = buildTrustedReport(input);
+    expect(pilot.summary.find(row => row.label === "Income")?.value).toBe("USD 500.00");
+    expect(pilot.unitProfitLossLines?.filter(line => line.sourceType === "retained_deposit_owner_credit")).toHaveLength(1);
+    const sheet = strFromU8(unzipSync(buildTrustedReportXlsx(pilot))["xl/worksheets/sheet1.xml"]!);
+    const pdf = Buffer.from(buildTrustedReportPdf({ organizationName: "Example", report: pilot })).toString("latin1");
+    for (const exported of [sheet, pdf]) {
+      expect(exported).toContain("Key deposit retained");
+      expect(exported).toContain("Credit");
+      expect(exported).toContain("100.00");
+      expect(exported).toContain("500.00");
+    }
+    input.ownerProfitLossEvents![5].unitId = null;
+    const otherScope = buildTrustedReport(input);
+    expect(otherScope.summary.find(row => row.label === "Income")?.value).toBe("USD 400.00");
+    expect(otherScope.unitProfitLossLines?.some(line => line.sourceType === "retained_deposit_owner_credit")).toBe(false);
+  });
   it("shows effective Pilot expenses on screen and in both exports", () => {
     const input = reportInput();
     input.viewQuery.unitId = "unit-1";

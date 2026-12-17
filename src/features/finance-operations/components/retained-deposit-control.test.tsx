@@ -44,6 +44,29 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("retained deposit control", () => {
+  it("requires a checked split and posts only its nested fingerprint", async () => {
+    const split = { ...preview, amount: 1000, rent_split: {
+      fingerprint: "f".repeat(64), rental_month: "2026-10-01",
+      key_income: 100, management_fee: 100, owner_net: 1000,
+    } };
+    mocks.preview.mockResolvedValue({ status: "success", preview: split });
+    mocks.apply.mockResolvedValue({ status: "success", message: "Applied" });
+    const user = userEvent.setup(); renderControl(1000);
+    await user.click(screen.getByRole("button", { name: "Apply to owner statement" }));
+    const dialog = await screen.findByRole("dialog", { name: "Apply deposit to rent and fee?" });
+    expect(within(dialog).getByText("Existing deposit for rent")).toBeTruthy();
+    expect(within(dialog).getByText("IPS management fee")).toBeTruthy();
+    const button = within(dialog).getByRole("button", { name: "Apply rent and fee" });
+    expect(button.hasAttribute("disabled")).toBe(true);
+    await user.click(within(dialog).getByRole("checkbox"));
+    expect(button.hasAttribute("disabled")).toBe(false);
+    await user.click(button);
+    expect(mocks.apply).toHaveBeenCalledTimes(1);
+    expect(mocks.apply.mock.calls[0][1]).toBe(split.rent_split.fingerprint);
+    expect(mocks.apply.mock.calls[0][2].get("__financialGeneration")).toBe("7");
+    expect(mocks.onApplied).toHaveBeenCalledExactlyOnceWith("Rent and fee applied. Check the owner statement draft.");
+  });
+
   it("opens the exact confirmation and cancels without posting", async () => {
     const user = userEvent.setup(); renderControl();
     const dialog = await open(user);

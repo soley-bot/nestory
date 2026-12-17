@@ -11,6 +11,7 @@ export const ownerProfitLossSourceTypes = [
   "management_fee_occurrence",
   "owner_invoice_line",
   "expense_customer_adjustment",
+  "retained_deposit_owner_credit",
 ] as const;
 
 export type OwnerProfitLossSourceType =

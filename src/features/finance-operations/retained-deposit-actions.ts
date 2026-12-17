@@ -9,11 +9,24 @@ import { financialWriteError } from "@/lib/finance/financial-write-context";
 
 const flagSchema = z.string().uuid();
 const fingerprintSchema = z.string().regex(/^[a-f0-9]{64}$/);
+const rentSplitSchema = z.object({
+  fingerprint: fingerprintSchema,
+  rental_month: z.string().regex(/^\d{4}-\d{2}-01$/),
+  key_income: z.number().positive().finite(),
+  management_fee: z.number().nonnegative().finite(),
+  owner_net: z.number().nonnegative().finite(),
+}).strict();
 const previewSchema = z.object({
   owner_name: z.string().min(1), owner_person_id: z.string().uuid(),
   unit_label: z.string().min(1), amount: z.number().positive(),
   event_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   currency: z.literal("USD"), fingerprint: fingerprintSchema,
+  rent_split: rentSplitSchema.optional(),
+}).superRefine((value, context) => {
+  if (value.rent_split && Math.round(value.rent_split.owner_net * 100) !==
+    Math.round((value.amount + value.rent_split.key_income - value.rent_split.management_fee) * 100)) {
+    context.addIssue({ code: "custom", message: "Rent split does not balance", path: ["rent_split"] });
+  }
 });
 export type RetainedDepositPreview = z.infer<typeof previewSchema>;
 type Result = { status: "error"; message: string } | { status: "success"; preview: RetainedDepositPreview };
@@ -55,6 +68,11 @@ export async function applyRetainedDepositCredit(flagId: string, fingerprint: st
     : "We could not apply this deposit. Refresh and try again.") };
   revalidatePath("/finance");
   revalidatePath("/balances", "layout");
+  revalidatePath("/reports", "layout");
+  revalidatePath("/leases/[leaseId]", "page");
+  for (const path of ["/ledger", "/leases", "/rent-income", "/owner-accounts", "/owner-balances", "/finance/accounts"]) {
+    revalidatePath(path);
+  }
   revalidatePath("/properties/[propertyId]/finance", "page");
   return { status: "success", message: "Owner credited. The next statement draft will include the credit. No new payment recorded." };
 }
