@@ -17,7 +17,7 @@ import { SelectControl } from "@/components/ui/select-control";
 import { formatDate } from "@/lib/dates/format";
 import { PrepareStatementDraft } from "./prepare-statement-draft";
 import { PaymentTimingReview } from "@/features/owner-balances/components/payment-timing-review";
-import { isCalculationCheck, isRentCheck, ownerStatementStep, preparationTask, statementStepTitle, type StatementStep } from "@/features/owner-close/owner-close-preparation";
+import { isCalculationCheck, isEarlierMonthCheck, isRentCheck, ownerStatementStep, preparationTask, statementStepTitle, type StatementStep } from "@/features/owner-close/owner-close-preparation";
 import {
   closeReportMonthAction,
   publishReportStatementAction,
@@ -382,6 +382,11 @@ function ReadinessCard({
   const rentCheck = blocker && isRentCheck(blocker.code);
   const recordHref = withReportReturn(`/balances?${new URLSearchParams({ view: "summary", month: monthStart.slice(0, 7), propertyId, ownerPersonId })}`, returnTo);
   const previousMonth = blocker ? earlierMonthHref(blocker, monthStart, propertyId, ownerPersonId) : undefined;
+  const earlierMonthPending = readiness.blockers.some(item => isEarlierMonthCheck(item.code));
+  const openMonth = !data.series?.currentClosedRevisionId &&
+    ![data.series?.state, readiness.seriesState].some(state => state === "closed" || state === "stale");
+  const reviewDeductions = openMonth && (step.kind === "prepare" || (blocker && (rentCheck ||
+    blocker.code === "source_allocation_incomplete" || isCalculationCheck(blocker.code) || isEarlierMonthCheck(blocker.code))));
   return (
     <article
       className="space-y-3 overflow-hidden rounded-2xl border border-border/80 bg-card p-5"
@@ -396,8 +401,9 @@ function ReadinessCard({
         {step.kind === "prepare" && !(draftPreparation && hasPendingDeductions) && (draftPreparation
           ? <PrepareStatementDraft monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} />
           : <p>Ask a finance admin to prepare this draft.</p>)}
-        {draftPreparation && hasPendingDeductions && (step.kind === "prepare" || (blocker && (rentCheck || blocker.code === "source_allocation_incomplete" || isCalculationCheck(blocker.code)))) &&
-          <PaymentTimingReview propertyId={propertyId} ownerPersonId={ownerPersonId} monthStart={monthStart} offerDraft={step.kind === "prepare"} />}
+        {draftPreparation && hasPendingDeductions && reviewDeductions &&
+          <PaymentTimingReview propertyId={propertyId} ownerPersonId={ownerPersonId} monthStart={monthStart}
+            earlierMonthPending={earlierMonthPending} offerDraft={step.kind === "prepare"} />}
         {step.kind === "calculateApprovedBalances" && (canClose
           ? <>
               <p>Starting balances are approved. Calculate the month again.</p>
@@ -525,7 +531,7 @@ function CalculateMonthForm({ monthStart, propertyId, ownerPersonId, again }: { 
 }
 
 function earlierMonthHref(blocker: OwnerCloseBlocker, monthStart: string, propertyId: string, ownerPersonId: string) {
-  if (!["prior_period_not_closed", "earlier_dependent_period_stale", "prior_period_not_ready", "prior_period_missing", "prior_period_continuity_broken"].includes(blocker.code)) return;
+  if (!isEarlierMonthCheck(blocker.code)) return;
   const previous = new Date(`${monthStart}T00:00:00Z`);
   previous.setUTCMonth(previous.getUTCMonth() - 1);
   const month = blocker.expected_month_start ?? blocker.month_start ?? previous.toISOString().slice(0, 10);

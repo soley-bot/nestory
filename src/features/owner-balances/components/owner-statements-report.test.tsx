@@ -7,6 +7,8 @@ import { OwnerCloseScreen } from "@/features/owner-close/components/owner-close-
 import { FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
 import type { OwnerBalanceData } from "../owner-balance.types";
 const read = vi.hoisted(() => vi.fn());
+const timing = vi.hoisted(() => vi.fn());
+vi.mock("../payment-timing-action", () => ({ readPaymentTiming: timing }));
 const prepareDraft = vi.hoisted(() => vi.fn());
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -22,6 +24,19 @@ afterEach(()=>{cleanup();vi.resetAllMocks();vi.restoreAllMocks();financialSessio
 const statement = { unitLabels:{1:"Unit 101"}, published:true, statementNumber:"OS-202609-123456789ABC",stale:false,artifacts:[{id:"pdf-one",format:"pdf" as const}],cash:{openingCents:10000,closingCents:12500,cashInCents:5000,cashOutCents:2500,depositCents:0,transactions:[{lineNumber:1,date:"2026-09-02",type:"Rent received",details:"September rent",cashInCents:5000,cashOutCents:0,balanceCents:15000},{lineNumber:2,date:"2026-09-03",type:"Property expense paid",details:"Repair",cashInCents:0,cashOutCents:2500,balanceCents:12500}]}};
 const data = {accountTotal:1,accountPage:1,accountPageCount:1,accountPageSize:12,accounts:[{ownerPersonId:"owner",propertyId:"property",ownerLabel:"Owner One",propertyLabel:"Property One"}],ownerOptions:[{id:"owner",label:"Owner One",propertyIds:["property"]}],propertyOptions:[{id:"property",label:"Property One"}],periods:[],sources:[],queue:[],withdrawalCapacity:null} as unknown as OwnerBalanceData;
 describe("owner statement report",()=>{
+  it("also shows a provisional month in the statement list without a draft or a guessed balance", async () => {
+    read.mockImplementation(async (scopes: unknown[]) => scopes.map(scope => ({ scope, statement: null, failed: false,
+      task: { title: "Finish the earlier owner month", changed: false, hasPendingDeductions: true, earlierMonthPending: true } })));
+    timing.mockResolvedValue({ charges: [{ id: "one", lineId: "old", label: "Prior bill", amount: 4500,
+      date: "2026-11-01", expenseDate: "2026-10-20", kind: "expense", canCorrect: false }],
+      cashByDate: { "2026-11-01": 9000 }, receipts: [] });
+    render(<OwnerStatementsReport data={data} month="2026-11" selectedPropertyId="property" selectedOwnerPersonId="owner" canPrepareDraft />);
+    fireEvent.click(await screen.findByRole("button", { name: "Review payment timing" }));
+    expect(await screen.findByRole("link", { name: "Prior bill" })).toBeTruthy();
+    expect(screen.queryByText(/funds cover|short|available for/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Prepare draft|Fix deduction/ })).toBeNull();
+    expect(prepareDraft).not.toHaveBeenCalled();
+  });
   it("searches units across properties and clears a previous unit on a property change", async () => {
     const user = userEvent.setup();
     const choices = { ...data, propertyOptions: [...data.propertyOptions, { id: "second", label: "Other property" }],

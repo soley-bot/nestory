@@ -27,6 +27,27 @@ const open = () => fireEvent.click(screen.getByRole("button", { name: "Review pa
 afterEach(() => { cleanup(); vi.resetAllMocks(); mocks.paused = false; });
 
 describe("Review payment timing", () => {
+  it("lists carried bills while the prior month is open without predicting a shortfall or offering a second deduction", async () => {
+    const charges = [4500, 9700].map((amount, i) => ({ ...bill, amount, id: String(i), lineId: "earlier-" + i,
+      label: "Prior bill " + i, expenseDate: "2026-10-22", date: "2026-11-01", canCorrect: false }));
+    mocks.read.mockResolvedValue({ charges, receipts: [], cashByDate: { "2026-11-01": 0 } });
+    render(<PaymentTimingReview {...scope} monthStart="2026-11-01" earlierMonthPending />);
+    open();
+    expect((await screen.findByRole("link", { name: "Prior bill 0" })).getAttribute("href")).toContain("sourceId=earlier-0");
+    expect(screen.getByText("$45.00")).toBeTruthy();
+    expect(screen.getByText("$97.00")).toBeTruthy();
+    expect(screen.getByText(/opening balance/i)).toBeTruthy();
+    expect(screen.queryByText(/short|funds cover|available for/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Fix deduction|Prepare draft/ })).toBeNull();
+  });
+  it("keeps eligible same-month edits accessible but stops suggesting dates while the opening balance can change", async () => {
+    mocks.read.mockResolvedValue({ ...facts, receipts: [{ ...facts.receipts[0], unit: bill.unit }] });
+    render(<PaymentTimingReview {...scope} earlierMonthPending />);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /Fix deduction for Repair/ }));
+    expect(screen.getByRole("button", { name: "Confirm Repair" }).getAttribute("data-rent-date")).toBeNull();
+    expect(mocks.prepare).not.toHaveBeenCalled();
+  });
   it("opens the matching expense review after a shortfall without retrying a financial command", async () => {
     mocks.prepare.mockResolvedValue({ status: "error", message: "Insufficient funds", nextStep: "reviewDeductions" });
     mocks.read.mockResolvedValue({ ...facts, receipts: [{ ...facts.receipts[0], unit: bill.unit }] });

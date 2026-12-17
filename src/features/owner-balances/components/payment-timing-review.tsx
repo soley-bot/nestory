@@ -30,13 +30,13 @@ function expenseLink(line: TimingCharge, back: string) {
   if (line.leaseId) return buildLeaseRecordHref({ leaseId: line.leaseId, section: "rent", returnTo: back });
 }
 
-type Props = TimingScope & { available?: boolean; offerDraft?: boolean };
+type Props = TimingScope & { available?: boolean; offerDraft?: boolean; earlierMonthPending?: boolean };
 export function PaymentTimingReview(props: Props) {
   // Discard the prior account's response and form on a month/owner switch.
   return <TimingPanel key={`${props.propertyId}:${props.ownerPersonId}:${props.monthStart}`} {...props} />;
 }
 
-function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, offerDraft }: Props) {
+function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, offerDraft, earlierMonthPending }: Props) {
   const session = useFinancialWriteContext();
   const [expectedGeneration] = useState(session?.context.generation);
   const scope = { propertyId, ownerPersonId, monthStart, expectedGeneration };
@@ -79,11 +79,13 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
     router.refresh();
   }
 
-  const first = result?.first;
+  // A later month's bills are still real while its opening balance is provisional.
+  // Don't suggest an amount or date based on a shortfall that may disappear.
+  const first = earlierMonthPending ? undefined : result?.first;
   const other = result?.unassigned.filter(r => r.kind === "other") ?? [];
   const waiting = result?.unassigned.filter(r => r.kind === "rent") ?? [];
   const review = first ?? result?.dates[0];
-  const draft = offerDraft && <div hidden={busy || !!editing}>
+  const draft = offerDraft && !earlierMonthPending && <div hidden={busy || !!editing}>
     <PrepareStatementDraft {...scope} onReviewDeductions={available && !blocked ? () => {
       setSaved("");
       setDraftPaused(true);
@@ -106,6 +108,10 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
       {blocked && !reconnecting ? <p role="alert">Reload the statement to check this account again.</p> : <>
         {failure && <p role="alert">Could not verify the saved payments. Recheck before making a change.</p>}
         {result && <>
+          {earlierMonthPending && <p className="text-muted-foreground">
+            {review ? "You can check these bills now. The opening balance may change when the earlier month is finished."
+              : "No pending expense or fee deductions found for this owner this month."}
+          </p>}
           {!editing && <>
           {other.map((row, index) => <div key={row.invoiceId + ":" + index} className="space-y-1 rounded-lg border p-3">
             <h4 className="font-semibold">Check this receipt first</h4>
@@ -113,8 +119,8 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
             <p>Saved under Other. If it was rent, open this receipt and choose <strong>Review as monthly rent</strong> if available. Check the fee before confirming. Otherwise ask a finance admin.</p>
           </div>)}
           {waiting.map((row, index) => <p key={row.invoiceId + ":" + index}><Receipt row={row} back={back} /> is waiting for assignment.
-            {" "}Keep this payment. Prepare the draft to include eligible rent.</p>)}
-          {first ? <div className="space-y-1">
+            {" "}Keep this payment.{!earlierMonthPending && " Prepare the draft to include eligible rent."}</p>)}
+          {earlierMonthPending ? null : first ? <div className="space-y-1">
             <h4 className="font-semibold">{formatDate(first.date)} · {money(first.gap)} short</h4>
             <p className="text-muted-foreground">{money(first.available)} available for {money(first.total + first.earlier)} in deductions.</p>
             {result.sameDayRent.length > 0 && <div className="space-y-1">
@@ -123,7 +129,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
             </div>}
           </div> : <p>{review ? "Posted funds cover the pending deductions shown here."
             : "No pending expense or fee deductions found for this owner this month."}</p>}
-          {review && <p className="text-muted-foreground">Choose an expense. Tenant deposits stay separate.</p>}
+          {review && !earlierMonthPending && <p className="text-muted-foreground">Choose an expense. Tenant deposits stay separate.</p>}
           </>}
           {result.dates.filter(day => !editing || day.lines.some(line => line.id === editing)).map(day =>
             <details key={day.date} open={day === review || !!editing}

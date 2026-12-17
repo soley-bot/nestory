@@ -258,6 +258,7 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
             {!workflow && canPrepareDraft && !statement?.published && !selectedUnitId &&
               <div hidden={!loaded}>
                 <PaymentTimingReview available={!!tasks[key]?.hasPendingDeductions} offerDraft={offerDraft}
+                  earlierMonthPending={tasks[key]?.earlierMonthPending}
                   propertyId={account.propertyId} ownerPersonId={account.ownerPersonId} monthStart={`${month}-01`} />
               </div>}
             {loaded && !offerDraft && !workflow ? <div className="flex justify-end"><Link href={manageHref} className="text-sm font-medium underline underline-offset-4">{actionText}</Link></div> : null}

@@ -35,6 +35,31 @@ const publicationId = "00000000-0000-4000-8000-000000000019";
 const amount = canonicalizeSignedOwnerOpeningAmount;
 
 describe("OwnerCloseScreen", () => {
+  it("does not open an expense editor on a closed statement with an earlier publication check", () => {
+    const data = closedData();
+    data.publicationReadiness = { revisionId: revisionOneId, existingPublicationId: null, isReady: false,
+      blockers: [{ code: "prior_period_not_ready" }] };
+    render(<OwnerCloseScreen data={data} monthStart="2026-11-01" canClose canReopen={false}
+      ownerPersonId={ownerId} propertyId={propertyId} draftPreparation hasPendingDeductions />);
+    expect(screen.getByRole("link", { name: "Review earlier month" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Review payment timing|Prepare draft/ })).toBeNull();
+  });
+  it("lets staff inspect November deductions before finishing October", () => {
+    const data = closedData();
+    data.series = null;
+    data.publications = [];
+    data.readiness = { ...data.readiness!, seriesState: null, blockers: [
+      { code: "prior_period_not_ready", expected_month_start: "2026-10-01" },
+      { code: "source_allocation_incomplete" },
+    ] };
+    render(<OwnerCloseScreen data={data} monthStart="2026-11-01" canClose canReopen={false}
+      ownerPersonId={ownerId} propertyId={propertyId} draftPreparation hasPendingDeductions />);
+    const card = within(screen.getByTestId("owner-close-readiness"));
+    expect(card.getByRole("link", { name: "Review earlier month" }).getAttribute("href")).toContain("month=2026-10");
+    expect(card.getByRole("button", { name: "Review payment timing" })).toBeTruthy();
+    expect(card.queryByRole("button", { name: /Prepare draft|Calculate month|Close month/ })).toBeNull();
+  });
+
   it("names each affected unit and opens its lease rent with the report filters intact", () => {
     const data = closedData();
     data.series = null;
