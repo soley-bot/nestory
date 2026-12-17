@@ -73,6 +73,32 @@ const scope = {
 };
 
 describe("owner profit and loss recognized-event adapter", () => {
+  it("loads verified key credit once across pages and respects the selected unit", async () => {
+    const credit = (id: string, unit = unitId) => row(id, {
+      source_type: "retained_deposit_owner_credit",
+      cursor_source_type: "retained_deposit_owner_credit",
+      event_key: `retained_deposit_owner_credit:${id}`,
+      category_code: "key_deposit_retained", category_label: "Key deposit retained",
+      category_reporting_group: "other", signed_amount: "100.00",
+      recognition_basis: "retained_deposit_owner_credit", source_parent_type: "lease_deposit",
+      source_parent_id: "55555555-5555-4555-8555-555555555555", unit_id: unit,
+    });
+    const first = credit("11111111-1111-4111-8111-111111111111");
+    const second = credit("33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444");
+    const calls: Array<Record<string, unknown>> = [];
+    const events = [];
+    for await (const event of iterateOwnerProfitLossEvents(clientWithPages([[first], [second], []], calls), { ...scope, unitId })) {
+      events.push(event);
+    }
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      sourceType: "retained_deposit_owner_credit", signedAmountCents: BigInt(10000),
+      categoryReportingGroup: "other", unitId,
+    });
+    expect(calls[1]).toMatchObject({
+      p_after_source_type: "retained_deposit_owner_credit", p_after_source_id: first.source_id,
+    });
+  });
   it("continues after server-capped pages and reads 36,000 exact financial events", async () => {
     const total = 36_000;
     let calls = 0;
