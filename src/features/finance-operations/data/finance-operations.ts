@@ -2057,6 +2057,7 @@ function toAccountEntry(row: AccountEntryRow): PropertyAccountEntry[] {
       sourceWithdrawalId: row.source_type === "property_withdrawal" && row.category === "withdrawal" && Number(row.amount) > 0 ? row.source_id : null,
       note: row.note,
       propertyId: row.property_id,
+      ...(row.source_type === "deposit_rent_application" ? { unitId: row.unit_id } : {}),
       runningBalance: Number(row.running_balance ?? 0),
       sourceType: row.source_type,
     },
