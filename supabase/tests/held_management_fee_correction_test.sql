@@ -285,5 +285,157 @@ SELECT is((SELECT sum(r.consumed_amount) FROM public.owner_cash_source_consumpti
  WHERE m.property_id=s.property_id AND NOT EXISTS (SELECT 1 FROM public.owner_component_movements rev
  WHERE rev.reversal_of_movement_id=m.id)),155::numeric,'only 155 remains reserved from real owner receipts')
  FROM lease_rent_state s;
+-- A November-style fee was issued on day 26, after rent arrived on day 6,
+-- and deducted on December 8. Keep accrual in November and cash in December.
+RESET ROLE;
+INSERT INTO held_cases(name,month_start,rent,previous,target,unit_id,tenant_id,lease_id)
+SELECT 'late',(month_start+interval '1 month')::date,rent,previous,target,unit_id,tenant_id,lease_id
+FROM held_cases WHERE name='reduce';
+-- A separate current-month fee uses the same cash date. That month's
+-- unpaid rent must stay unpaid even after both fee corrections.
+INSERT INTO held_cases(name,month_start,rent,previous,target,unit_id,tenant_id,lease_id)
+SELECT 'current',(month_start+interval '1 month')::date,rent,previous,target,unit_id,tenant_id,lease_id
+FROM held_cases WHERE name='late';
+UPDATE held_cases c SET invoice_id=app_private.generate_simple_lease_rent_invoice(s.organization_id,
+ c.lease_id,c.month_start,CASE c.name WHEN 'late' THEN c.month_start+25 ELSE c.month_start END,
+ 'manual_recovery',s.super_admin_id)
+FROM lease_rent_state s WHERE c.name IN ('late','current');
+UPDATE held_cases c SET fee_id=f.id FROM public.management_fee_occurrences f
+WHERE c.name IN ('late','current') AND f.tenant_invoice_id=c.invoice_id;
+-- Reproduce the imported issued dates without disabling triggers for the save.
+SET LOCAL session_replication_role=replica;
+UPDATE public.management_fee_occurrences f SET fee_date=c.month_start+25
+FROM held_cases c WHERE c.name='late' AND f.id=c.fee_id;
+UPDATE public.owner_invoice_lines l SET recognized_on=c.month_start+25
+FROM held_cases c WHERE c.name='late' AND l.source_type='management_fee' AND l.source_id=c.fee_id;
+SET LOCAL session_replication_role=origin;
+UPDATE held_cases c SET payment_id=public.record_tenant_invoice_payment_with_account(s.organization_id,
+ c.invoice_id,c.rent,c.month_start+5,
+ (SELECT account_id FROM public.finance_account_source_links WHERE organization_id=s.organization_id AND source_id=s.source_id),
+ 'Rent before the later fee deduction',jsonb_build_array(jsonb_build_object('lineId',l.id,'amount',c.rent)),
+ 'held-fee-receipt-late')
+FROM lease_rent_state s,public.tenant_invoice_lines l
+WHERE c.name='late' AND l.invoice_id=c.invoice_id AND l.line_type='rent';
+SELECT public.allocate_owner_event(s.organization_id,'tenant_rent_receipt',a.id,'held-receipt-owner-'||a.id::text)
+FROM public.tenant_invoice_payment_allocations a JOIN held_cases c ON c.payment_id=a.payment_id
+CROSS JOIN lease_rent_state s WHERE c.name='late';
+SELECT app_private.apply_available_owner_cash(s.organization_id,s.property_id,
+ (c.month_start+interval '1 month')::date+7,s.super_admin_id)
+FROM held_cases c CROSS JOIN lease_rent_state s WHERE c.name='late';
+UPDATE held_cases c SET cash_id=a.id,payment_date=a.allocation_date
+FROM public.owner_charge_cash_allocations a JOIN public.owner_invoice_lines l ON l.id=a.owner_invoice_line_id
+WHERE c.name IN ('late','current') AND l.source_type='management_fee' AND l.source_id=c.fee_id AND a.reversal_of_id IS NULL;
+UPDATE held_cases c SET original_tenant=pg_temp.held_tenant_evidence(c.invoice_id),
+ original_fee=(SELECT to_jsonb(f) FROM public.management_fee_occurrences f WHERE f.id=c.fee_id),
+ original_cash=(SELECT to_jsonb(a) FROM public.owner_charge_cash_allocations a WHERE a.id=c.cash_id)
+WHERE name IN ('late','current');
+SELECT is((SELECT app_private.owner_management_fee_event_date(f) FROM public.management_fee_occurrences f
+ JOIN held_cases c ON c.fee_id=f.id WHERE c.name='late'),
+ (SELECT month_start FROM held_cases WHERE name='late'),'late fee accrues in its rental month');
+SELECT is((SELECT payment_date FROM held_cases WHERE name='late'),
+ (SELECT (month_start+interval '1 month')::date+7 FROM held_cases WHERE name='late'),
+ 'late fee fixture has the original deduction on the eighth of the following month');
+-- The expanded rule must still reject an earlier or non-adjacent deduction.
+DO $guard$
+DECLARE delta integer;
+BEGIN
+  FOREACH delta IN ARRAY ARRAY[-1,2] LOOP
+    BEGIN
+      SET LOCAL session_replication_role=replica;
+      UPDATE public.owner_charge_cash_allocations a
+        SET allocation_date=(c.month_start+make_interval(months=>delta))::date+7
+        FROM held_cases c WHERE c.name='late' AND a.id=c.cash_id;
+      SET LOCAL session_replication_role=origin;
+      IF NOT (pg_temp.held_preview('late')->'blockers' @> '[{"code":"management_fee_held_review"}]'::jsonb) THEN
+        RAISE EXCEPTION 'A non-adjacent or earlier deduction must stay blocked';
+      END IF;
+      RAISE EXCEPTION USING ERRCODE='PFT01';
+    EXCEPTION WHEN SQLSTATE 'PFT01' THEN NULL;
+    END;
+  END LOOP;
+END;
+$guard$;
+SET LOCAL ROLE authenticated;
+UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name='late';
+SELECT ok((SELECT (preview->>'canApply')::boolean FROM held_cases WHERE name='late'),
+ 'a fully held fee paid in the following month can be reduced');
+SELECT is((SELECT preview->'heldFeeCorrection' FROM held_cases WHERE name='late'),
+ (SELECT jsonb_build_object('previousAmount',190,'correctedAmount',155,'ownerBalanceIncrease',35,'paymentDate',payment_date)
+ FROM held_cases WHERE name='late'),'late fee preview explains the 35 release on the original deduction date');
+SELECT public.set_financial_month_lock((SELECT organization_id FROM lease_rent_state),
+ (SELECT date_trunc('month',payment_date)::date FROM held_cases WHERE name='late'),true,'Lock late fee settlement month');
+SELECT ok(NOT (pg_temp.held_preview('late')->>'canApply')::boolean,
+ 'locking the later cash month blocks the correction');
+UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name='late';
+SELECT throws_ok($$SELECT pg_temp.held_apply('late')$$,'55000','Financial month is locked',
+ 'save cannot bypass the locked later cash month');
+SELECT public.set_financial_month_lock((SELECT organization_id FROM lease_rent_state),
+ (SELECT date_trunc('month',payment_date)::date FROM held_cases WHERE name='late'),false,'Reopen late fee settlement month');
+UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name='late';
+SELECT lives_ok($$UPDATE held_cases SET result=pg_temp.held_apply(name) WHERE name='late'$$,
+ '190 fee with a later deduction is corrected to 155');
+SELECT is(pg_temp.held_apply(name),result,'late fee duplicate save returns the existing correction')
+FROM held_cases WHERE name='late';
+SELECT is((SELECT count(*) FROM public.tenant_invoice_corrections t JOIN held_cases c ON c.invoice_id=t.tenant_invoice_id
+ WHERE c.name='late' AND t.action='management_fee'),1::bigint,'later deduction has one correction after retry');
+SELECT ok((SELECT original_tenant=pg_temp.held_tenant_evidence(invoice_id) FROM held_cases WHERE name='late'),
+ 'late correction preserves rent, its payment date and receipt allocation');
+SELECT ok((SELECT c.original_fee=to_jsonb(f) AND c.original_cash=to_jsonb(a) FROM held_cases c
+ JOIN public.management_fee_occurrences f ON f.id=c.fee_id JOIN public.owner_charge_cash_allocations a ON a.id=c.cash_id
+ WHERE c.name='late'),'late correction preserves the original fee and cash evidence');
+SELECT is((SELECT sum(a.amount) FROM public.owner_charge_cash_allocations a JOIN public.owner_invoice_lines l ON l.id=a.owner_invoice_line_id
+ JOIN public.management_fee_occurrences f ON f.id=l.source_id JOIN held_cases c ON c.invoice_id=f.tenant_invoice_id
+ WHERE c.name='late' AND l.source_type='management_fee'),155::numeric,
+ 'later original, reversal and replacement deductions net to 155');
+SELECT is((SELECT count(*) FROM public.owner_charge_cash_allocations a JOIN public.owner_invoice_lines l ON l.id=a.owner_invoice_line_id
+ JOIN public.management_fee_occurrences f ON f.id=l.source_id JOIN held_cases c ON c.invoice_id=f.tenant_invoice_id
+ WHERE c.name='late' AND l.source_type='management_fee' AND a.amount>0 AND a.reversal_of_id IS NULL
+ AND NOT EXISTS(SELECT 1 FROM public.owner_charge_cash_allocations r WHERE r.reversal_of_id=a.id)),1::bigint,
+ 'later fee has one active deduction');
+SELECT ok(NOT EXISTS(SELECT 1 FROM public.owner_charge_cash_allocations a JOIN public.owner_invoice_lines l ON l.id=a.owner_invoice_line_id
+ JOIN public.management_fee_occurrences f ON f.id=l.source_id JOIN held_cases c ON c.invoice_id=f.tenant_invoice_id
+ WHERE c.name='late' AND l.source_type='management_fee' AND a.allocation_date<>c.payment_date),
+ 'late reversal and replacement preserve the cash date');
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m CROSS JOIN held_cases c
+ WHERE c.name='late' AND m.property_id=(SELECT property_id FROM lease_rent_state)
+ AND m.event_date=c.payment_date AND m.component='ips_held_owner_cash'),-155::numeric,
+ 'cash ledger deducts exactly 155 on the original later date');
+SELECT is((SELECT sum(e.signed_amount) FROM lease_rent_state s CROSS JOIN held_cases c
+ CROSS JOIN LATERAL public.get_report_profit_loss_events_page(s.organization_id,s.property_id,'USD',
+ c.month_start,(c.month_start+interval '1 month - 1 day')::date,NULL,NULL,NULL,100,true) e
+ WHERE c.name='late' AND e.economic_class='owner_expense'),155::numeric,
+ 'P&L keeps the corrected expense in the rental month');
+SELECT is((SELECT sum(e.signed_amount) FROM lease_rent_state s CROSS JOIN held_cases c
+ CROSS JOIN LATERAL public.get_owner_profit_loss_events_page(s.organization_id,s.property_id,'USD',
+ c.month_start,(c.month_start+interval '1 month - 1 day')::date,NULL,NULL,NULL,100) e
+ WHERE c.name='late' AND e.economic_class='owner_expense'),155::numeric,
+ 'owner report keeps the corrected expense in the rental month');
+SELECT ok((SELECT c.payment_date=(SELECT payment_date FROM held_cases WHERE name='late')
+ AND c.original_fee=to_jsonb(f) AND c.original_cash=to_jsonb(a)
+ AND NOT EXISTS (SELECT 1 FROM public.owner_charge_cash_allocations r WHERE r.reversal_of_id=a.id)
+ FROM held_cases c JOIN public.management_fee_occurrences f ON f.id=c.fee_id
+ JOIN public.owner_charge_cash_allocations a ON a.id=c.cash_id WHERE c.name='current'),
+ 'the other deduction on the same day stays active and unchanged');
+UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name='current';
+SELECT lives_ok($$UPDATE held_cases SET result=pg_temp.held_apply(name) WHERE name='current'$$,
+ 'the current fee can be reduced independently without recording rent');
+SELECT is(pg_temp.held_apply(name),result,'a shared payment date cannot duplicate the current correction')
+ FROM held_cases WHERE name='current';
+SELECT ok((SELECT original_tenant=pg_temp.held_tenant_evidence(invoice_id)
+ AND NOT EXISTS (SELECT 1 FROM public.tenant_invoice_payments p WHERE p.invoice_id=c.invoice_id)
+ FROM held_cases c WHERE name='current'),'current tenant rent stays unpaid');
+SELECT is((SELECT sum(a.amount) FROM public.owner_charge_cash_allocations a JOIN public.owner_invoice_lines l ON l.id=a.owner_invoice_line_id
+ JOIN public.management_fee_occurrences f ON f.id=l.source_id JOIN held_cases c ON c.invoice_id=f.tenant_invoice_id
+ WHERE c.name IN ('reduce','late','current') AND l.source_type='management_fee'),465::numeric,
+ 'three corrected fees leave 465 deducted instead of 570');
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m CROSS JOIN held_cases c
+ WHERE c.name='late' AND m.property_id=(SELECT property_id FROM lease_rent_state)
+ AND m.event_date=c.payment_date AND m.component='ips_held_owner_cash'),-310::numeric,
+ 'two independent deductions on the same date leave exactly 310 on the cash ledger');
+SELECT is((SELECT sum(r.consumed_amount) FROM public.owner_cash_source_consumptions r
+ JOIN public.owner_component_movements m ON m.id=r.consumer_movement_id
+ WHERE m.property_id=s.property_id AND NOT EXISTS (SELECT 1 FROM public.owner_component_movements rev
+ WHERE rev.reversal_of_movement_id=m.id)),465::numeric,'three active fees reserve only the three replacement amounts')
+ FROM lease_rent_state s;
 SELECT * FROM finish();
 ROLLBACK;
