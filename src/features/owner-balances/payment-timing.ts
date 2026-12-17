@@ -35,12 +35,17 @@ export type TimingFacts = {
 
 export function reviewTiming({ charges, cashByDate, receipts }: TimingFacts) {
   const days = new Map<string, TimingCharge[]>();
+  const expenseParts = new Map<string, { count: number; total: number }>();
   const seen = new Set<string>();
   for (const charge of charges) {
     if (seen.has(charge.id) || !Number.isSafeInteger(charge.amount) || charge.amount <= 0) {
       throw new Error("Check the saved deductions again.");
     }
     seen.add(charge.id);
+    if (charge.kind === "expense") {
+      const bill = expenseParts.get(charge.lineId) ?? { count: 0, total: 0 };
+      expenseParts.set(charge.lineId, { count: bill.count + 1, total: bill.total + charge.amount });
+    }
     const list = days.get(charge.date) ?? [];
     list.push(charge);
     days.set(charge.date, list);
@@ -63,11 +68,14 @@ export function reviewTiming({ charges, cashByDate, receipts }: TimingFacts) {
   });
   const byDate = (a: TimingReceipt, b: TimingReceipt) => a.date.localeCompare(b.date);
   const first = dates.find(day => day.gap > 0);
-  const nextRent = first && receipts.filter(r => r.assigned && r.kind === "rent" && r.date > first.date).sort(byDate)[0];
+  const assignedRent = receipts.filter(r => r.assigned && r.kind === "rent").sort(byDate);
+  const nextRent = first && assignedRent.find(r => r.date > first.date);
   return {
     dates,
     first,
+    expenseParts,
+    assignedRent,
     unassigned: receipts.filter(r => !r.assigned).sort(byDate),
-    sameDayRent: nextRent ? receipts.filter(r => r.assigned && r.kind === "rent" && r.date === nextRent.date) : [],
+    sameDayRent: nextRent ? assignedRent.filter(r => r.date === nextRent.date) : [],
   };
 }

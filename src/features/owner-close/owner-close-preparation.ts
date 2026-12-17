@@ -84,6 +84,11 @@ function hasOnlyPendingSources(blocker: OwnerCloseBlocker): boolean {
     (sources.some(source => state(source) === "pending") || !sources.some(waits));
 }
 
+export function isEarlierMonthCheck(code: string): boolean {
+  return ["prior_period_not_closed", "prior_period_not_ready", "prior_period_missing",
+    "prior_period_continuity_broken", "earlier_dependent_period_stale"].includes(code);
+}
+
 export function isCalculationCheck(code: string): boolean {
   return [
     "owner_balance_period_missing",
@@ -148,7 +153,7 @@ export function preparationTask(code: string, monthStart?: string): { title: str
     title: "Review starting balances",
     description: "Complete the starting balances and any pending approvals for this owner.",
   };
-  if (["prior_period_not_closed", "prior_period_not_ready", "prior_period_missing", "prior_period_continuity_broken", "earlier_dependent_period_stale"].includes(code)) return {
+  if (isEarlierMonthCheck(code)) return {
     title: "Finish the earlier owner month",
     description: "Review the earlier month, then return here to continue this statement.",
   };

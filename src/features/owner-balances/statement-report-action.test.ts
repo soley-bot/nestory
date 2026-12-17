@@ -13,6 +13,16 @@ import { OWNER_BALANCE_COMPONENTS } from "./owner-balance.types";
 const scope={month:"2026-09",propertyId:"10000000-0000-0000-0000-000000000001",ownerPersonId:"80000000-0000-0000-0000-000000000001"};
 beforeEach(()=>{vi.resetAllMocks();mocks.getContext.mockResolvedValue({generation:0,status:"open",enforced:false});mocks.context.mockResolvedValue({organizationId:"org",organizationSlug:"pilot"});mocks.client.mockResolvedValue({});mocks.close.mockResolvedValue({publications:[],series:null});mocks.readContext.mockImplementation(async (_organizationId:string, read:()=>Promise<unknown>)=>read());});
 describe("statement report read authority",()=>{
+ it("flags an unfinished opening balance even if another task is first", async () => {
+   mocks.context.mockResolvedValue({ organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
+   mocks.close.mockResolvedValue({ publications: [], series: null, readiness: { blockers: [
+     { code: "source_allocation_incomplete" }, { code: "prior_period_not_closed" },
+   ] } });
+   mocks.balance.mockResolvedValue({ periods: [], sources: [],
+     queue: [{ sourceType: "owner_invoice_payment", allocationState: "pending" }] });
+   const [row] = await readStatementReports([scope]);
+   expect(row.task).toMatchObject({ hasPendingDeductions: true, earlierMonthPending: true });
+ });
  it.each(["source_allocation_incomplete", "earlier_dependent_period_stale"])("warns about %s while preserving a published statement and its saved files", async code => {
    mocks.close.mockResolvedValue({
      series: { state: "closed", currentClosedRevisionId: "revision" },

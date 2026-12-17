@@ -3,15 +3,18 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PaymentTimingReview } from "./payment-timing-review";
 
-const mocks = vi.hoisted(() => ({ refresh: vi.fn(), read: vi.fn() }));
+const mocks = vi.hoisted(() => ({ refresh: vi.fn(), read: vi.fn(), prepare: vi.fn(), paused: false }));
+vi.mock("@/features/reports/remediation-actions", () => ({ prepareReportDraftAction: mocks.prepare }));
+vi.mock("@/features/ledger/actions", () => ({ setLedgerPeriodLockAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock("../payment-timing-action", () => ({ readPaymentTiming: mocks.read }));
-vi.mock("@/lib/finance/financial-write-provider", () => ({
-  useFinancialWriteContext: () => ({ context: { generation: 3, status: "open" } }),
+vi.mock("@/lib/finance/financial-write-provider", async original => ({
+  ...await original<typeof import("@/lib/finance/financial-write-provider")>(),
+  useFinancialWriteContext: () => ({ context: { generation: 3, status: "open" }, invalid: mocks.paused, temporarilyUnavailable: mocks.paused }),
 }));
 vi.mock("./expense-deduction-form", () => ({
-  ExpenseDeductionForm: ({ charge, onSaved }: { charge: { label: string }; onSaved: (s: string) => void }) =>
-    <button onClick={() => onSaved("Saved once")}>Confirm {charge.label}</button>,
+  ExpenseDeductionForm: ({ charge, onSaved, suggestedDate }: { charge: { label: string }; onSaved: (s: string) => void; suggestedDate?: string }) =>
+    <button data-rent-date={suggestedDate} onClick={() => onSaved("Saved once")}>Confirm {charge.label}</button>,
 }));
 
 const scope = { monthStart: "2026-10-01", propertyId: "building", ownerPersonId: "person" };
@@ -21,9 +24,55 @@ const facts = { charges: [bill, { ...bill, label: "Cleaning", id: "b", lineId: "
   receipts: [{ invoiceId: "later", amount: 60000, kind: "rent", assigned: true, date: "2026-10-06" }],
   cashByDate: { "2026-10-02": 0 } };
 const open = () => fireEvent.click(screen.getByRole("button", { name: "Review payment timing" }));
-afterEach(() => { cleanup(); vi.resetAllMocks(); });
+afterEach(() => { cleanup(); vi.resetAllMocks(); mocks.paused = false; });
 
 describe("Review payment timing", () => {
+  it("lists carried bills while the prior month is open without predicting a shortfall or offering a second deduction", async () => {
+    const charges = [4500, 9700].map((amount, i) => ({ ...bill, amount, id: String(i), lineId: "earlier-" + i,
+      label: "Prior bill " + i, expenseDate: "2026-10-22", date: "2026-11-01", canCorrect: false }));
+    mocks.read.mockResolvedValue({ charges, receipts: [], cashByDate: { "2026-11-01": 0 } });
+    render(<PaymentTimingReview {...scope} monthStart="2026-11-01" earlierMonthPending />);
+    open();
+    expect((await screen.findByRole("link", { name: "Prior bill 0" })).getAttribute("href")).toContain("sourceId=earlier-0");
+    expect(screen.getByText("$45.00")).toBeTruthy();
+    expect(screen.getByText("$97.00")).toBeTruthy();
+    expect(screen.getByText(/opening balance/i)).toBeTruthy();
+    expect(screen.queryByText(/short|funds cover|available for/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Fix deduction|Prepare draft/ })).toBeNull();
+  });
+  it("keeps eligible same-month edits accessible but stops suggesting dates while the opening balance can change", async () => {
+    mocks.read.mockResolvedValue({ ...facts, receipts: [{ ...facts.receipts[0], unit: bill.unit }] });
+    render(<PaymentTimingReview {...scope} earlierMonthPending />);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /Fix deduction for Repair/ }));
+    expect(screen.getByRole("button", { name: "Confirm Repair" }).getAttribute("data-rent-date")).toBeNull();
+    expect(mocks.prepare).not.toHaveBeenCalled();
+  });
+  it("opens the matching expense review after a shortfall without retrying a financial command", async () => {
+    mocks.prepare.mockResolvedValue({ status: "error", message: "Insufficient funds", nextStep: "reviewDeductions" });
+    mocks.read.mockResolvedValue({ ...facts, receipts: [{ ...facts.receipts[0], unit: bill.unit }] });
+    const page = render(<PaymentTimingReview {...scope} offerDraft />);
+    fireEvent.click(screen.getByRole("button", { name: "Prepare draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Fix deduction for Repair/ }));
+    expect(screen.queryByText("Insufficient funds")).toBeNull();
+    const edit = screen.getByRole("button", { name: "Confirm Repair" });
+    expect(edit.getAttribute("data-rent-date")).toBe("2026-10-06");
+    mocks.paused = true;
+    page.rerender(<PaymentTimingReview {...scope} offerDraft />);
+    expect(screen.queryByRole("button", { name: "Confirm Repair" })).toBeNull();
+    mocks.paused = false;
+    page.rerender(<PaymentTimingReview {...scope} offerDraft />);
+    expect(screen.getByRole("button", { name: "Confirm Repair" })).toBe(edit);
+    expect(mocks.prepare).toHaveBeenCalledOnce();
+    expect(mocks.read).toHaveBeenCalledOnce();
+  });
+  it("does not open the editor on a different draft error", async () => {
+    mocks.prepare.mockResolvedValue({ status: "error", message: "Check the previous statement." });
+    render(<PaymentTimingReview {...scope} offerDraft />);
+    fireEvent.click(screen.getByRole("button", { name: "Prepare draft" }));
+    expect(await screen.findByText("Check the previous statement.")).toBeTruthy();
+    expect(mocks.read).not.toHaveBeenCalled();
+  });
   it("checks only on request, opens one expense and rereads after saving", async () => {
     mocks.read.mockResolvedValueOnce(facts).mockResolvedValueOnce({ ...facts, charges: [facts.charges[1]] });
     render(<PaymentTimingReview {...scope} />);
@@ -36,7 +85,11 @@ describe("Review payment timing", () => {
     expect(url.searchParams.get("sourceId")).toBe("original");
     expect(url.searchParams.get("returnTo")).toContain("ownerPersonId=person");
     fireEvent.click(screen.getByRole("button", { name: /Fix deduction for Repair/ }));
+    expect(screen.getByRole("button", { name: "Confirm Repair" }).getAttribute("data-rent-date")).toBeNull();
     expect(screen.queryByRole("button", { name: /Fix deduction for Cleaning/ })).toBeNull();
+    expect(screen.queryByText("Cleaning")).toBeNull();
+    expect(screen.queryByText("Hide payment timing")).toBeNull();
+    expect(screen.getByText("Current deduction 02 Oct 2026")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Confirm Repair" }));
     expect(await screen.findByText(/\$93.00 short/)).toBeTruthy();
     expect(mocks.read).toHaveBeenCalledTimes(2);
@@ -60,7 +113,7 @@ describe("Review payment timing", () => {
     expect(screen.getByRole("link", { name: "Repair" }).getAttribute("href")).toContain("sourceId=original");
     expect(screen.queryByRole("button", { name: /Fix deduction/ })).toBeNull();
   });
-  it("shows both rent months when two matching amounts arrived together", async () => {
+  it.each([true, false])("shows both rent months for matching amounts even with a pending prior month (%s)", async earlierMonthPending => {
     mocks.read.mockResolvedValue({
       charges: [{ ...bill, date: "2026-11-02", expenseDate: "2026-11-02" }],
       cashByDate: { "2026-11-02": 0 },
@@ -68,10 +121,25 @@ describe("Review payment timing", () => {
       invoiceId: month, date: "2026-11-19", amount: 42500, billingMonth: "2026-" + month + "-01",
       kind: "rent", assigned: true,
     })) });
-    render(<PaymentTimingReview {...scope} monthStart="2026-11-01" />);
+    render(<PaymentTimingReview {...scope} monthStart="2026-11-01" earlierMonthPending={earlierMonthPending} />);
     open();
     expect(await screen.findByRole("link", { name: /October 2026.*425.00/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /November 2026.*425.00/ })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: /425.00 received/ })).toHaveLength(2);
+    if (earlierMonthPending) expect(screen.queryByText(/short|funds cover|Rent arrived later/)).toBeNull();
+  });
+  it("labels parts of one expense by bill line, never by the description or amount", async () => {
+    mocks.read.mockResolvedValue({ ...facts, charges: [
+      { ...bill, amount: 4419 }, { ...bill, id: "b", amount: 11581 },
+      { ...bill, id: "c", amount: 4419, lineId: "other" },
+    ] });
+    render(<PaymentTimingReview {...scope} />);
+    open();
+    expect(await screen.findAllByText("2 parts of one bill · $160.00 pending this month")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: /Fix deduction for Repair, \$115.81/ }));
+    expect(screen.getByText("2 parts of one bill · $160.00 pending this month")).toBeTruthy();
+    expect(screen.getByText("$115.81")).toBeTruthy();
+    expect(screen.queryByText("$44.19")).toBeNull();
   });
   it("removes finished deductions when a refreshed draft has no pending items", async () => {
     mocks.read.mockResolvedValue(facts);

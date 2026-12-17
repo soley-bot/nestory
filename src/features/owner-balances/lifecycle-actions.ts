@@ -1,7 +1,7 @@
 "use server";
 import { closedMonthMessageFor, isOwnerCashOrderError } from "@/lib/finance/closed-month-check";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
-import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
+import { financeErrorMessage, matchFinanceErrorRule, normalizeFinanceError, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -142,9 +142,9 @@ const ALLOCATE_RULES: readonly FinanceErrorRule[] = [
 ];
 
 // "Prepare draft" for an owner statement.
+const deductionShortfall = { codes: ["insufficient_authoritative_held_cash"],
+  message: "The owner had too little money on a deduction date. Check the existing receipts and deductions under Review payment timing." };
 const PREPARE_DRAFT_RULES: readonly FinanceErrorRule[] = [
-  { codes: ["insufficient_authoritative_held_cash"],
-    message: "The owner had too little money on a deduction date. Check the existing receipts and deductions under Review payment timing." },
   { codes: ["owner_allocation_queue_forbidden"],
     message: "You cannot see this owner's money, so the draft was not prepared. Ask a finance admin." },
   { codes: ["owner_balance_generation_forbidden"],
@@ -210,6 +210,9 @@ export async function prepareOwnerStatementDraftAction(formData: FormData): Prom
     p_month_start: input.monthStart,
     p_idempotency_key: input.idempotencyKey,
   });
+  if (error && matchFinanceErrorRule(deductionShortfall, normalizeFinanceError(error))) {
+    throw new ReportCommandMessageError(deductionShortfall.message, "reviewDeductions");
+  }
   finish(error, "prepareOwnerStatementDraft", PREPARE_DRAFT_RULES, PREPARE_DRAFT_FALLBACK);
   if (!data || typeof data !== "object" || Array.isArray(data) || data.status !== "ready") {
     throw new Error("owner_statement_draft_source_unresolved");

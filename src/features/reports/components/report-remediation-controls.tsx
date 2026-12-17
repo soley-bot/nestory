@@ -30,8 +30,9 @@ export function ReportRemediation({ label, children }: { label: string; children
 }
 
 /** Submit the existing server command without React resetting a failed form. */
-export function ReportActionForm({ action, children, className, newCommandLabel, successMessage = "Saved. Recheck the report for the latest status." }: {
-  action: (data: FormData) => Promise<void | { status?: string; message?: string; fieldErrors?: Record<string, string[]> }>;
+export function ReportActionForm({ action, children, className, newCommandLabel, onReviewDeductions, successMessage = "Saved. Recheck the report for the latest status." }: {
+  action: (data: FormData) => Promise<void | { status?: string; message?: string; fieldErrors?: Record<string, string[]>; nextStep?: "reviewDeductions" }>;
+  onReviewDeductions?: () => void;
   children: ReactNode;
   className?: string;
   successMessage?: string;
@@ -65,6 +66,10 @@ export function ReportActionForm({ action, children, className, newCommandLabel,
       try {
         const result = await action(data);
         if (result?.status === "error") {
+          if (result.nextStep === "reviewDeductions" && onReviewDeductions) {
+            onReviewDeductions();
+            return;
+          }
           setFailed(true);
           setMessage(result.message ?? (Object.values(result.fieldErrors ?? {}).flat().join(" ") || "Check the form and try again."));
           return;

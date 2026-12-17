@@ -2,13 +2,14 @@ import { Button } from "@/components/ui/button";
 import { ReportActionForm } from "@/features/reports/components/report-remediation-controls";
 import { prepareReportDraftAction } from "@/features/reports/remediation-actions";
 
-export function PrepareStatementDraft({ propertyId, ownerPersonId, monthStart }: {
+export function PrepareStatementDraft({ propertyId, ownerPersonId, monthStart, onReviewDeductions }: {
+  onReviewDeductions?: () => void;
   propertyId: string;
   ownerPersonId: string;
   monthStart: string;
 }) {
   return (
-    <ReportActionForm action={prepareReportDraftAction} successMessage="Draft prepared. Loading the statement.">
+    <ReportActionForm action={prepareReportDraftAction} onReviewDeductions={onReviewDeductions} successMessage="Draft prepared. Loading the statement.">
       <input type="hidden" name="propertyId" value={propertyId} />
       <input type="hidden" name="ownerPersonId" value={ownerPersonId} />
       <input type="hidden" name="monthStart" value={monthStart} />

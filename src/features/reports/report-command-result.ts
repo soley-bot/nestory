@@ -3,7 +3,7 @@ import type { FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 export type ReportCommandResult =
   | { status: "success" }
-  | { status: "error"; message: string; fieldErrors?: Record<string, string[]> };
+  | { status: "error"; message: string; fieldErrors?: Record<string, string[]>; nextStep?: "reviewDeductions" };
 
 const labels: Record<string, string> = {
   closeReason: "Close reason", reopenReason: "Reopen reason", reason: "Reason",
@@ -57,7 +57,7 @@ const knownErrors: Record<string, string> = {
  * (made by financeErrorMessage). Forms show it as it is.
  */
 export class ReportCommandMessageError extends Error {
-  constructor(message: string) {
+  constructor(message: string, readonly nextStep?: "reviewDeductions") {
     super(message);
     this.name = "ReportCommandMessageError";
   }
@@ -72,7 +72,9 @@ export function expectedReportCommandError(error: unknown): ReportCommandResult 
   if (error instanceof ReportCommandValidationError) return {
     status: "error", message: Object.values(error.fieldErrors).flat().join(" "), fieldErrors: error.fieldErrors,
   };
-  if (error instanceof ReportCommandMessageError) return { status: "error", message: error.message };
+  if (error instanceof ReportCommandMessageError) return {
+    status: "error", message: error.message, ...(error.nextStep ? { nextStep: error.nextStep } : {}),
+  };
   if (!(error instanceof Error)) return null;
   const message = knownErrors[error.message];
   return message ? { status: "error", message } : null;

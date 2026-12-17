@@ -3,7 +3,7 @@
 import { requireOwnerBalanceReadContext } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { getFinancialWriteContext, withFinancialReadContext } from "@/lib/finance/financial-write-context.server";
-import { ownerStatementStep, preparationTask, startingBalancesApproved, statementStepTitle } from "@/features/owner-close/owner-close-preparation";
+import { isEarlierMonthCheck, ownerStatementStep, preparationTask, startingBalancesApproved, statementStepTitle } from "@/features/owner-close/owner-close-preparation";
 import type { OwnerCloseData } from "@/features/owner-close/owner-close.types";
 import { readReportSourceById } from "@/features/reports/data/report-source-completeness";
 import { getOwnerCloseData } from "@/features/owner-close/data/owner-close";
@@ -31,7 +31,7 @@ type StatementReport = {
   frozen?: boolean;
 };
 
-type Task = { title: string; description?: string; changed: boolean; hasPendingDeductions?: boolean };
+type Task = { title: string; description?: string; changed: boolean; hasPendingDeductions?: boolean; earlierMonthPending?: boolean };
 type AccountReport = { statement: StatementReport | null; task?: Task };
 
 export async function readStatementReports(scopes: StatementScope[]) {
@@ -87,7 +87,7 @@ async function readAccountReport(input: StatementScope, includeTask: boolean): P
     }
     return { statement, task: { title: statementStepTitle(step, monthStart), changed,
       ...(pilot && balance?.queue.some(row => row.sourceType === "owner_invoice_payment" && row.allocationState !== "allocated")
-        ? { hasPendingDeductions: true } : {}),
+        ? { hasPendingDeductions: true, earlierMonthPending: close.readiness.blockers.some(item => isEarlierMonthCheck(item.code)) } : {}),
       description: step.kind === "check" ? preparationTask(step.blocker.code, monthStart).description : undefined } };
   }, `${input.month}-01`);
 }
