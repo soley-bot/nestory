@@ -37,6 +37,17 @@ const allocationSetId = "00000000-0000-4000-8000-000000000006";
 const movementId = "00000000-0000-4000-8000-000000000007";
 
 describe("OwnerBalanceLedger", () => {
+  it.each(["deposits", "owner_cash"] as const)("shows retained deposit credit and unit in the %s account filter", activityFilter => {
+    const input = data();
+    input.sources = [{ ...input.sources[0], sourceType: "retained_deposit_owner_credit", unitId: "unit-e1", unitLabel: "E1" }];
+    render(<OwnerBalanceLedger canAllocate={false} canCorrect={false} canTransfer={false}
+      data={input} organizationName="IPS" selectedMonth="2026-08" selectedPropertyId={propertyId}
+      selectedOwnerPersonId={ownerId} selectedView="activity"
+      propertyAccount={{ activityFilter, page: 1, propertyLabel: "Riverside" }} />);
+    expect(screen.getByText("Retained deposit credit")).toBeTruthy();
+    expect(screen.getByText("Applied to owner balance")).toBeTruthy();
+    expect(screen.getByText("E1")).toBeTruthy();
+  });
   it.each([false, true])("keeps dated groups of one allocation distinct in account activity (%s)", propertyLayout => {
     const input = data();
     const credit = input.sources[0].movements[0];

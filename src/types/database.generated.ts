@@ -11417,6 +11417,15 @@ export type Database = {
         }
         Returns: string
       }
+      apply_retained_deposit_to_owner: {
+        Args: {
+          p_fingerprint: string
+          p_flag_id: string
+          p_organization_id: string
+          p_verified: boolean
+        }
+        Returns: string
+      }
       approve_financial_reset_zero_plan: {
         Args: { p_operation_id: string; p_review_sha256: string }
         Returns: undefined
@@ -13148,6 +13157,16 @@ export type Database = {
           unit_id: string
         }[]
       }
+      get_retained_deposit_owner_credit_statement_source: {
+        Args: {
+          p_deposit_event_id: string
+          p_organization_id: string
+          p_owner_person_id: string
+          p_property_id: string
+          p_source_fingerprint: string
+        }
+        Returns: Json
+      }
       get_scoped_current_rent_statuses: {
         Args: { p_lease_ids: string[]; p_organization_id: string }
         Returns: {
@@ -13412,6 +13431,10 @@ export type Database = {
           p_org: string
           p_property?: string
         }
+        Returns: Json
+      }
+      preview_retained_deposit_credit: {
+        Args: { p_flag_id: string; p_organization_id: string }
         Returns: Json
       }
       process_due_lease_activations: {

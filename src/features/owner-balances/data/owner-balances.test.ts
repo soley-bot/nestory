@@ -365,6 +365,28 @@ describe("authoritative owner balance loader", () => {
     expect(result.sources[0]).toMatchObject({ unitId: "unit-archived", unitLabel: "8F-D2" });
   });
 
+  it("loads a retained deposit credit unit from its checked source", async () => {
+    const unitId = "00000000-0000-4000-8000-000000000099";
+    const priorRpc = mocks.rpc.getMockImplementation()!;
+    mocks.rpc.mockImplementation((name: string, ...args: unknown[]) => {
+      if (name === "get_owner_account_read_context") return query({ data: {
+        properties: [{ id: propertyId, code: "P", name: "Property" }],
+        people: [{ id: ownerId, display_name: "Owner" }],
+        assignments: [{ id: propertyOwnerId, property_id: propertyId, person_id: ownerId, started_on: "2026-01-01", ended_on: null }],
+        units: [{ id: unitId, property_id: propertyId, unit_number: "E1", archived_at: null }],
+      }, error: null });
+      if (name === "get_owner_balance_source_ledger") return query({ data: [{ ...sourceLedgerRows()[0], source_type: "retained_deposit_owner_credit" }], error: null });
+      if (name === "get_retained_deposit_owner_credit_statement_source") return query({ data: {
+        organizationId, propertyId, ownerPersonId: ownerId, depositEventId: sourceLineId,
+        sourceFingerprint: "b".repeat(64), unitId,
+      }, error: null });
+      return priorRpc(name, ...args);
+    });
+    const result = await getOwnerBalanceData({ currency: "USD", periodStart: "2026-08-01", periodEnd: "2026-08-31", propertyId, ownerPersonId: ownerId });
+    expect(result.sources[0]).toMatchObject({ unitId, unitLabel: "E1" });
+    expect(mocks.rpc).toHaveBeenCalledWith("get_retained_deposit_owner_credit_statement_source", expect.objectContaining({ p_deposit_event_id: sourceLineId, p_source_fingerprint: "b".repeat(64) }));
+  });
+
   it("maps exact four-component periods, authority metadata, and typed remediation", async () => {
     const result = await getOwnerBalanceData({
       currency: "USD",

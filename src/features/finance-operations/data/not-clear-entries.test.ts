@@ -4,8 +4,24 @@ const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/db/server", () => ({ createSupabaseServerClient: async () => ({ rpc }) }));
 
 import { getNotClearEntries } from "./not-clear-entries";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 
 describe("Not clear review entries", () => {
+  it("offers owner credit only for a dated, positive retained deposit in Pilot", async () => {
+    const kept = {
+      amount: 450, booked_date: "2026-11-10", day_unknown: false, entry_label: "Deposit kept",
+      id: "flag", note: "Verify", open_id: null, property_id: "property", property_label: "Property",
+      source_type: "lease_deposit_event", unit_label: "Unit",
+    };
+    rpc.mockResolvedValue({ error: null, data: [
+      kept, { ...kept, entry_label: "Deposit received" }, { ...kept, day_unknown: true },
+      { ...kept, amount: null }, { ...kept, source_type: "owner_profile_question" },
+    ] });
+    expect((await getNotClearEntries(PILOT_ORGANIZATION_ID)).map((entry) => entry.canApplyRetainedDeposit))
+      .toEqual([true, false, false, false, false]);
+    expect((await getNotClearEntries("another")).some((entry) => entry.canApplyRetainedDeposit)).toBe(false);
+  });
+
   it("keeps historical and owner profile questions with no payable amount or Fix link", async () => {
     const sourceTypes = ["tenant_invoice_line", "tenant_invoice_correction", "lease_lifecycle_event", "owner_profile_question"];
     rpc.mockResolvedValue({ error: null, data: sourceTypes.map((source_type, index) => ({

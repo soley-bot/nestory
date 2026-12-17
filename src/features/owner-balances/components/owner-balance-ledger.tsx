@@ -1302,6 +1302,7 @@ function propertyAccountImpactLabel(
   source: OwnerBalanceData["sources"][number],
   organizationName: string,
 ) {
+  if (source.sourceType === "retained_deposit_owner_credit") return "Applied to owner balance";
   if (source.sourceType === "owner_direct_rent_receipt")
     return "Collected by owner";
   if (source.sourceType === "reversal" && source.movements.length === 0) {
@@ -1356,6 +1357,7 @@ function propertyAccountSourceMatchesFilter(
       "owner_distribution",
       "owner_invoice_payment",
       "owner_reimbursement",
+      "retained_deposit_owner_credit",
     ].includes(source.sourceType);
   }
   if (filter === "costs") {
@@ -1365,7 +1367,7 @@ function propertyAccountSourceMatchesFilter(
     );
   }
   if (filter === "deposits")
-    return source.sourceType.startsWith("security_deposit_");
+    return source.sourceType.startsWith("security_deposit_") || source.sourceType === "retained_deposit_owner_credit";
   return source.sourceType === "reversal";
 }
 

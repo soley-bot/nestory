@@ -5,6 +5,7 @@ import type { ScopedFinanceContext } from "@/features/finance-operations/data/sc
 import { loadOwnerProfitLossEventPage } from "./owner-profit-loss-events";
 import { resolveDepositStatementDetail, type DepositStatementSourceReader } from "./deposit-statement-detail-adapter";
 import { createDepositStatementSourceReader } from "./deposit-statement-source-reader";
+import { retainedDepositStatementDetail, type RetainedDepositStatementClient } from "./retained-deposit-statement-detail";
 import { getReportMonthRange } from "../reports.filters";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import type { OwnerProfitLossEvent, OwnerProfitLossEventCursor, OwnerProfitLossEventsRpcClient } from "./owner-profit-loss-events.types";
@@ -153,6 +154,13 @@ export async function loadStatementLineDetails(
       if (!fingerprint) throw new Error("Deposit statement source fingerprint is missing.");
       return resolveDepositStatementDetail({ organizationId: model.organizationId, propertyId: model.propertyId,
         ownerPersonId: model.ownerPersonId, applicationId: id, sourceFingerprint: fingerprint }, finance, depositSourceReader);
+    }
+    if (type === "retained_deposit_owner_credit") {
+      if (!fingerprint) throw new Error("Retained deposit statement source fingerprint is missing.");
+      return retainedDepositStatementDetail(client as unknown as RetainedDepositStatementClient, {
+        organizationId: model.organizationId, propertyId: model.propertyId,
+        ownerPersonId: model.ownerPersonId, depositEventId: id, sourceFingerprint: fingerprint,
+      }, finance);
     }
     if (type === "security_deposit_receipt" || type === "security_deposit_refund") {
       const event = await required("lease_deposit_events", "id, property_id, lease_deposit_id", id);
