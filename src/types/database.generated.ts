@@ -11818,6 +11818,22 @@ export type Database = {
         }
         Returns: string
       }
+      correct_rent_payment: {
+        Args: {
+          p_amount: number
+          p_corrected_date: string
+          p_idempotency_key: string
+          p_invoice_id: string
+          p_organization_id: string
+          p_original_amount: number
+          p_original_date: string
+          p_original_reference: string
+          p_payment_id: string
+          p_reference: string
+          p_route: string
+        }
+        Returns: string
+      }
       correct_tenant_invoice: {
         Args: {
           p_action: string
@@ -14202,6 +14218,17 @@ export type Database = {
           p_withdrawal_id: string
         }
         Returns: Json
+      }
+      reverse_rent_payment: {
+        Args: {
+          p_idempotency_key: string
+          p_organization_id: string
+          p_payment_id: string
+          p_reason: string
+          p_reversal_date: string
+          p_route: string
+        }
+        Returns: string
       }
       reverse_tenant_invoice_payment: {
         Args: {

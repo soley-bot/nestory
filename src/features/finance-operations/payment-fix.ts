@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.").refine(value => {
+export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.").refine(value => {
   const parsed = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }, "Choose a date.");
@@ -23,7 +23,6 @@ export const paymentFixSchema = z.object({
   settlementDate: isoDate,
   reference: z.string().trim().max(160).default(""),
   idempotencyKey: z.string().min(8).max(120),
-  oldCancelled: z.enum(["0", "1"]).default("0"),
 });
 
 export type PaymentFixInput = z.infer<typeof paymentFixSchema>;
@@ -36,9 +35,4 @@ export function paymentFixChanges(input: Pick<PaymentFixInput, "originalDate" | 
   }
   if ((input.reference ?? "").trim() !== (input.originalReference ?? "").trim()) changes.push("reference");
   return changes;
-}
-
-/** Audit reason written on the cancelled payment. Staff never type it. */
-export function paymentFixReason(changes: string[]) {
-  return `Payment fixed: ${changes.join("; ")}`.slice(0, 500);
 }
