@@ -3,6 +3,7 @@ import { FinanceOperationsScreen } from "@/features/finance-operations/component
 import { getFinanceOperationsData } from "@/features/finance-operations/data/finance-operations";
 import { getNotClearEntries } from "@/features/finance-operations/data/not-clear-entries";
 import { requireFinanceContext } from "@/lib/auth/context";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 
 export default async function FinancePage(_props: {
   searchParams?: Promise<{ view?: string }>;
@@ -31,6 +32,7 @@ export default async function FinancePage(_props: {
       canConfigureRent={context.permissionKeys.has("leases.change_terms")}
       canManageFinanceCategories={context.isSuperAdmin}
       canCorrectFinance={context.capabilities.canCorrectFinance}
+      canChangeRentReceiptDate={context.organizationId === PILOT_ORGANIZATION_ID}
       canRecordOwnerCash={context.capabilities.canOperateFinance}
       canRecordPayments={context.capabilities.canOperateFinance}
       canReadFinanceReports={context.capabilities.canReadFinanceReports}

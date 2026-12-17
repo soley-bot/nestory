@@ -58,6 +58,7 @@ describe("historical rent correction input", () => {
     ["historical_rent_settlement_owner_effect_missing", "not shared to the owner yet"],
     ["historical_rent_lineage_unsupported", "cannot be changed again here"],
     ["insufficient_authoritative_held_cash", "would make the owner's money for this month go below zero"],
+    ["management_fee_held_insufficient_cash", "not enough owner money left"],
   ] as const)("maps %s to operator copy", (databaseMessage, expected) => {
     expect(
       historicalRentCorrectionErrorMessage({ message: databaseMessage }),

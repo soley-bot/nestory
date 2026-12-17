@@ -4578,6 +4578,27 @@ describe("FinanceOperationsScreen", () => {
     expect(screen.getByRole("dialog", { name: "Fix payment" })).toBeTruthy();
   });
 
+  it("offers a date-only correction for a company-collected payment", async () => {
+    const user = userEvent.setup();
+    const input = data();
+    const invoice = tenantInvoice();
+    invoice.balanceDue = 0;
+    invoice.collectionRoute = "through_ips";
+    invoice.paymentStatus = "paid";
+    invoice.settlements = [{ amount: 640, date: "2026-08-08", id: "payment-1", isReversed: false, reference: "Bank receipt", receipt: null, receiptNumber: null, reversalReason: null, route: "through_ips" }];
+    input.tenantInvoices = [invoice];
+    render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canCorrectFinance: true, canRecordPayments: true })} canChangeRentReceiptDate organizationName="IPS" view="rent" />);
+    await user.click(screen.getByRole("button", { name: "View invoice INV-202608-001" }));
+    await user.click(screen.getByRole("button", { name: "Change date of payment of USD 640.00 on 08 Aug 2026" }));
+    const dialog = screen.getByRole("dialog", { name: "Change payment date" });
+    expect(within(dialog).getByRole("combobox", { name: "Received date" })).toBeTruthy();
+    expect(within(dialog).queryByRole("textbox", { name: "Amount" })).toBeNull();
+    expect(within(dialog).queryByRole("textbox", { name: "Reference (optional)" })).toBeNull();
+    expect(valueOfNamedInput(dialog, "amount")).toBe("640.00");
+    expect(valueOfNamedInput(dialog, "reference")).toBe("Bank receipt");
+    expect(within(dialog).getByRole("button", { name: "Save date" })).toBeTruthy();
+  });
+
   it("keeps append-only settlement correction separate from ordinary payment authority", async () => {
     const user = userEvent.setup();
     const input = data();

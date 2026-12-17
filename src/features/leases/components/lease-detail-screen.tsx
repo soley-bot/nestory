@@ -1279,7 +1279,8 @@ function HistoricalRentCorrectionModal({
     correctedRentAmount,
     invoiceId,
   });
-  const validFee = /^\d+(?:\.\d{1,2})?$/.test(correctedManagementFeeAmount);
+  const validFee = /^\d+(?:\.\d{1,2})?$/.test(correctedManagementFeeAmount) &&
+    Number(correctedManagementFeeAmount) < 1000000000000;
   const checkFee = feeOnly && selectedCandidate !== null && validFee &&
     Number(correctedManagementFeeAmount) !== (selectedCandidate.originalManagementFeeAmount ?? 0);
 
@@ -1582,7 +1583,9 @@ function HistoricalRentCorrectionPreviewPanel({
       </div>
       {correctedManagementFeeAmount !== undefined && preview.canApply && preview.heldFeeCorrection ? (
         <div className="space-y-1 rounded-md bg-muted p-3 text-sm" role="status">
-          <p className="font-semibold">{formatCorrectionMoney(preview.heldFeeCorrection.ownerBalanceIncrease, currency)} goes back to the owner balance.</p>
+          <p className="font-semibold">{preview.heldFeeCorrection.ownerBalanceIncrease < 0
+            ? `${formatCorrectionMoney(-preview.heldFeeCorrection.ownerBalanceIncrease, currency)} additional deduction from the owner balance.`
+            : `${formatCorrectionMoney(preview.heldFeeCorrection.ownerBalanceIncrease, currency)} goes back to the owner balance.`}</p>
           <p className="text-muted-foreground">This adjusts the deduction from {formatDate(preview.heldFeeCorrection.paymentDate)}. No separate credit is needed.</p>
         </div>
       ) : null}
@@ -1659,6 +1662,9 @@ function previewMatchesInput(
 }
 
 function historicalRentBlockerLabel(code: string, feeOnly = false) {
+  if (code === "management_fee_held_insufficient_cash") {
+    return "There is not enough owner money left on the deduction date. Check the owner’s payments and expenses.";
+  }
   if (code === "management_fee_held_increase") {
     return "The owner already paid this fee. You can lower it here. Ask a finance admin to review an increase.";
   }

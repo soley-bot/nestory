@@ -73,6 +73,7 @@ export default async function UnitFinancePage({
       canReadFinanceReports={context.capabilities.canReadFinanceReports}
       canRecoverRent={context.capabilities.canRecoverHistoricalRent}
       canGeneratePastRent={context.organizationId === PILOT_ORGANIZATION_ID && context.isSuperAdmin && context.capabilities.canRecoverHistoricalRent}
+      canChangeRentReceiptDate={context.organizationId === PILOT_ORGANIZATION_ID}
       canReviewExpense={context.capabilities.canReviewExpense}
       canReverseExpense={context.capabilities.canReverseExpense}
       canRetryCurrentRent={context.capabilities.canRetryCurrentRent}

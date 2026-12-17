@@ -1,19 +1,70 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import { requireFinanceCorrectionContext, requireFinanceOperationContext } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
+import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
+import { financeErrorMessage, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 import { copyFinancialGeneration, financialFormValues } from "@/lib/finance/financial-write-context";
-import { confirmOwnerCollectionAction, recordTenantInvoicePaymentAction } from "./actions";
+import { confirmOwnerCollectionAction, recordTenantInvoicePaymentAction, retryTenantReceiptPdfAction } from "./actions";
 import type { FinanceOperationsActionState } from "./finance-operations.types";
 import { paymentFixChanges, paymentFixReason, paymentFixSchema } from "./payment-fix";
-import { transactionCommandError } from "./transaction-delete";
+import { transactionCommandError, transactionCommandRules } from "./transaction-delete";
 import { reverseSettlement, shareSettlement, staffSharedLines } from "./rent-receipt-reversal";
 import { correctedAllocations, loadOriginalPayment } from "./payment-fix-source";
 import { NOT_CLEAR_SAVE_FAILED_MESSAGE } from "./not-clear";
 import { z } from "zod";
 
 export type PaymentFixActionState = FinanceOperationsActionState & { oldCancelled?: boolean };
+
+const dateErrorRules: readonly FinanceErrorRule[] = [
+  { pattern: /tenant_rent_date_intervening_deduction/,
+    message: "There is an owner deduction or payout before the new date. Ask a finance admin to check its funding." },
+  { pattern: /tenant_rent_date_unsupported/,
+    message: "This payment covers other charges. Ask a finance admin to review the split." },
+  { pattern: /tenant_rent_date_fee_changed/,
+    message: "This date would change an owner deduction. Ask a finance admin to check the fee first." },
+  { pattern: /tenant_rent_date_owner_period_closed/,
+    message: "An owner statement is closed. Ask a finance admin to review it before changing the date." },
+  { pattern: /dependent_owner_cash|tenant_rent_date_dependent_cash|insufficient_authoritative_held_cash/,
+    message: "This receipt already funds another payment. Ask a finance admin to review it before changing the date." },
+  { pattern: /tenant_rent_date_owner_roster_changed|tenant_rent_date_owner_assignment_required/,
+    message: "The owner could not be matched on both dates. Check the owner record before trying again." },
+  { pattern: /tenant_rent_date_account_review/,
+    message: "The original receiving account is unavailable. Ask a finance admin to check it." },
+  { pattern: /tenant_rent_date_source_changed|tenant_rent_date_idempotency_conflict/,
+    message: "This payment changed. Refresh the invoice and check its payment history." },
+  { pattern: /tenant_rent_date_inputs_invalid/,
+    message: "Choose a different received date, today or earlier." },
+  ...transactionCommandRules,
+];
+
+// Money is already committed when PDF publication begins. A PDF failure
+// must never send staff back through a second payment correction.
+async function receiptAfterDateChange(paymentId: string, formData: FormData): Promise<PaymentFixActionState> {
+  try {
+    for (const path of ["/leases", "/timeline", "/finance", "/rent-income", "/balances", "/reports"]) {
+      revalidatePath(path, "layout");
+    }
+    revalidatePath("/properties/[propertyId]/finance", "page");
+    revalidatePath("/units/[unitId]/finance", "page");
+    const pdf = copyFinancialGeneration(formData, new FormData());
+    pdf.set("paymentId", paymentId);
+    const result = await retryTenantReceiptPdfAction({}, pdf);
+    if (result.status === "success") {
+      return { ...result, paymentId, message: "Received date changed. The amount and account stayed the same." };
+    }
+    if (result.receiptRequiresReview) {
+      return { status: "success", paymentId, publicationStatus: "failed", receiptRequiresReview: true,
+        message: "Received date saved. Ask a finance admin to review the receipt history." };
+    }
+  } catch (error) {
+    unstable_rethrow(error);
+  }
+  return { status: "success", paymentId, publicationStatus: "failed",
+    message: "Received date saved. Use Create receipt again to get the updated PDF." };
+}
 
 /**
  * "Fix payment": cancel the old payment on its own date (so the old month is
@@ -45,6 +96,29 @@ export async function fixTenantPaymentAction(
   // Fix records a new payment too: check that permission before cancelling anything.
   await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
+  // A date-only save is one atomic database command. Never fall through
+  // to separate cancel and record calls on a blocked or ambiguous result.
+  if (input.intent === "dateOnly") {
+    if (context.organizationId !== PILOT_ORGANIZATION_ID || input.route !== "through_ips" ||
+        alreadyCancelled || changes.length !== 1 || input.originalDate === input.settlementDate) {
+      return { status: "error", message: "Choose only a new received date for an active rent payment." };
+    }
+    const { data, error } = await supabase.rpc("change_tenant_rent_receipt_date", {
+      p_organization_id: context.organizationId,
+      p_invoice_id: input.invoiceId,
+      p_payment_id: input.settlementId,
+      p_original_date: input.originalDate,
+      p_corrected_date: input.settlementDate,
+      p_idempotency_key: input.idempotencyKey,
+    });
+    if (error) return { status: "error", message: financeErrorMessage(error, {
+      rules: dateErrorRules, where: "change_tenant_rent_receipt_date",
+    }) };
+    if (!z.string().uuid().safeParse(data).success || data === input.settlementId) {
+      return { status: "error", message: "Refresh the invoice and check the saved date before trying again." };
+    }
+    return receiptAfterDateChange(data, formData);
+  }
   // Keep the account and the charges the old payment paid, so fixing a date
   // or reference never moves money between accounts or charges.
   const original = await loadOriginalPayment(supabase, { organizationId: context.organizationId, route: input.route, settlementId: input.settlementId });

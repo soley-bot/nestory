@@ -153,6 +153,7 @@ export type FinanceOperationsScreenProps = FinanceOperationsData & {
   canConfigureRent: boolean;
   canManageFinanceCategories?: boolean;
   canCorrectFinance: boolean;
+  canChangeRentReceiptDate?: boolean;
   canCorrectMoveOut?: boolean;
   isSuperAdmin?: boolean;
   canRecordOwnerCash: boolean;
@@ -493,6 +494,7 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
                 )
               }
               canCorrectFinance={props.canCorrectFinance}
+              canChangeRentReceiptDate={props.canChangeRentReceiptDate}
               canRecordPayments={props.canRecordPayments}
               canViewLeases={props.canViewLeases ?? false}
               invoice={visibleDetailDrawer.invoice}
@@ -685,6 +687,7 @@ export function FinanceOperationsScreen(input: FinanceOperationsScreenProps) {
             />
           ) : visibleActionModal.mode === "settlement-reversal" ? (
             <TenantPaymentCorrectionForm
+              canChangeRentReceiptDate={Boolean(props.canChangeRentReceiptDate && isCompanyCollectedRentOnly(visibleActionModal.invoice))}
               intent={visibleActionModal.intent ?? "fix"}
               invoice={visibleActionModal.invoice}
               onSuccess={onActionSuccess}
@@ -2527,6 +2530,7 @@ function InvoiceDetails({
   isSuperAdmin,
   businessDate,
   canCorrectFinance,
+  canChangeRentReceiptDate,
   canRecordPayments,
   canViewLeases,
   canViewPropertyRecords,
@@ -2547,6 +2551,7 @@ function InvoiceDetails({
   businessDate: string;
   isSuperAdmin: boolean;
   canCorrectFinance: boolean;
+  canChangeRentReceiptDate?: boolean;
   canRecordPayments: boolean;
   canViewLeases: boolean;
   canViewPropertyRecords: boolean;
@@ -2660,6 +2665,7 @@ function InvoiceDetails({
       />
       {invoice.isProrated ? <Badge tone="accent">Prorated</Badge> : null}
       <SettlementHistory
+        canChangeRentReceiptDate={Boolean(canChangeRentReceiptDate && isCompanyCollectedRentOnly(invoice))}
         canFix={canRecordPayments}
         canRetryReceipt={canRecordPayments}
         headingRef={paymentHistoryRef}
@@ -2820,14 +2826,21 @@ function InvoicePdfPublicationForm({
   );
 }
 
+function isCompanyCollectedRentOnly(invoice: TenantInvoiceSummary) {
+  return invoice.collectionRoute === "through_ips" && invoice.lines.length > 0 &&
+    invoice.lines.every(line => line.lineType === "rent");
+}
+
 function SettlementHistory({
   canFix,
+  canChangeRentReceiptDate,
   canRetryReceipt,
   headingRef,
   onCorrect,
   settlements,
 }: {
   canFix: boolean;
+  canChangeRentReceiptDate: boolean;
   canRetryReceipt: boolean;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onCorrect?: (intent: PaymentCorrectionIntent, settlementId: string) => void;
@@ -2859,6 +2872,7 @@ function SettlementHistory({
                 settlement={settlement}
               /> : null}
               {onCorrect && !settlement.isReversed ? <>
+                {canFix && canChangeRentReceiptDate && settlement.route === "through_ips" ? <Button aria-label={`Change date of payment of ${formatMoneyDisplay(settlement.amount).primary} on ${formatDate(settlement.date)}`} onClick={() => onCorrect("change_date", settlement.id)} size="sm" type="button" variant="outline">Change date</Button> : null}
                 {canFix ? <Button aria-label={`Fix payment of ${formatMoneyDisplay(settlement.amount).primary} on ${formatDate(settlement.date)}`} onClick={() => onCorrect("fix", settlement.id)} size="sm" type="button" variant="outline">Fix</Button> : null}
                 <Button aria-label={`Remove payment of ${formatMoneyDisplay(settlement.amount).primary} on ${formatDate(settlement.date)}`} onClick={() => onCorrect("remove", settlement.id)} size="sm" type="button" variant="ghost">Remove</Button>
               </> : null}
@@ -4166,7 +4180,7 @@ function getModalTitle(modal: ModalState) {
       : "Reject paid cost";
   }
   if (modal.mode === "expense-reversal") return "Reverse expense";
-  if (modal.mode === "settlement-reversal") return modal.intent === "remove" ? "Remove payment" : "Fix payment";
+  if (modal.mode === "settlement-reversal") return modal.intent === "remove" ? "Remove payment" : modal.intent === "change_date" ? "Change payment date" : "Fix payment";
   return "Record owner distribution";
 }
 
