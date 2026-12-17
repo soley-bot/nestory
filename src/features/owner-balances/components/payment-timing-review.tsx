@@ -79,7 +79,9 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true }
   const other = result?.unassigned.filter(r => r.kind === "other") ?? [];
   const waiting = result?.unassigned.filter(r => r.kind === "rent") ?? [];
   const review = first ?? result?.dates[0];
-  if (!available && !open) return null;
+  // After a draft assigns the last pending line, retire the editor even
+  // when the review was open. Keep in-progress edits across focus checks.
+  if (!available && !editing) return saved ? <p role="status" className="text-sm font-medium">{saved}</p> : null;
   return <div className="min-w-0 text-sm">
     <Button size="sm" type="button" variant="outline" aria-controls={regionId} aria-expanded={open}
       disabled={busy || blocked || !!editing} onClick={() => open ? setOpen(false) : load()}>

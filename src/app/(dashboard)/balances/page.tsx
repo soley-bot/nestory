@@ -97,10 +97,12 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
   const statementReturnHref = `/balances?${statementFilters}`;
   const accountReturnHref = withReportReturn(`/balances?${new URLSearchParams({ month: selectedMonth, view: selectedView, ...(first(query.manage) === "1" ? { manage: "1" } : {}), ...(validUuid(first(query.unitId)) ? { unitId: first(query.unitId)! } : {}), propertyId: selectedPropertyId ?? "", ownerPersonId: selectedOwnerPersonId ?? "" })}`, originReportHref);
   const showReport = !originReportHref && isStatementReportEnabled(context) && selectedView === "statements" && first(query.manage) !== "1";
+  const draftPreparation = context.organizationId === PILOT_ORGANIZATION_ID
+    ? context.capabilities.canOperateFinance && context.capabilities.canCloseOwnerMonth : undefined;
   const renderReport = (workflow?: ReactNode) => (
     <OwnerStatementsReport returnHref={statementReturnHref} workflow={workflow} key={`${selectedMonth}:${selectedPropertyId}:${selectedOwnerPersonId}:${selectedUnit?.id}:${registerPage}:${first(query.reportType)}`}
       enableUnitFilter={showStatementUnits} selectedUnitId={selectedUnit?.id}
-      canPrepareDraft={context.organizationId === PILOT_ORGANIZATION_ID && context.capabilities.canOperateFinance && context.capabilities.canCloseOwnerMonth}
+      canPrepareDraft={draftPreparation}
       data={data} month={selectedMonth} reportType={["summary", "detail"].includes(first(query.reportType) ?? "") ? first(query.reportType) : "all"}
       selectedOwnerPersonId={selectedOwnerPersonId} selectedPropertyId={selectedPropertyId} />
   );
@@ -157,6 +159,7 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
           selectedPropertyId={selectedPropertyId}
         />
   );
+  const hasPendingDeductions = workflowData.queue.some(row => row.sourceType === "owner_invoice_payment" && row.allocationState !== "allocated");
   const closingAuthority = (
     <OwnerCloseScreen
       unitOptions={workflowData.unitOptions} returnTo={workflowReturnHref}
@@ -173,8 +176,8 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
       canReopen={context.capabilities.canReopenOwnerMonth}
       organizationName={context.organizationName}
       periodIsStale={workflowData.periods.some(period => period.monthStart === periodStart && period.status === "stale")}
-      draftPreparation={context.organizationId === PILOT_ORGANIZATION_ID ? context.capabilities.canOperateFinance && context.capabilities.canCloseOwnerMonth : undefined}
-      hasPendingDeductions={workflowData.queue.some(row => row.sourceType === "owner_invoice_payment" && row.allocationState !== "allocated")}
+      draftPreparation={draftPreparation}
+      hasPendingDeductions={!selectedUnit && hasPendingDeductions}
       data={closeData}
       notClearEntries={notClearEntries}
       monthStart={periodStart}
@@ -183,6 +186,15 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
       presentation={showReport ? "embedded" : selectedView === "statements" ? "statements" : "close"}
     />
   );
+  if (showReport && selectedUnit && workflowOwner && draftPreparation && hasPendingDeductions) {
+    const allUnits = new URLSearchParams(statementFilters);
+    allUnits.delete("unitId");
+    allUnits.set("ownerPersonId", workflowOwner);
+    return renderReport(<>
+      {closingAuthority}
+      <Link className="text-sm font-medium underline underline-offset-4" href={`/balances?${allUnits}`}>Review payment timing for all units</Link>
+    </>);
+  }
   if (showReport) return renderReport(closingAuthority);
   return (
     <>

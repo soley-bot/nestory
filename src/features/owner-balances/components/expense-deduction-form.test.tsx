@@ -81,6 +81,18 @@ describe("correct one pending expense deduction", () => {
     });
   });
 
+  it("can save without typing and keeps the suggested reason tied to the selected correction", async () => {
+    const { onSaved } = mount();
+    save.mockResolvedValue({ status: "success", message: "Date saved" });
+    fireEvent.click(owedOption());
+    expect(reasonField().value).toBe("Owner reimbursement still due to IPS");
+    fireEvent.click(dateOption());
+    setDate("2026-10-09");
+    fireEvent.click(screen.getByRole("button", { name: "Save date" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0][0].get("reason")).toBe("Correct owner deduction date");
+  });
+
   it("blocks missing, invalid, unchanged, earlier than paid or out-of-month dates and focuses the calendar", () => {
     mount();
     fireEvent.click(dateOption());

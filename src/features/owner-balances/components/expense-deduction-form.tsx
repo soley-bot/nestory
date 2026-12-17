@@ -24,7 +24,8 @@ export function ExpenseDeductionForm({ charge, scope, onSaved, onCancel }: Props
   const { getBusinessDateValue } = useBusinessDate();
   const [mode, setMode] = useState<"date" | "owed" | null>(null);
   const [newDate, setNewDate] = useState("");
-  const [reason, setReason] = useState("");
+  const [customReason, setCustomReason] = useState<string | null>(null);
+  const reason = customReason ?? (mode === "owed" ? "Owner reimbursement still due to IPS" : "Correct owner deduction date");
   const [invalid, setInvalid] = useState<"date" | "reason" | null>(null);
   const firstChoice = useRef<HTMLInputElement>(null);
   const reasonInput = useRef<HTMLInputElement>(null);
@@ -115,7 +116,7 @@ export function ExpenseDeductionForm({ charge, scope, onSaved, onCancel }: Props
         {mode && <>
           <label className="grid gap-1">Reason
             <Input name="reason" required ref={reasonInput} value={reason} minLength={8} maxLength={400}
-              placeholder="Why is this changing? (8–400 characters)" onChange={event => setReason(event.target.value)}
+              placeholder="Why is this changing? (8–400 characters)" onChange={event => setCustomReason(event.target.value)}
               aria-invalid={badReason} aria-describedby={badReason ? errorId : undefined} />
           </label>
           {(mode === "owed" || !dateIssue) && <p role="status" className="rounded-md bg-muted p-2">

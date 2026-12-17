@@ -73,6 +73,15 @@ describe("Review payment timing", () => {
     expect(await screen.findByRole("link", { name: /October 2026.*425.00/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /November 2026.*425.00/ })).toBeTruthy();
   });
+  it("removes finished deductions when a refreshed draft has no pending items", async () => {
+    mocks.read.mockResolvedValue(facts);
+    const page = render(<PaymentTimingReview {...scope} />);
+    open();
+    await screen.findByRole("button", { name: /Fix deduction for Repair/ });
+    page.rerender(<PaymentTimingReview {...scope} available={false} />);
+    expect(screen.queryByRole("button", { name: /Fix deduction/ })).toBeNull();
+    expect(screen.queryByText("Repair")).toBeNull();
+  });
   it("keeps the selected line during account refresh", async () => {
     mocks.read.mockResolvedValue(facts);
     const page = render(<PaymentTimingReview {...scope} />);
