@@ -44,9 +44,9 @@ UNION ALL SELECT org,next_tenant,'tenant','active' FROM moveout_scope;
 -- Historical imports are seeded without running commands. Every correction
 -- below runs as authenticated with origin triggers and financial generation.
 SET LOCAL session_replication_role=replica;
-INSERT INTO public.leases(id,organization_id,property_id,unit_id,primary_tenant_person_id,status,deposit_amount)
-SELECT lease,org,property,unit,tenant,'ended',800 FROM moveout_scope
-UNION ALL SELECT next_lease,org,property,unit,next_tenant,'active',0 FROM moveout_scope;
+INSERT INTO public.leases(id,organization_id,property_id,unit_id,primary_tenant_person_id,status,deposit_amount,deposit_currency)
+SELECT lease,org,property,unit,tenant,'ended',800,'USD'::public.currency_code FROM moveout_scope
+UNION ALL SELECT next_lease,org,property,unit,next_tenant,'active',NULL,NULL FROM moveout_scope;
 INSERT INTO public.lease_terms(id,organization_id,lease_id,term_sequence,start_date,end_date,
  rent_amount,rent_currency,rent_due_day,payment_frequency,status,authority_kind,confirmed_at,confirmed_by)
 SELECT term,org,lease,1,floor_date-180,floor_date+3,800,'USD'::public.currency_code,7,'monthly','terminated','authoritative',now(),admin FROM moveout_scope
