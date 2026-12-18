@@ -24,6 +24,7 @@ import { pilotUnitBalanceHelp, unitProfitLossHelp } from "../report-help";
 import { ownerCashActivityHref } from "@/features/owner-balances/owner-account-view";
 import { formatLeaseMonth } from "@/lib/dates/format";
 import { withReportReturn } from "../report-return";
+import { ReportAutoRefresh } from "./report-auto-refresh";
 
 type ReportsScreenProps = ReportsScreenData & {
   canReadFinance?: boolean;
@@ -63,6 +64,7 @@ export function ReportBuilderScreen({
       <span className="text-xs text-muted-foreground">{profitLossBasisLabel}</span>
       <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2"><PageHelp content={trustedReport.unitProfitLossFunding?.accountPeriod ? pilotUnitBalanceHelp : unitProfitLossHelp} />{validation || viewQuery.unitId === "all" ? null : <ExportMenu viewQuery={viewQuery} />}<RecheckReport /></div>
     </header>}>
+      <ReportAutoRefresh />
       <ReportsFilters key={queryKey} compact action={`/reports/${viewQuery.report}`} propertyOptions={propertyOptions} unitOptions={unitOptions} ownerOptions={ownerOptions} viewQuery={viewQuery} />
       <div className="workspace-gutter-x pb-4">
         {validation ? <div role={trustedReport.scopeValidation ? "alert" : "status"} className="my-3 rounded-md border border-warning/30 bg-warning-soft/35 px-3 py-2 text-sm">
