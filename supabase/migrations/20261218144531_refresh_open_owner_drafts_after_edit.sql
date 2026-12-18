@@ -17,6 +17,9 @@ CREATE TABLE app_private.owner_draft_refresh_requests (
 );
 REVOKE ALL ON app_private.owner_draft_refresh_requests FROM PUBLIC,anon,authenticated,service_role;
 ALTER TABLE app_private.owner_draft_refresh_requests ENABLE ROW LEVEL SECURITY;
+CREATE TRIGGER zzzzz_financial_reset_checkpoint_seal AFTER INSERT OR UPDATE OR DELETE
+  ON app_private.owner_draft_refresh_requests FOR EACH ROW
+  EXECUTE FUNCTION app_private.guard_financial_reset_checkpoint_row();
 
 CREATE FUNCTION app_private.request_owner_draft_refresh()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$

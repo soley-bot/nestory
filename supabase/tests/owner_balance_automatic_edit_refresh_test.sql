@@ -1,6 +1,8 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SELECT no_plan();
+SELECT lives_ok($$SELECT app_private.assert_financial_reset_checkpoint_coverage()$$,
+ 'the private refresh queue has the same financial checkpoint protection as other organization tables');
 
 -- One genuine issued bill. All data, including the
 -- deliberately failing triggers below, is rolled back at the end of the test.
