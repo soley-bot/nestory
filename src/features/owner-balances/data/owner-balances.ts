@@ -226,7 +226,21 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
     p_period_start: scope.periodStart,
     p_property_id: propertyId,
   };
-  const [ledgerResult, queueResult, sourcesResult, capacityResult] = await Promise.all([
+  const readQueue = () => supabase.rpc("get_owner_event_allocation_queue", {
+    p_currency: scope.currency,
+    p_organization_id: context.organizationId,
+    p_period_end: asOfDate,
+    p_period_start: scope.periodStart,
+    p_property_id: propertyId,
+  });
+  const readCapacity = () => supabase.rpc("get_owner_available_withdrawal", {
+    p_as_of_date: asOfDate,
+    p_currency: scope.currency,
+    p_organization_id: context.organizationId,
+    p_owner_person_id: ownerPersonId,
+    p_property_id: propertyId,
+  });
+  const [ledgerResult, initialQueueResult, sourcesResult, initialCapacityResult] = await Promise.all([
     supabase.rpc("get_owner_balance_ledger", {
       p_currency: scope.currency,
       p_organization_id: context.organizationId,
@@ -235,13 +249,7 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
       p_period_start: scope.periodStart,
       p_property_id: propertyId,
     }),
-    supabase.rpc("get_owner_event_allocation_queue", {
-      p_currency: scope.currency,
-      p_organization_id: context.organizationId,
-      p_period_end: endOfMonth(scope.periodEnd),
-      p_period_start: scope.periodStart,
-      p_property_id: propertyId,
-    }),
+    readQueue(),
     scope.completeStatementSources
       ? readReportSource("owner statement source ledger", (from, to) =>
           supabase.rpc("get_owner_balance_source_ledger", sourceScope, { count: "exact" })
@@ -249,23 +257,25 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
           row => JSON.stringify([row.allocation_set_id, row.movement_id]))
           .then(data => ({ data, error: null }))
       : supabase.rpc("get_owner_balance_source_ledger", sourceScope),
-    supabase.rpc("get_owner_available_withdrawal", {
-      p_as_of_date: asOfDate,
-      p_currency: scope.currency,
-      p_organization_id: context.organizationId,
-      p_owner_person_id: ownerPersonId,
-      p_property_id: propertyId,
-    }),
+    readCapacity(),
   ]);
 
+  // Don't add load if any other error already makes this report unusable.
   if (
     ledgerResult.error ||
-    queueResult.error ||
     sourcesResult.error ||
-    capacityResult.error
+    (initialQueueResult.error && !isStatementTimeout(initialQueueResult.error)) ||
+    (initialCapacityResult.error && !isStatementTimeout(initialCapacityResult.error))
   ) {
     throw new Error("Unable to load authoritative owner balances.");
   }
+
+  // Retry only confirmed statement timeouts, once and sequentially after the
+  // initial reads finish. Both attempts remain inside the financial read guard.
+  const queueResult = initialQueueResult.error ? await readQueue() : initialQueueResult;
+  if (queueResult.error) throw new Error("Unable to load authoritative owner balances.");
+  const capacityResult = initialCapacityResult.error ? await readCapacity() : initialCapacityResult;
+  if (capacityResult.error) throw new Error("Unable to load authoritative owner balances.");
 
   const sources = mapSources((sourcesResult.data ?? []) as OwnerBalanceSourceRow[]);
   // This source type also includes legacy invoice cash allocations. Only actual
@@ -361,6 +371,12 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
     }),
     withdrawalCapacity: mapWithdrawalCapacity(capacityResult.data),
   };
+}
+
+function isStatementTimeout(error: { code: string; message: string } | null) {
+  // SQLSTATE 57014 also covers user cancellation, which must not be retried.
+  return error?.code === "57014" &&
+    error.message === "canceling statement due to statement timeout";
 }
 
 type OwnerAssignment = {
