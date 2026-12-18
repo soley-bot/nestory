@@ -203,6 +203,123 @@ describe("authoritative owner balance loader", () => {
     });
   });
 
+  describe("statement timeout recovery", () => {
+    const scope = { currency: "USD" as const, periodStart: "2026-08-01", periodEnd: "2026-08-01", propertyId, ownerPersonId: ownerId };
+    const queueRpc = "get_owner_event_allocation_queue";
+    const capacityRpc = "get_owner_available_withdrawal";
+    const timeout = { code: "57014", message: "canceling statement due to statement timeout" };
+    const callsFor = (name: string) => mocks.rpc.mock.calls.filter(call => call[0] === name);
+
+    function failReads(names: string[], error = timeout, persistent = false) {
+      const original = mocks.rpc.getMockImplementation()!;
+      const failed = new Set<string>();
+      mocks.rpc.mockImplementation((name: string, ...args: unknown[]) => {
+        if (names.includes(name) && (persistent || !failed.has(name))) {
+          failed.add(name);
+          return query({ data: null, error });
+        }
+        return original(name, ...args);
+      });
+    }
+
+    it("recovers both timed-out reads once without repeating successful work", async () => {
+      failReads([queueRpc, capacityRpc]);
+      const result = await getOwnerBalanceData(scope);
+      expect(result.queue).toHaveLength(1);
+      expect(result.withdrawalCapacity?.availableWithdrawal).toBe("900719925374.09");
+      expect(result.financialGeneration).toBe(2);
+      for (const name of [queueRpc, capacityRpc]) {
+        expect(callsFor(name)).toHaveLength(2);
+        expect(callsFor(name)[1]).toEqual(callsFor(name)[0]);
+      }
+      for (const name of ["get_owner_account_read_context", "get_owner_balance_ledger", "get_owner_balance_source_ledger"]) {
+        expect(callsFor(name)).toHaveLength(1);
+      }
+      expect(mocks.readBoundary).toHaveBeenCalledTimes(1);
+      expect(mocks.requireReadContext).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([queueRpc, capacityRpc])("retries only the failed %s read", async name => {
+      failReads([name]);
+      await getOwnerBalanceData(scope);
+      expect(callsFor(name)).toHaveLength(2);
+      expect(callsFor(name === queueRpc ? capacityRpc : queueRpc)).toHaveLength(1);
+    });
+
+    it("waits for initial reads and retries sequentially", async () => {
+      const original = mocks.rpc.getMockImplementation()!;
+      let finishSources!: (value: unknown) => void;
+      let finishQueueRetry!: (value: unknown) => void;
+      const sourcesPending = new Promise(resolve => { finishSources = resolve; });
+      const queuePending = new Promise(resolve => { finishQueueRetry = resolve; });
+      mocks.rpc.mockImplementation((name: string, ...args: unknown[]) => {
+        if (name === "get_owner_balance_source_ledger") return sourcesPending;
+        if ([queueRpc, capacityRpc].includes(name)) {
+          if (callsFor(name).length === 1) return query({ data: null, error: timeout });
+          if (name === queueRpc) return queuePending;
+        }
+        return original(name, ...args);
+      });
+      const loading = getOwnerBalanceData(scope);
+      await vi.waitFor(() => expect(callsFor(capacityRpc)).toHaveLength(1));
+      expect(callsFor(queueRpc)).toHaveLength(1);
+      finishSources({ data: [], error: null });
+      await vi.waitFor(() => expect(callsFor(queueRpc)).toHaveLength(2));
+      expect(callsFor(capacityRpc)).toHaveLength(1);
+      finishQueueRetry({ data: [], error: null });
+      await loading;
+      expect(callsFor(capacityRpc)).toHaveLength(2);
+    });
+
+    it("stops recovery as soon as the first retry fails", async () => {
+      failReads([queueRpc, capacityRpc], timeout, true);
+      await expect(getOwnerBalanceData(scope)).rejects.toThrow("Unable to load authoritative owner balances.");
+      expect(callsFor(queueRpc)).toHaveLength(2);
+      expect(callsFor(capacityRpc)).toHaveLength(1);
+      expect(mocks.from).not.toHaveBeenCalled();
+    });
+
+    it("fails closed when the withdrawal read times out twice", async () => {
+      failReads([capacityRpc], timeout, true);
+      await expect(getOwnerBalanceData(scope)).rejects.toThrow("Unable to load authoritative owner balances.");
+      expect(callsFor(queueRpc)).toHaveLength(1);
+      expect(callsFor(capacityRpc)).toHaveLength(2);
+      expect(mocks.from).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { code: "57014", message: "canceling statement due to user request" },
+      { code: "42501", message: "permission denied" },
+      { code: "XX000", message: "canceling statement due to statement timeout" },
+      { code: "", message: "Failed to fetch" },
+    ])("does not retry other errors: $code / $message", async error => {
+      failReads([queueRpc, capacityRpc], error);
+      await expect(getOwnerBalanceData(scope)).rejects.toThrow("Unable to load authoritative owner balances.");
+      expect(callsFor(queueRpc)).toHaveLength(1);
+      expect(callsFor(capacityRpc)).toHaveLength(1);
+    });
+
+    it.each(["get_owner_balance_ledger", "get_owner_balance_source_ledger"])("does not retry or mask a timeout in %s", async name => {
+      failReads([queueRpc, name]);
+      await expect(getOwnerBalanceData(scope)).rejects.toThrow("Unable to load authoritative owner balances.");
+      expect(callsFor(name)).toHaveLength(1);
+      expect(callsFor(queueRpc)).toHaveLength(1);
+      expect(mocks.from).not.toHaveBeenCalled();
+    });
+
+    it("still discards recovered data when the financial revision changes", async () => {
+      failReads([queueRpc, capacityRpc]);
+      mocks.readBoundary.mockImplementationOnce(async (_organizationId, read) => {
+        await read({ generation: 2 });
+        throw new Error("Financial data changed while this report was loading");
+      });
+      await expect(getOwnerBalanceData(scope)).rejects.toThrow("Financial data changed");
+      expect(callsFor(queueRpc)).toHaveLength(2);
+      expect(callsFor(capacityRpc)).toHaveLength(2);
+      expect(mocks.readBoundary).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("returns authorized selectors for a stale property without reading its balances", async () => {
     const stalePropertyId = "00000000-0000-4000-8000-000000000099";
     const existingRpc = mocks.rpc.getMockImplementation()!;
