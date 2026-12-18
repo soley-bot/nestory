@@ -131,6 +131,21 @@ BEGIN
     OR app_private.can_access_property(org,prop,'finance.record_payments') IS NOT TRUE
   THEN RETURN NULL; END IF;
 
+  -- A new approval must still appear in the unassigned queue, including
+  -- when a closer was already waiting on that approval. Only an actual
+  -- correction of a previously posted expense can carry its assignment.
+  IF NEW.status='approved' AND NOT EXISTS (
+    SELECT FROM public.expense_transaction_lines line
+    JOIN public.expense_transactions replacement ON replacement.organization_id=line.organization_id
+      AND replacement.id=line.transaction_id AND replacement.status='approved'
+    WHERE line.organization_id=org AND line.submission_id=NEW.id AND (
+      EXISTS (SELECT FROM public.expense_transactions original
+        WHERE original.organization_id=org AND original.id=replacement.replaces_transaction_id
+          AND original.replacement_transaction_id=replacement.id AND original.status='reversed')
+      OR EXISTS (SELECT FROM public.expense_legacy_replacements legacy
+        WHERE legacy.organization_id=org AND legacy.transaction_id=replacement.id))
+  ) THEN RETURN NULL; END IF;
+
   SELECT r.id,r.owner_invoice_line_id AS line_id,i.owner_person_id,e.invoice_date,e.currency
   INTO item
   FROM public.ips_expense_responsibilities r

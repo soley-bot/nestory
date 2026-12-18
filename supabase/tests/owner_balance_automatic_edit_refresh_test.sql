@@ -185,7 +185,16 @@ UPDATE refresh_expense SET expense_id=(public.post_expense_transaction(org,NULL,
 SET CONSTRAINTS public.assign_saved_owner_cost_for_draft IMMEDIATE;
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
-SELECT is(pg_temp.balance_value(0,'owner_due_to_ips'),25::numeric,'posting an expense updates the draft automatically');
+SELECT ok(NOT EXISTS (SELECT FROM public.owner_event_allocation_sets
+ WHERE organization_id=(SELECT org FROM payment_case) AND source_type='owner_paid_cost'),
+ 'first approval stays unassigned so a simultaneous close cannot accept an unreviewed expense');
+-- Assign just the first approved bill as staff would when preparing it.
+SELECT public.allocate_owner_event(x.org,'owner_paid_cost',s.approved_responsibility_id,'refresh-assign-original')
+FROM refresh_expense x JOIN public.expense_transaction_lines l ON l.transaction_id=x.expense_id
+JOIN public.expense_submissions s ON s.id=l.submission_id AND s.organization_id=x.org;
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.balance_value(0,'owner_due_to_ips'),25::numeric,'approved and assigned repair is in the original draft');
 SELECT is((SELECT sum(e.signed_amount) FROM payment_case s CROSS JOIN LATERAL public.get_owner_profit_loss_events_page(
  s.org,s.property_id,'USD',s.month_start,(s.month_start+interval '1 month - 1 day')::date,NULL,NULL,NULL,100) e
  WHERE e.economic_class='owner_expense'),25::numeric,'owner P&L includes the original ten dollar repair once');
@@ -229,6 +238,16 @@ UPDATE refresh_expense SET expense_id=(public.post_expense_transaction(org,NULL,
 SET CONSTRAINTS public.assign_saved_owner_cost_for_draft IMMEDIATE;
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
+SELECT public.allocate_owner_event(x.org,'owner_paid_cost',s.approved_responsibility_id,'refresh-assign-held')
+FROM refresh_expense x JOIN public.expense_transaction_lines l ON l.transaction_id=x.expense_id
+JOIN public.expense_submissions s ON s.id=l.submission_id AND s.organization_id=x.org;
+SELECT public.allocate_owner_event(x.org,'owner_invoice_payment',a.id,'refresh-assign-held-payment')
+FROM refresh_expense x JOIN public.expense_transaction_lines l ON l.transaction_id=x.expense_id
+JOIN public.expense_submissions s ON s.id=l.submission_id AND s.organization_id=x.org
+JOIN public.ips_expense_responsibilities r ON r.id=s.approved_responsibility_id
+JOIN public.owner_charge_cash_allocations a ON a.owner_invoice_line_id=r.owner_invoice_line_id;
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
 SELECT is(pg_temp.balance_value(0,'ips_held_owner_cash'),86::numeric,'held expense deducts nine once');
 UPDATE refresh_expense SET result=public.replace_expense_transaction(org,expense_id,'approved','Verified second repair',month_start,
  NULL,'Second vendor',month_start,'USD',account_id,NULL,NULL,'owner',pg_temp.expense_lines(6,6),'refresh-held-edit');
@@ -268,6 +287,10 @@ UPDATE payment_case SET payment_id=public.record_tenant_invoice_payment_with_acc
  org,invoice_id,1,month_start,account_id,'Pending review',NULL,'refresh-unassigned-rent');
 UPDATE refresh_expense SET expense_id=(public.post_expense_transaction(org,NULL,'Pending example',month_start,'USD',
  account_id,NULL,NULL,'owner',pg_temp.expense_lines(2),'refresh-while-pending')->>'transaction_id')::uuid;
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+UPDATE refresh_expense SET result=public.replace_expense_transaction(org,expense_id,'approved','Verified third repair',month_start,
+ NULL,'Pending example',month_start,'USD',account_id,NULL,NULL,'owner',pg_temp.expense_lines(1),'refresh-while-pending-edit');
 SET CONSTRAINTS public.assign_saved_owner_cost_for_draft IMMEDIATE;
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
