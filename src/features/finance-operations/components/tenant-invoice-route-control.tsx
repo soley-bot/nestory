@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialForm } from "@/lib/finance/financial-write-provider";
 
 import { useActionState, useEffect, useRef, useState } from "react";
@@ -83,6 +84,7 @@ function RouteForm({
   const [reason, setReason] = useState("");
   const [key] = useState(() => `rent-bill-route-${crypto.randomUUID()}`);
   const [state, action, pending] = useActionState(correctRentBillRouteAction, {} as FinanceOperationsActionState);
+  useBlockedAction("payment_route", state);
   const handledStateRef = useRef<FinanceOperationsActionState | null>(null);
   const newRoute = otherRentBillRoute(invoice.collectionRoute);
   useEffect(() => { onPendingChange(pending); return () => onPendingChange(false); }, [pending, onPendingChange]);

@@ -5,6 +5,8 @@ import { useOverlayFormDraftGuard, useOverlayCloseRequest } from "@/components/u
 import { OverlayPortalContainerProvider } from "@/components/ui/overlay-portal-container";
 import { Button } from "@/components/ui/button";
 import { FINANCIAL_GENERATION_FIELD, financialContextKey, financialWriteContextSchema, type FinancialWriteContext } from "./financial-write-context";
+import { markNativeSubmitAttempt, recordNativeInvalid } from "./native-submit-attempt";
+import { reportBlockedAttempt } from "@/lib/observability/blocked-attempt-client";
 
 type FinancialSession = { context: FinancialWriteContext; invalid: boolean; temporarilyUnavailable: boolean; organizationId: string };
 const FinancialContext = createContext<FinancialSession | null>(null);
@@ -174,7 +176,7 @@ function GuardedFinancialForm({ action, draftGuard, children, onChangeCapture, o
       queueMicrotask(() => setSubmitted(false));
     }
   }, [draftGuard.pending, draftGuard.saved]);
-  return <FinancialFormBase {...props} action={action} ref={formRef}
+  return <FinancialFormBase {...props} action={action} ref={formRef} suppressAttempt={() => draftGuard.pending || submitLockedRef.current}
     onSubmit={event => {
       if (draftGuard.pending || submitLockedRef.current) { event.preventDefault(); return; }
       onSubmit?.(event);
@@ -199,12 +201,33 @@ export function FinancialFormCancel({onClick, ...props}: Omit<ComponentProps<typ
   const requestClose = useOverlayCloseRequest(onClick);
   return <Button {...props} type="button" onClick={requestClose} />;
 }
-function FinancialFormBase({ children, onSubmit, ...props }: ComponentProps<"form">) {
+function FinancialFormBase({ children, onSubmit, onClickCapture, onKeyDownCapture, onInvalidCapture, suppressAttempt, ...props }: ComponentProps<"form"> & { suppressAttempt?: () => boolean }) {
   const session = useFinancialWriteContext();
   const [generation] = useState(session?.context.generation);
   const isRead = props.method?.toLowerCase() === "get";
-  return <form {...props} onSubmit={(event) => {
-    if (!isRead && session?.invalid) { event.preventDefault(); return; }
+  const canReport = () => !isRead && props["aria-busy"] !== "true" && props["aria-busy"] !== true && !suppressAttempt?.();
+  return <form {...props} onClickCapture={event => {
+    onClickCapture?.(event);
+    const button = event.target instanceof Element ? event.target.closest("button, input") : null;
+    if (canReport() && !event.defaultPrevented && (button instanceof HTMLButtonElement || button instanceof HTMLInputElement) &&
+      button.form === event.currentTarget && !button.matches(":disabled") && (button.type === "submit" || button.type === "image")) {
+      markNativeSubmitAttempt(event.currentTarget, event.nativeEvent);
+    }
+  }} onKeyDownCapture={event => {
+    onKeyDownCapture?.(event);
+    if (canReport() && !event.defaultPrevented && event.key === "Enter" && !event.nativeEvent.isComposing &&
+      event.target instanceof HTMLInputElement && !event.target.matches(":disabled")) {
+      markNativeSubmitAttempt(event.currentTarget, event.nativeEvent);
+    }
+  }} onInvalidCapture={event => {
+    onInvalidCapture?.(event);
+    if (canReport()) recordNativeInvalid(event.currentTarget, event.target);
+  }} onSubmit={(event) => {
+    if (!isRead && session?.invalid) {
+      event.preventDefault();
+      if (canReport()) reportBlockedAttempt({ operation: "form", reason: "session_changed", stage: "validation" });
+      return;
+    }
     onSubmit?.(event);
   }}>
     {!isRead && generation !== undefined ? <input name={FINANCIAL_GENERATION_FIELD} type="hidden" value={generation} /> : null}

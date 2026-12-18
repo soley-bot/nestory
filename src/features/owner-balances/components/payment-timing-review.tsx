@@ -1,8 +1,9 @@
 "use client";
 
+import { blockedControl, reportBlockedAttempt } from "@/lib/observability/blocked-attempt-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { buildLeaseRecordHref } from "@/features/leases/lease-detail-route";
 import { withReportReturn } from "@/features/reports/report-return";
@@ -43,6 +44,8 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
   const router = useRouter();
   const regionId = useId();
   const reading = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [busy, start] = useTransition();
   const [result, setResult] = useState<ReturnType<typeof reviewTiming>>();
   const [failure, setFailure] = useState(false);
@@ -54,7 +57,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
   const reconnecting = session?.temporarilyUnavailable && session.context.generation === expectedGeneration && expectedGeneration !== undefined;
   const back = `/balances?${new URLSearchParams({ view: "statements", month: monthStart.slice(0, 7), propertyId, ownerPersonId })}`;
 
-  function load() {
+  function load(reportFailure = true) {
     if (blocked || reading.current) return;
     reading.current = true;
     setResult(undefined);
@@ -65,6 +68,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
       try {
         setResult(reviewTiming(await readPaymentTiming(scope)));
       } catch {
+        if (reportFailure && mounted.current) reportBlockedAttempt({ operation: "owner_timing", reason: "unavailable", stage: "open" });
         setFailure(true);
       } finally {
         reading.current = false;
@@ -75,7 +79,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
   function afterSave(message: string) {
     setDraftPaused(false);
     setSaved(message);
-    load();
+    load(false);
     router.refresh();
   }
 
@@ -97,10 +101,10 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
   if (!available && !editing) return <>{draft}{saved && <p role="status" className="text-sm font-medium">{saved}</p>}</>;
   return <div className="min-w-0 space-y-2 text-sm" hidden={reconnecting} inert={reconnecting}>
     {draft}
-    {!editing && <Button size="sm" type="button" variant="outline" aria-controls={regionId} aria-expanded={open}
+    {!editing && <span {...(!busy && blocked ? blockedControl("owner_timing", "session_changed") : {})}><Button size="sm" type="button" variant="outline" aria-controls={regionId} aria-expanded={open}
       disabled={busy || blocked} onClick={() => open ? setOpen(false) : load()}>
       {busy ? "Checking saved payments…" : open ? "Hide payment timing" : "Review payment timing"}
-    </Button>}
+    </Button></span>}
     {open && <section id={regionId} aria-label="Payment timing" aria-busy={busy}
       className="mt-3 max-w-3xl space-y-3 rounded-xl border bg-background p-4">
       {saved && <p role="status" className="font-medium">{saved}</p>}
@@ -171,7 +175,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
             })}</ul>
           </details>)}
         </>}
-        {!editing && !busy && <Button type="button" variant="outline" size="sm" onClick={load}>Recheck payments</Button>}
+        {!editing && !busy && <Button type="button" variant="outline" size="sm" onClick={() => load()}>Recheck payments</Button>}
       </>}
     </section>}
   </div>;

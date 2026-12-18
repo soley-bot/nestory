@@ -1,5 +1,6 @@
 "use client";
 
+import { reportBlockedAttempt, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
@@ -125,6 +126,7 @@ export function LeaseForm({
     },
     initialState,
   );
+  useBlockedAction("leases", state);
   const defaults = getLeaseDefaults(
     lease,
     initialValues,
@@ -262,6 +264,7 @@ export function LeaseForm({
     for (let step = firstStep; step <= lastStep; step += 1) {
       const error = getLeaseCreateStepError(step, formData);
       if (!error) continue;
+      reportBlockedAttempt({ operation: "leases", reason: "invalid_field", stage: "validation" });
 
       validationFormRef.current = form;
       setCreateStep(step);

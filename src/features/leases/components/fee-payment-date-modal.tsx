@@ -1,6 +1,7 @@
 "use client";
 
 import { FinancialForm, useFinancialFormData } from "@/lib/finance/financial-write-provider";
+import { reportActionFailure, reportBlockedAttempt } from "@/lib/observability/blocked-attempt-client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOverlayCloseRequest, useOverlayDraftGuard } from "@/components/ui/overlay-dismissal-context";
@@ -58,13 +59,17 @@ function FeePaymentDateContent({ leaseId, onClose, onSuccess }: {
     let active = true;
     listFeePaymentDateCandidatesAction(leaseId, createFinancialFormData()).then((result) => {
       if (!active) return;
+      if (!result.candidates) reportActionFailure("fee_date", result.message, "open");
       setCandidates(result.candidates ?? null);
       setMessage(result.message ?? null);
       const first = result.candidates?.[0];
       setAllocationId(first?.allocationId ?? "");
       setPaymentDate(first?.paymentDate ?? "");
     }).catch(() => {
-      if (active) setMessage("Fee payments could not be loaded. Try again.");
+      if (active) {
+        reportBlockedAttempt({ operation: "fee_date", reason: "unavailable", stage: "open" });
+        setMessage("Fee payments could not be loaded. Try again.");
+      }
     });
     return () => { active = false; };
   }, [leaseId, reload, createFinancialFormData]);
@@ -85,9 +90,14 @@ function FeePaymentDateContent({ leaseId, onClose, onSuccess }: {
     try {
       const result = await previewFeePaymentDateCorrectionAction({ allocationId, paymentDate }, createFinancialFormData());
       if (requestedRevision !== revision.current) return;
+      if (!result.preview?.canApply) {
+        const first = result.preview?.blockers[0];
+        reportActionFailure("fee_date", first ? blockerMessage(first) : result.message, "preview");
+      }
       setPreview(result.preview ?? null);
       setMessage(result.message ?? null);
     } catch {
+      if (requestedRevision === revision.current) reportBlockedAttempt({ operation: "fee_date", reason: "unavailable", stage: "preview" });
       setMessage("The preview could not be loaded. Your changes are still here; try again.");
     } finally {
       setPending(false);
@@ -105,8 +115,12 @@ function FeePaymentDateContent({ leaseId, onClose, onSuccess }: {
         setDirty(false);
         onSuccess(result.message ?? "Fee payment date corrected.");
         router.refresh();
-      } else setMessage(result.message ?? "The correction could not be applied. Preview again.");
+      } else {
+        reportActionFailure("fee_date", result.message);
+        setMessage(result.message ?? "The correction could not be applied. Preview again.");
+      }
     } catch {
+      reportBlockedAttempt({ operation: "fee_date", reason: "save_unconfirmed", stage: "save" });
       setMessage("The correction could not be confirmed. Retry with the same details to check its result.");
     } finally {
       setPending(false);

@@ -1,6 +1,7 @@
 "use client";
 
 import { FinancialForm } from "@/lib/finance/financial-write-provider";
+import { requestSubmitWithAttempt } from "@/lib/finance/native-submit-attempt";
 
 import {
   Children,
@@ -289,7 +290,7 @@ export function RecordForm({
               onSave(form);
               return;
             }
-            form.requestSubmit();
+            requestSubmitWithAttempt(form);
           }}
           saveLabel={saveLabel}
           showSave={!(hideSaveOnSuccess && status === "saved")}

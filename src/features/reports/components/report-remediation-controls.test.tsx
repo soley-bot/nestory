@@ -2,6 +2,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+const telemetry = vi.hoisted(() => ({ failure: vi.fn(), blocked: vi.fn(), prepare: vi.fn() }));
+vi.mock("@/lib/observability/blocked-attempt-client", async original => ({
+  ...await original<typeof import("@/lib/observability/blocked-attempt-client")>(),
+  reportActionFailure: telemetry.failure, reportBlockedAttempt: telemetry.blocked,
+}));
+vi.mock("@/features/reports/remediation-actions", () => ({ prepareReportDraftAction: telemetry.prepare }));
+import { PrepareStatementDraft } from "@/features/owner-close/components/prepare-statement-draft";
 const { refresh, lock } = vi.hoisted(() => ({ refresh: vi.fn(), lock: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/features/ledger/actions", () => ({ setLedgerPeriodLockAction: lock }));
@@ -78,5 +85,35 @@ describe("report remediation", () => {
     await screen.findByText(/update could not be confirmed/);
     expect(screen.queryByText("internal database detail")).toBeNull();
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("owner draft attempt diagnostics", () => {
+  const scope = { propertyId: "private-property", ownerPersonId: "private-owner", monthStart: "2026-10-01" };
+  const submit = () => fireEvent.submit(screen.getByRole("button", { name: "Prepare draft" }).closest("form")!);
+  it("reports terminal errors only after an attempt", async () => {
+    telemetry.prepare.mockResolvedValue({ status: "error", message: "Month is closed" });
+    render(<PrepareStatementDraft {...scope} />);
+    expect(telemetry.failure).not.toHaveBeenCalled();
+    submit();
+    await screen.findByRole("alert");
+    expect(telemetry.failure).toHaveBeenCalledExactlyOnceWith("owner_statement", "Month is closed");
+  });
+  it("does not report the normal handoff to deduction review", async () => {
+    const review = vi.fn();
+    telemetry.prepare.mockResolvedValue({ status: "error", nextStep: "reviewDeductions" });
+    render(<PrepareStatementDraft {...scope} onReviewDeductions={review} />);
+    submit();
+    await waitFor(() => expect(review).toHaveBeenCalledOnce());
+    expect(telemetry.failure).not.toHaveBeenCalled();
+    expect(telemetry.blocked).not.toHaveBeenCalled();
+  });
+  it("reports unconfirmed saves without the thrown detail", async () => {
+    telemetry.prepare.mockRejectedValue(new Error("private server information"));
+    render(<PrepareStatementDraft {...scope} />);
+    submit();
+    await screen.findByRole("alert");
+    expect(telemetry.blocked).toHaveBeenCalledExactlyOnceWith({ operation: "owner_statement", stage: "save", reason: "save_unconfirmed" });
   });
 });

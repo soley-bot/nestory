@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 
@@ -63,6 +64,7 @@ export function NotClearList({
 
 function NotClearRow({ entry, canCorrectMoveOut, canApplyRetainedDeposit, onApplied }: { entry: NotClearEntry; canCorrectMoveOut: boolean; canApplyRetainedDeposit: boolean; onApplied: (message: string) => void }) {
   const [state, action, pending] = useActionState<FinanceOperationsActionState, FormData>(clearNotClearEntryAction, {});
+  useBlockedAction("clear_flag", state);
   const [day, setDay] = useState("");
   const monthStart = entry.bookedDate;
   const monthEnd = lastDayOfMonth(monthStart);

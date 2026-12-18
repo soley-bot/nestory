@@ -8,6 +8,12 @@ import { BusinessDateProvider } from "@/lib/dates/business-date-provider";
 import { ExpenseDeductionForm } from "./expense-deduction-form";
 import type { TimingCharge } from "../payment-timing";
 
+const blocked = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/observability/blocked-attempt-client", async original => ({
+  ...await original<typeof import("@/lib/observability/blocked-attempt-client")>(),
+  reportBlockedAttempt: blocked,
+}));
+
 const save = vi.hoisted(() => vi.fn());
 vi.mock("../expense-deduction-action", () => ({ saveExpenseDeduction: save }));
 
@@ -55,7 +61,9 @@ describe("correct one pending expense deduction", () => {
     expect(screen.getByRole("radio", { checked: true })).toBe(dateOption());
     expect(datePicker().textContent).toContain("Select date");
     expect(screen.getByRole("button", { name: "Save date" }).matches(":disabled")).toBe(true);
+    expect(blocked).not.toHaveBeenCalled();
     fireEvent.submit(form());
+    expect(blocked).toHaveBeenCalledWith({ operation: "owner_deduction", stage: "validation", reason: "required_field" });
     expect(save).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledOnce();

@@ -1,5 +1,6 @@
 "use client";
 
+import { blockedControl, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialForm } from "@/lib/finance/financial-write-provider";
 
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
@@ -147,7 +148,14 @@ function PaymentFixFields({ canChangeRentReceiptDate, dateOnly, invoice, onLockC
         <p className="text-sm text-muted-foreground">This replaces the selected payment. If the edit fails, the original payment stays in place.</p>
       ) : null}
       {missing && !pending ? <p className="text-sm text-muted-foreground" aria-live="polite">{missing}</p> : null}
-      <Footer><SubmitButton pending={pending} disabled={saved || Boolean(missing)} label={dateOnly ? "Save date" : "Save"} /></Footer>
+      <Footer>
+        <span className="inline-flex" {...(!pending && !saved && missing
+          ? blockedControl("payment_fix", !dateOnly && amountProblem ? "invalid_amount"
+            : !date ? "required_field" : changes.length === 0 ? "no_change" : "future_date")
+          : {})}>
+          <SubmitButton pending={pending} disabled={saved || Boolean(missing)} label={dateOnly ? "Save date" : "Save"} />
+        </span>
+      </Footer>
     </FinancialForm>
   );
 }
@@ -173,7 +181,11 @@ function PaymentRemoveFields({ balanceDue, onLockChange, onSuccess, settlement }
       </div>
       {state.status === "error" ? <SaveError state={state} /> : null}
       {!reason && !pending ? <p className="text-sm text-muted-foreground">Choose why to remove it.</p> : null}
-      <Footer><SubmitButton destructive pending={pending} disabled={saved || !reason} label="Remove payment" /></Footer>
+      <Footer>
+        <span className="inline-flex" {...(!pending && !saved && !reason ? blockedControl("payment_remove", "required_field") : {})}>
+          <SubmitButton destructive pending={pending} disabled={saved || !reason} label="Remove payment" />
+        </span>
+      </Footer>
     </FinancialForm>
   );
 }
@@ -198,6 +210,7 @@ function useCorrection(kind: "fix" | "remove", onLockChange: (locked: boolean) =
       return { status: "error", message: unknownOutcome };
     }
   }, {});
+  useBlockedAction(kind === "fix" ? "payment_fix" : "payment_remove", state);
   const saved = state.status === "success";
   const handled = useRef<FinanceOperationsActionState | null>(null);
   useEffect(() => { onLockChange(pending || saved); }, [onLockChange, pending, saved]);

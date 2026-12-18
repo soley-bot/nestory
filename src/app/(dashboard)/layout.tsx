@@ -11,6 +11,7 @@ import { BusinessDateProvider } from "@/lib/dates/business-date-provider";
 import { getFinancialWriteContext } from "@/lib/finance/financial-write-context.server";
 import { FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
+import { PilotAttemptMonitor } from "@/lib/observability/blocked-attempt-client";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ export default async function DashboardLayout({
       theme={context.theme}
       userId={context.userId}
     >
+      {context.organizationId === PILOT_ORGANIZATION_ID ? <PilotAttemptMonitor /> : null}
       <SentryIdentity
         organizationId={context.organizationId}
         role={context.role}

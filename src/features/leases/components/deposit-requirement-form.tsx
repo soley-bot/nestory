@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { NumberInput } from "@/components/ui/number-input";
@@ -23,6 +24,7 @@ export function DepositRequirementForm({ lease, onClose, onSuccess }: {
     try { return await updateDepositRequirementAction(previous, data); }
     catch { return { status: "error", message: "The save could not be confirmed. Your changes are still here; retry with the same details." }; }
   }, {});
+  useBlockedAction("deposit", state);
   useEffect(() => {
     if (state.status !== "success") return;
     onSuccess(state.message ?? "Required deposit updated.");

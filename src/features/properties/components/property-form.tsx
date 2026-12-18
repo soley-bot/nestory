@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import Image from "next/image";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
@@ -107,6 +108,7 @@ export function PropertyForm({
       : createPropertyAction,
     initialState,
   );
+  useBlockedAction("properties", state);
   // Keep the editable values and their version together until this editor closes.
   const [defaults] = useState(() => getPropertyDefaults(property, initialValues));
   const [expectedVersion] = useState(property?.editVersion ?? "");

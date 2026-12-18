@@ -12,6 +12,7 @@ import {
 import { FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PilotAttemptMonitor } from "@/lib/observability/blocked-attempt-client";
 import {
   LeaseDetailScreen,
   type LeaseActionPermissions,
@@ -986,6 +987,8 @@ describe("LeaseDetailScreen", () => {
     ["management_fee_held_review", /needs a finance review/],
     ["management_fee_held_locked", /month is locked/],
   ])("explains held fee blocker %s without offering apply", async (code, message) => {
+    const send = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+    render(<PilotAttemptMonitor />);
     const user = userEvent.setup();
     const invoiceId = "11111111-1111-4111-8111-111111111111";
     historicalCorrectionMocks.preview.mockResolvedValue({ status: "preview", preview: {
@@ -1009,6 +1012,10 @@ describe("LeaseDetailScreen", () => {
     await user.type(within(dialog).getByLabelText("Reason"), "Correct owner fee for September");
     expect(await within(dialog).findByText(message)).not.toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Save fee" })).toBeNull();
+    const reason = code.endsWith("_locked") ? "period_locked" : code.endsWith("_cash") ? "insufficient_funds" : "dependent_entry";
+    expect(send).toHaveBeenCalledWith("/api/workspace/blocked-attempt", expect.objectContaining({
+      body: JSON.stringify({ operation: "management_fee", reason, stage: "preview" }),
+    }));
   });
 
   it("offers Activate today or a scheduled date without asking for an explanation", async () => {

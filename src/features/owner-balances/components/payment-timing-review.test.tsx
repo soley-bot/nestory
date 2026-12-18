@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PaymentTimingReview } from "./payment-timing-review";
+
+const blocked = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/observability/blocked-attempt-client", async original => ({
+  ...await original<typeof import("@/lib/observability/blocked-attempt-client")>(),
+  reportBlockedAttempt: blocked,
+}));
 
 const mocks = vi.hoisted(() => ({ refresh: vi.fn(), read: vi.fn(), prepare: vi.fn(), paused: false }));
 vi.mock("@/features/reports/remediation-actions", () => ({ prepareReportDraftAction: mocks.prepare }));
@@ -25,6 +31,17 @@ const facts = { charges: [bill, { ...bill, label: "Cleaning", id: "b", lineId: "
   cashByDate: { "2026-10-02": 0 } };
 const open = () => fireEvent.click(screen.getByRole("button", { name: "Review payment timing" }));
 afterEach(() => { cleanup(); vi.resetAllMocks(); mocks.paused = false; });
+
+it("does not report a failed automatic refresh after a successful deduction", async () => {
+  mocks.read.mockResolvedValueOnce(facts).mockRejectedValueOnce(new Error("offline"));
+  render(<PaymentTimingReview {...scope} />);
+  expect(blocked).not.toHaveBeenCalled();
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: /Fix deduction for Repair/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm Repair" }));
+  await screen.findByRole("alert");
+  expect(blocked).not.toHaveBeenCalled();
+});
 
 describe("Review payment timing", () => {
   it("lists carried bills while the prior month is open without predicting a shortfall or offering a second deduction", async () => {
@@ -168,6 +185,17 @@ describe("Review payment timing", () => {
     expect(screen.queryByText("Repair")).toBeNull();
     open();
     expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(blocked).toHaveBeenCalledWith({ operation: "owner_timing", stage: "open", reason: "unavailable" });
     expect(within(screen.getByRole("region")).queryByRole("link")).toBeNull();
   });
+});
+
+it("does not report a review cancelled by navigating away", async () => {
+  let reject!: (reason: Error) => void;
+  mocks.read.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+  const page = render(<PaymentTimingReview {...scope} />);
+  open();
+  page.unmount();
+  await act(async () => reject(new Error("cancelled review")));
+  expect(blocked).not.toHaveBeenCalled();
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { blockedControl, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialForm, FinancialFormCancel } from "@/lib/finance/financial-write-provider";
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -47,6 +48,7 @@ function OwnerCashForm({ scope, propertyId, correction, onClose, onSuccess }: {
   const [eventDate, setEventDate] = useState(initialDate);
   const [key] = useState(() => `owner-cash-${globalThis.crypto.randomUUID()}`);
   const [state, action, pending] = useActionState(correction ? correctOwnerDistributionDateAction : recordOwnerContributionAction, { status: "idle" } as OwnerCashActionState);
+  useBlockedAction("owner_cash", state);
   useEffect(() => { if (state.status === "success") { onSuccess(state); router.refresh(); } }, [state, onSuccess, router]);
   const dateLabel = correction ? "New date" : "Contribution date";
   return <FinancialForm draftGuard={{pending, saved: state.status === "success"}} action={action} onReset={event => event.preventDefault()}>
@@ -86,7 +88,9 @@ function OwnerCashForm({ scope, propertyId, correction, onClose, onSuccess }: {
     </div>
     <div className="flex flex-wrap justify-end gap-2 border-t px-4 py-3">
       <FinancialFormCancel variant="outline" onClick={onClose} disabled={pending}>Cancel</FinancialFormCancel>
+      <span {...(!pending && !eventDate ? blockedControl("owner_cash", "required_field") : {})}>
       <Button type="submit" disabled={pending || !eventDate}>{pending ? "Saving…" : correction ? "Confirm date correction" : "Record contribution"}</Button>
+      </span>
     </div>
   </FinancialForm>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { reportBlockedAttempt, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialForm, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 
 import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
@@ -48,6 +49,7 @@ function CorrectionForm({ entry, propertyId, onClose, onPendingChange, canRecove
   const [submitted, setSubmitted] = useState("");
   const signature = JSON.stringify([date, amount, reference, reason]);
   const [state, action, pending] = useActionState(correctOwnerTransactionAction, { status: "idle" } as OwnerCashActionState);
+  useBlockedAction("owner_correction", state);
   useEffect(() => { onPendingChange(pending); return () => onPendingChange(false); }, [pending, onPendingChange]);
   useEffect(() => { if (state.status === "success") { onClose(); router.refresh(); } }, [state, onClose, router]);
 
@@ -56,7 +58,11 @@ function CorrectionForm({ entry, propertyId, onClose, onPendingChange, canRecove
     const error = !result.success ? result.error.issues[0].message
       : result.data.date > getBusinessDateValue() ? "Choose a date on or before today."
       : !correctionChangesEntry(entry, result.data) ? "Change the date, amount, or reference before saving." : "";
-    if (!result.success || error) { event.preventDefault(); setValidation(error); return; }
+    if (!result.success || error) {
+      reportBlockedAttempt({ operation: "owner_correction", stage: "validation", reason: !result.success ? "invalid_field"
+        : result.data.date > getBusinessDateValue() ? "future_date" : "no_change" });
+      event.preventDefault(); setValidation(error); return;
+    }
     setValidation("");
     const payload = JSON.stringify(result.data);
     if (attempt.current?.signature !== payload) {
