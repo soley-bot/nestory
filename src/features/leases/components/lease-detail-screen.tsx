@@ -1,5 +1,6 @@
 "use client";
 
+import { blockedControl, reportActionFailure, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialDraftBoundary, FinancialForm, FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 
 import dynamic from "next/dynamic";
@@ -652,6 +653,7 @@ function LeaseDepositPanel({
     recordLeaseDepositEventAction,
     initialActionState,
   );
+  useBlockedAction("deposit", depositState);
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [correctionPending, setCorrectionPending] = useState(false);
   const [newEventDate, setNewEventDate] = useState(() => getBusinessDateValue());
@@ -1098,6 +1100,7 @@ function LeaseBillingRulesForm({
     saveLeaseBillingRulesAction,
     initialActionState,
   );
+  useBlockedAction("lease_billing", state);
   const [idempotencyKey] = useState(
     () => `lease-billing:${lease.id}:${crypto.randomUUID()}`,
   );
@@ -1269,6 +1272,7 @@ function HistoricalRentCorrectionModal({
     applyHistoricalRentCorrectionAction,
     {},
   );
+  useBlockedAction(feeOnly ? "management_fee" : "rent_correction", applyState);
   const selectedCandidate =
     candidates.find((candidate) => candidate.invoiceId === invoiceId) ?? null;
   const zeroRent = !feeOnly && correctedRentAmount.trim() !== "" && Number(correctedRentAmount) === 0;
@@ -1283,6 +1287,21 @@ function HistoricalRentCorrectionModal({
     Number(correctedManagementFeeAmount) < 1000000000000;
   const checkFee = feeOnly && selectedCandidate !== null && validFee &&
     Number(correctedManagementFeeAmount) !== (selectedCandidate.originalManagementFeeAmount ?? 0);
+
+  // A fee check runs automatically after an edit. Count only the restriction
+  // shown for the current draft, never a stale preview or an attempted save.
+  const observedPreview = useRef(previewState);
+  useEffect(() => {
+    if (previewPending || observedPreview.current === previewState) return;
+    observedPreview.current = previewState;
+    if (feeOnly && !checkFee) return;
+    const operation = feeOnly ? "management_fee" : "rent_correction";
+    if (previewState.status === "error") {
+      reportActionFailure(operation, previewState.message, "preview");
+    } else if (previewMatches && preview && (!preview.canApply || preview.blockers.length)) {
+      reportActionFailure(operation, historicalRentBlockerLabel(preview.blockers[0]?.code ?? "", feeOnly), "preview");
+    }
+  }, [checkFee, feeOnly, preview, previewMatches, previewPending, previewState]);
 
   // Check the exact amount in the background. Only the separate Save form
   // posts changes. Keep the reason editable while the check is running.
@@ -1627,6 +1646,9 @@ function HistoricalRentCorrectionPreviewPanel({
           ) : null}
           <div className="flex justify-end gap-2">
             {correctedManagementFeeAmount !== undefined ? <GuardedCancelButton onClose={onClose} /> : null}
+            <span className="inline-flex" {...(!previewPending && !applyPending && reason.trim().length < 8
+              ? blockedControl(correctedManagementFeeAmount !== undefined ? "management_fee" : "rent_correction", "required_field")
+              : {})}>
             <Button disabled={previewPending || applyPending || reason.trim().length < 8} type="submit" variant={correctedManagementFeeAmount !== undefined ? "default" : "destructive"}>
               {applyPending
                 ? "Applying..."
@@ -1636,6 +1658,7 @@ function HistoricalRentCorrectionPreviewPanel({
                     ? "Save this month's rent"
                     : "Apply historical correction"}
             </Button>
+            </span>
           </div>
         </GuardedFinancialForm>
       )}
@@ -1730,6 +1753,7 @@ function LeaseTermModal({
     scheduleFutureRentTermAction,
     initialActionState,
   );
+  useBlockedAction("lease_billing", state);
   const [idempotencyKey] = useState(
     () => `lease-term:${lease.id}:${mode}:${crypto.randomUUID()}`,
   );
@@ -1890,6 +1914,7 @@ function LeaseTransitionModal({
     transitionLeaseLifecycleAction,
     initialActionState,
   );
+  useBlockedAction("lease_lifecycle", state);
   const today = getBusinessDateValue();
   const [idempotencyKey] = useState(
     () => `lease-lifecycle:${lease.id}:${transition}:${crypto.randomUUID()}`,
@@ -1978,6 +2003,7 @@ function ScheduledActivationNotice({
     cancelLeaseActivationAction,
     initialActionState,
   );
+  useBlockedAction("lease_lifecycle", state);
   const schedule = lease.activationSchedule;
 
   useEffect(() => {
@@ -2047,6 +2073,7 @@ function LeaseActivationModal({
     outcome === "completed" ? recordCompletedDraftLeaseAction : expiredTerm ? renewAndActivateDraftLeaseAction : scheduleLeaseActivationAction,
     initialActionState,
   );
+  useBlockedAction("lease_lifecycle", state);
   const [activationMode, setActivationMode] = useState("today");
   const [idempotencyKey] = useState(
     () => `lease-activation:${lease.id}:${crypto.randomUUID()}`,
@@ -2227,6 +2254,7 @@ function LeasePaymentReceiptAction({
     retryTenantReceiptPdfAction,
     initialFinanceActionState,
   );
+  useBlockedAction("document", state);
   const href =
     state.status === "success" && state.artifactHref
       ? state.artifactHref

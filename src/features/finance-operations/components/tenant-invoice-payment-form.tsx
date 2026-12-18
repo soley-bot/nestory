@@ -1,5 +1,6 @@
 "use client";
 
+import { blockedControl, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialForm, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 
 import {
@@ -90,6 +91,7 @@ function TenantInvoicePaymentFormStateful({
       ? recordTenantInvoicePaymentAction
       : confirmOwnerCollectionAction;
   const [state, formAction, pending] = useActionState(action, {});
+  useBlockedAction("payment_record", state);
   const [dirty, setDirty] = useState(false);
   const [confirmInvoiceSwitch, setConfirmInvoiceSwitch] = useState(false);
   useOverlayDraftGuard(useMemo<OverlayDraftGuard>(() => ({ status: pending ? "saving" : state.status === "success" ? "saved" : dirty || state.status === "error" ? "dirty" : "clean" }), [pending, dirty, state.status]));
@@ -308,7 +310,9 @@ function TenantInvoicePaymentFormStateful({
         ) : (
           <span />
         )}
-        <SubmitButton disabled={!receivedDate} label={actionLabel} />
+        <span className="inline-flex" {...(!pending && !receivedDate ? blockedControl("payment_record", "required_field") : {})}>
+          <SubmitButton disabled={!receivedDate} label={actionLabel} />
+        </span>
       </FormFooter>
       <ConfirmationDialog
         cancelLabel="Keep editing"

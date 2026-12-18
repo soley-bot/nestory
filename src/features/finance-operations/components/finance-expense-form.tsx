@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import Link from "next/link";
 
 import { useActionState, useEffect, useRef, useState } from "react";
@@ -118,6 +119,7 @@ function OwnerExpenseTransactionForm({
     },
     actionInitialState,
   );
+  useBlockedAction("expense", state);
   useEffect(() => {
     if (state.status === "error" && !pending) {
       for (const details of allocationDetails.current.values()) details.open = true;
@@ -544,6 +546,7 @@ function SingleLineExpenseForm({
     submitExpenseAction,
     actionInitialState,
   );
+  useBlockedAction("expense", state);
   const [propertyId, setPropertyId] = useState(
     initialPropertyId,
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialFormCancel, FinancialForm, FinancialReportBoundary, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 import { DayOrMonthField, NotClearField } from "./not-clear-fields";
 import { NotClearList } from "./not-clear-list";
@@ -1788,6 +1789,7 @@ function RentGenerationRetry({
     recoverRentGenerationExceptionAction,
     actionInitialState,
   );
+  useBlockedAction("rent_generation", state);
 
   return (
     <FinancialForm draftGuard={{pending, saved: state.status === "success"}} action={action} className="space-y-1">
@@ -1852,6 +1854,7 @@ function HistoricalRentRecoveryForm({
     recoverLeaseRentPeriodAction,
     actionInitialState,
   );
+  useBlockedAction("rent_generation", state);
   useSuccess(state, onSuccess);
 
   if (eligibleLeases.length === 0) {
@@ -2778,6 +2781,7 @@ function InvoicePdfPublicationForm({
     publishTenantInvoicePdfAction,
     actionInitialState,
   );
+  useBlockedAction("document", state);
   const handledStateRef = useRef<FinanceOperationsActionState | null>(null);
   const paymentInstructionsRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -2897,6 +2901,7 @@ function ReceiptAction({
     retryTenantReceiptPdfAction,
     actionInitialState,
   );
+  useBlockedAction("document", state);
   const href =
     state.status === "success" && state.artifactHref
       ? state.artifactHref
@@ -3525,6 +3530,7 @@ function ExpenseReviewForm({
     reviewExpenseAction,
     actionInitialState,
   );
+  useBlockedAction("expense_review", state);
   const [reason, setReason] = useState("");
   const matchingAccounts = payFromAccounts.filter(
     (account) =>
@@ -3702,6 +3708,7 @@ function ExpenseReviewForm({
 
 function ExpenseCancellationForm({ submission, onSuccess }: { submission: ExpenseSubmissionSummary; onSuccess: (message: string) => void }) {
   const [state, action, pending] = useActionState(cancelExpenseAction, actionInitialState);
+  useBlockedAction("expense_review", state);
   const idempotencyKey = useStableActionId("cancel-expense");
   const [reason, setReason] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -3729,6 +3736,7 @@ function ExpenseReversalForm({
     reverseExpenseAction,
     actionInitialState,
   );
+  useBlockedAction("expense_review", state);
   const [reason, setReason] = useState("");
   const [dirty, setDirty] = useState(false);
   useOverlayDraftGuard(useMemo<OverlayDraftGuard>(() => ({ status: pending ? "saving" : state.status === "success" ? "saved" : dirty || state.status === "error" ? "dirty" : "clean" }), [pending, dirty, state.status]));
@@ -3785,6 +3793,7 @@ function OwnerPaymentForm({
     recordOwnerPaymentAction,
     actionInitialState,
   );
+  useBlockedAction("owner_cash", state);
   useSuccess(state, onSuccess);
   return (
     <FinancialForm draftGuard={{pending, saved: state.status === "success"}} action={action} className="space-y-4 p-4">
@@ -3843,6 +3852,7 @@ function WithdrawalForm({
     recordWithdrawalAction,
     actionInitialState,
   );
+  useBlockedAction("owner_cash", state);
   useSuccess(state, onSuccess);
   return (
     <FinancialForm draftGuard={{pending, saved: state.status === "success"}} action={action} className="space-y-4 bg-muted/15 p-4">
@@ -3963,6 +3973,7 @@ function ManualTenantChargeForm({
     createManualTenantChargeAction,
     actionInitialState,
   );
+  useBlockedAction("invoice", state);
   const selectedLease = fixedLease ?? leases.find((lease) => lease.id === leaseId);
   const matchingLeaseChargeAccounts = leaseChargeAccounts.filter(
     (account) =>

@@ -9,7 +9,7 @@ export function PrepareStatementDraft({ propertyId, ownerPersonId, monthStart, o
   monthStart: string;
 }) {
   return (
-    <ReportActionForm action={prepareReportDraftAction} onReviewDeductions={onReviewDeductions} successMessage="Draft prepared. Loading the statement.">
+    <ReportActionForm blockedAttemptOperation="owner_statement" action={prepareReportDraftAction} onReviewDeductions={onReviewDeductions} successMessage="Draft prepared. Loading the statement.">
       <input type="hidden" name="propertyId" value={propertyId} />
       <input type="hidden" name="ownerPersonId" value={ownerPersonId} />
       <input type="hidden" name="monthStart" value={monthStart} />

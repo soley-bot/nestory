@@ -1,5 +1,6 @@
 "use client";
 
+import { reportActionFailure, reportBlockedAttempt } from "@/lib/observability/blocked-attempt-client";
 import { FinancialForm } from "@/lib/finance/financial-write-provider";
 
 import { useRef, useState, useTransition, type ReactNode } from "react";
@@ -30,8 +31,9 @@ export function ReportRemediation({ label, children }: { label: string; children
 }
 
 /** Submit the existing server command without React resetting a failed form. */
-export function ReportActionForm({ action, children, className, newCommandLabel, onReviewDeductions, successMessage = "Saved. Recheck the report for the latest status." }: {
+export function ReportActionForm({ action, blockedAttemptOperation, children, className, newCommandLabel, onReviewDeductions, successMessage = "Saved. Recheck the report for the latest status." }: {
   action: (data: FormData) => Promise<void | { status?: string; message?: string; fieldErrors?: Record<string, string[]>; nextStep?: "reviewDeductions" }>;
+  blockedAttemptOperation?: "owner_statement";
   onReviewDeductions?: () => void;
   children: ReactNode;
   className?: string;
@@ -70,6 +72,7 @@ export function ReportActionForm({ action, children, className, newCommandLabel,
             onReviewDeductions();
             return;
           }
+          if (blockedAttemptOperation) reportActionFailure(blockedAttemptOperation, result.message);
           setFailed(true);
           setMessage(result.message ?? (Object.values(result.fieldErrors ?? {}).flat().join(" ") || "Check the form and try again."));
           return;
@@ -79,6 +82,7 @@ export function ReportActionForm({ action, children, className, newCommandLabel,
         setMessage(successMessage);
         router.refresh();
       } catch {
+        if (blockedAttemptOperation) reportBlockedAttempt({ operation: blockedAttemptOperation, reason: "save_unconfirmed", stage: "save" });
         setFailed(true);
         setMessage("The update could not be confirmed. Your entries are kept. Recheck the report before retrying; the state or your permissions may have changed.");
       } finally {

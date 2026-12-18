@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { blockedControl, reportActionFailure, reportBlockedAttempt } from "@/lib/observability/blocked-attempt-client";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { DatePickerField } from "@/components/ui/date-picker-field";
@@ -60,9 +61,11 @@ function DeductionDraft({ charge, scope, suggestedDate, onSaved, onCancel }: Pro
     try {
       result = await saveExpenseDeduction(data);
     } catch {
+      reportBlockedAttempt({ operation: "owner_deduction", reason: "save_unconfirmed", stage: "save" });
       return { signature, saved: false, message: "Reload to check whether the change was saved before trying again." };
     }
     if (result.status === "success") onSaved(result.message);
+    else reportActionFailure("owner_deduction", result.message);
     return { signature, saved: result.status === "success", message: result.message };
   }, null);
   const failure = state && !state.saved && state.signature === signature ? state.message : null;
@@ -81,6 +84,8 @@ function DeductionDraft({ charge, scope, suggestedDate, onSaved, onCancel }: Pro
   }
   const rentDate = suggestedDate && suggestedDate > charge.date && !checkDate(suggestedDate) ? suggestedDate : null;
   const dateIssue = checkDate(newDate);
+  const dateBlockReason = !newDate ? "required_field" : newDate === charge.date ? "no_change"
+    : z.iso.date().safeParse(newDate).success && newDate > getBusinessDateValue() ? "future_date" : "invalid_date";
   const reasonIssue = reason.trim().length < 8 || reason.trim().length > 400;
   const badDate = mode === "date" && !!dateIssue && (!!newDate || invalid === "date");
   const badReason = invalid === "reason" && reasonIssue;
@@ -100,10 +105,12 @@ function DeductionDraft({ charge, scope, suggestedDate, onSaved, onCancel }: Pro
     }
     if (mode === "date" && dateIssue) {
       event.preventDefault();
+      reportBlockedAttempt({ operation: "owner_deduction", reason: dateBlockReason, stage: "validation" });
       setInvalid("date");
       event.currentTarget.querySelector<HTMLElement>('[role="combobox"]')?.focus();
     } else if (reasonIssue) {
       event.preventDefault();
+      reportBlockedAttempt({ operation: "owner_deduction", reason: reason.trim() ? "invalid_field" : "required_field", stage: "validation" });
       setInvalid("reason");
       reasonInput.current?.focus();
     } else {
@@ -161,9 +168,11 @@ function DeductionDraft({ charge, scope, suggestedDate, onSaved, onCancel }: Pro
       </p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>Cancel</Button>
+        <span {...(!pending && !state?.saved && mode === "date" && dateIssue ? blockedControl("owner_deduction", dateBlockReason) : {})}>
         <Button type="submit" disabled={pending || !!state?.saved || (mode === "date" && !!dateIssue)}>
           {pending ? "Saving…" : mode === "date" ? "Save date" : "Confirm owed to IPS"}
         </Button>
+        </span>
       </div>
     </FinancialForm>
   );

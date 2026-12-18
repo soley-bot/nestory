@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BusinessDateProvider } from "@/lib/dates/business-date-provider";
+import { PilotAttemptMonitor } from "@/lib/observability/blocked-attempt-client";
 import type { TenantInvoiceSettlement, TenantInvoiceSummary } from "../finance-operations.types";
 
 const mocks = vi.hoisted(() => ({ fix: vi.fn(), remove: vi.fn() }));
@@ -11,7 +12,7 @@ vi.mock("@/components/ui/select-control", () => ({ SelectControl: (props: { aria
 
 import { TenantPaymentCorrectionForm } from "./tenant-payment-fix-form";
 
-afterEach(() => { cleanup(); mocks.fix.mockReset(); mocks.remove.mockReset(); });
+afterEach(() => { cleanup(); mocks.fix.mockReset(); mocks.remove.mockReset(); vi.restoreAllMocks(); });
 
 function settlement(id: string, amount: number, date: string): TenantInvoiceSettlement {
   return { amount, date, id, isReversed: false, reference: null, receipt: null, receiptNumber: null, reversalReason: null, route: "through_ips" };
@@ -29,6 +30,8 @@ const invoice = {
 
 describe("fix payment form", () => {
   it("checks future dates against the property clock before submitting", () => {
+    const send = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+    render(<PilotAttemptMonitor />);
     render(
       <BusinessDateProvider businessDate="2026-11-10" serverTime="2026-11-10T04:00:00Z" timeZone="Asia/Phnom_Penh">
         <TenantPaymentCorrectionForm intent="fix" invoice={invoice} onSuccess={vi.fn()} settlementId="pay-1" />
@@ -39,6 +42,11 @@ describe("fix payment form", () => {
     fireEvent.input(date, { target: { value: "2026-11-11" } });
     expect(screen.getByText("Choose today or an earlier date.")).toBeTruthy();
     expect(save.hasAttribute("disabled")).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.pointerDown(save.parentElement!, { button: 0, isPrimary: true });
+    expect(send).toHaveBeenCalledExactlyOnceWith("/api/workspace/blocked-attempt", expect.objectContaining({
+      body: JSON.stringify({ operation: "payment_fix", reason: "future_date", stage: "validation" }),
+    }));
     fireEvent.input(date, { target: { value: "2026-11-10" } });
     expect(save.hasAttribute("disabled")).toBe(false);
     expect(mocks.fix).not.toHaveBeenCalled();
@@ -74,6 +82,8 @@ describe("fix payment form", () => {
     expect(new FormData(form).get("intent")).toBe("dateOnly");
   });
   it("shows the effect on the bill, keeps the draft on rejection and submits changed details with a new key", async () => {
+    const send = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Diagnostics offline"));
+    render(<PilotAttemptMonitor />);
     mocks.fix.mockResolvedValueOnce({ status: "error", message: "That month is closed." })
       .mockResolvedValueOnce({ status: "success", message: "Payment updated." });
     const user = userEvent.setup();
@@ -96,6 +106,9 @@ describe("fix payment form", () => {
     expect(screen.getByText(/original payment stays/i)).toBeTruthy();
     await user.click(save);
     expect((await screen.findByRole("alert")).textContent).toContain("That month is closed.");
+    expect(send).toHaveBeenCalledExactlyOnceWith("/api/workspace/blocked-attempt", expect.objectContaining({
+      body: JSON.stringify({ operation: "payment_fix", reason: "period_locked", stage: "save" }),
+    }));
     expect(success).not.toHaveBeenCalled();
     await waitFor(() => expect(chooser.disabled).toBe(false));
     expect(chooser.value).toBe("pay-1");

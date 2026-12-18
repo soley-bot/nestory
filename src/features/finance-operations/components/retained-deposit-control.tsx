@@ -7,6 +7,7 @@ import { Modal, ModalFooter } from "@/components/ui/modal";
 import { applyRetainedDepositCredit, previewRetainedDepositCredit, type RetainedDepositPreview } from "@/features/finance-operations/retained-deposit-actions";
 import { formatDate } from "@/lib/dates/format";
 import { useFinancialFormData } from "@/lib/finance/financial-write-provider";
+import { reportActionFailure, reportBlockedAttempt } from "@/lib/observability/blocked-attempt-client";
 
 export function RetainedDepositControl({ flagId, expectedAmount, onApplied }: { flagId: string; expectedAmount: number | null; onApplied: (message: string) => void }) {
   const router = useRouter();
@@ -29,9 +30,15 @@ export function RetainedDepositControl({ flagId, expectedAmount, onApplied }: { 
         financialIntent.current = createFinancialFormData();
         setPreview(result.preview);
       }
-      else if (result.status === "success") setMessage("The deposit amount changed. Refresh before applying it.");
-      else setMessage(result.message);
-    } catch { setMessage("We could not verify this deposit. Refresh and try again."); }
+      else {
+        const issue = result.status === "success" ? "The deposit amount changed. Refresh before applying it." : result.message;
+        reportActionFailure("deposit_credit", issue, "preview");
+        setMessage(issue);
+      }
+    } catch {
+      reportBlockedAttempt({ operation: "deposit_credit", reason: "unavailable", stage: "preview" });
+      setMessage("We could not verify this deposit. Refresh and try again.");
+    }
     finally { busy.current = false; setPending(false); }
   }
   async function apply() {
@@ -46,9 +53,13 @@ export function RetainedDepositControl({ flagId, expectedAmount, onApplied }: { 
         onApplied(preview.rent_split ? "Rent and fee applied. Check the owner statement draft." : result.message);
         router.refresh();
       } else {
+        reportActionFailure("deposit_credit", result.message);
         setMessage(result.message);
       }
-    } catch { setMessage("We could not apply this deposit. Refresh and try again."); }
+    } catch {
+      reportBlockedAttempt({ operation: "deposit_credit", reason: "save_unconfirmed", stage: "save" });
+      setMessage("We could not apply this deposit. Refresh and try again.");
+    }
     finally { busy.current = false; setPending(false); }
   }
   return <div className="flex flex-col items-end gap-1">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { useActionState } from "react";
 import { FinancialForm } from "@/lib/finance/financial-write-provider";
 
@@ -33,6 +34,7 @@ export function BillingSetupForm({
     saveLeaseBillingAction,
     actionInitialState,
   );
+  useBlockedAction("lease_billing", state);
   const defaults = toLeaseBillingRuleDefaults(lease, peopleOptions);
   useSuccess(state, onSuccess);
   return (

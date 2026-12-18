@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { MoneyDisplay } from "@/components/data/money-display";
 import { Button } from "@/components/ui/button";
@@ -219,6 +220,7 @@ function FixDepositEntryForm({
 }) {
   const [idempotencyKey] = useState(() => `deposit-fix:${crypto.randomUUID()}`);
   const [state, action, pending] = useActionState(fixLeaseDepositEventAction, initialState);
+  useBlockedAction("deposit", state);
   useSaved(state, onSaved);
   usePendingReport(pending, onPendingChange);
   const [eventType, setEventType] = useState(event.eventType);
@@ -335,6 +337,7 @@ function RemoveDepositEntryForm({
 }) {
   const [idempotencyKey] = useState(() => `deposit-remove:${crypto.randomUUID()}`);
   const [state, action, pending] = useActionState(removeLeaseDepositEventAction, initialState);
+  useBlockedAction("deposit", state);
   useSaved(state, onSaved);
   usePendingReport(pending, onPendingChange);
   const [reason, setReason] = useState("");

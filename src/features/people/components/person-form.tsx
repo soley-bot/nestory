@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import {
   useActionState,
   useEffect,
@@ -66,6 +67,7 @@ export function PersonForm({
     isEditMode ? updatePersonAction : createPersonAction,
     initialState,
   );
+  useBlockedAction("people", state);
   const defaults = getPersonDefaults(person, initialRoles);
   const presentation = getPersonFormPresentation(roleContext);
   const locksRole = !isEditMode && Boolean(roleContext);

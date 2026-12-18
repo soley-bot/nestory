@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { useActionState, useEffect, useState } from "react";
 import { FormSection } from "@/components/ui/form-section";
 import { Input } from "@/components/ui/input";
@@ -57,6 +58,7 @@ export function UnitForm({
     },
     initialState,
   );
+  useBlockedAction("units", state);
   const defaults = getUnitDefaults(unit, initialValues);
   const propertyOptions = ensureSelectedProperty(properties, defaults.propertyId);
   const propertyLabel = getPropertyLabel(propertyOptions, defaults.propertyId);
