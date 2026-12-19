@@ -27,13 +27,20 @@ export type TimingReceipt = {
   kind: "rent" | "other";
   assigned: boolean;
 };
+export type TimingFunding = {
+  canAdd: boolean;
+  canEdit: boolean;
+  units: { id: string; label: string }[];
+  entries: { id: string; date: string; amount: number; unitId: string | null; reference: string | null }[];
+};
 export type TimingFacts = {
   charges: TimingCharge[];
   receipts: TimingReceipt[];
   cashByDate: Record<string, number>;
+  funding?: TimingFunding;
 };
 
-export function reviewTiming({ charges, cashByDate, receipts }: TimingFacts) {
+export function reviewTiming({ charges, cashByDate, receipts, funding }: TimingFacts) {
   const days = new Map<string, TimingCharge[]>();
   const expenseParts = new Map<string, { count: number; total: number }>();
   const seen = new Set<string>();
@@ -71,6 +78,7 @@ export function reviewTiming({ charges, cashByDate, receipts }: TimingFacts) {
   const assignedRent = receipts.filter(r => r.assigned && r.kind === "rent").sort(byDate);
   const nextRent = first && assignedRent.find(r => r.date > first.date);
   return {
+    funding,
     dates,
     first,
     expenseParts,

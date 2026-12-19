@@ -31,7 +31,7 @@ describe("owner statement report",()=>{
       date: "2026-11-01", expenseDate: "2026-10-20", kind: "expense", canCorrect: false }],
       cashByDate: { "2026-11-01": 9000 }, receipts: [] });
     render(<OwnerStatementsReport data={data} month="2026-11" selectedPropertyId="property" selectedOwnerPersonId="owner" canPrepareDraft />);
-    fireEvent.click(await screen.findByRole("button", { name: "Review payment timing" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review owner funds and deductions" }));
     expect(await screen.findByRole("link", { name: "Prior bill" })).toBeTruthy();
     expect(screen.queryByText(/funds cover|short|available for/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /Prepare draft|Fix deduction/ })).toBeNull();

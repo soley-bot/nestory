@@ -42,7 +42,7 @@ describe("OwnerCloseScreen", () => {
     render(<OwnerCloseScreen data={data} monthStart="2026-11-01" canClose canReopen={false}
       ownerPersonId={ownerId} propertyId={propertyId} draftPreparation hasPendingDeductions />);
     expect(screen.getByRole("link", { name: "Review earlier month" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Review payment timing|Prepare draft/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Review owner funds and deductions|Prepare draft/ })).toBeNull();
   });
   it("lets staff inspect November deductions before finishing October", () => {
     const data = closedData();
@@ -56,7 +56,7 @@ describe("OwnerCloseScreen", () => {
       ownerPersonId={ownerId} propertyId={propertyId} draftPreparation hasPendingDeductions />);
     const card = within(screen.getByTestId("owner-close-readiness"));
     expect(card.getByRole("link", { name: "Review earlier month" }).getAttribute("href")).toContain("month=2026-10");
-    expect(card.getByRole("button", { name: "Review payment timing" })).toBeTruthy();
+    expect(card.getByRole("button", { name: "Review owner funds and deductions" })).toBeTruthy();
     expect(card.queryByRole("button", { name: /Prepare draft|Calculate month|Close month/ })).toBeNull();
   });
 

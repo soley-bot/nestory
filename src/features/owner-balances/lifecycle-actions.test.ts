@@ -312,7 +312,7 @@ describe("owner money errors staff see", () => {
     const error = await prepareOwnerStatementDraftAction(form(draft)).catch(error => error);
     expect(expectedReportCommandError(error)).toEqual({
       status: "error", nextStep: "reviewDeductions",
-      message: "The owner had too little money on a deduction date. Check the existing receipts and deductions under Review payment timing.",
+      message: "Owner funds were short on the deduction date. Choose Review owner funds and deductions to check what was paid.",
     });
   });
 

@@ -59,7 +59,7 @@ async function afterSave(paymentId: string, formData: FormData, throughIps: bool
   const saved = dateOnly ? "Received date saved." : "Payment saved.";
   try {
     refreshPaymentViews();
-    if (!throughIps) return { status: "success", paymentId, message: "Owner payment corrected. The original stays in history." };
+    if (!throughIps) return { status: "success", paymentId, message: "Payment to the owner corrected. The original stays in history." };
     const pdf = copyFinancialGeneration(formData, new FormData());
     pdf.set("paymentId", paymentId);
     const result = await retryTenantReceiptPdfAction({}, pdf);
@@ -74,7 +74,7 @@ async function afterSave(paymentId: string, formData: FormData, throughIps: bool
     }
   } catch (error) {
     unstable_rethrow(error);
-    if (!throughIps) return { status: "success", paymentId, message: "Owner payment saved. Refresh the invoice to see it." };
+    if (!throughIps) return { status: "success", paymentId, message: "Payment to the owner saved. Refresh the invoice to see it." };
   }
   return { status: "success", paymentId, publicationStatus: "failed",
     message: `${saved} Use Create receipt again to get the updated PDF.` };

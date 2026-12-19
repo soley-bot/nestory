@@ -11786,6 +11786,21 @@ export type Database = {
         }
         Returns: Json
       }
+      correct_owner_contribution_for_review: {
+        Args: {
+          p_amount: number
+          p_cash_event_id: string
+          p_event_date: string
+          p_expected_amount: number
+          p_expected_event_date: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_owner_person_id: string
+          p_property_id: string
+          p_reason: string
+        }
+        Returns: Json
+      }
       correct_owner_distribution: {
         Args: {
           p_amount: number
@@ -13619,6 +13634,20 @@ export type Database = {
         Returns: Json
       }
       record_owner_contribution: {
+        Args: {
+          p_amount: number
+          p_currency: Database["public"]["Enums"]["currency_code"]
+          p_event_date: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_owner_person_id: string
+          p_property_id: string
+          p_reason: string
+          p_unit_id?: string
+        }
+        Returns: Json
+      }
+      record_owner_contribution_checked: {
         Args: {
           p_amount: number
           p_currency: Database["public"]["Enums"]["currency_code"]

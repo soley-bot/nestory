@@ -38,6 +38,7 @@ function setup() {
   const capacity = { organization_id: PILOT_ORGANIZATION_ID, property_id: scope.propertyId, owner_person_id: scope.ownerPersonId,
     as_of_date: day, currency: "USD", authoritative_held_cash: "250.50", committed_reserved: "10.25", available_withdrawal: null };
   const rows: Record<string, object[]> = {
+    owner_cash_events: [],
     owner_charge_cash_allocations: [deduction("cost", "14.52"), deduction("fee", "10.00", true),
       deduction("old", "250.00"), deduction("saved", "2.00"), { id: "undo", reversal_of_id: "old", allocation_date: "2026-11-01" }],
     ips_expense_responsibilities: [{ id: "cost", owner_invoice_line_id: "line-cost", responsibility: "owner", finance_expense_items: {
@@ -49,18 +50,31 @@ function setup() {
     finance_account_category_links: [{ category_id: "mapped", finance_accounts: { system_role: "rental_income" } }],
     get_owner_event_allocation_queue: queue,
   };
+  const failures = new Set<string>();
   const query = (name: string) => {
     let selected = rows[name];
     const field = (row: object, key: string) => key.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], row);
     const filter = (key: string, values: unknown[]) => {
-      if (key !== "organization_id" && key !== "property_id") selected = selected.filter(row => values.includes(field(row, key)));
+      if (name === "owner_cash_events" || (key !== "organization_id" && key !== "property_id")) selected = selected.filter(row => values.includes(field(row, key)));
       return result;
     };
     const result = {
-      select: () => result, order: () => result, gte: () => result, lte: () => result,
+      select: () => result,
+      order: (key: string) => {
+        if (name === "owner_cash_events") selected = [...selected].sort((a, b) => String(field(a, key)).localeCompare(String(field(b, key))));
+        return result;
+      },
+      gte: (key: string, value: string) => {
+        if (name === "owner_cash_events") selected = selected.filter(row => String(field(row, key)) >= value);
+        return result;
+      },
+      lte: (key: string, value: string) => {
+        if (name === "owner_cash_events") selected = selected.filter(row => String(field(row, key)) <= value);
+        return result;
+      },
       eq: (key: string, value: unknown) => filter(key, [value]),
       is: (key: string, value: unknown) => filter(key, [value]), in: filter,
-      range: async (from: number, to: number) => ({ data: selected.slice(from, to + 1), error: null, count: selected.length }),
+      range: async (from: number, to: number) => ({ data: selected.slice(from, to + 1), error: failures.has(name) ? { message: "Unavailable" } : null, count: selected.length }),
     };
     return result;
   };
@@ -71,7 +85,7 @@ function setup() {
     throw new Error("Unexpected command");
   });
   mocks.client.mockResolvedValue({ rpc, from: query });
-  return { roster, queue, rows, capacity, rpc };
+  return { roster, queue, rows, capacity, rpc, failures };
 }
 
 beforeEach(() => {
@@ -81,7 +95,52 @@ beforeEach(() => {
   mocks.financialRead.mockImplementation(async (_org, read) => read({ generation: 2, enforced: true }));
 });
 
-describe("Read owner payment timing", () => {
+describe("Read owner funds and deductions", () => {
+  it("reads only active selected-owner USD contributions for the month, retaining corrected replacements and units", async () => {
+    const { rows, roster } = setup();
+    const contribution = { id: "fund", organization_id: PILOT_ORGANIZATION_ID, property_id: scope.propertyId,
+      owner_person_id: scope.ownerPersonId, currency: "USD", event_type: "owner_contribution", event_date: day,
+      amount: "615.38", unit_id: "u", reference: null, reason: "Transfer", reversal_of_id: null, corrects_event_id: null };
+    rows.owner_cash_events = [contribution,
+      { ...contribution, id: "original" },
+      { ...contribution, id: "replacement", corrects_event_id: "original", unit_id: null, reference: null },
+      { ...contribution, id: "undo", reversal_of_id: "original", amount: "-615.38", event_date: "2026-11-01" },
+      { ...contribution, id: "other-org", organization_id: "other" },
+      { ...contribution, id: "other-property", property_id: "other" },
+      { ...contribution, id: "other-owner", owner_person_id: "other" },
+      { ...contribution, id: "other-currency", currency: "KHR" },
+      { ...contribution, id: "reimbursement", event_type: "owner_reimbursement" },
+      { ...contribution, id: "prior-month", event_date: "2026-09-30" },
+      { ...contribution, id: "later-month", event_date: "2026-11-01" },
+      { ...contribution, id: "non-positive", amount: "0.00" },
+    ];
+    roster.units.push({ id: "elsewhere", property_id: "other", unit_number: "Elsewhere" });
+    expect((await readPaymentTiming(scope)).funding).toEqual({ canAdd: true, canEdit: true,
+      units: [{ id: "u", label: "Unit 1" }], entries: [
+        { id: "fund", date: day, amount: 61538, unitId: "u", reference: "Transfer" },
+        { id: "replacement", date: day, amount: 61538, unitId: null, reference: null },
+      ] });
+  });
+
+  it.each([
+    ["viewer", false, false], ["finance_operator", true, false], ["finance_admin", false, true],
+    ["finance_admin", true, true], ["super_admin", false, false],
+  ])("uses action capabilities for funding permissions for %s", async (role, canAdd, canCorrect) => {
+    setup();
+    mocks.auth.mockResolvedValue({ organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot", role,
+      capabilities: { canOperateFinance: canAdd, canCorrectFinance: canCorrect } });
+    expect((await readPaymentTiming(scope)).funding).toMatchObject({ canAdd, canEdit: canAdd && canCorrect });
+  });
+
+  it("preserves timing review when contribution reads fail", async () => {
+    const { failures } = setup();
+    failures.add("owner_cash_events");
+    const facts = await readPaymentTiming(scope);
+    expect(facts.funding).toBeUndefined();
+    expect(facts.charges).toHaveLength(2);
+    expect(facts.cashByDate).toEqual({ [day]: 24025 });
+  });
+
   it("keeps one-day cash net of reservations and excludes assigned costs and reversals from later months", async () => {
     const { rpc } = setup();
     const facts = await readPaymentTiming(scope);

@@ -13,6 +13,7 @@ import { PrepareStatementDraft } from "@/features/owner-close/components/prepare
 import { reviewTiming, type TimingCharge, type TimingReceipt, type TimingScope } from "../payment-timing";
 import { readPaymentTiming } from "../payment-timing-action";
 import { ExpenseDeductionForm } from "./expense-deduction-form";
+import { OwnerFundingForm } from "./owner-funding-form";
 
 const usd = new Intl.NumberFormat("en-US", { currency: "USD", style: "currency" });
 const money = (cents: number) => usd.format(cents / 100);
@@ -52,6 +53,8 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
   const [saved, setSaved] = useState("");
   const [draftPaused, setDraftPaused] = useState(false);
   const [editing, setEditing] = useState("");
+  const [fundingEdit, setFundingEdit] = useState<string | null>(null);
+  const inForm = !!editing || fundingEdit !== null;
   const [open, setOpen] = useState(false);
   const blocked = !!session && (session.invalid || session.context.generation !== expectedGeneration || session.context.status === "frozen");
   const reconnecting = session?.temporarilyUnavailable && session.context.generation === expectedGeneration && expectedGeneration !== undefined;
@@ -63,6 +66,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
     setResult(undefined);
     setFailure(false);
     setEditing("");
+    setFundingEdit(null);
     setOpen(true);
     start(async () => {
       try {
@@ -89,7 +93,8 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
   const other = result?.unassigned.filter(r => r.kind === "other") ?? [];
   const waiting = result?.unassigned.filter(r => r.kind === "rent") ?? [];
   const review = first ?? result?.dates[0];
-  const draft = offerDraft && !earlierMonthPending && <div hidden={busy || !!editing}>
+  const funds = result?.funding;
+  const draft = offerDraft && !earlierMonthPending && <div hidden={busy || inForm}>
     <PrepareStatementDraft {...scope} onReviewDeductions={available && !blocked ? () => {
       setSaved("");
       setDraftPaused(true);
@@ -98,17 +103,17 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
   </div>;
   // After a draft assigns the last pending line, retire the editor even
   // when the review was open. Keep in-progress edits across focus checks.
-  if (!available && !editing) return <>{draft}{saved && <p role="status" className="text-sm font-medium">{saved}</p>}</>;
+  if (!available && !inForm) return <>{draft}{saved && <p role="status" className="text-sm font-medium">{saved}</p>}</>;
   return <div className="min-w-0 space-y-2 text-sm" hidden={reconnecting} inert={reconnecting}>
     {draft}
-    {!editing && <span {...(!busy && blocked ? blockedControl("owner_timing", "session_changed") : {})}><Button size="sm" type="button" variant="outline" aria-controls={regionId} aria-expanded={open}
+    {!inForm && <span {...(!busy && blocked ? blockedControl("owner_timing", "session_changed") : {})}><Button size="sm" type="button" variant="outline" aria-controls={regionId} aria-expanded={open}
       disabled={busy || blocked} onClick={() => open ? setOpen(false) : load()}>
-      {busy ? "Checking saved payments…" : open ? "Hide payment timing" : "Review payment timing"}
+      {busy ? "Checking saved payments…" : open ? "Hide owner funds and deductions" : "Review owner funds and deductions"}
     </Button></span>}
     {open && <section id={regionId} aria-label="Payment timing" aria-busy={busy}
       className="mt-3 max-w-3xl space-y-3 rounded-xl border bg-background p-4">
       {saved && <p role="status" className="font-medium">{saved}</p>}
-      {draftPaused && !editing && <p role="status" className="font-medium">Check the deduction before preparing this draft.</p>}
+      {draftPaused && !inForm && !first && <p role="status" className="font-medium">Check the owner’s funds before preparing this draft.</p>}
       {blocked && !reconnecting ? <p role="alert">Reload the statement to check this account again.</p> : <>
         {failure && <p role="alert">Could not verify the saved payments. Recheck before making a change.</p>}
         {result && <>
@@ -116,7 +121,14 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
             {review ? "You can check these bills now. The opening balance may change when the earlier month is finished."
               : "No pending expense or fee deductions found for this owner this month."}
           </p>}
-          {!editing && <>
+          {!inForm && <>
+          {first && <div role="status" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
+            <h4 className="font-semibold">Owner funds are {money(first.gap)} short on {formatDate(first.date)}</h4>
+            <p>{money(first.available)} available for {money(first.total + first.earlier)} in deductions.</p>
+            {result.sameDayRent.map((row, index) => <p key={row.invoiceId + ":" + index}>
+              Rent arrived later · <Receipt row={row} back={back} />
+            </p>)}
+          </div>}
           {other.map((row, index) => <div key={row.invoiceId + ":" + index} className="space-y-1 rounded-lg border p-3">
             <h4 className="font-semibold">Check this receipt first</h4>
             <Receipt row={row} back={back} />
@@ -130,18 +142,35 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
               {result.assignedRent.map((row, index) => <p key={row.invoiceId + ":" + index}><Receipt row={row} back={back} /></p>)}
             </details>
           )}
-          {earlierMonthPending ? null : first ? <div className="space-y-1">
-            <h4 className="font-semibold">{formatDate(first.date)} · {money(first.gap)} short</h4>
-            <p className="text-muted-foreground">{money(first.available)} available for {money(first.total + first.earlier)} in deductions.</p>
-            {result.sameDayRent.length > 0 && <div className="space-y-1">
-              <p>Rent arrived later</p>
-              {result.sameDayRent.map((row, index) => <p key={row.invoiceId + ":" + index}><Receipt row={row} back={back} /></p>)}
-            </div>}
-          </div> : <p>{review ? "Posted funds cover the pending deductions shown here."
+          {earlierMonthPending || first ? null : <p>{review ? "Posted funds cover the pending deductions shown here."
             : "No pending expense or fee deductions found for this owner this month."}</p>}
-          {review && !earlierMonthPending && <p className="text-muted-foreground">Choose an expense. Tenant deposits stay separate.</p>}
+          {funds ? <div className="space-y-2">
+            {funds.entries.length > 0 && <div className="divide-y rounded-lg border px-3">
+              <h4 className="py-2 font-medium">Money already received from the owner this month</h4>
+              {funds.entries.map(entry => <div key={entry.id} className="flex flex-wrap items-center gap-2 py-2">
+                <div className="min-w-0 flex-1 basis-44">
+                  <p className="font-medium">{money(entry.amount)} · {formatDate(entry.date)}</p>
+                  <p className="break-words text-xs text-muted-foreground">{[funds.units.find(u => u.id === entry.unitId)?.label,
+                    entry.reference].filter(Boolean).join(" · ")}</p>
+                </div>
+                {funds.canEdit && <Button type="button" size="sm" variant="outline"
+                  aria-label={`Edit owner funds, ${money(entry.amount)} on ${formatDate(entry.date)}`}
+                  onClick={() => { setSaved(""); setFundingEdit(entry.id); }}>Edit</Button>}
+              </div>)}
+            </div>}
+            {funds.canAdd && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Button type="button" size="sm" variant={first && !result.unassigned.length ? "default" : "outline"}
+                onClick={() => { setSaved(""); setFundingEdit("new"); }}>Add owner funds</Button>
+              <p className="min-w-0 flex-1 basis-56 text-muted-foreground">Only for money the owner paid separately to IPS.</p>
+            </div>}
+          </div> : <p className="text-muted-foreground">Could not check owner funds. Recheck payments before adding money.</p>}
+          {first && result.dates.some(day => day.lines.some(l => l.canCorrect)) &&
+            <p>If IPS paid first, choose <strong>Fix deduction</strong> to change the date or leave it owed to IPS.</p>}
           </>}
-          {result.dates.filter(day => !editing || day.lines.some(line => line.id === editing)).map(day =>
+          {fundingEdit && funds && <OwnerFundingForm scope={scope} funding={funds}
+            entry={funds.entries.find(entry => entry.id === fundingEdit)}
+            onSaved={afterSave} onRecheck={() => load()} onCancel={() => setFundingEdit(null)} />}
+          {!fundingEdit && result.dates.filter(day => !editing || day.lines.some(line => line.id === editing)).map(day =>
             <details key={day.date} open={day === review || !!editing}
             className="rounded-lg border">
             <summary hidden={!!editing} className="cursor-pointer px-3 py-2 font-medium">{formatDate(day.date)} · {day.lines.length} pending · {money(day.total)}</summary>
@@ -175,7 +204,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
             })}</ul>
           </details>)}
         </>}
-        {!editing && !busy && <Button type="button" variant="outline" size="sm" onClick={() => load()}>Recheck payments</Button>}
+        {!inForm && !busy && <Button type="button" variant="outline" size="sm" onClick={() => load()}>Recheck payments</Button>}
       </>}
     </section>}
   </div>;

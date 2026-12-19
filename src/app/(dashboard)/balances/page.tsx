@@ -192,7 +192,7 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
     allUnits.set("ownerPersonId", workflowOwner);
     return renderReport(<>
       {closingAuthority}
-      <Link className="text-sm font-medium underline underline-offset-4" href={`/balances?${allUnits}`}>Review payment timing for all units</Link>
+      <Link className="text-sm font-medium underline underline-offset-4" href={`/balances?${allUnits}`}>Review owner funds and deductions for all units</Link>
     </>);
   }
   if (showReport) return renderReport(closingAuthority);
