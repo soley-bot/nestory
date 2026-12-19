@@ -29,7 +29,7 @@ const bill = { id: "a", lineId: "original", date: "2026-10-02", amount: 8000, ki
 const facts = { charges: [bill, { ...bill, label: "Cleaning", id: "b", lineId: "second", amount: 9300 }],
   receipts: [{ invoiceId: "later", amount: 60000, kind: "rent", assigned: true, date: "2026-10-06" }],
   cashByDate: { "2026-10-02": 0 } };
-const open = () => fireEvent.click(screen.getByRole("button", { name: "Review payment timing" }));
+const open = () => fireEvent.click(screen.getByRole("button", { name: "Review owner funds and deductions" }));
 afterEach(() => { cleanup(); vi.resetAllMocks(); mocks.paused = false; });
 
 it("does not report a failed automatic refresh after a successful deduction", async () => {
@@ -43,7 +43,7 @@ it("does not report a failed automatic refresh after a successful deduction", as
   expect(blocked).not.toHaveBeenCalled();
 });
 
-describe("Review payment timing", () => {
+describe("Review owner funds and deductions", () => {
   it("lists carried bills while the prior month is open without predicting a shortfall or offering a second deduction", async () => {
     const charges = [4500, 9700].map((amount, i) => ({ ...bill, amount, id: String(i), lineId: "earlier-" + i,
       label: "Prior bill " + i, expenseDate: "2026-10-22", date: "2026-11-01", canCorrect: false }));
@@ -105,7 +105,7 @@ describe("Review payment timing", () => {
     expect(screen.getByRole("button", { name: "Confirm Repair" }).getAttribute("data-rent-date")).toBeNull();
     expect(screen.queryByRole("button", { name: /Fix deduction for Cleaning/ })).toBeNull();
     expect(screen.queryByText("Cleaning")).toBeNull();
-    expect(screen.queryByText("Hide payment timing")).toBeNull();
+    expect(screen.queryByText("Hide owner funds and deductions")).toBeNull();
     expect(screen.getByText("Current deduction 02 Oct 2026")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Confirm Repair" }));
     expect(await screen.findByText(/\$93.00 short/)).toBeTruthy();

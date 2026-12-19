@@ -154,7 +154,7 @@ describe("fix payment form", () => {
   it("backdates a direct owner confirmation without turning it into an IPS receipt or submitting twice", async () => {
     const original = { ...settlement("owner-1", 450, "2026-11-03"), route: "direct_to_owner" as const };
     const success = vi.fn();
-    mocks.fix.mockResolvedValueOnce({ status: "success", message: "Owner payment corrected." });
+    mocks.fix.mockResolvedValueOnce({ status: "success", message: "Payment to the owner corrected." });
     render(<TenantPaymentCorrectionForm canChangeRentReceiptDate intent="fix" invoice={{ ...invoice, settlements: [original] }} onSuccess={success} />);
     expect(screen.getByText("Owner directly")).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Confirmed date" })).toBeTruthy();
@@ -168,7 +168,7 @@ describe("fix payment form", () => {
     expect(submitted.get("settlementId")).toBe(original.id);
     expect(submitted.get("settlementDate")).toBe("2026-10-30");
     expect(submitted.has("intent")).toBe(false);
-    expect(success).toHaveBeenCalledExactlyOnceWith("Owner payment corrected.");
+    expect(success).toHaveBeenCalledExactlyOnceWith("Payment to the owner corrected.");
     expect(save.hasAttribute("disabled")).toBe(true);
   });
 

@@ -7,7 +7,7 @@ import { withFinancialReadContext } from "@/lib/finance/financial-write-context.
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { readReportSource, readReportSourceBatches, readReportSourceById } from "@/features/reports/data/report-source-completeness";
 import { canonicalizeSignedOwnerOpeningAmount } from "./owner-balance.money";
-import type { TimingCharge, TimingFacts, TimingReceipt, TimingScope } from "./payment-timing";
+import type { TimingCharge, TimingFacts, TimingFunding, TimingReceipt, TimingScope } from "./payment-timing";
 import { isStatementReportEnabled } from "./statement-report-enabled";
 
 const inputSchema = z.object({
@@ -38,7 +38,7 @@ function cents(value: string) {
 }
 
 function readQueue({ organizationId, propertyId, monthStart, end, client }: ReadScope) {
-  return readReportSource("Owner payment timing", (from, to) =>
+  return readReportSource("Owner funds and deductions", (from, to) =>
     client.rpc("get_owner_event_allocation_queue", {
       p_organization_id: organizationId, p_property_id: propertyId, p_period_start: monthStart,
       p_period_end: end, p_currency: "USD",
@@ -176,12 +176,40 @@ async function readCash({ client, organizationId, propertyId, ownerPersonId }: R
   return cash;
 }
 
+async function readFunding({ client, organizationId, propertyId, ownerPersonId, monthStart, end, units }: ReadScope,
+  permissions: Pick<TimingFunding, "canAdd" | "canEdit">): Promise<TimingFunding> {
+  const rows = await readReportSourceById("Owner contributions", (from, to) =>
+    client.from("owner_cash_events").select("id,event_date,amount::text,unit_id,reference,reason,corrects_event_id", { count: "exact" })
+      .eq("organization_id", organizationId).eq("property_id", propertyId).eq("owner_person_id", ownerPersonId)
+      .eq("currency", "USD").eq("event_type", "owner_contribution").is("reversal_of_id", null)
+      .gte("event_date", monthStart).lte("event_date", end).order("id").range(from, to));
+  // Reversals can be recorded outside the selected month. A corrected replacement
+  // remains eligible; corrects_event_id is deliberately not excluded.
+  const reversals = await readReportSourceBatches("Reversed owner contributions", rows.map(row => row.id), ids =>
+    readReportSourceById("Reversed owner contributions", (from, to) =>
+      client.from("owner_cash_events").select("id,reversal_of_id", { count: "exact" })
+        .eq("organization_id", organizationId).eq("property_id", propertyId).eq("owner_person_id", ownerPersonId)
+        .eq("currency", "USD").eq("event_type", "owner_contribution")
+        .in("reversal_of_id", ids).order("id").range(from, to)), row => row.id);
+  const removed = new Set(reversals.map(row => row.reversal_of_id));
+  const entries = rows.filter(row => !removed.has(row.id)).map(row => ({
+    id: row.id, date: row.event_date, amount: cents(row.amount), unitId: row.unit_id,
+    // Long original notes cannot fit in the replacement's 240-character reference.
+    reference: row.corrects_event_id && row.reason.length <= 240 ? row.reference : row.reference ?? row.reason,
+  })).filter(row => row.amount > 0).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  return { ...permissions, units: [...units].map(([id, label]) => ({ id, label })), entries };
+}
+
 export async function readPaymentTiming(input: TimingScope): Promise<TimingFacts> {
   const context = await requireOwnerBalanceReadContext();
   const { organizationId } = context;
   if (organizationId !== PILOT_ORGANIZATION_ID || !isStatementReportEnabled(context)) throw new Error("Payment review unavailable.");
   const scope = inputSchema.parse(input);
   const canCorrect = context.role === "super_admin" && context.capabilities.canCorrectFinance && context.capabilities.canOperateFinance;
+  const permissions = {
+    canAdd: context.capabilities?.canOperateFinance === true,
+    canEdit: context.capabilities?.canCorrectFinance === true && context.capabilities?.canOperateFinance === true,
+  };
   return withFinancialReadContext(organizationId, async session => {
     if (session.enforced && scope.expectedGeneration === undefined) throw new Error("Reload the financial session.");
     const client = await createSupabaseServerClient();
@@ -200,7 +228,12 @@ export async function readPaymentTiming(input: TimingScope): Promise<TimingFacts
     }
     const units = new Map(context.units.filter(u => u.property_id === scope.propertyId).map(u => [u.id, u.unit_number]));
     const read = { ...scope, organizationId, end, units, client, canCorrect };
-    const queue = await readQueue(read);
+    const [queue, funding] = await Promise.all([
+      readQueue(read),
+      // Contribution details are supplementary: an unavailable source must not
+      // prevent staff reviewing the expense dates and available cash.
+      readFunding(read, permissions).catch(() => undefined),
+    ]);
     const [charges, receipts] = await Promise.all([
       readCharges(read, queue),
       readReceipts(read, queue, date => {
@@ -208,6 +241,6 @@ export async function readPaymentTiming(input: TimingScope): Promise<TimingFacts
         return roster.length === 1 && roster[0].person_id === scope.ownerPersonId;
       }),
     ]);
-    return { charges, receipts, cashByDate: await readCash(read, charges) };
+    return { charges, receipts, cashByDate: await readCash(read, charges), funding };
   }, scope.monthStart, scope.expectedGeneration);
 }

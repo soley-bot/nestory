@@ -143,7 +143,7 @@ const ALLOCATE_RULES: readonly FinanceErrorRule[] = [
 
 // "Prepare draft" for an owner statement.
 const deductionShortfall = { codes: ["insufficient_authoritative_held_cash"],
-  message: "The owner had too little money on a deduction date. Check the existing receipts and deductions under Review payment timing." };
+  message: "Owner funds were short on the deduction date. Choose Review owner funds and deductions to check what was paid." };
 const PREPARE_DRAFT_RULES: readonly FinanceErrorRule[] = [
   { codes: ["owner_allocation_queue_forbidden"],
     message: "You cannot see this owner's money, so the draft was not prepared. Ask a finance admin." },

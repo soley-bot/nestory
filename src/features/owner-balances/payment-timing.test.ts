@@ -5,7 +5,15 @@ const charge = (id: string, amount: number, date = "2026-10-02"): TimingCharge =
   ({ id, lineId: id, label: "Repairs", amount, date, kind: "expense" });
 const receipt: TimingReceipt = { invoiceId: "one", date: "2026-10-01", amount: 50000, kind: "rent", assigned: true };
 
-describe("Owner payment timing", () => {
+describe("Owner funds and deductions", () => {
+  it("keeps saved contributions available for review without counting them again as available cash", () => {
+    const funding = { canAdd: true, canEdit: false, units: [], entries: [
+      { id: "fund", date: "2026-10-01", amount: 10000, unitId: null, reference: null },
+    ] };
+    const result = reviewTiming({ charges: [charge("a", 15000)], cashByDate: { "2026-10-02": 10000 }, receipts: [], funding });
+    expect(result.first?.gap).toBe(5000);
+    expect(result.funding).toEqual(funding);
+  });
   it("does not add an existing rent payment a second time, even after part was spent", () => {
     const facts = { charges: [charge("a", 10000), charge("b", 3000), charge("c", 1500)],
       cashByDate: { "2026-10-02": 0 }, receipts: [receipt, { ...receipt, invoiceId: "two", kind: "other" as const, assigned: false }] };
