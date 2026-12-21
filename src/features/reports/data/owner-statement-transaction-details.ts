@@ -8,9 +8,10 @@ import { createDepositStatementSourceReader } from "./deposit-statement-source-r
 import { retainedDepositStatementDetail, type RetainedDepositStatementClient } from "./retained-deposit-statement-detail";
 import { getReportMonthRange } from "../reports.filters";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
+import { isNetOwnerStatement, ownerStatementLineSign } from "./owner-statement-line-sign";
 import type { OwnerProfitLossEvent, OwnerProfitLossEventCursor, OwnerProfitLossEventsRpcClient } from "./owner-profit-loss-events.types";
 
-export type StatementTransactionDetail = { unit: string; name: string; category: string };
+export type StatementTransactionDetail = { unit: string; name: string; category: string; description?: string };
 type SourceDetail = StatementTransactionDetail & { unitId: string | null };
 export type StatementLineDetail = StatementTransactionDetail & { unitIds: (string | null)[] };
 type StatementSourceModel = Pick<OwnerStatementPublicationModel, "organizationId" | "ownerPersonId" | "propertyId" | "currency" | "presentationVersion" | "lines">;
@@ -79,8 +80,9 @@ export async function loadStatementLineDetails(
     return { unit: value(found, "unit_number"), unitId: found.id };
   }
   async function expense(responsibility: Row): Promise<SourceDetail> {
-    const item = await required("finance_expense_items", "id, property_id, unit_id, vendor_label, category", value(responsibility, "finance_expense_item_id"));
-    return { ...unit(item), name: String(item.vendor_label ?? ""), category: value(item, "category") };
+    const item = await required("finance_expense_items", "id, property_id, unit_id, vendor_label, category, description", value(responsibility, "finance_expense_item_id"));
+    return { ...unit(item), name: String(item.vendor_label ?? ""), category: value(item, "category"),
+      description: typeof item.description === "string" ? item.description : "" };
   }
   async function managementFee(id: string, charge?: Row): Promise<SourceDetail> {
     // Direct fee SELECTs require an internal authority context that a normal
@@ -183,7 +185,8 @@ export async function loadStatementLineDetails(
     }
     throw new Error("Statement transaction source type is unsupported.");
   }
-  const lines = model.lines.filter(line => line.lineKind === "movement" && line.component === "ips_held_owner_cash" && !/^-?0\.00$/.test(line.signedAmount));
+  const net = isNetOwnerStatement(model);
+  const lines = model.lines.filter(line => line.lineKind === "movement" && ownerStatementLineSign(line.component, net) !== 0 && !/^-?0\.00$/.test(line.signedAmount));
   if (lines.length > 10000) throw new Error("Statement has too many transactions to enrich safely.");
   const output: Record<number, StatementLineDetail> = {};
   for (let offset = 0; offset < lines.length; offset += 5) {
@@ -192,7 +195,8 @@ export async function loadStatementLineDetails(
       const details: SourceDetail[] = [];
       for (const source of line.sources) details.push(await resolve(source.sourceType, source.sourceLineId, 0, source.sourceFingerprint));
       const joined = (key: keyof StatementTransactionDetail) => [...new Set(details.map(detail => detail[key]).filter(Boolean))].join(", ");
-      output[line.lineNumber] = { unit: joined("unit"), name: joined("name"), category: joined("category"),
+      const description = joined("description");
+      output[line.lineNumber] = { unit: joined("unit"), name: joined("name"), category: joined("category"), ...(description ? { description } : {}),
         unitIds: [...new Set(details.map(detail => detail.unitId))] };
     }));
   }
