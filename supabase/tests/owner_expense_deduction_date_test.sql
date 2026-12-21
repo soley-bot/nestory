@@ -76,7 +76,7 @@ BEGIN
  INSERT INTO public.tenant_invoice_payment_allocations(organization_id,payment_id,invoice_id,invoice_line_id,income_item_id,finance_receipt_id,amount,allocation_order)
  VALUES(t.org,payment,t.rent_invoice,t.rent_line,t.income,receipt,paid,1);
 END; $$;
-SELECT pg_temp.seed_rent(t,5,100) FROM timing_case t;
+SELECT pg_temp.seed_rent(t,5,CASE WHEN scenario='split' THEN 70 ELSE 100 END) FROM timing_case t;
 
 INSERT INTO public.finance_expense_items(id,organization_id,property_id,unit_id,expense_type,vendor_label,invoice_date,paid_date,amount,category,status)
 SELECT expense_id,org,property_id,unit_id,'vendor_bill','Cleaner',month_start+1,month_start+1,85.25,'cleaning','paid' FROM timing_case;
@@ -157,11 +157,72 @@ SELECT ok(NOT has_table_privilege('authenticated','public.owner_charge_cash_allo
  'staff cannot bypass the correction command');
 SELECT set_config('request.jwt.claim.sub',(SELECT actor::text FROM timing_case LIMIT 1),true);
 SET LOCAL ROLE authenticated;
-SELECT public.allocate_owner_event(t.org,'tenant_rent_receipt',a.id,'timing-rent-'||t.scenario)
+SELECT public.allocate_owner_event(t.org,'tenant_rent_receipt',a.id,'timing-rent-'||a.id)
  FROM timing_case t JOIN public.tenant_invoice_payment_allocations a ON a.invoice_id=t.rent_invoice;
 SELECT throws_ok(format('SELECT public.prepare_pilot_owner_statement_draft(%L,%L,%L,%L,%L)',
  org,property_id,owner_id,month_start,'before-timing-'||scenario),'23514','insufficient_authoritative_held_cash',
  'the actual draft cannot spend money before the receipt for '||scenario) FROM timing_case;
+
+SELECT ok(NOT has_function_privilege('authenticated',
+ 'app_private.requeue_dated_owner_deduction(uuid,uuid,uuid,date,uuid)','EXECUTE'),
+ 'the internal rematch cannot be called directly');
+
+-- No later receipt yet. Moving the reservation would leave the later
+-- deduction short. The entire retry must be rolled back.
+SAVEPOINT insufficient_total;
+SELECT pg_temp.change_timing('split',6,'timing-short-later',60);
+SELECT throws_ok(format('SELECT public.prepare_pilot_owner_statement_draft(%L,%L,%L,%L,%L)',
+ org,property_id,owner_id,month_start,'timing-short-requeue'),'23514','insufficient_authoritative_held_cash',
+ 'a real shortfall is never covered by rematching') FROM timing_case WHERE scenario='split';
+SELECT is((SELECT count(*) FROM public.owner_charge_cash_allocations a WHERE a.property_id=t.property_id),
+ 4::bigint,'the original settlement survives a real shortfall') FROM timing_case t WHERE scenario='split';
+ROLLBACK TO insufficient_total;
+RESET ROLE;
+SET LOCAL session_replication_role=replica;
+SELECT pg_temp.seed_rent(t,6,30) FROM timing_case t WHERE scenario='split';
+SET LOCAL session_replication_role=origin;
+SET LOCAL ROLE authenticated;
+SELECT public.allocate_owner_event(t.org,'tenant_rent_receipt',a.id,'timing-later-'||a.id)
+ FROM timing_case t JOIN public.tenant_invoice_payment_allocations a ON a.invoice_id=t.rent_invoice
+ WHERE t.scenario='split' AND a.amount=30;
+
+-- A correction dated day 7 was posted before the day 6 deduction.
+-- FIFO left only $10 of the first $70 receipt unreserved, although the
+-- second $30 receipt fully covers the $15.25 shortfall.
+SAVEPOINT out_of_order;
+SELECT pg_temp.change_timing('split',6,'timing-reserve-later',60);
+SELECT set_config('test.reject_replacement','on',true);
+SELECT throws_ok(format('SELECT public.prepare_pilot_owner_statement_draft(%L,%L,%L,%L,%L)',
+ org,property_id,owner_id,month_start,'timing-failed-requeue'),'PFT01','forced deduction failure',
+ 'a failed rematch aborts the draft') FROM timing_case WHERE scenario='split';
+SELECT set_config('test.reject_replacement','off',true);
+SELECT is((SELECT count(*) FROM public.owner_charge_cash_allocations a WHERE a.property_id=t.property_id),
+ 4::bigint,'no partial reversal or extra payment remains after a failed rematch') FROM timing_case t WHERE scenario='split';
+SELECT is(public.prepare_pilot_owner_statement_draft(org,property_id,owner_id,month_start,'timing-requeue-'||n)->>'status',
+ 'ready','same-month rematch succeeds and can be repeated') FROM timing_case CROSS JOIN generate_series(1,2) n
+ WHERE scenario='split';
+SELECT is((SELECT count(*) FROM public.owner_charge_cash_allocations a WHERE a.property_id=t.property_id),
+ 6::bigint,'only one reversal and one identical replacement were appended') FROM timing_case t WHERE scenario='split';
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m WHERE m.property_id=t.property_id
+ AND m.component='ips_held_owner_cash'),14.75::numeric,'both deductions count once') FROM timing_case t WHERE scenario='split';
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m WHERE m.property_id=t.property_id
+ AND m.component='owner_due_to_ips'),0::numeric,'owner debt settled exactly once') FROM timing_case t WHERE scenario='split';
+RESET ROLE;
+SELECT is((SELECT jsonb_agg(jsonb_build_array(a.allocation_date-t.month_start,a.amount) ORDER BY a.allocation_date)
+ FROM public.owner_charge_cash_allocations a WHERE a.property_id=t.property_id AND a.reversal_of_id IS NULL
+ AND NOT EXISTS(SELECT FROM public.owner_charge_cash_allocations r WHERE r.reversal_of_id=a.id)),
+ '[[5,25.25],[6,60.00]]'::jsonb,'neither date nor amount changed') FROM timing_case t WHERE scenario='split';
+SELECT is((SELECT sum(c.consumed_amount) FROM public.owner_cash_source_consumptions c
+ JOIN public.owner_component_movements r ON r.id=c.source_movement_id
+ JOIN public.owner_component_movements d ON d.id=c.consumer_movement_id
+ WHERE r.property_id=t.property_id AND r.event_date=t.month_start+5 AND d.event_date=t.month_start+5
+ AND NOT EXISTS (SELECT FROM public.owner_component_movements v WHERE v.reversal_of_movement_id=d.id)),
+ 25.25::numeric,'the earlier bill consumes earlier rent') FROM timing_case t WHERE scenario='split';
+SELECT is((SELECT count(*) FROM public.activity_logs log WHERE log.entity_id=t.submission_id
+ AND log.action='rematched_owner_deduction' AND log.new_values->>'date'=log.previous_values->>'date'
+ AND log.new_values->>'amount'=log.previous_values->>'amount'),1::bigint,
+ 'one audit record links the rematch at the same amount and date') FROM timing_case t WHERE scenario='split';
+ROLLBACK TO out_of_order;
 
 -- One bill, two deductions. Keep the independently funded amount intact
 -- when the earlier unfunded portion is left payable to IPS.
