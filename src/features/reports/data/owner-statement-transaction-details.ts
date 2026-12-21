@@ -35,7 +35,8 @@ export async function loadStatementTransactionDetails(
   depositSourceReader?: DepositStatementSourceReader,
 ): Promise<Record<number, StatementTransactionDetail>> {
   const details = await loadStatementLineDetails(client, model, identity, finance, depositSourceReader);
-  return Object.fromEntries(Object.entries(details).map(([line, { unit, name, category }]) => [line, { unit, name, category }]));
+  return Object.fromEntries(Object.entries(details).map(([line, { unit, name, category, description }]) =>
+    [line, { unit, name, category, ...(description ? { description } : {}) }]));
 }
 
 export async function loadStatementLineDetails(
@@ -177,6 +178,7 @@ export async function loadStatementLineDetails(
       return { unit: "Property-level", unitId: null, name: identity.ownerName, category: "Balance Transfer" };
     }
     const propertySources = { owner_distribution: ["property_withdrawals", "Owner Distribution"],
+      owner_balance_adjustment: ["owner_balance_adjustments", "Balance adjustment"],
       owner_close_correction: ["owner_close_corrections", model.organizationId === PILOT_ORGANIZATION_ID && model.presentationVersion === 2 ? "Owner balance" : "Correction"] } as const;
     const propertySource = propertySources[type as keyof typeof propertySources];
     if (propertySource) {
@@ -195,7 +197,10 @@ export async function loadStatementLineDetails(
       const details: SourceDetail[] = [];
       for (const source of line.sources) details.push(await resolve(source.sourceType, source.sourceLineId, 0, source.sourceFingerprint));
       const joined = (key: keyof StatementTransactionDetail) => [...new Set(details.map(detail => detail[key]).filter(Boolean))].join(", ");
-      const description = joined("description");
+      // Use the frozen reason, including the original reason on a removal.
+      const description = line.sources.every(source => source.sourceType === "owner_balance_adjustment")
+        ? line.description.replace(/\s+(?:·|\|)\s+(?:ips_held_owner_cash|owner_due_to_ips)$/i, "")
+        : joined("description");
       output[line.lineNumber] = { unit: joined("unit"), name: joined("name"), category: joined("category"), ...(description ? { description } : {}),
         unitIds: [...new Set(details.map(detail => detail.unitId))] };
     }));

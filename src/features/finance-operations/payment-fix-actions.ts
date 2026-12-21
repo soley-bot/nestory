@@ -26,6 +26,10 @@ const paymentErrorRules: readonly FinanceErrorRule[] = [
     message: "The amount is higher than the unpaid balance. Check the bill and enter the amount received." },
   { pattern: /tenant_rent_date_intervening_deduction/,
     message: "There is an owner deduction or payout before the new date. Ask a finance admin to check its funding." },
+  { pattern: /tenant_rent_date_before_payment_required/,
+    message: "This receipt funds an earlier payment. Choose a received date on or before that payment." },
+  { pattern: /tenant_rent_date_funding_mismatch/,
+    message: "The funding amounts do not match. Nothing changed. Ask a finance admin to check the receipt." },
   { pattern: /tenant_rent_date_unsupported/,
     message: "This payment covers other charges. Ask a finance admin to review the split." },
   { pattern: /tenant_rent_date_fee_changed/,
@@ -59,7 +63,7 @@ async function afterSave(paymentId: string, formData: FormData, throughIps: bool
   const saved = dateOnly ? "Received date saved." : "Payment saved.";
   try {
     refreshPaymentViews();
-    if (!throughIps) return { status: "success", paymentId, message: "Owner payment corrected. The original stays in history." };
+    if (!throughIps) return { status: "success", paymentId, message: "Rent received by the owner was corrected. The original stays in history." };
     const pdf = copyFinancialGeneration(formData, new FormData());
     pdf.set("paymentId", paymentId);
     const result = await retryTenantReceiptPdfAction({}, pdf);
@@ -74,7 +78,7 @@ async function afterSave(paymentId: string, formData: FormData, throughIps: bool
     }
   } catch (error) {
     unstable_rethrow(error);
-    if (!throughIps) return { status: "success", paymentId, message: "Owner payment saved. Refresh the invoice to see it." };
+    if (!throughIps) return { status: "success", paymentId, message: "Rent received by the owner was saved. Refresh the invoice to see it." };
   }
   return { status: "success", paymentId, publicationStatus: "failed",
     message: `${saved} Use Create receipt again to get the updated PDF.` };

@@ -48,6 +48,26 @@ const rent: Records = {
   units: [{ id: "unit", unit_number: "The PEAK #2807" }],
 };
 describe("statement source unit attribution", () => {
+  it("shows the saved adjustment reason on the statement", async () => {
+    const model = fixture("owner_balance_adjustment");
+    model.lines[0]!.description = "Balance adjustment: October correction · ips_held_owner_cash";
+    const rows = { owner_balance_adjustments: [{ id: "source" }] };
+    model.lines[0]!.signedAmount = money("-40.00");
+    model.components[0]!.movementAmount = money("-40.00");
+    model.components[0]!.closingAmount = money("1210.00");
+    const transactionDetails = await loadStatementTransactionDetails(client(model, rows), model, identity, finance(model, rows));
+    expect(transactionDetails[1])
+      .toMatchObject({ category: "Balance adjustment", description: "Balance adjustment: October correction" });
+    const presentation = { ...identity, propertyLabel: "Property", transactionDetails, correctionSources: new Map() };
+    const pdf = Buffer.from(buildOwnerStatementPdf(model, presentation)).toString("latin1");
+    const sheet = strFromU8(unzipSync(buildOwnerStatementXlsx(model, presentation))["xl/worksheets/sheet1.xml"]);
+    expect(sheet).toContain(">Adjustment<");
+    for (const output of [pdf, sheet]) {
+      expect(output).toContain("October");
+      expect(output).toContain("correction");
+      expect(output).not.toContain("ips_held_owner_cash");
+    }
+  });
   it("enriches a retained deposit credit through checked lineage without changing frozen money", async () => {
     const model = fixture("retained_deposit_owner_credit");
     model.organizationId = "00000000-0000-4000-8000-000000000001";

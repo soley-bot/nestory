@@ -332,6 +332,21 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
     for (const event of result.data ?? []) contributionUnits.set(event.id, event.unit_id);
   }
   const unitLabels = new Map((readContext.units ?? []).map(unit => [unit.id, unit.unit_number]));
+  const adjustmentIds = [...new Set(sources.filter(source => source.sourceType === "owner_balance_adjustment").map(source => source.sourceLineId))];
+  const adjustments = new Map<string, { reason: string; reversal_of_id: string | null }>();
+  const removedAdjustments = new Set<string>();
+  for (let offset = 0; offset < adjustmentIds.length; offset += 200) {
+    const ids = adjustmentIds.slice(offset, offset + 200);
+    const result = await supabase.from("owner_balance_adjustments").select("id, reason, reversal_of_id")
+      .eq("organization_id", context.organizationId).eq("property_id", propertyId).in("id", ids);
+    if (result.error) throw new Error("Unable to load balance adjustment details.");
+    for (const row of result.data ?? []) adjustments.set(row.id, row);
+    // A removal can be dated in another month than the page shows.
+    const removals = await supabase.from("owner_balance_adjustments").select("reversal_of_id")
+      .eq("organization_id", context.organizationId).in("reversal_of_id", ids);
+    if (removals.error) throw new Error("Unable to load balance adjustment details.");
+    for (const row of removals.data ?? []) if (row.reversal_of_id) removedAdjustments.add(row.reversal_of_id);
+  }
   const retainedUnits = new Map(await Promise.all(sources.filter(source => source.sourceType === "retained_deposit_owner_credit").map(async source => {
     const detail = await retainedDepositStatementDetail(supabase as unknown as RetainedDepositStatementClient, {
       organizationId: context.organizationId, propertyId, ownerPersonId,
@@ -364,6 +379,11 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
       sourceType: row.source_type,
     })),
     sources: sources.map(source => {
+      const adjustment = adjustments.get(source.sourceLineId);
+      if (source.sourceType === "owner_balance_adjustment" && adjustment) {
+        return { ...source, adjustment: { reason: adjustment.reason, removesAdjustment: Boolean(adjustment.reversal_of_id),
+          removed: removedAdjustments.has(source.sourceLineId) } };
+      }
       const retained = retainedUnits.get(source.sourceLineId);
       if (source.sourceType === "retained_deposit_owner_credit" && retained) return { ...source, unitId: retained.unitId, unitLabel: retained.unit };
       const unitId = contributionUnits.get(source.sourceLineId);

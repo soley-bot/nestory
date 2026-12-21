@@ -73,6 +73,90 @@ SELECT public.allocate_owner_event(c.org,'tenant_rent_receipt',a.id,'receipt-dat
 SELECT public.flag_finance_entry_not_clear(org,'tenant_invoice_payment',payment_id,false,'Check reference evidence') FROM date_case;
 UPDATE date_case SET original_source=public.get_tenant_commercial_document_publication_source(org,'receipt',payment_id);
 
+SAVEPOINT payout_case;
+UPDATE date_case SET replacement_id=payment_id;
+-- Two independent payouts reserve 40 of the 120. A later date may reach the
+-- first payout but must never pass it. Neither payout may be reposted.
+SELECT public.record_owner_distribution(org,property_id,owner_id,'USD',30,month-2,'First payout','date-payout-one') FROM date_case;
+SELECT public.record_owner_distribution(org,property_id,owner_id,'USD',10,month-1,'Second payout','date-payout-two') FROM date_case;
+SELECT throws_ok($$SELECT public.change_tenant_rent_receipt_date(org,invoice_id,replacement_id,month-5,month-1,'date-after-payout') FROM date_case$$,
+ '23514','tenant_rent_date_before_payment_required','cannot leave the first payout unfunded');
+RESET ROLE;
+CREATE TEMP TABLE original_payouts AS SELECT w.* FROM public.property_withdrawals w JOIN date_case c ON w.property_id=c.property_id;
+CREATE FUNCTION pg_temp.fail_carried_reservation() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'simulated funding failure'; END; $$;
+CREATE TRIGGER fail_carried_reservation AFTER INSERT ON public.owner_cash_source_consumptions
+ FOR EACH ROW EXECUTE FUNCTION pg_temp.fail_carried_reservation();
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT public.change_tenant_rent_receipt_date(org,invoice_id,replacement_id,month-5,month-2,'date-same-as-payout') FROM date_case$$,
+ 'P0001','simulated funding failure','late failure rolls back reversal, replacement, reservations and claim');
+RESET ROLE;
+DROP TRIGGER fail_carried_reservation ON public.owner_cash_source_consumptions;
+SELECT is((SELECT count(*) FROM public.tenant_invoice_payments p JOIN date_case c ON p.invoice_id=c.invoice_id),1::bigint,
+ 'no payment was added by either failed change');
+SET LOCAL ROLE authenticated;
+UPDATE date_case SET second_replacement_id=public.change_tenant_rent_receipt_date(org,invoice_id,replacement_id,month-5,month-2,'date-same-as-payout');
+SELECT is((SELECT public.change_tenant_rent_receipt_date(org,invoice_id,replacement_id,month-5,month-2,'date-same-as-payout') FROM date_case),
+ (SELECT second_replacement_id FROM date_case),'funded receipt retry returns the same replacement');
+UPDATE date_case SET replacement_id=public.change_tenant_rent_receipt_date(org,invoice_id,second_replacement_id,month-2,month-5,'date-restore-payout');
+RESET ROLE;
+SELECT is((SELECT count(*) FROM (SELECT * FROM original_payouts EXCEPT SELECT * FROM public.property_withdrawals) changed),
+ 0::bigint,'both payouts stay exactly as posted');
+SELECT is((SELECT count(*) FROM public.property_withdrawals w JOIN date_case c ON w.property_id=c.property_id),
+ 2::bigint,'no payout is duplicated');
+SELECT is((SELECT array_agg(r.consumed_amount ORDER BY r.consumed_amount)
+ FROM public.owner_cash_source_consumptions r
+ JOIN public.owner_component_movements m ON m.id=r.source_movement_id
+ JOIN date_case c ON m.property_id=c.property_id AND m.organization_id=c.org
+ WHERE NOT EXISTS (SELECT FROM public.owner_component_movements rev WHERE rev.reversal_of_movement_id=m.id)),
+ ARRAY[10,30]::numeric[],'only the current source carries both live reservations after repeated corrections');
+SELECT is((SELECT count(*) FROM app_private.financial_idempotency_requests r JOIN date_case c ON c.org=r.organization_id
+ WHERE r.operation='change_tenant_rent_receipt_date' AND r.status='completed'
+ AND r.result_ids->'fundingTransfers'->0->>'reserved'='40.00'),2::bigint,'both transfers remain auditable');
+SELECT ok(NOT has_function_privilege('authenticated','app_private.carry_rent_date_reservations(uuid,uuid,uuid,date)','EXECUTE'),
+ 'a caller cannot copy reservations directly');
+SET LOCAL ROLE authenticated;
+SELECT throws_like($$SELECT public.reverse_tenant_invoice_payment(org,replacement_id,month-5,'Ordinary reversal','rent-date-fake:reverse:2026-01-01') FROM date_case$$,
+ 'dependent_owner_cash:%','an ordinary reversal cannot imitate the internal correction key');
+SELECT throws_ok($$SELECT public.record_owner_distribution(org,property_id,owner_id,'USD',80.01,month-1,'Too much','date-payout-excess') FROM date_case$$,
+ '23514','insufficient_authoritative_held_cash','the consumed 40 cannot be spent again');
+SELECT public.reverse_property_withdrawal(c.org,w.id,w.withdrawal_date,'Remove first payout','date-payout-undo-one')
+ FROM date_case c JOIN public.property_withdrawals w ON w.property_id=c.property_id AND w.idempotency_key='date-payout-one';
+SELECT throws_like($$SELECT public.reverse_tenant_invoice_payment(org,replacement_id,month-5,'Still used','date-reverse-still-used') FROM date_case$$,
+ 'dependent_owner_cash:%','one remaining payout still protects the receipt');
+SELECT public.reverse_property_withdrawal(c.org,w.id,w.withdrawal_date,'Remove second payout','date-payout-undo-two')
+ FROM date_case c JOIN public.property_withdrawals w ON w.property_id=c.property_id AND w.idempotency_key='date-payout-two';
+SELECT lives_ok($$SELECT public.reverse_tenant_invoice_payment(org,replacement_id,month-5,'Both released','reverse-after-release') FROM date_case$$,
+ 'after both releases the replacement can be reversed normally');
+ROLLBACK TO payout_case;
+
+SAVEPOINT fee_case;
+RESET ROLE;
+SELECT app_private.apply_available_owner_cash(org,property_id,month,actor) FROM date_case;
+SELECT public.allocate_owner_event(c.org,'management_fee_occurrence',f.id,'date-fee-'||f.id)
+ FROM date_case c JOIN public.management_fee_occurrences f ON f.tenant_invoice_id=c.invoice_id;
+SELECT public.allocate_owner_event(c.org,'owner_invoice_payment',a.id,'date-fee-cash-'||a.id)
+ FROM date_case c JOIN public.owner_charge_cash_allocations a ON a.organization_id=c.org AND a.property_id=c.property_id;
+CREATE TEMP TABLE posted_fee AS SELECT a.* FROM public.owner_charge_cash_allocations a JOIN date_case c ON a.property_id=c.property_id;
+SET LOCAL ROLE authenticated;
+UPDATE date_case SET replacement_id=public.change_tenant_rent_receipt_date(org,invoice_id,payment_id,month-5,month,'date-cross-month-with-fee');
+RESET ROLE;
+SELECT is((SELECT jsonb_agg(to_jsonb(a)) FROM public.owner_charge_cash_allocations a JOIN date_case c ON a.property_id=c.property_id),
+ (SELECT jsonb_agg(to_jsonb(f)) FROM posted_fee f),'moving into the fee month preserves the posted fee exactly');
+SELECT is((SELECT sum(r.consumed_amount) FROM public.owner_cash_source_consumptions r
+ JOIN public.owner_component_movements m ON m.id=r.source_movement_id JOIN date_case c ON c.property_id=m.property_id
+ WHERE m.event_date=c.month),12::numeric,'the same fee stays reserved against the new receipt');
+ROLLBACK TO fee_case;
+
+SAVEPOINT adjustment_case;
+SELECT public.record_owner_balance_adjustment(org,property_id,owner_id,month-2,-60,'Reviewed balance reduction','receipt-adjustment') FROM date_case;
+SELECT throws_ok($$SELECT public.change_tenant_rent_receipt_date(org,invoice_id,payment_id,month-5,month-1,'date-after-adjustment') FROM date_case$$,
+ '23514','tenant_rent_date_before_payment_required','receipt cannot move past a reduction that spent its funds');
+UPDATE date_case SET replacement_id=public.change_tenant_rent_receipt_date(org,invoice_id,payment_id,month-5,month-2,'date-with-adjustment');
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m JOIN date_case c ON m.property_id=c.property_id
+ WHERE m.component='ips_held_owner_cash'),60::numeric,'a funded adjustment survives the date change exactly once');
+ROLLBACK TO adjustment_case;
+
 SELECT throws_ok(format('SELECT public.change_tenant_rent_receipt_date(%L,%L,%L,%L,%L,%L)',org,invoice_id,payment_id,month-4,month,'receipt-date-stale'),
  '23514','tenant_rent_date_source_changed','rejects stale original date before changing money') FROM date_case;
 SELECT is((SELECT count(*)::integer FROM public.tenant_invoice_payments p,date_case c WHERE p.organization_id=c.org AND p.invoice_id=c.invoice_id),1,

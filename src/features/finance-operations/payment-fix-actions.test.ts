@@ -153,6 +153,8 @@ describe("fix tenant payment", () => {
     ["tenant_rent_date_owner_roster_changed", "owner record"],
     ["financial_generation_stale", "earlier financial session"],
     ["tenant_rent_date_owner_period_closed", "closed"],
+    ["tenant_rent_date_before_payment_required", "on or before"],
+    ["tenant_rent_date_funding_mismatch", "Nothing changed"],
     ["dependent_owner_cash", "funds another payment"],
   ])("never falls back to separate cancellation or recording on %s", async (message, text) => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message } });

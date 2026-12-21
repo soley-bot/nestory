@@ -38,7 +38,7 @@ function cents(value: string) {
 }
 
 function readQueue({ organizationId, propertyId, monthStart, end, client }: ReadScope) {
-  return readReportSource("Owner payment timing", (from, to) =>
+  return readReportSource("Rent receipts and owner deductions", (from, to) =>
     client.rpc("get_owner_event_allocation_queue", {
       p_organization_id: organizationId, p_property_id: propertyId, p_period_start: monthStart,
       p_period_end: end, p_currency: "USD",
