@@ -110,4 +110,68 @@ $b$)
 END;
 $source$;
 
+-- The matched custody lines depend on the entire reviewed deposit. Keep
+-- the original reversal protection and serialize it with the first match.
+CREATE OR REPLACE FUNCTION app_private.protect_credited_deposit() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+  PERFORM 1 FROM public.lease_deposits d
+    WHERE d.organization_id=NEW.organization_id AND d.id=NEW.lease_deposit_id FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM public.lease_deposit_events e
+    JOIN public.owner_event_allocation_sets s ON s.organization_id=e.organization_id AND s.source_line_id=e.id
+    WHERE e.organization_id=NEW.organization_id AND e.lease_deposit_id=NEW.lease_deposit_id
+      AND (s.source_type='security_deposit_retained'
+        OR (NEW.reversal_of_id IS NOT NULL AND s.source_type='retained_deposit_owner_credit'))) THEN
+    RAISE EXCEPTION 'Deposit already credited to owner. Review the owner credit first.' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION app_private.protect_credited_deposit() FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE TRIGGER protect_settled_deposit_history BEFORE INSERT ON public.lease_deposit_events
+  FOR EACH ROW WHEN (NEW.reversal_of_id IS NULL AND NEW.organization_id='752a87b8-bd04-4a45-9cb8-00687af66e73'::uuid)
+  EXECUTE FUNCTION app_private.protect_credited_deposit();
+
+-- A correction to the original contribution also requires reviewing
+-- custody first. Never protect unrelated contributions to the same account.
+CREATE FUNCTION app_private.lock_reviewed_deposit_settlement() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  deposit uuid;
+  credit uuid;
+BEGIN
+  IF TG_TABLE_NAME='owner_cash_events' THEN
+    SELECT net.id INTO credit FROM public.owner_event_allocation_sets net
+    WHERE net.organization_id=NEW.organization_id AND net.source_type='owner_contribution'
+      AND net.source_line_id=NEW.reversal_of_id AND encode(sha256(convert_to(net.id::text,'UTF8')),'hex')=
+        '8f5ca59d23cb1753d3008b482a17ee50ddaa577b80995b8e16d3fcc534d9fc54' FOR UPDATE;
+    IF FOUND AND EXISTS (SELECT FROM public.owner_event_allocation_sets posted
+        WHERE posted.organization_id=NEW.organization_id AND posted.property_id=NEW.property_id
+          AND posted.source_type='security_deposit_retained') THEN
+      RAISE EXCEPTION 'Review matched deposit custody first' USING ERRCODE='23514';
+    END IF;
+  ELSE
+    SELECT d.id INTO STRICT deposit FROM public.lease_deposits d
+      WHERE d.organization_id=NEW.organization_id AND d.id=NEW.source_id FOR UPDATE;
+    PERFORM 1 FROM public.owner_event_allocation_sets net
+      WHERE net.organization_id=NEW.organization_id AND net.property_id=NEW.property_id
+        AND net.source_type='owner_contribution' AND net.explicit_owner_person_id=NEW.explicit_owner_person_id
+      ORDER BY net.id FOR UPDATE;
+    IF NEW.explicit_owner_person_id IS NULL OR app_private.reviewed_net_deposit_owner(NEW.organization_id,deposit)
+        IS DISTINCT FROM NEW.explicit_owner_person_id THEN
+      RAISE EXCEPTION 'Reviewed deposit changed' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION app_private.lock_reviewed_deposit_settlement() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER lock_reviewed_deposit_settlement BEFORE INSERT ON public.owner_event_allocation_sets
+  FOR EACH ROW WHEN (NEW.source_type='security_deposit_retained')
+  EXECUTE FUNCTION app_private.lock_reviewed_deposit_settlement();
+CREATE TRIGGER protect_reviewed_net_contribution BEFORE INSERT ON public.owner_cash_events
+  FOR EACH ROW WHEN (NEW.reversal_of_id IS NOT NULL AND NEW.organization_id='752a87b8-bd04-4a45-9cb8-00687af66e73'::uuid)
+  EXECUTE FUNCTION app_private.lock_reviewed_deposit_settlement();
+
 COMMIT;

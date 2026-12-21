@@ -133,6 +133,9 @@ SET LOCAL ROLE authenticated;
 SELECT public.allocate_owner_event(org,'security_deposit_receipt',old_receipt,'settled-old-receipt') FROM split_scope;
 SELECT public.prepare_pilot_owner_statement_draft(org,property,owner,'2026-10-01','net-deposit-'||n)
  FROM split_scope CROSS JOIN generate_series(1,2) n;
+SELECT throws_ok($$SELECT public.reverse_lease_deposit_event(org,retained,'2026-10-15','Reversal after matching')
+ FROM split_scope$$,'23514','Deposit already credited to owner. Review the owner credit first.',
+ 'ordinary reversal cannot invalidate an already matched retention');
 SELECT is((SELECT count(*) FROM split_scope s CROSS JOIN LATERAL
   public.get_owner_event_allocation_queue(s.org,s.property,'USD','2026-10-01','2026-10-31') q
   WHERE q.allocation_state<>'allocated'),0::bigint,'all settled deposit sources matched');
