@@ -497,7 +497,7 @@ async function loadOwnerAccountRegister({
       );
       const period = periods.find((item) => item.monthStart === periodStart) ?? null;
       const capacity = mapWithdrawalCapacity(capacityResult.data);
-      const queue = queueByProperty.get(assignment.property_id) ?? [];
+      const queue = (queueByProperty.get(assignment.property_id) ?? []).filter(item => item.allocationState !== "allocated");
       const issueCodes = Array.from(
         new Set(
           queue.map(
@@ -513,6 +513,7 @@ async function loadOwnerAccountRegister({
         .find((value): value is string => value !== null) ?? null;
 
       return {
+        ownerBalance: capacity.ownerBalance,
         availableAmount:
           period && capacity.status === "available"
             ? capacity.availableWithdrawal
@@ -607,6 +608,25 @@ function mapQueue(rows: OwnerEventQueueRow[]) {
   }));
 }
 
+function readOwnerBalance(row: Record<string, unknown>, held: string) {
+  // Old and non-Pilot responses only describe withdrawal capacity.
+  if (!("owner_balance" in row)) return undefined;
+  const amount = row.owner_balance;
+  const postedDue = row.posted_owner_due;
+  const pendingCharges = row.pending_owner_charges;
+  const pendingCount = row.pending_charge_count;
+  const money = (input: unknown): input is string =>
+    typeof input === "string" && /^-?(?:0|[1-9]\d{0,12})\.\d{2}$/.test(input);
+  const cents = (value: string) => BigInt(value.replace(".", ""));
+  if (!money(amount) || !money(postedDue) || !money(pendingCharges) ||
+      typeof pendingCount !== "number" || !Number.isSafeInteger(pendingCount) || pendingCount < 0 ||
+      (pendingCount === 0 && cents(pendingCharges) !== BigInt(0)) ||
+      cents(amount) !== cents(held) - cents(postedDue) - cents(pendingCharges)) {
+    throw new Error("Invalid owner balance breakdown.");
+  }
+  return { amount, postedDue, pendingCharges, pendingCount };
+}
+
 function mapWithdrawalCapacity(value: unknown): OwnerWithdrawalCapacity {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Invalid authoritative owner distribution capacity.");
@@ -623,11 +643,11 @@ function mapWithdrawalCapacity(value: unknown): OwnerWithdrawalCapacity {
   ) {
     throw new Error("Invalid authoritative owner distribution capacity.");
   }
+  const authoritativeHeldCash = canonicalizeSignedOwnerOpeningAmount(row.authoritative_held_cash);
   return {
+    ownerBalance: readOwnerBalance(row, authoritativeHeldCash),
     asOfDate: row.as_of_date,
-    authoritativeHeldCash: canonicalizeSignedOwnerOpeningAmount(
-      row.authoritative_held_cash,
-    ),
+    authoritativeHeldCash,
     availableWithdrawal: row.available_withdrawal === null
       ? null
       : canonicalizeSignedOwnerOpeningAmount(row.available_withdrawal),

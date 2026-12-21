@@ -7,7 +7,7 @@ import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } fr
 import { requireSuperAdminContext } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { formatDate } from "@/lib/dates/format";
-import { canonicalizeOwnerOpeningAmount } from "./owner-balance.money";
+import { canonicalizeOwnerOpeningAmount, previewBalanceChange } from "./owner-balance.money";
 
 export type OwnerBalanceAdjustmentState = { status: "idle" | "error" | "success"; message?: string };
 
@@ -20,10 +20,16 @@ const reason = z.string().trim().min(3, "Write why, in at least 3 characters.").
 const key = z.string().trim().min(8).max(120);
 const direction = z.enum(["add", "take"], { message: "Choose Add to balance or Take from balance." });
 const recordSchema = z.object({ propertyId: uuid, ownerPersonId: uuid, adjustmentDate: date, amount: z.string(), direction, reason, idempotencyKey: key });
+const targetSchema = recordSchema.extend({
+  direction: z.literal("balance"), expectedBalance: z.string().regex(/^-?(?:0|[1-9]\d{0,12})\.\d{2}$/),
+  balanceMonth: z.string().regex(/^\d{4}-\d{2}$/),
+});
 const editSchema = z.object({ propertyId: uuid, adjustmentId: uuid, adjustmentDate: date, amount: z.string(), direction, reason, idempotencyKey: key });
 const removeSchema = z.object({ propertyId: uuid, adjustmentId: uuid, reason, idempotencyKey: key });
 
 const RULES: readonly FinanceErrorRule[] = [
+  { pattern: /owner_balance_target_stale/, message: "The balance changed. Refresh the account and check the new balance before saving." },
+  { pattern: /owner_balance_target_invalid/, message: "Check the new balance and try again." },
   { pattern: /owner_balance_adjustment_forbidden|forbidden|permission/, message: "Only a Super Admin can change an owner balance." },
   { pattern: /date_in_future/, message: "Choose today or an earlier date." },
   { pattern: /period_closed|financial_month_locked|month_locked|_closed\b/, message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
@@ -69,20 +75,28 @@ function describe(amount: string, day: string) {
 }
 
 export async function recordOwnerBalanceAdjustmentAction(_previous: OwnerBalanceAdjustmentState, formData: FormData): Promise<OwnerBalanceAdjustmentState> {
-  const parsed = recordSchema.safeParse(financialFormValues(formData));
+  const parsed = z.discriminatedUnion("direction", [recordSchema, targetSchema]).safeParse(financialFormValues(formData));
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0].message };
   const input = parsed.data;
-  const value = signedAmount(input.amount, input.direction);
+  const preview = input.direction === "balance" && input.balanceMonth === input.adjustmentDate.slice(0, 7)
+    ? previewBalanceChange(input.expectedBalance, input.amount, "balance") : null;
+  const value = input.direction === "balance"
+    ? preview ? signedAmount(preview.amount, preview.direction) : { error: "Check the new balance and choose a date in the selected month." }
+    : signedAmount(input.amount, input.direction);
   if ("error" in value) return { status: "error", message: value.error };
   const context = await requireSuperAdminContext();
   const supabase = await createSupabaseServerClient(formData);
+  const args = {
+    p_organization_id: context.organizationId, p_property_id: input.propertyId,
+    p_owner_person_id: input.ownerPersonId, p_adjustment_date: input.adjustmentDate,
+    p_reason: input.reason, p_idempotency_key: input.idempotencyKey,
+  };
   try {
-    const result = await supabase.rpc("record_owner_balance_adjustment", {
-      p_organization_id: context.organizationId, p_property_id: input.propertyId,
-      p_owner_person_id: input.ownerPersonId, p_adjustment_date: input.adjustmentDate,
-      p_signed_amount: value.amount, p_reason: input.reason,
-      p_idempotency_key: input.idempotencyKey,
-    });
+    const result = input.direction === "balance" && preview
+      ? await supabase.rpc("record_owner_balance_target", {
+          ...args, p_expected_balance: input.expectedBalance, p_target_balance: preview.result,
+        })
+      : await supabase.rpc("record_owner_balance_adjustment", { ...args, p_signed_amount: value.amount });
     if (result.error) return { status: "error", message: commandError(result.error, "recordOwnerBalanceAdjustment") };
   } catch { return { status: "error", message: "The adjustment could not be saved. Refresh the page and check before you try again." }; }
   refresh(input.propertyId);

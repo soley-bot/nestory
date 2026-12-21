@@ -13707,6 +13707,19 @@ export type Database = {
         }
         Returns: Json
       }
+      record_owner_balance_target: {
+        Args: {
+          p_adjustment_date: string
+          p_expected_balance: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_owner_person_id: string
+          p_property_id: string
+          p_reason: string
+          p_target_balance: string
+        }
+        Returns: Json
+      }
       record_owner_cash_event: {
         Args: {
           p_amount: number
