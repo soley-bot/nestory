@@ -54,6 +54,16 @@ describe("Expense deduction correction", () => {
     }
     expect(mocks.client).not.toHaveBeenCalled();
   });
+  it("requires an explicit carry and a date in the following month", async () => {
+    for (const date of ["2026-10-03", "2026-12-01", "2026-09-01"]) {
+      expect((await saveExpenseDeduction(form({ mode: "carry", newDate: date }))).status).toBe("error");
+    }
+    expect(mocks.client).not.toHaveBeenCalled();
+    mocks.rpc.mockResolvedValueOnce({ data: { ...record, date: "2027-01-03", replacementId: "80000000-0000-4000-8000-000000000005" } });
+    const carry = form({ originalDate: "2026-12-05", mode: "carry", newDate: "2027-01-03" });
+    expect((await saveExpenseDeduction(carry)).status).toBe("success");
+    expect(mocks.rpc).toHaveBeenCalledOnce();
+  });
   it("blocks other organizations, roles and missing payment permissions", async () => {
     for (const change of [{ organizationId: "elsewhere" }, { role: "finance_member" }, { capabilities: { canOperateFinance: false } }]) {
       mocks.auth.mockResolvedValueOnce({ ...auth, ...change });

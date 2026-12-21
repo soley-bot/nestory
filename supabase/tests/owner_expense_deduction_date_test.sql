@@ -167,6 +167,44 @@ SELECT ok(NOT has_function_privilege('authenticated',
  'app_private.requeue_dated_owner_deduction(uuid,uuid,uuid,date,uuid)','EXECUTE'),
  'the internal rematch cannot be called directly');
 
+-- A bill with two deductions. Post the funded one first. The rest
+-- stays owed until the first receipt of the following month.
+SAVEPOINT receipt_next_month;
+RESET ROLE;
+SET LOCAL session_replication_role=replica;
+SELECT pg_temp.seed_rent(t,32,30) FROM timing_case t WHERE scenario='split';
+SET LOCAL session_replication_role=origin;
+SET LOCAL ROLE authenticated;
+SELECT public.allocate_owner_event(t.org,'tenant_rent_receipt',a.id,'carry-rent-'||a.id)
+ FROM timing_case t JOIN public.tenant_invoice_payment_allocations a ON a.invoice_id=t.rent_invoice
+ WHERE t.scenario='split' AND a.amount=30;
+SELECT throws_ok($$SELECT pg_temp.change_timing('split',32,'carry-already-funded',60)$$,
+ '23514','expense_timing_prior_cash','a funded expense stays in its month');
+SELECT public.allocate_owner_event(org,'owner_paid_cost',responsibility_id,'carry-cost') FROM timing_case WHERE scenario='split';
+SELECT public.allocate_owner_event(t.org,'owner_invoice_payment',c.id,'carry-earlier')
+ FROM timing_case t JOIN public.owner_charge_cash_allocations c ON c.property_id=t.property_id
+ WHERE t.scenario='split' AND c.amount=25.25;
+SELECT throws_ok($$SELECT pg_temp.change_timing('split',33,'carry-wrong-day',60)$$,
+ '22023','expense_timing_invalid','a later date without posted rent cannot carry the cost');
+SELECT is(pg_temp.change_timing('split',32,'carry-next-rent',60)->>'date',(month_start+32)::text,
+ 'the remaining deduction follows the next rent receipt') FROM timing_case WHERE scenario='split';
+SELECT is(pg_temp.change_timing('split',32,'carry-next-rent',60)->>'amount','60',
+ 'replaying the correction returns the saved amount');
+SELECT is(public.prepare_pilot_owner_statement_draft(org,property_id,owner_id,month_start,'carry-first-month')->>'status',
+ 'ready','earlier draft reconciles') FROM timing_case WHERE scenario='split';
+SELECT is(public.prepare_pilot_owner_statement_draft(org,property_id,owner_id,(month_start+interval '1 month')::date,'carry-second-month')->>'status',
+ 'ready','following draft reconciles') FROM timing_case WHERE scenario='split';
+RESET ROLE;
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m
+ WHERE m.property_id=t.property_id AND m.component='owner_due_to_ips' AND m.event_date<t.month_start+32),
+ 60::numeric,'IPS is owed the remaining amount before rent arrives') FROM timing_case t WHERE scenario='split';
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m
+ WHERE m.property_id=t.property_id AND m.component='ips_held_owner_cash'),
+ 14.75::numeric,'two receipts cover both deductions exactly once') FROM timing_case t WHERE scenario='split';
+SELECT is((SELECT paid_date FROM public.finance_payments WHERE id=t.vendor_payment),t.month_start+1,
+ 'the original vendor payment stays in the earlier month') FROM timing_case t WHERE scenario='split';
+ROLLBACK TO receipt_next_month;
+
 -- No later receipt yet. Moving the reservation would leave the later
 -- deduction short. The entire retry must be rolled back.
 SAVEPOINT insufficient_total;
@@ -250,7 +288,7 @@ SELECT throws_ok($$SELECT pg_temp.change_timing('later',3,'timing-too-early')$$,
 SELECT throws_ok($$SELECT pg_temp.change_timing('later',6,'timing-wrong-amount',85.26)$$,
  '23514','expense_timing_changed','a stale amount is rejected');
 SELECT throws_ok($$SELECT pg_temp.change_timing('later',33,'timing-other-month')$$,
- '22023','expense_timing_invalid','moving a debit to another month is rejected');
+ '22023','expense_timing_invalid','moving a debit without a matching next-month receipt is rejected');
 SELECT throws_ok($$SELECT pg_temp.change_timing('later',0,'timing-before-vendor')$$,
  '22023','expense_timing_invalid','the owner deduction cannot predate the vendor payment');
 SELECT throws_ok($$SELECT public.correct_pending_expense_deduction_date(t.org,t.property_id,other.owner_id,

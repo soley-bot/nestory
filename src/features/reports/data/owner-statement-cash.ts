@@ -183,6 +183,7 @@ const ownerStatementSourceLabels: Record<string, string> = {
   owner_reimbursement: "Owner reimbursement",
   reversal: "Reversal",
   security_deposit_receipt: "Security deposit received",
+  security_deposit_retained: "Security deposit retained",
   security_deposit_refund: "Security deposit refunded",
   tenant_rent_receipt: "Rent received",
 };

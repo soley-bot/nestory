@@ -165,11 +165,12 @@ export async function loadStatementLineDetails(
         ownerPersonId: model.ownerPersonId, depositEventId: id, sourceFingerprint: fingerprint,
       }, finance);
     }
-    if (type === "security_deposit_receipt" || type === "security_deposit_refund") {
+    if (type === "security_deposit_receipt" || type === "security_deposit_refund" || type === "security_deposit_retained") {
       const event = await required("lease_deposit_events", "id, property_id, lease_deposit_id", id);
       const deposit = await required("lease_deposits", "id, lease_id", value(event, "lease_deposit_id"));
       const lease = await required("leases", "id, property_id, unit_id", value(deposit, "lease_id"));
-      return { ...unit(lease), name: "", category: type === "security_deposit_receipt" ? "Security Deposit" : "Security Deposit Refund" };
+      return { ...unit(lease), name: "", category: type === "security_deposit_receipt" ? "Security Deposit"
+        : type === "security_deposit_retained" ? "Security Deposit Retained" : "Security Deposit Refund" };
     }
     // These sources have no unit assignment in their authoritative schema.
     if (type === "owner_component_transfer") {

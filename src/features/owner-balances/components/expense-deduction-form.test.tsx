@@ -118,6 +118,22 @@ describe("correct one pending expense deduction", () => {
     expect(screen.queryByRole("button", { name: /rent date/ })).toBeNull();
   });
 
+  it("uses a separate next-month date without changing the original bill", async () => {
+    const { onSaved } = mount(charge, 3, "2026-10-09");
+    save.mockResolvedValue({ status: "success", message: "Date saved" });
+    fireEvent.click(screen.getByRole("radio", { name: "Use next month’s rent" }));
+    expect(screen.queryByRole("button", { name: /rent date/ })).toBeNull();
+    setDate("2026-10-09");
+    expect(screen.getByRole("button", { name: "Save date" }).matches(":disabled")).toBe(true);
+    setDate("2026-11-08");
+    expect(screen.getByRole("status").textContent).toContain("05 Oct 2026 to 08 Nov 2026");
+    fireEvent.click(screen.getByRole("button", { name: "Save date" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(Object.fromEntries(save.mock.calls[0][0])).toMatchObject({
+      mode: "carry", originalDate: "2026-10-05", newDate: "2026-11-08", amountCents: "17300",
+    });
+  });
+
   it("keeps each choice and its reason separate for keyboard users", async () => {
     // jsdom lacks CSS.escape, which user-event uses for the plain radio name "mode".
     vi.stubGlobal("CSS", { escape: (name: string) => name });
