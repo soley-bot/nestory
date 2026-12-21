@@ -177,6 +177,7 @@ export async function loadStatementLineDetails(
       return { unit: "Property-level", unitId: null, name: identity.ownerName, category: "Balance Transfer" };
     }
     const propertySources = { owner_distribution: ["property_withdrawals", "Owner Distribution"],
+      owner_balance_adjustment: ["owner_balance_adjustments", "Balance adjustment"],
       owner_close_correction: ["owner_close_corrections", model.organizationId === PILOT_ORGANIZATION_ID && model.presentationVersion === 2 ? "Owner balance" : "Correction"] } as const;
     const propertySource = propertySources[type as keyof typeof propertySources];
     if (propertySource) {

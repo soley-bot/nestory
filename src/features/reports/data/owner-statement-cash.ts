@@ -166,6 +166,7 @@ const ownerStatementSourceLabels: Record<string, string> = {
   retained_deposit_owner_credit: "Retained deposit credit",
   deposit_rent_application: "Deposit reclassification",
   management_fee_occurrence: "Management fee",
+  owner_balance_adjustment: "Balance adjustment",
   owner_close_correction: "Correction",
   owner_component_transfer: "Balance transfer",
   owner_contribution: "Owner contribution",
