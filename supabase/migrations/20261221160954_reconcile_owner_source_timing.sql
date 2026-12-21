@@ -85,6 +85,23 @@ BEGIN
       OR (balance->>'authoritative_held_cash')::numeric>=p_amount THEN
       RAISE EXCEPTION 'expense_timing_prior_cash' USING ERRCODE='23514';
     END IF;
+    -- FIFO uses the oldest unreserved rent first. When this owner has
+    -- prior cash, finish the earlier pending debits before consuming any
+    -- of it. With zero cash, multiple unfunded bills can safely follow the
+    -- same new receipt. Ignore fully canceled pairs and this bill itself.
+    IF (balance->>'authoritative_held_cash')::numeric>0 AND EXISTS (
+      SELECT FROM public.owner_charge_cash_allocations c
+      JOIN public.owner_invoice_lines l ON l.organization_id=c.organization_id AND l.id=c.owner_invoice_line_id
+      JOIN public.owner_invoices i ON i.organization_id=l.organization_id AND i.id=l.invoice_id
+      WHERE c.organization_id=org AND c.property_id=prop AND c.id<>p_allocation_id
+        AND i.owner_person_id=p_owner_person_id AND i.currency='USD'
+        AND c.reversal_of_id IS NULL AND c.amount>0 AND app_private.owner_fee_cash_event_date(c)<next_start
+        AND NOT EXISTS (SELECT FROM public.owner_charge_cash_allocations r
+          WHERE r.organization_id=c.organization_id AND r.reversal_of_id=c.id AND r.amount=-c.amount)
+        AND NOT EXISTS (SELECT FROM public.owner_event_allocation_sets done
+          WHERE done.organization_id=c.organization_id AND done.source_type='owner_invoice_payment'
+            AND done.source_line_id=c.id)
+    ) THEN RAISE EXCEPTION 'expense_timing_prior_cash' USING ERRCODE='23514'; END IF;
   END IF;
   IF p_new_date IS NOT NULL THEN
     balance:=public.get_owner_available_withdrawal$b$)

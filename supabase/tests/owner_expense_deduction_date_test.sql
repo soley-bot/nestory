@@ -180,6 +180,21 @@ SELECT public.allocate_owner_event(t.org,'tenant_rent_receipt',a.id,'carry-rent-
  WHERE t.scenario='split' AND a.amount=30;
 SELECT throws_ok($$SELECT pg_temp.change_timing('split',32,'carry-already-funded',60)$$,
  '23514','expense_timing_prior_cash','a funded expense stays in its month');
+-- The prior month has 70 in cash and 25.25 still to match. Make the
+-- first deduction larger than 70 in this rolled-back fixture so a simple
+-- end-of-month comparison alone would allow the later debit to take it.
+SAVEPOINT pending_prior_debit;
+RESET ROLE;
+SET LOCAL session_replication_role=replica;
+UPDATE public.owner_charge_cash_allocations SET amount=72
+ WHERE id=(SELECT original FROM timing_case WHERE scenario='split');
+UPDATE public.owner_charge_cash_allocations SET amount=13.25
+ WHERE property_id=(SELECT property_id FROM timing_case WHERE scenario='split') AND amount=25.25;
+SET LOCAL session_replication_role=origin;
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT pg_temp.change_timing('split',32,'carry-before-earlier-debit',72)$$,
+ '23514','expense_timing_prior_cash','next-month reimbursement cannot take an earlier pending deduction''s cash');
+ROLLBACK TO pending_prior_debit;
 SELECT public.allocate_owner_event(org,'owner_paid_cost',responsibility_id,'carry-cost') FROM timing_case WHERE scenario='split';
 SELECT public.allocate_owner_event(t.org,'owner_invoice_payment',c.id,'carry-earlier')
  FROM timing_case t JOIN public.owner_charge_cash_allocations c ON c.property_id=t.property_id
