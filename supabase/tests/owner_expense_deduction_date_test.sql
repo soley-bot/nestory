@@ -220,6 +220,48 @@ SELECT is((SELECT paid_date FROM public.finance_payments WHERE id=t.vendor_payme
  'the original vendor payment stays in the earlier month') FROM timing_case t WHERE scenario='split';
 ROLLBACK TO receipt_next_month;
 
+-- Repeat the same ordering problem with the first receipt in the
+-- previous month. The two bills still have dates in the month prepared.
+SAVEPOINT prior_month_rent;
+RESET ROLE;
+SET LOCAL session_replication_role=replica;
+UPDATE timing_case SET month_start=(month_start+interval '1 month')::date WHERE scenario='split';
+UPDATE public.finance_expense_items e SET paid_date=t.month_start+1,invoice_date=t.month_start+1
+ FROM timing_case t WHERE t.scenario='split' AND e.id=t.expense_id;
+UPDATE public.finance_payments p SET paid_date=t.month_start+1
+ FROM timing_case t WHERE t.scenario='split' AND p.id=t.vendor_payment;
+UPDATE public.finance_payment_allocations a SET paid_date=t.month_start+1
+ FROM timing_case t WHERE t.scenario='split' AND a.id=t.vendor_allocation;
+UPDATE public.expense_submissions e SET expense_date=t.month_start+1
+ FROM timing_case t WHERE t.scenario='split' AND e.id=t.submission_id;
+UPDATE public.owner_invoices i SET billing_period_start=t.month_start,issue_date=t.month_start+1,due_date=t.month_start+1
+ FROM timing_case t WHERE t.scenario='split' AND i.id=t.owner_invoice;
+UPDATE public.owner_invoice_lines l SET recognized_on=t.month_start+1
+ FROM timing_case t WHERE t.scenario='split' AND l.id=t.owner_line;
+UPDATE public.owner_charge_cash_allocations c SET allocation_date=t.month_start+1
+ FROM timing_case t WHERE t.scenario='split' AND c.property_id=t.property_id;
+SELECT pg_temp.seed_rent(t,6,30) FROM timing_case t WHERE scenario='split';
+SET LOCAL session_replication_role=origin;
+SET LOCAL ROLE authenticated;
+SELECT public.allocate_owner_event(t.org,'tenant_rent_receipt',a.id,'carry-over-rent-'||a.id)
+ FROM timing_case t JOIN public.tenant_invoice_payment_allocations a ON a.invoice_id=t.rent_invoice
+ WHERE t.scenario='split' AND a.amount=30;
+SELECT is(public.prepare_pilot_owner_statement_draft(org,property_id,owner_id,(month_start-interval '1 month')::date,
+ 'prior-rent-first-draft')->>'status','ready','only the first receipt is in the prior draft')
+ FROM timing_case WHERE scenario='split';
+SELECT pg_temp.change_timing('split',6,'prior-rent-correction',60);
+SELECT is(public.prepare_pilot_owner_statement_draft(org,property_id,owner_id,month_start,'prior-rent-next-'||n)->>'status',
+ 'ready','prior rent rematch prepares a repeatable draft') FROM timing_case CROSS JOIN generate_series(1,2) n
+ WHERE scenario='split';
+RESET ROLE;
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m WHERE m.property_id=t.property_id
+ AND m.component='ips_held_owner_cash' AND m.event_date<t.month_start),70::numeric,
+ 'prior rent remains intact in the previous month') FROM timing_case t WHERE scenario='split';
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m WHERE m.property_id=t.property_id
+ AND m.component='ips_held_owner_cash'),14.75::numeric,'both current deductions settle once against the two receipts')
+ FROM timing_case t WHERE scenario='split';
+ROLLBACK TO prior_month_rent;
+
 -- No later receipt yet. Moving the reservation would leave the later
 -- deduction short. The entire retry must be rolled back.
 SAVEPOINT insufficient_total;

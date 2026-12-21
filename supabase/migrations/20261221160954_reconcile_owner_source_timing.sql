@@ -114,4 +114,29 @@ BEGIN
 END;
 $carry$;
 
+-- A bill and its later replacement are both in this open month, but the
+-- rent reserved by the replacement can be unspent prior-month rent. Only
+-- the two in-month deductions are rematched. Never reopen a closed period.
+DO $rematch$
+DECLARE
+  def text:=replace(pg_get_functiondef(
+    'app_private.requeue_dated_owner_deduction(uuid,uuid,uuid,date,uuid)'::regprocedure),chr(13),'');
+  needle text:='AND rent.event_date BETWEEN p_month AND earlier)';
+BEGIN
+  IF encode(sha256(convert_to(def,'UTF8')),'hex')<>'c5fec192e1e7e6060dfe517906c3d07a4498343c39056ded09d2a13fd82912a8'
+    OR cardinality(string_to_array(def,needle))<>2 THEN
+    RAISE EXCEPTION 'Unexpected dated deduction predecessor';
+  END IF;
+  EXECUTE replace(def,needle,$new$AND rent.event_date BETWEEN (p_month-interval '1 month')::date AND earlier
+        AND (rent.event_date>=p_month OR (
+          NOT EXISTS (SELECT FROM public.owner_balance_periods b WHERE b.organization_id=p_org
+            AND b.property_id=p_property AND b.owner_person_id=p_owner AND b.currency='USD'
+            AND b.month_start=rent.month_start AND (b.status='closed' OR b.closed_revision_id IS NOT NULL))
+          AND NOT EXISTS (SELECT FROM public.owner_close_series s WHERE s.organization_id=p_org
+            AND s.property_id=p_property AND s.owner_person_id=p_owner AND s.currency='USD'
+            AND s.month_start=rent.month_start AND s.current_closed_revision_id IS NOT NULL)
+        )))$new$);
+END;
+$rematch$;
+
 COMMIT;
