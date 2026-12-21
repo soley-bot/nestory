@@ -122,6 +122,11 @@ type UpdateUnitRpc =
     };
 
 type RpcFunctionOverrides = {
+  // Exact decimal strings keep cents exact; Postgres parses them as numeric.
+  record_owner_balance_adjustment: WithArgs<"record_owner_balance_adjustment",
+    Omit<GeneratedFunctions["record_owner_balance_adjustment"]["Args"], "p_signed_amount"> & { p_signed_amount: string }>;
+  correct_owner_balance_adjustment: WithArgs<"correct_owner_balance_adjustment",
+    Omit<GeneratedFunctions["correct_owner_balance_adjustment"]["Args"], "p_signed_amount"> & { p_signed_amount: string }>;
   continue_lease_month_to_month: {
     Args: { p_organization_id: string; p_lease_id: string; p_expected_term_id: string;
       p_expected_billing_rule_id: string; p_expected_rent_amount: number;

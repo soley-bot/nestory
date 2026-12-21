@@ -5991,6 +5991,100 @@ export type Database = {
         }
         Relationships: []
       }
+      owner_balance_adjustments: {
+        Row: {
+          adjustment_date: string
+          corrects_id: string | null
+          created_at: string
+          created_by: string
+          currency: Database["public"]["Enums"]["currency_code"]
+          id: string
+          idempotency_key: string
+          organization_id: string
+          owner_person_id: string
+          payload_hash: string
+          property_id: string
+          reason: string
+          reversal_of_id: string | null
+          signed_amount: number
+        }
+        Insert: {
+          adjustment_date: string
+          corrects_id?: string | null
+          created_at?: string
+          created_by: string
+          currency: Database["public"]["Enums"]["currency_code"]
+          id?: string
+          idempotency_key: string
+          organization_id: string
+          owner_person_id: string
+          payload_hash: string
+          property_id: string
+          reason: string
+          reversal_of_id?: string | null
+          signed_amount: number
+        }
+        Update: {
+          adjustment_date?: string
+          corrects_id?: string | null
+          created_at?: string
+          created_by?: string
+          currency?: Database["public"]["Enums"]["currency_code"]
+          id?: string
+          idempotency_key?: string
+          organization_id?: string
+          owner_person_id?: string
+          payload_hash?: string
+          property_id?: string
+          reason?: string
+          reversal_of_id?: string | null
+          signed_amount?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_balance_adjustments_corrects_fk"
+            columns: ["organization_id", "corrects_id"]
+            isOneToOne: false
+            referencedRelation: "owner_balance_adjustments"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "owner_balance_adjustments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "owner_balance_adjustments_owner_fk"
+            columns: ["organization_id", "owner_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "owner_balance_adjustments_property_fk"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "owner_balance_adjustments_property_fk"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "property_finance_positions"
+            referencedColumns: ["organization_id", "property_id"]
+          },
+          {
+            foreignKeyName: "owner_balance_adjustments_reversal_fk"
+            columns: ["organization_id", "reversal_of_id"]
+            isOneToOne: false
+            referencedRelation: "owner_balance_adjustments"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
       owner_balance_period_components: {
         Row: {
           closing_amount: number
@@ -11774,6 +11868,17 @@ export type Database = {
         }
         Returns: Json
       }
+      correct_owner_balance_adjustment: {
+        Args: {
+          p_adjustment_date: string
+          p_adjustment_id: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_reason: string
+          p_signed_amount: number
+        }
+        Returns: Json
+      }
       correct_owner_contribution: {
         Args: {
           p_amount: number
@@ -13590,6 +13695,18 @@ export type Database = {
         }
         Returns: string
       }
+      record_owner_balance_adjustment: {
+        Args: {
+          p_adjustment_date: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_owner_person_id: string
+          p_property_id: string
+          p_reason: string
+          p_signed_amount: number
+        }
+        Returns: Json
+      }
       record_owner_cash_event: {
         Args: {
           p_amount: number
@@ -13841,6 +13958,15 @@ export type Database = {
       remove_organization_member_access: {
         Args: { p_member_id: string; p_organization_id: string }
         Returns: string
+      }
+      remove_owner_balance_adjustment: {
+        Args: {
+          p_adjustment_id: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_reason: string
+        }
+        Returns: Json
       }
       renew_and_activate_draft_lease: {
         Args: {

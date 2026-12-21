@@ -196,7 +196,16 @@ export type OwnerBalanceSourceMovementRecord = {
   reversalOfMovementId: string | null;
 };
 
+export type OwnerBalanceAdjustmentDetail = {
+  reason: string;
+  /** Set on the opposite line that removed an adjustment. */
+  removesAdjustment: boolean;
+  /** True once this adjustment was removed or edited. */
+  removed: boolean;
+};
+
 export type OwnerBalanceSourceRecord = {
+  adjustment?: OwnerBalanceAdjustmentDetail;
   unitId?: string | null;
   unitLabel?: string;
   allocationSetId: string;

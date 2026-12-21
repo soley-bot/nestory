@@ -1,6 +1,7 @@
 import { EvidenceFileField, OwnerTransactionPicker, type OwnerTransactionOption } from "./owner-operation-inputs";
 import { FinancialForm, FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 import { OwnerContributionControl, OwnerDistributionDateControl } from "@/features/owner-balances/components/owner-cash-controls";
+import { OwnerBalanceAdjustmentControl, OwnerBalanceAdjustmentRowActions } from "@/features/owner-balances/components/owner-balance-adjustment-controls";
 import { assignReportSourceAction, calculateReportMonthAction } from "@/features/reports/remediation-actions";
 import { reportReturnHref, withReportReturn } from "@/features/reports/report-return";
 import { randomUUID } from "node:crypto";
@@ -99,6 +100,7 @@ export function OwnerBalanceLedger({
       <PropertyAccountLedger
         returnTo={propertyAccount.returnTo}
         canRecordOwnerCash={canRecordOwnerCash}
+        canAdjustBalance={canTransfer}
         canCorrect={canCorrect}
         canViewPropertyRecords={canViewPropertyRecords}
         data={data}
@@ -829,6 +831,7 @@ function registerNextAction(
 function PropertyAccountLedger({
   returnTo,
   canRecordOwnerCash,
+  canAdjustBalance,
   canCorrect,
   activityFilter,
   canViewPropertyRecords,
@@ -843,6 +846,8 @@ function PropertyAccountLedger({
 }: {
   returnTo?: string;
   canRecordOwnerCash: boolean;
+  /** Super Admin only. */
+  canAdjustBalance: boolean;
   canCorrect: boolean;
   activityFilter: PropertyAccountActivityFilter;
   canViewPropertyRecords: boolean;
@@ -1013,6 +1018,7 @@ function PropertyAccountLedger({
         ) : (
           <>
             {selectedOwnerPersonId ? <OwnerContributionControl units={data.unitOptions} selectedMonth={selectedMonth} canRecordOwnerCash={canRecordOwnerCash} propertyId={propertyId} ownerPersonId={selectedOwnerPersonId} ownerLabel={data.ownerOptions.find(option => option.id === selectedOwnerPersonId)?.label ?? "Selected owner"} /> : null}
+            {selectedOwnerPersonId ? <OwnerBalanceAdjustmentControl canAdjust={canAdjustBalance} selectedMonth={selectedMonth} propertyId={propertyId} ownerPersonId={selectedOwnerPersonId} ownerLabel={data.ownerOptions.find(option => option.id === selectedOwnerPersonId)?.label ?? "Selected owner"} /> : null}
             <section
               aria-label="Owner cash position"
               className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0"
@@ -1152,6 +1158,8 @@ function PropertyAccountLedger({
                               {propertyAccountSourceLabel(source.sourceType)}
                               {source.unitLabel ? <p className="text-xs font-normal text-muted-foreground">{source.unitLabel}</p> : null}
                               {source.sourceType === "owner_distribution" && !data.sources.some(item => item.reversalOfAllocationSetId === source.allocationSetId) ? <OwnerDistributionDateControl canCorrectFinance={canCorrect} propertyId={propertyId} withdrawalId={source.sourceLineId} originalDate={source.eventDate} amount={source.allocatedGrossSignedAmount.replace(/^-/, "")} /> : null}
+                              {source.adjustment ? <p className="text-xs font-normal text-muted-foreground break-words">{source.adjustment.reason}</p> : null}
+                              {source.adjustment && !source.adjustment.removesAdjustment && !source.adjustment.removed ? <OwnerBalanceAdjustmentRowActions canAdjust={canAdjustBalance} propertyId={propertyId} existing={{ adjustmentId: source.sourceLineId, date: source.eventDate, amount: source.allocatedGrossSignedAmount, reason: source.adjustment.reason }} /> : null}
                             </td>
                             <td className="px-3 py-2 text-muted-foreground">
                               {propertyAccountImpactLabel(source, organizationName)}
@@ -1273,6 +1281,7 @@ function propertyAccountSourceLabel(sourceType: string) {
   if (sourceType === "owner_paid_cost") return "Owner cost";
   if (sourceType === "owner_distribution") return "Payment to owner";
   if (sourceType === "owner_contribution") return "Money from owner";
+  if (sourceType === "owner_balance_adjustment") return "Balance adjustment";
   if (sourceType === "reversal") return "Correction";
   return sourceTypeLabel(sourceType);
 }
@@ -1303,6 +1312,10 @@ function propertyAccountImpactLabel(
   organizationName: string,
 ) {
   if (source.sourceType === "retained_deposit_owner_credit") return "Applied to owner balance";
+  if (source.sourceType === "owner_balance_adjustment") {
+    if (source.adjustment?.removesAdjustment) return "Adjustment removed";
+    return source.allocatedGrossSignedAmount.startsWith("-") ? "Taken from owner balance" : "Added to owner balance";
+  }
   if (source.sourceType === "owner_direct_rent_receipt")
     return "Collected by owner";
   if (source.sourceType === "reversal" && source.movements.length === 0) {
@@ -1321,6 +1334,9 @@ function propertyAccountAmountTone(
   source: OwnerBalanceData["sources"][number],
 ) {
   if (datedActivityAmount(source) === "0.00") return "text-foreground";
+  if (source.sourceType === "owner_balance_adjustment") {
+    return source.allocatedGrossSignedAmount.startsWith("-") ? "text-destructive" : "text-success";
+  }
   if (source.sourceType === "owner_direct_rent_receipt")
     return "text-foreground";
   const movement = source.movements[0];
@@ -1358,6 +1374,7 @@ function propertyAccountSourceMatchesFilter(
       "owner_invoice_payment",
       "owner_reimbursement",
       "retained_deposit_owner_credit",
+      "owner_balance_adjustment",
     ].includes(source.sourceType);
   }
   if (filter === "costs") {
