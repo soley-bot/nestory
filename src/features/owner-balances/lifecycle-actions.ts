@@ -41,6 +41,7 @@ const sourceTypes = [
   "owner_distribution",
   "security_deposit_receipt",
   "security_deposit_refund",
+  "security_deposit_retained",
   "owner_component_transfer",
   "reversal",
 ] as const;

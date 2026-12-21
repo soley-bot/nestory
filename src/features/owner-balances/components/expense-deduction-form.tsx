@@ -10,6 +10,7 @@ import { useBusinessDate } from "@/lib/dates/business-date-provider";
 import { formatDate, formatLeaseMonth } from "@/lib/dates/format";
 import { FinancialDraftBoundary, FinancialForm, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 import { formatMoney } from "@/lib/money/format";
+import { nextDeductionMonth } from "../deduction-month";
 import { saveExpenseDeduction } from "../expense-deduction-action";
 import type { TimingCharge, TimingScope } from "../payment-timing";
 
@@ -34,13 +35,16 @@ export function ExpenseDeductionForm(props: Props) {
   </FinancialDraftBoundary>;
 }
 
-type Mode = "date" | "owed";
+type Mode = "date" | "owed" | "carry";
 
 function DeductionDraft({ charge, scope, suggestedDate, onSaved, onCancel }: Props) {
   const { getBusinessDateValue } = useBusinessDate();
   const [mode, setMode] = useState<Mode>("date");
-  const [newDate, setNewDate] = useState("");
-  const [reasons, setReasons] = useState({ date: "Correct owner deduction date", owed: "Owner reimbursement still due to IPS" });
+  const [dates, setDates] = useState({ date: "", carry: "" });
+  const newDate = mode === "owed" ? "" : dates[mode];
+  const nextMonth = nextDeductionMonth(scope.monthStart);
+  const selectedMonth = mode === "carry" ? nextMonth : scope.monthStart;
+  const [reasons, setReasons] = useState({ date: "Correct owner deduction date", owed: "Owner reimbursement still due to IPS", carry: "Prior funds insufficient. Settle from the first rent received next month." });
   const reason = reasons[mode];
   const [invalid, setInvalid] = useState<"date" | "reason" | null>(null);
   const picker = useRef<HTMLDivElement>(null);
@@ -50,7 +54,7 @@ function DeductionDraft({ charge, scope, suggestedDate, onSaved, onCancel }: Pro
   const errorId = useId();
   const attempt = useRef<{ signature: string; key: string } | null>(null);
   const signature = JSON.stringify([scope.propertyId, scope.ownerPersonId, charge.id, charge.date,
-    charge.amount, mode, mode === "date" ? newDate : null, reason.trim()]);
+    charge.amount, mode, mode !== "owed" ? newDate : null, reason.trim()]);
   const [state, action, pending] = useActionState(async (_: unknown, data: FormData) => {
     if (attempt.current?.signature !== signature) {
       attempt.current = { signature, key: `expense-deduction-${crypto.randomUUID()}` };
@@ -72,22 +76,22 @@ function DeductionDraft({ charge, scope, suggestedDate, onSaved, onCancel }: Pro
   useEffect(() => { picker.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus(); }, []);
   useEffect(() => { if (failure && !pending) errorBox.current?.focus(); }, [failure, pending]);
 
-  const minDate = charge.expenseDate && charge.expenseDate > scope.monthStart ? charge.expenseDate : scope.monthStart;
+  const minDate = mode === "carry" ? nextMonth : charge.expenseDate && charge.expenseDate > scope.monthStart ? charge.expenseDate : scope.monthStart;
   const amount = formatMoney(charge.amount / 100);
-  const month = formatLeaseMonth(scope.monthStart, "long");
+  const month = formatLeaseMonth(selectedMonth, "long");
   function checkDate(value: string) {
-    if (!z.iso.date().safeParse(value).success || !value.startsWith(scope.monthStart.slice(0, 7))) return `Choose a date in ${month}.`;
+    if (!z.iso.date().safeParse(value).success || !value.startsWith(selectedMonth.slice(0, 7))) return `Choose a date in ${month}.`;
     if (value < minDate) return `Choose ${formatDate(minDate)} or later.`;
     if (value === charge.date) return "Choose a different deduction date.";
     if (value > getBusinessDateValue()) return "Choose a date on or before today.";
     return null;
   }
-  const rentDate = suggestedDate && suggestedDate > charge.date && !checkDate(suggestedDate) ? suggestedDate : null;
+  const rentDate = mode === "date" && suggestedDate && suggestedDate > charge.date && !checkDate(suggestedDate) ? suggestedDate : null;
   const dateIssue = checkDate(newDate);
   const dateBlockReason = !newDate ? "required_field" : newDate === charge.date ? "no_change"
     : z.iso.date().safeParse(newDate).success && newDate > getBusinessDateValue() ? "future_date" : "invalid_date";
   const reasonIssue = reason.trim().length < 8 || reason.trim().length > 400;
-  const badDate = mode === "date" && !!dateIssue && (!!newDate || invalid === "date");
+  const badDate = mode !== "owed" && !!dateIssue && (!!newDate || invalid === "date");
   const badReason = invalid === "reason" && reasonIssue;
 
   function applyRentDate() {
@@ -103,7 +107,7 @@ function DeductionDraft({ charge, scope, suggestedDate, onSaved, onCancel }: Pro
       event.preventDefault();
       return;
     }
-    if (mode === "date" && dateIssue) {
+    if (mode !== "owed" && dateIssue) {
       event.preventDefault();
       reportBlockedAttempt({ operation: "owner_deduction", reason: dateBlockReason, stage: "validation" });
       setInvalid("date");
@@ -128,20 +132,21 @@ function DeductionDraft({ charge, scope, suggestedDate, onSaved, onCancel }: Pro
       <input type="hidden" name="amountCents" value={charge.amount} />
       <fieldset className="flex flex-wrap gap-x-5 gap-y-1">
         <legend className="sr-only">Owner deduction</legend>
-        {(["date", "owed"] as const).map(choice => (
+        {(["date", "owed", "carry"] as const).filter(choice => choice !== "carry" || nextMonth <= getBusinessDateValue()).map(choice => (
           <label key={choice} className="flex min-h-8 cursor-pointer items-center gap-2 font-medium">
             <input type="radio" name="mode" value={choice} required
               checked={mode === choice} onChange={() => { setMode(choice); setInvalid(null); }} />
-            {choice === "date" ? "Change deduction date" : "Leave owed to IPS"}
+            {choice === "date" ? "Change deduction date" : choice === "carry" ? "Use next month’s rent" : "Leave owed to IPS"}
           </label>
         ))}
       </fieldset>
-      {mode === "date" && <div className="grid gap-1">
+      {mode !== "owed" && <div className="grid gap-1">
+        {mode === "carry" && <p>Use the first rent date already assigned next month. The owner owes IPS until that day.</p>}
         <span>New deduction date · {month}</span>
         <div className="flex flex-wrap gap-2">
           <div ref={picker} className="min-w-0 flex-1 basis-40">
-            <DatePickerField ariaLabel="New deduction date" name="newDate" defaultValue={newDate} required
-              initialMonth={scope.monthStart.slice(0, 7)} minValue={minDate} onValueChange={setNewDate}
+            <DatePickerField key={mode} ariaLabel="New deduction date" name="newDate" defaultValue={newDate} required
+              initialMonth={selectedMonth.slice(0, 7)} minValue={minDate} onValueChange={value => setDates(previous => previous[mode] === value ? previous : { ...previous, [mode]: value })}
               aria-invalid={badDate} aria-describedby={badDate ? errorId : undefined} />
           </div>
           {rentDate && <Button type="button" variant="outline" onClick={applyRentDate} aria-describedby={hintId}>
@@ -158,7 +163,7 @@ function DeductionDraft({ charge, scope, suggestedDate, onSaved, onCancel }: Pro
           aria-invalid={badReason} aria-describedby={badReason ? errorId : undefined} />
       </label>
       {(mode === "owed" || !dateIssue) && <p role="status" className="rounded-md bg-muted p-2">
-        {mode === "date"
+        {mode !== "owed"
           ? `Move the ${amount} deduction from ${formatDate(charge.date)} to ${formatDate(newDate)}.`
           : `Leave ${amount} owed to IPS. No automatic deduction later for any balance on this expense.`}
         {" "}The vendor bill stays unchanged.
@@ -168,9 +173,9 @@ function DeductionDraft({ charge, scope, suggestedDate, onSaved, onCancel }: Pro
       </p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>Cancel</Button>
-        <span {...(!pending && !state?.saved && mode === "date" && dateIssue ? blockedControl("owner_deduction", dateBlockReason) : {})}>
-        <Button type="submit" disabled={pending || !!state?.saved || (mode === "date" && !!dateIssue)}>
-          {pending ? "Saving…" : mode === "date" ? "Save date" : "Confirm owed to IPS"}
+        <span {...(!pending && !state?.saved && mode !== "owed" && dateIssue ? blockedControl("owner_deduction", dateBlockReason) : {})}>
+        <Button type="submit" disabled={pending || !!state?.saved || (mode !== "owed" && !!dateIssue)}>
+          {pending ? "Saving…" : mode !== "owed" ? "Save date" : "Confirm owed to IPS"}
         </Button>
         </span>
       </div>

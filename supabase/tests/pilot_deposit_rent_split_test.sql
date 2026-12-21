@@ -95,6 +95,61 @@ SET LOCAL session_replication_role=replica;
 INSERT INTO public.finance_entry_flags(id,organization_id,source_type,source_id,property_id,unit_id,booked_date,note,created_by)
 SELECT flag,org,'lease_deposit_event',retained,property,unit,'2026-10-15','Verify deposit split',admin FROM split_scope;
 SET LOCAL session_replication_role=origin;
+-- This flagged retention has never reached an owner. Canceling it on the
+-- same day must leave both rent and the real receipt reversal visible.
+SAVEPOINT neutral_retention;
+SET LOCAL ROLE authenticated;
+SELECT public.reverse_lease_deposit_event(org,retained,'2026-10-15','Duplicate provisional retention') FROM split_scope;
+SELECT is((SELECT count(*) FROM split_scope s CROSS JOIN LATERAL
+  public.get_owner_event_allocation_queue(s.org,s.property,'USD','2026-10-01','2026-10-31') q
+  WHERE q.source_type='security_deposit_receipt'),2::bigint,'both receipts remain discoverable');
+SELECT is((SELECT count(*) FROM split_scope s CROSS JOIN LATERAL
+  public.get_owner_event_allocation_queue(s.org,s.property,'USD','2026-10-01','2026-10-31') q
+  WHERE q.source_type='reversal' AND q.remediation_code='original_deposit_allocation_required'),1::bigint,
+  'only the receipt reversal requires an original assignment');
+RESET ROLE;
+SELECT is((SELECT count(*) FROM public.owner_component_movements m,split_scope s WHERE m.property_id=s.property),
+  0::bigint,'a canceled retention creates no owner income');
+ROLLBACK TO neutral_retention;
+-- An ordinary retention cannot use the reviewed settlement path. Mimic
+-- only the identity check for a synthetic, already paid-out case.
+SAVEPOINT settled_retention;
+SELECT ok((SELECT app_private.reviewed_net_deposit_owner(org,deposit) IS NULL FROM split_scope),
+ 'another deposit has no match to a historical net contribution');
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT public.allocate_owner_event(org,'security_deposit_retained',retained,'unreviewed-retention')
+ FROM split_scope$$,'23514','source_not_found','unreviewed retention fails closed');
+RESET ROLE;
+DO $fixture$
+DECLARE s record;
+BEGIN
+ SELECT * INTO STRICT s FROM split_scope;
+ EXECUTE format('CREATE OR REPLACE FUNCTION app_private.reviewed_net_deposit_owner(p_org uuid,p_deposit uuid)
+ RETURNS uuid LANGUAGE sql STABLE SECURITY INVOKER SET search_path='''' AS $body$
+ SELECT %L::uuid WHERE p_org=%L::uuid AND p_deposit=%L::uuid $body$',s.owner,s.org,s.deposit);
+END;
+$fixture$;
+SET LOCAL ROLE authenticated;
+SELECT public.allocate_owner_event(org,'security_deposit_receipt',old_receipt,'settled-old-receipt') FROM split_scope;
+SELECT public.prepare_pilot_owner_statement_draft(org,property,owner,'2026-10-01','net-deposit-'||n)
+ FROM split_scope CROSS JOIN generate_series(1,2) n;
+SELECT throws_ok($$SELECT public.reverse_lease_deposit_event(org,retained,'2026-10-15','Reversal after matching')
+ FROM split_scope$$,'23514','Deposit already credited to owner. Review the owner credit first.',
+ 'ordinary reversal cannot invalidate an already matched retention');
+SELECT is((SELECT count(*) FROM split_scope s CROSS JOIN LATERAL
+  public.get_owner_event_allocation_queue(s.org,s.property,'USD','2026-10-01','2026-10-31') q
+  WHERE q.allocation_state<>'allocated'),0::bigint,'all settled deposit sources matched');
+RESET ROLE;
+SELECT is((SELECT count(*) FROM public.owner_event_allocation_sets a,split_scope s
+ WHERE a.property_id=s.property AND a.source_type='security_deposit_retained'),1::bigint,
+ 'repeated drafts match a reviewed retention once');
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m,split_scope s
+ WHERE m.property_id=s.property AND m.component='security_deposit_custody'),0::numeric,
+ 'a fully settled deposit leaves no custody balance');
+SELECT is((SELECT count(*) FROM public.owner_component_movements m,split_scope s
+ WHERE m.property_id=s.property AND m.component='ips_held_owner_cash'),0::bigint,
+ 'reconciling custody does not introduce another owner credit');
+ROLLBACK TO settled_retention;
 -- Two pre-existing owner costs were advanced by the manager in different months.
 -- Their dates affect the report without consuming cash in this command.
 SET LOCAL session_replication_role=replica;
