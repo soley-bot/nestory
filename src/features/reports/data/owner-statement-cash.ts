@@ -1,8 +1,13 @@
 import type { OwnerStatementPublicationModel } from "@/features/reports/data/owner-statement-report";
 import { statementSourceKey, type StatementCorrectionSources } from "./owner-statement-corrections";
+import { ownerStatementLineSign } from "./owner-statement-line-sign";
 
 export type StatementCashView = Omit<ReturnType<typeof ownerStatementCash>, "depositCents"> & { depositCents: number | null };
 
+// With correction sources (IPS statements) the statement shows the owner's whole
+// balance: cash IPS holds for the owner minus what the owner owes IPS. Every cost
+// and fee is listed on its own date, even before the owner's cash has paid it,
+// and the balance goes below zero when the owner owes IPS.
 export function ownerStatementCash(model: {
   components: Pick<OwnerStatementPublicationModel["components"][number], "component" | "openingAmount" | "closingAmount">[];
   lines: OwnerStatementPublicationModel["lines"];
@@ -12,9 +17,13 @@ export function ownerStatementCash(model: {
 
   if (!component) throw new Error("Owner Statement is missing the Nestory-held cash component.");
 
-  const openingCents = ownerStatementCents(component.openingAmount);
+  const owed = correctionSources ? model.components.find((item) => item.component === "owner_due_to_ips") : undefined;
 
-  const closingCents = ownerStatementCents(component.closingAmount);
+  const openingCents = ownerStatementCents(component.openingAmount) - (owed ? ownerStatementCents(owed.openingAmount) : 0);
+
+  const closingCents = ownerStatementCents(component.closingAmount) - (owed ? ownerStatementCents(owed.closingAmount) : 0);
+
+  if (![openingCents, closingCents].every(Number.isSafeInteger)) throw new Error("Owner Statement totals exceed the supported range.");
 
   let balanceCents = openingCents;
 
@@ -24,7 +33,7 @@ export function ownerStatementCash(model: {
 
   const movements = model.lines
 
-    .filter((line) => line.lineKind === "movement" && line.component === "ips_held_owner_cash")
+    .filter((line) => line.lineKind === "movement" && ownerStatementLineSign(line.component, Boolean(correctionSources)) !== 0)
 
     .toSorted((a, b) => a.businessDate.localeCompare(b.businessDate) || a.lineNumber - b.lineNumber);
 
@@ -32,6 +41,7 @@ export function ownerStatementCash(model: {
 
       const type = ownerStatementTransactionLabel(sourceType, signedCents < 0 ? "Cash out" : "Cash in");
       const ownerLabel = sourceType === "owner_close_correction" ? "Owner balance"
+        : sourceType === "owner_paid_cost" ? (signedCents < 0 ? "Property expense" : "Property expense credit")
         : sourceType === "tenant_rent_receipt" && signedCents < 0 ? "Rent refund"
         : sourceType === "management_fee_occurrence" && signedCents > 0 ? "Management fee credit" : type;
 
@@ -84,8 +94,26 @@ export function ownerStatementCash(model: {
 }
 
 function effectiveMovements(lines: OwnerStatementPublicationModel["lines"], corrections?: StatementCorrectionSources) {
-  const movements = lines.map(line => ({ line, signedCents: ownerStatementCents(line.signedAmount), sourceType: line.sources[0]?.sourceType }));
-  if (!corrections) return movements;
+  const signed = lines.map(line => ({ line, sourceType: line.sources[0]?.sourceType,
+    signedCents: ownerStatementLineSign(line.component, Boolean(corrections)) * ownerStatementCents(line.signedAmount) }));
+  if (!corrections) return signed;
+  // One event can move both balances. Paying a cost from the owner's cash lowers
+  // the cash and what the owner owes by the same amount, so the owner's whole
+  // balance does not change. Join the two sides of an event before listing it.
+  const movements: typeof signed = [];
+  const sides = new Map<string, (typeof signed)[number]>();
+  for (const movement of signed) {
+    const key = JSON.stringify([movement.line.businessDate, movement.line.sources.map(statementSourceKey).toSorted()]);
+    const other = movement.line.sources.length ? sides.get(key) : undefined;
+    if (other && other.line.component !== movement.line.component) {
+      other.signedCents += movement.signedCents;
+      if (!Number.isSafeInteger(other.signedCents)) throw new Error("Owner Statement totals exceed the supported range.");
+      sides.delete(key);
+      continue;
+    }
+    sides.set(key, movement);
+    movements.push(movement);
+  }
   const originalBySource = new Map<string, (typeof movements)[number] | null>();
   for (const movement of movements) {
     const [source] = movement.line.sources;

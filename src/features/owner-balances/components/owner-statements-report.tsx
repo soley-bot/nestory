@@ -274,11 +274,13 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
 export function StatementTables({statement,property,view,month}:{statement:NonNullable<Statement>;property:string;view:string;month:string}) {
   const cash=statement.cash;
   const [closed, setClosed] = useState<Set<string>>(new Set());
+  // The real category and description of each row, for one unit or the whole property.
+  const rowDetail = (lineNumber: number) => (statement.unit ?? statement.property)?.details?.[lineNumber];
   const groups = [{label:"Cash received", total:cash.cashInCents, field:"cashInCents" as const, sign:1}, {label:"Cash paid", total:-cash.cashOutCents, field:"cashOutCents" as const, sign:-1}].map(group=>{
     const categories=new Map<string,number>();
     for (const row of cash.transactions) {
       if (!row[group.field]) continue;
-      const category = statement.unit?.details[row.lineNumber]?.category || row.type;
+      const category = rowDetail(row.lineNumber)?.category || row.type;
       categories.set(category, (categories.get(category) ?? 0) + row[group.field] * group.sign);
     }
     return {...group,categories};
@@ -320,7 +322,7 @@ export function StatementTables({statement,property,view,month}:{statement:NonNu
               ))}
             </Fragment>)}
             <tr className="border-t font-semibold"><td>Net cash movement</td><td className="text-right">{amount(cash.cashInCents-cash.cashOutCents)}</td></tr>
-            <tr className="border-t border-blue-400 bg-blue-50 font-semibold dark:bg-blue-950/30"><td>Cash at end of period</td><td className="text-right">{amount(cash.closingCents)}</td></tr>
+            <tr className="border-t border-blue-400 bg-blue-50 font-semibold dark:bg-blue-950/30"><td>Ending balance</td><td className="text-right">{amount(cash.closingCents)}</td></tr>
           </tbody>
         </table>
       </section>
@@ -341,8 +343,8 @@ export function StatementTables({statement,property,view,month}:{statement:NonNu
             {cash.transactions.map(row => <tr key={row.lineNumber} className="border-b border-border/50">
               <td className="whitespace-nowrap">{formatCalendarDate(row.date)}</td>
               {showUnit && <td>{statement.unitLabels?.[row.lineNumber] ?? ((statement.published || statement.frozen) ? "Not recorded" : "—")}</td>}
-              <td>{statement.unit?.details[row.lineNumber]?.category || row.type}</td>
-              <td className="min-w-48">{statement.unit?.details[row.lineNumber]?.name || row.details}</td>
+              <td>{rowDetail(row.lineNumber)?.category || row.type}</td>
+              <td className="min-w-48">{rowDetail(row.lineNumber)?.description || rowDetail(row.lineNumber)?.name || row.details}</td>
               <td className="text-right tabular-nums">{money(row.cashInCents)}</td>
               <td className="text-right tabular-nums">{money(row.cashOutCents)}</td>
               <td className="text-right tabular-nums">{amount(row.balanceCents)}</td>

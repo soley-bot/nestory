@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { readAllRowsByIds } from "@/lib/db/read-all-rows";
 import type { OwnerStatementLine, OwnerStatementSource } from "./owner-statement-report";
+import { ownerStatementLineSign } from "./owner-statement-line-sign";
 
 type Source = Pick<OwnerStatementSource, "sourceType" | "sourceLineId" | "sourceFingerprint">;
 export type StatementCorrectionSources = ReadonlyMap<string, Source>;
@@ -11,7 +12,8 @@ export const statementSourceKey = (source: Source) =>
 /** Resolve only the reversals cited in this owner's frozen or draft movements. */
 export async function loadStatementCorrectionSources(client: SupabaseClient<Database>, organizationId: string,
   propertyId: string, lines: OwnerStatementLine[]): Promise<StatementCorrectionSources> {
-  const sources = lines.filter(line => line.component === "ips_held_owner_cash" && line.lineKind === "movement")
+  // The IPS statement lists cash and what the owner owes IPS, so resolve both.
+  const sources = lines.filter(line => ownerStatementLineSign(line.component, true) !== 0 && line.lineKind === "movement")
     .flatMap(line => line.sources.filter(source => source.sourceType === "reversal"));
   const links = new Map<string, Source>();
   if (!sources.length) return links;

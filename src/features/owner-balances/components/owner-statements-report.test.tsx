@@ -251,6 +251,18 @@ describe("owner statement report",()=>{
     expect(screen.queryByRole("region",{name:"Statement summary"})).toBeNull();
     expect(screen.getByText("Ending balance as of 30 Sep 2026")).toBeTruthy();
   });
+  it("shows the real category and description of each cost for the whole property", () => {
+    const property = { id: "property", ownerName: "Owner One", propertyLabel: "Property One",
+      details: { 2: { unit: "Unit 101", name: "General Supplier", category: "Repairs and maintenance", description: "Purchase oil for spray" } } };
+    render(<StatementTables statement={{ ...statement, property }} property="Property One" month="2026-09" view="all"/>);
+    const detail = within(screen.getByRole("region", { name: "Transaction detail" }));
+    expect(detail.getByText("Repairs and maintenance")).toBeTruthy();
+    expect(detail.getByText("Purchase oil for spray")).toBeTruthy();
+    expect(detail.queryByText("Property expense paid")).toBeNull();
+    // Rows without recorded details keep their plain label.
+    expect(detail.getAllByText("Rent received").length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("region", { name: "Statement summary" })).getByText("Repairs and maintenance")).toBeTruthy();
+  });
   it.each([null, statement])("refetches a cached result after refreshed server props", async cached => {
     read.mockImplementationOnce(async (scopes: unknown[]) => scopes.map(scope => ({ scope, statement: cached, failed: false })));
     const updated = { ...statement, statementNumber: "Updated statement", artifacts: [{ id: "pdf-new", format: "pdf" }] };
