@@ -32,6 +32,18 @@ beforeEach(() => {
 });
 
 describe("owner balance adjustment actions", () => {
+  it("submits signed targets through the checked command and reports a stale balance", async () => {
+    const fields = { propertyId: property, ownerPersonId: owner, adjustmentDate: "2026-11-01", balanceMonth: "2026-11",
+      amount: "-0.01", expectedBalance: "24.16", direction: "balance", reason: "Verified cost", idempotencyKey: "owner-adjust-target" };
+    expect((await recordOwnerBalanceAdjustmentAction(idle, form(fields))).message).toContain("24.17 taken");
+    expect(rpc).toHaveBeenCalledWith("record_owner_balance_target", expect.objectContaining({
+      p_expected_balance: "24.16", p_target_balance: "-0.01", p_property_id: property, p_owner_person_id: owner,
+    }));
+    rpc.mockResolvedValueOnce({ error: { code: "40001", message: "owner_balance_target_stale" } });
+    expect((await recordOwnerBalanceAdjustmentAction(idle, form({ ...fields, amount: "0" }))).message).toContain("balance changed");
+    expect((await recordOwnerBalanceAdjustmentAction(idle, form({ ...fields, balanceMonth: "2026-10" }))).status).toBe("error");
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
   it("sends Take from balance as a negative exact amount", async () => {
     const result = await recordOwnerBalanceAdjustmentAction(idle, form({ propertyId: property, ownerPersonId: owner,
       adjustmentDate: "2026-10-01", amount: "1,250.5", direction: "take", reason: "Excel balance end of October", idempotencyKey: "owner-adjust-key-1" }));

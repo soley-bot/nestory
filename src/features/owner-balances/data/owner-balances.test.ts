@@ -661,6 +661,21 @@ describe("authoritative owner balance loader", () => {
     expect(mocks.from).not.toHaveBeenCalledWith("property_owners");
   });
 
+  it("keeps the provisional owner balance distinct from payout capacity and rejects inconsistent totals", async () => {
+    const existingRpc = mocks.rpc.getMockImplementation()!;
+    const capacity = { status: "blocked", period_status: null, as_of_date: "2026-12-31", authoritative_held_cash: "1683.87",
+      committed_reserved: "0.00", available_withdrawal: null, posted_owner_due: "0.00", pending_owner_charges: "1731.71",
+      pending_charge_count: 12, owner_balance: "-47.84" };
+    mocks.rpc.mockImplementation((name: string, args: unknown) => name === "get_owner_available_withdrawal"
+      ? query({ data: capacity, error: null }) : existingRpc(name, args));
+    const scope = { currency: "USD" as const, periodStart: "2026-12-01", periodEnd: "2026-12-01" };
+    const result = await getOwnerBalanceData(scope);
+    expect(result.accounts[0]?.availableAmount).toBeNull();
+    expect(result.accounts[0]?.ownerBalance).toMatchObject({ amount: "-47.84", pendingCount: 12 });
+    capacity.owner_balance = "47.84";
+    await expect(getOwnerBalanceData(scope)).rejects.toThrow("Invalid owner balance breakdown");
+  });
+
   it("builds an authoritative owner-account register without requiring an exact scope", async () => {
     const result = await getOwnerBalanceData({
       currency: "USD",

@@ -11,6 +11,7 @@ import { SelectControl } from "@/components/ui/select-control";
 import { Modal } from "@/components/ui/modal";
 import { useBusinessDate } from "@/lib/dates/business-date-provider";
 import { formatDate } from "@/lib/dates/format";
+import { previewBalanceChange } from "../owner-balance.money";
 import {
   correctOwnerBalanceAdjustmentAction,
   recordOwnerBalanceAdjustmentAction,
@@ -18,7 +19,7 @@ import {
   type OwnerBalanceAdjustmentState,
 } from "@/features/owner-balances/owner-balance-adjustment-actions";
 
-type Scope = { propertyId: string; ownerPersonId: string; ownerLabel: string; selectedMonth: string };
+type Scope = { propertyId: string; ownerPersonId: string; ownerLabel: string; selectedMonth: string; balance?: string };
 type Existing = { adjustmentId: string; date: string; amount: string; reason: string };
 
 const directionOptions = [
@@ -67,6 +68,11 @@ function AdjustmentForm({ scope, propertyId, existing, onClose, onSuccess }: {
   const today = getBusinessDateValue();
   const month = existing?.date.slice(0, 7) ?? scope?.selectedMonth ?? today.slice(0, 7);
   const [adjustmentDate, setAdjustmentDate] = useState(existing?.date ?? (month === today.slice(0, 7) ? today : `${month}-01`));
+  const [direction, setDirection] = useState(scope?.balance ? "balance" : existing?.amount.startsWith("-") ? "take" : existing ? "add" : "");
+  const [amount, setAmount] = useState(scope?.balance ?? existing?.amount.replace(/^-/, "") ?? "");
+  const target = direction === "balance";
+  const sameMonth = adjustmentDate.slice(0, 7) === month;
+  const preview = scope?.balance && sameMonth ? previewBalanceChange(scope.balance, amount, direction) : null;
   const [key] = useState(() => `owner-adjust-${globalThis.crypto.randomUUID()}`);
   const [state, action, pending] = useActionState(existing ? correctOwnerBalanceAdjustmentAction : recordOwnerBalanceAdjustmentAction,
     { status: "idle" } as OwnerBalanceAdjustmentState);
@@ -78,18 +84,33 @@ function AdjustmentForm({ scope, propertyId, existing, onClose, onSuccess }: {
     <div className="space-y-4 p-4">
       {scope ? <dl className="flex flex-wrap gap-x-2 text-sm"><dt className="text-muted-foreground">Owner</dt><dd className="font-medium">{scope.ownerLabel}</dd></dl> : null}
       <label className="grid min-w-0 gap-1 text-sm">Change
-        <SelectControl ariaLabel="Change" name="direction" defaultValue={existing?.amount.startsWith("-") ? "take" : existing ? "add" : ""}
-          options={[{ value: "", label: "Choose" }, ...directionOptions]} />
+        <SelectControl ariaLabel="Change" name={target ? undefined : "direction"} value={direction}
+          onValueChange={next => {
+            setDirection(next);
+            if (next === "balance" || target) setAmount(next === "balance" ? scope?.balance ?? "" : "");
+          }}
+          options={[...(scope?.balance ? [{ value: "balance", label: "Edit the balance" }] : [{ value: "", label: "Choose" }]), ...directionOptions]} />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid min-w-0 gap-1 text-sm">Amount (USD)
-          <NumberInput currencyPaste aria-label="Amount (USD)" name="amount" required placeholder="0.00" defaultValue={existing?.amount.replace(/^-/, "")} />
+        <label className="grid min-w-0 gap-1 text-sm">{target ? "New balance (USD)" : "Amount (USD)"}
+          <NumberInput currencyPaste aria-label={target ? "New balance (USD)" : "Amount (USD)"} name="amount"
+            required placeholder="0.00" value={amount} onChange={event => setAmount(event.target.value)} />
         </label>
         <label className="grid min-w-0 gap-1 text-sm">Date
           <DatePickerField ariaLabel="Date" name="adjustmentDate" defaultValue={adjustmentDate} initialMonth={month} onValueChange={setAdjustmentDate} required />
         </label>
       </div>
-      <p className="text-xs text-muted-foreground">Only the month must be right. If you do not know the day, use the 1st.</p>
+      {target ? <>
+        <input type="hidden" name="direction" value="balance" />
+        <input type="hidden" name="expectedBalance" value={scope?.balance} />
+        <input type="hidden" name="balanceMonth" value={month} />
+        <p className="text-xs text-muted-foreground">Current balance (USD) {scope?.balance}. Use a minus sign when the owner owes IPS.</p>
+      </> : null}
+      {preview ? <p aria-live="polite" className="text-sm font-medium tabular-nums">
+        {preview.direction === "add" ? "Add" : "Take"} USD {preview.amount} · New balance (USD) {preview.result}
+      </p> : target ? <p className="text-sm text-muted-foreground">
+        {sameMonth ? "Enter a different balance with up to two decimal places." : "Choose a date in the selected month to edit this balance."}
+      </p> : <p className="text-xs text-muted-foreground">Only the month must be right. If you do not know the day, use the 1st.</p>}
       <label className="grid gap-1 text-sm">Reason
         <Input aria-label="Reason" name="reason" required minLength={3} maxLength={500} defaultValue={existing?.reason}
           placeholder="For example: balance in the Excel file, end of October" />
@@ -99,7 +120,7 @@ function AdjustmentForm({ scope, propertyId, existing, onClose, onSuccess }: {
     </div>
     <div className="flex flex-wrap justify-end gap-2 border-t px-4 py-3">
       <FinancialFormCancel variant="outline" onClick={onClose} disabled={pending}>Cancel</FinancialFormCancel>
-      <Button type="submit" disabled={pending || !adjustmentDate}>{pending ? "Saving…" : existing ? "Save changes" : "Save adjustment"}</Button>
+      <Button type="submit" disabled={pending || !adjustmentDate || (target && !preview)}>{pending ? "Saving…" : existing ? "Save changes" : "Save adjustment"}</Button>
     </div>
   </FinancialForm>;
 }

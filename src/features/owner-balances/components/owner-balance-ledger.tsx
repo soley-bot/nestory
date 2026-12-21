@@ -38,6 +38,7 @@ import {
   ownerComponentLabel,
   type OwnerAccountRegisterRecord,
   type OwnerBalanceData,
+  type OwnerNetBalance,
   type OwnerEventAllocationQueueRecord,
 } from "@/features/owner-balances/owner-balance.types";
 
@@ -116,6 +117,7 @@ export function OwnerBalanceLedger({
     );
   }
 
+  const unresolved = data.queue.filter(item => item.allocationState !== "allocated");
   const selectedOwnerOption = data.ownerOptions.find(
     (option) => option.id === selectedOwnerPersonId,
   );
@@ -235,7 +237,12 @@ export function OwnerBalanceLedger({
               openingAuthority={openingAuthority}
             /> : null}
 
-            <WithdrawalCapacityCard capacity={data.withdrawalCapacity} />
+            {data.withdrawalCapacity?.ownerBalance ? (
+              <OwnerBalanceSummary capacity={data.withdrawalCapacity} ownerBalance={data.withdrawalCapacity.ownerBalance}
+                canAdjust={canTransfer} ownerLabel={selectedOwnerOption!.label} ownerPersonId={selectedOwnerPersonId!}
+                propertyId={selectedPropertyId!} month={selectedMonth}
+                hasUnmatched={unresolved.length > 0} />
+            ) : <WithdrawalCapacityCard capacity={data.withdrawalCapacity} />}
 
             <section
               aria-labelledby="owner-periods-heading"
@@ -363,15 +370,15 @@ export function OwnerBalanceLedger({
 
             <details
               className="border-y border-border"
-              open={Boolean(selectedSourceLineId && data.queue.some((item) => item.sourceLineId === selectedSourceLineId))}
+              open={Boolean(selectedSourceLineId && unresolved.some((item) => item.sourceLineId === selectedSourceLineId))}
             >
               <summary className="flex cursor-pointer items-center justify-between py-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                 <span id="owner-remediation-heading">Items to resolve</span>
                 <span className="text-sm font-normal text-muted-foreground">
-                  {data.queue.length}
+                  {unresolved.length}
                 </span>
               </summary>
-              {data.queue.length === 0 ? (
+              {unresolved.length === 0 ? (
                 <p className="border-t border-border py-4 text-sm text-muted-foreground">
                   No account items need attention in this month.
                 </p>
@@ -398,7 +405,7 @@ export function OwnerBalanceLedger({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/60">
-                      {data.queue.map((item) => (
+                      {unresolved.map((item) => (
                         <RemediationRow
                           returnTo={returnTo}
                           canAllocate={canAllocate}
@@ -644,7 +651,7 @@ function OwnerAccountRegister({
               <th className="px-3 py-2" scope="col">Owner</th>
               <th className="px-3 py-2" scope="col">Property</th>
               {selectedView !== "statements" ? <>
-              <th className="px-3 py-2 text-right" scope="col">Available</th>
+              <th className="px-3 py-2 text-right" scope="col">{data.accounts.some(a => a.ownerBalance) ? "Owner balance" : "Available"}</th>
               <th className="px-3 py-2" scope="col">Status</th>
               <th className="px-3 py-2" scope="col">Issues</th>
               <th className="px-3 py-2" scope="col">Activity</th>
@@ -727,9 +734,13 @@ function OwnerAccountRegisterRow({
       <td className="px-3 py-3">{account.propertyLabel}</td>
       {selectedView !== "statements" ? <>
       <td className="whitespace-normal px-3 py-3 text-right font-medium tabular-nums [overflow-wrap:anywhere]">
-        {account.availableAmount === null
-          ? "Unavailable"
-          : formatExactMoney(account.availableAmount)}
+        {account.ownerBalance ? (
+          <span className={account.ownerBalance.amount.startsWith("-") ? "text-destructive" : undefined}>
+            {formatExactMoney(account.ownerBalance.amount)}
+            {account.ownerBalance.pendingCount > 0 || account.issueCount > 0 || ["blocked", "stale"].includes(account.withdrawalStatus)
+              ? <span className="block text-xs font-normal text-muted-foreground">Provisional</span> : null}
+          </span>
+        ) : account.availableAmount === null ? "Unavailable" : formatExactMoney(account.availableAmount)}
       </td>
       <td className="px-3 py-3">
         <p className="font-medium">{status.label}</p>
@@ -766,7 +777,17 @@ function OwnerAccountRegisterRow({
 }
 
 function registerStatus(account: OwnerAccountRegisterRecord) {
-  if (account.issueCount > 0 || account.periodStatus === "blocked") {
+  if (account.ownerBalance && (account.ownerBalance.amount.startsWith("-") || account.ownerBalance.amount === "0.00")) {
+    return {
+      label: account.ownerBalance.amount === "0.00" ? "No payout due" : "Owner owes IPS",
+      priority: account.issueCount ? "Review items" : "No payout due",
+      priorityClassName: "mt-0.5 text-xs text-muted-foreground",
+    };
+  }
+  if (account.ownerBalance && account.withdrawalStatus === "historical" && !account.issueCount && !account.ownerBalance.pendingCount) {
+    return { label: "Past month", priority: "Review balance", priorityClassName: "mt-0.5 text-xs text-muted-foreground" };
+  }
+  if (account.issueCount > 0 || account.periodStatus === "blocked" || account.ownerBalance?.pendingCount) {
     return {
       label: "Action required",
       priority: "High priority",
@@ -793,6 +814,9 @@ function registerStatus(account: OwnerAccountRegisterRecord) {
       priority: "Complete",
       priorityClassName: "mt-0.5 text-xs text-muted-foreground",
     };
+  }
+  if (account.ownerBalance && (account.withdrawalStatus !== "available" || account.availableAmount === null)) {
+    return { label: "Review balance", priority: "Check transactions", priorityClassName: "mt-0.5 text-xs text-muted-foreground" };
   }
   if (account.withdrawalStatus !== "available" || account.availableAmount === null) {
     return {
@@ -822,7 +846,7 @@ function registerNextAction(
   if (account.periodStatus === "stale") {
     return { href: detailHref, label: "Recalculate month" };
   }
-  if (account.periodStatus === null) {
+  if (account.periodStatus === null && !account.ownerBalance) {
     return { href: detailHref, label: "Set up account" };
   }
   return { href: detailHref, label: "Review account" };
@@ -876,8 +900,9 @@ function PropertyAccountLedger({
       )
       .map((source) => source.allocatedGrossSignedAmount),
   );
+  const net = data.withdrawalCapacity?.ownerBalance;
   const ownerDueToNestory =
-    selectedPeriod?.components.find(
+    net?.postedDue ?? selectedPeriod?.components.find(
       (component) => component.component === "owner_due_to_ips",
     )?.closingAmount ?? "0.00";
   const nestoryDueToOwner =
@@ -1018,12 +1043,17 @@ function PropertyAccountLedger({
         ) : (
           <>
             {selectedOwnerPersonId ? <OwnerContributionControl units={data.unitOptions} selectedMonth={selectedMonth} canRecordOwnerCash={canRecordOwnerCash} propertyId={propertyId} ownerPersonId={selectedOwnerPersonId} ownerLabel={data.ownerOptions.find(option => option.id === selectedOwnerPersonId)?.label ?? "Selected owner"} /> : null}
-            {selectedOwnerPersonId ? <OwnerBalanceAdjustmentControl canAdjust={canAdjustBalance} selectedMonth={selectedMonth} propertyId={propertyId} ownerPersonId={selectedOwnerPersonId} ownerLabel={data.ownerOptions.find(option => option.id === selectedOwnerPersonId)?.label ?? "Selected owner"} /> : null}
+            {selectedOwnerPersonId && data.withdrawalCapacity && net ? (
+              <OwnerBalanceSummary capacity={data.withdrawalCapacity} ownerBalance={net}
+                canAdjust={canAdjustBalance} ownerLabel={data.ownerOptions.find(option => option.id === selectedOwnerPersonId)?.label ?? "Selected owner"}
+                ownerPersonId={selectedOwnerPersonId} propertyId={propertyId} month={selectedMonth} hasUnmatched={unresolvedSourceCount > 0} />
+            ) : selectedOwnerPersonId ? <OwnerBalanceAdjustmentControl canAdjust={canAdjustBalance} selectedMonth={selectedMonth} propertyId={propertyId} ownerPersonId={selectedOwnerPersonId} ownerLabel={data.ownerOptions.find(option => option.id === selectedOwnerPersonId)?.label ?? "Selected owner"} /> : null}
             <section
               aria-label="Owner cash position"
-              className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+              className={net ? "py-1" : "grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0"}
               role="region"
             >
+              {!net ? <>
               <PropertyAccountMetric
                 label={ownerComponentLabel("ips_held_owner_cash", organizationName)}
                 value={
@@ -1046,6 +1076,7 @@ function PropertyAccountLedger({
                     : "Unavailable"
                 }
               />
+              </> : null}
               <PropertyAccountMetric
                 label="Cash collected by owner"
                 value={formatExactMoney(ownerDirectTotal)}
@@ -1063,10 +1094,10 @@ function PropertyAccountLedger({
                   </p>
                 </div>
                 <div className="ml-auto flex flex-col gap-3 sm:flex-row sm:items-end">
-                  {ownerDueToNestory !== "0.00" ||
+                  {(!net && ownerDueToNestory !== "0.00") ||
                   nestoryDueToOwner !== "0.00" ? (
                     <dl className="flex flex-wrap gap-x-5 gap-y-1 pb-1 text-sm">
-                      {ownerDueToNestory !== "0.00" ? (
+                      {!net && ownerDueToNestory !== "0.00" ? (
                         <PropertyAccountObligation
                           label={ownerComponentLabel("owner_due_to_ips", organizationName)}
                           tone="danger"
@@ -1409,6 +1440,43 @@ function exactMoneyCents(value: string) {
   return negative ? -cents : cents;
 }
 
+function OwnerBalanceSummary({ capacity, ownerBalance, canAdjust, ownerLabel, ownerPersonId, propertyId, month, hasUnmatched }: {
+  capacity: NonNullable<OwnerBalanceData["withdrawalCapacity"]>;
+  ownerBalance: OwnerNetBalance;
+  canAdjust: boolean;
+  ownerLabel: string;
+  ownerPersonId: string;
+  propertyId: string;
+  month: string;
+  hasUnmatched: boolean;
+}) {
+  const { amount, pendingCharges, pendingCount, postedDue } = ownerBalance;
+  const negative = amount.startsWith("-");
+  const review = hasUnmatched || pendingCount > 0 || ["blocked", "stale"].includes(capacity.status);
+  const payout = capacity.status === "available" && !review ? capacity.availableWithdrawal : null;
+  const note = negative ? "The owner owes IPS. No payout is due."
+    : amount === "0.00" ? "No payout is due."
+    : capacity.status === "historical" ? "Past month. Check the current month before paying the owner."
+    : review ? "Review unmatched transactions before paying the owner."
+    : payout ? `Available to distribute: ${formatExactMoney(payout)}`
+    : "Check this month before paying the owner.";
+  return (
+    <section aria-label="Owner balance" data-testid="owner-withdrawal-capacity" className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-4">
+      <div className="min-w-0 space-y-1">
+        <h2 className="text-sm font-medium">Owner balance · {formatCalendarDate(capacity.asOfDate)}{review ? " · Provisional" : ""}</h2>
+        <p className={`text-2xl font-semibold tabular-nums ${negative ? "text-destructive" : ""}`}>{formatExactMoney(amount)}</p>
+        <p className="text-sm">{note}</p>
+        <p className="text-xs text-muted-foreground">
+          Held by IPS {formatExactMoney(capacity.authoritativeHeldCash)} · Posted charges owed to IPS {formatExactMoney(postedDue)}
+          {pendingCount > 0 ? ` · Pending charges included ${formatExactMoney(pendingCharges)}` : null}
+        </p>
+      </div>
+      <OwnerBalanceAdjustmentControl canAdjust={canAdjust} ownerPersonId={ownerPersonId} ownerLabel={ownerLabel}
+        propertyId={propertyId} selectedMonth={month} balance={amount} />
+    </section>
+  );
+}
+
 function WithdrawalCapacityCard({
   capacity,
 }: {
@@ -1449,11 +1517,12 @@ function WithdrawalCapacityCard({
 export function OwnerSourceResolution({ data, canAllocate, canResolveOwnership, returnTo }: {
   data: OwnerBalanceData; canAllocate: boolean; canResolveOwnership: boolean; returnTo?: string;
 }) {
-  return data.queue.length === 0 ? <p>No unresolved sources were returned. Recheck before closing.</p> : (
+  const unresolved = data.queue.filter(item => item.allocationState !== "allocated");
+  return unresolved.length === 0 ? <p>No unresolved sources were returned. Recheck before closing.</p> : (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[36rem] text-left text-sm">
         <thead className="bg-[var(--table-header-bg)]"><tr>{["Date", "Source", "Amount", "Status", "Action"].map(label => <th key={label} scope="col" className="px-4 py-2">{label}</th>)}</tr></thead>
-        <tbody>{data.queue.map(item => <RemediationRow rowIdPrefix="owner-close-source" returnTo={returnTo} key={`${item.sourceType}:${item.sourceLineId}`} item={item} canAllocate={canAllocate} canResolveOwnership={canResolveOwnership} />)}</tbody>
+        <tbody>{unresolved.map(item => <RemediationRow rowIdPrefix="owner-close-source" returnTo={returnTo} key={`${item.sourceType}:${item.sourceLineId}`} item={item} canAllocate={canAllocate} canResolveOwnership={canResolveOwnership} />)}</tbody>
       </table>
     </div>
   );

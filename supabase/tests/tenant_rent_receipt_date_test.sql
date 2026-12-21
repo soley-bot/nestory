@@ -73,6 +73,46 @@ SELECT public.allocate_owner_event(c.org,'tenant_rent_receipt',a.id,'receipt-dat
 SELECT public.flag_finance_entry_not_clear(org,'tenant_invoice_payment',payment_id,false,'Check reference evidence') FROM date_case;
 UPDATE date_case SET original_source=public.get_tenant_commercial_document_publication_source(org,'receipt',payment_id);
 
+-- Signed owner balance is separate from payment capacity. An invoice charge
+-- must reduce the amount exactly once before and after assignment/settlement.
+SELECT is((SELECT public.get_owner_available_withdrawal(org,property_id,owner_id,'USD',month-1)->>'owner_balance'
+ FROM date_case),'120.00','later charges are excluded from an earlier month');
+SELECT is((SELECT public.get_owner_available_withdrawal(org,property_id,owner_id,'USD',month)->>'owner_balance'
+ FROM date_case),'108.00','includes a billed fee while its assignment is pending');
+SELECT ok(NOT has_function_privilege('anon','public.record_owner_balance_target(uuid,uuid,uuid,date,text,text,text,text)','EXECUTE'),
+ 'anonymous callers cannot set balances');
+SAVEPOINT signed_balance;
+SELECT throws_ok($$SELECT public.record_owner_balance_target(org,property_id,owner_id,month,'120.00','-25.00',
+ 'Reviewed reconciliation','target-wrong-start') FROM date_case$$,'40001','owner_balance_target_stale',
+ 'outdated starting balance rolls back the attempted correction');
+SELECT is((SELECT count(*) FROM public.owner_balance_adjustments a JOIN date_case c ON a.property_id=c.property_id),
+ 0::bigint,'stale edit left no adjustment');
+SELECT is((SELECT public.record_owner_balance_target(org,property_id,owner_id,month,'108.00','-25.00',
+ 'Reviewed reconciliation','target-negative')->>'status' FROM date_case),'recorded','can pass through zero');
+SELECT is((SELECT public.record_owner_balance_target(org,property_id,owner_id,month,'108.00','-25.00',
+ 'Reviewed reconciliation','target-negative')->>'status' FROM date_case),'replayed','the same request does not deduct twice');
+SELECT is((SELECT public.get_owner_available_withdrawal(org,property_id,owner_id,'USD',month)->>'owner_balance'
+ FROM date_case),'-25.00','displays an exact negative, including the pending charge');
+SELECT is((SELECT public.record_owner_balance_target(org,property_id,owner_id,month,'-25.00','0.00',
+ 'Owner balance confirmed','target-zero')->>'status' FROM date_case),'recorded','can correct a negative to zero');
+SELECT is((SELECT public.get_owner_available_withdrawal(org,property_id,owner_id,'USD',month)->>'owner_balance'
+ FROM date_case),'0.00','zero is a valid balance');
+ROLLBACK TO signed_balance;
+
+SAVEPOINT pending_payment;
+RESET ROLE;
+SELECT app_private.apply_available_owner_cash(org,property_id,month,actor) FROM date_case;
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT public.get_owner_available_withdrawal(org,property_id,owner_id,'USD',month)->>'status' FROM date_case),
+ 'blocked','unassigned fee settlement still prevents a payout');
+SELECT is((SELECT public.record_owner_balance_target(org,property_id,owner_id,month,'108.00','-12.34',
+ 'Checked month end balance','target-while-payment-pending')->>'status' FROM date_case),'recorded',
+ 'a payout hold does not prevent a balance correction');
+SELECT is((SELECT jsonb_build_array(v->>'owner_balance',v->>'available_withdrawal',v->>'status')
+ FROM date_case CROSS JOIN LATERAL public.get_owner_available_withdrawal(org,property_id,owner_id,'USD',month) v),
+ '["-12.34",null,"blocked"]'::jsonb,'the negative balance is visible while payout capacity stays protected');
+ROLLBACK TO pending_payment;
+
 SAVEPOINT payout_case;
 UPDATE date_case SET replacement_id=payment_id;
 -- Two independent payouts reserve 40 of the 120. A later date may reach the
@@ -139,6 +179,10 @@ SELECT public.allocate_owner_event(c.org,'owner_invoice_payment',a.id,'date-fee-
  FROM date_case c JOIN public.owner_charge_cash_allocations a ON a.organization_id=c.org AND a.property_id=c.property_id;
 CREATE TEMP TABLE posted_fee AS SELECT a.* FROM public.owner_charge_cash_allocations a JOIN date_case c ON a.property_id=c.property_id;
 SET LOCAL ROLE authenticated;
+SELECT is((SELECT public.get_owner_available_withdrawal(org,property_id,owner_id,'USD',month)->>'owner_balance'
+ FROM date_case),'108.00','settling a fee never deducts it twice');
+SELECT is((SELECT public.get_owner_available_withdrawal(org,property_id,owner_id,'USD',month)->>'pending_charge_count'
+ FROM date_case),'0','assigned charge leaves the provisional total');
 UPDATE date_case SET replacement_id=public.change_tenant_rent_receipt_date(org,invoice_id,payment_id,month-5,month,'date-cross-month-with-fee');
 RESET ROLE;
 SELECT is((SELECT jsonb_agg(to_jsonb(a)) FROM public.owner_charge_cash_allocations a JOIN date_case c ON a.property_id=c.property_id),

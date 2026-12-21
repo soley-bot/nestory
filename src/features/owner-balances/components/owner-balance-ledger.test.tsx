@@ -37,6 +37,39 @@ const allocationSetId = "00000000-0000-4000-8000-000000000006";
 const movementId = "00000000-0000-4000-8000-000000000007";
 
 describe("OwnerBalanceLedger", () => {
+  it.each([false, true])("shows a signed balance while keeping payout restrictions on the property layout %s", propertyLayout => {
+    const input = data();
+    input.withdrawalCapacity = {
+      ...input.withdrawalCapacity!, status: "blocked", availableWithdrawal: null,
+      authoritativeHeldCash: canonicalizeSignedOwnerOpeningAmount("176.00"),
+      ownerBalance: { amount: "-199.53", postedDue: "287.53", pendingCharges: "88.00", pendingCount: 1 },
+    };
+    render(<OwnerBalanceLedger canAllocate canCorrect canTransfer data={input} organizationName="IPS"
+      selectedMonth="2026-08" selectedPropertyId={propertyId} selectedOwnerPersonId={ownerId}
+      propertyAccount={propertyLayout ? { activityFilter: "all", page: 1, propertyLabel: "Riverside" } : undefined} />);
+    const region = within(screen.getByRole("region", { name: "Owner balance" }));
+    expect(region.getByText("-USD 199.53")).toBeTruthy();
+    expect(region.getByText(/Pending charges included USD 88.00/)).toBeTruthy();
+    expect(region.getByText(/No payout is due/)).toBeTruthy();
+    expect(region.getByRole("button", { name: "Adjust balance" })).toBeTruthy();
+    expect(region.queryByText("Unavailable")).toBeNull();
+  });
+
+  it("shows a signed owner balance on the register even without a prepared month", () => {
+    const input = data();
+    input.accounts = [{
+      availableAmount: null, issueCodes: [], issueCount: 3, lastActivityDate: "2026-08-31",
+      ownerLabel: "Nora Owner", ownerPersonId: ownerId, periodStatus: null, propertyId, propertyLabel: "Riverside",
+      remediationPath: null, withdrawalStatus: "blocked",
+      ownerBalance: { amount: "-47.84", postedDue: "0.00", pendingCharges: "1731.71", pendingCount: 12 },
+    }];
+    render(<OwnerBalanceLedger canAllocate canCorrect canTransfer={false} data={input} organizationName="IPS" selectedMonth="2026-08" />);
+    expect(screen.getByText("-USD 47.84")).toBeTruthy();
+    expect(screen.getByText("Provisional")).toBeTruthy();
+    expect(screen.getByText("Owner owes IPS")).toBeTruthy();
+    expect(screen.queryByText("Ready to distribute")).toBeNull();
+  });
+
   it.each(["deposits", "owner_cash"] as const)("shows retained deposit credit and unit in the %s account filter", activityFilter => {
     const input = data();
     input.sources = [{ ...input.sources[0], sourceType: "retained_deposit_owner_credit", unitId: "unit-e1", unitLabel: "E1" }];

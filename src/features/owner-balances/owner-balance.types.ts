@@ -229,7 +229,16 @@ export type OwnerBalanceOption = {
   propertyIds?: string[];
 };
 
+/** Pilot's statement balance is distinct from the cash that may be paid out. */
+export type OwnerNetBalance = {
+  amount: string;
+  postedDue: string;
+  pendingCharges: string;
+  pendingCount: number;
+};
+
 export type OwnerWithdrawalCapacity = {
+  ownerBalance?: OwnerNetBalance;
   asOfDate: string;
   authoritativeHeldCash: CanonicalOwnerBalanceAmount;
   availableWithdrawal: CanonicalOwnerBalanceAmount | null;
@@ -239,6 +248,7 @@ export type OwnerWithdrawalCapacity = {
 };
 
 export type OwnerAccountRegisterRecord = {
+  ownerBalance?: OwnerNetBalance;
   availableAmount: CanonicalOwnerBalanceAmount | null;
   issueCodes: string[];
   issueCount: number;

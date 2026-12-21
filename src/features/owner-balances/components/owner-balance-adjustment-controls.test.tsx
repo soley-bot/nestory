@@ -12,6 +12,25 @@ const existing = { adjustmentId: "adjustment-1", date: "2026-10-01", amount: "-5
 
 describe("owner balance adjustment controls", () => {
   afterEach(cleanup);
+  it("prefills a negative balance and previews only the difference for zero or a different negative", () => {
+    render(<BusinessDateProvider businessDate="2026-12-21" timeZone="Asia/Phnom_Penh">
+      <OwnerBalanceAdjustmentControl canAdjust propertyId="property" ownerPersonId="owner" ownerLabel="Owner" selectedMonth="2026-12" balance="-47.84" />
+    </BusinessDateProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Adjust balance" }));
+    const target = screen.getByLabelText("New balance (USD)") as HTMLInputElement;
+    expect(target.value).toBe("-47.84");
+    const save = screen.getByRole("button", { name: "Save adjustment" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(target, { target: { value: "-50.00" } });
+    expect(screen.getByText(/Take USD 2.16/)).toBeTruthy();
+    expect(save.disabled).toBe(false);
+    fireEvent.change(target, { target: { value: "0" } });
+    expect(screen.getByText(/Add USD 47.84/)).toBeTruthy();
+    expect(new FormData(target.form!).get("direction")).toBe("balance");
+    expect(new FormData(target.form!).get("expectedBalance")).toBe("-47.84");
+    fireEvent.change(target, { target: { value: "1.005" } });
+    expect(save.disabled).toBe(true);
+  });
   it("is hidden for anyone who is not a Super Admin", () => {
     render(<><OwnerBalanceAdjustmentControl canAdjust={false} propertyId="property" ownerPersonId="owner" ownerLabel="Owner" selectedMonth="2026-10" />
       <OwnerBalanceAdjustmentRowActions canAdjust={false} propertyId="property" existing={existing} /></>);
