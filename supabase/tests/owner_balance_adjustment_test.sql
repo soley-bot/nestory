@@ -50,6 +50,10 @@ SELECT throws_ok($$SELECT public.record_owner_balance_adjustment(org,property,ow
 UPDATE adj_scope SET result=public.record_owner_balance_adjustment(org,property,owner,month_start+9,-500,'Excel balance end of month','adj-minus-500');
 UPDATE adj_scope SET minus_id=(result->>'adjustment_id')::uuid;
 SELECT is((SELECT jsonb_build_array(result->>'owner_cash',result->>'owed_to_ips',result->>'status') FROM adj_scope),'["-300.00", "200.00", "recorded"]'::jsonb,'minus takes free cash first and the rest is owed');
+SELECT is((SELECT sum(r.consumed_amount) FROM public.owner_cash_source_consumptions r
+ JOIN public.owner_component_movements m ON m.organization_id=r.organization_id AND m.id=r.consumer_movement_id
+ JOIN adj_scope s ON s.org=m.organization_id AND m.property_id=s.property AND m.owner_person_id=s.owner
+ WHERE m.signed_amount=-300),300::numeric,'only the cash portion reserves actual funding');
 SELECT is((SELECT public.record_owner_balance_adjustment(org,property,owner,month_start+9,-500,'Excel balance end of month','adj-minus-500')->>'adjustment_id' FROM adj_scope),
  (SELECT minus_id::text FROM adj_scope),'exact retry returns the same adjustment');
 SELECT throws_ok($$SELECT public.record_owner_balance_adjustment(org,property,owner,month_start+9,-400,'Other amount','adj-minus-500') FROM adj_scope$$,
@@ -83,6 +87,8 @@ SELECT throws_ok($$SELECT public.remove_owner_balance_adjustment(org,minus_id,'A
 -- Edit the plus 150 to plus 100 on a later day.
 UPDATE adj_scope SET result=public.correct_owner_balance_adjustment(org,plus_id,month_start+14,100,'Owner settled less','adj-edit-plus');
 SELECT is((SELECT result->>'status' FROM adj_scope),'edited','edit removes and adds in one step');
+SELECT is((SELECT public.correct_owner_balance_adjustment(org,plus_id,month_start+14,100,'Owner settled less','adj-edit-plus')->>'adjustment_id' FROM adj_scope),
+ (SELECT result->>'adjustment_id' FROM adj_scope),'edit replay identifies the replacement, not its removal');
 SELECT is((SELECT corrects_id FROM public.owner_balance_adjustments a,adj_scope s WHERE a.id=(s.result->>'adjustment_id')::uuid),
  (SELECT plus_id FROM adj_scope),'replacement points to the edited adjustment');
 SELECT is((SELECT public.generate_owner_balance_period(org,property,owner,'USD',month_start,'adj-final')->>'status' FROM adj_scope),'ready','month is ready after remove and edit');
@@ -90,6 +96,27 @@ SELECT is((SELECT jsonb_object_agg(l.component,l.closing_amount) FROM adj_scope 
  WHERE l.component IN ('ips_held_owner_cash','owner_due_to_ips')),'{"owner_due_to_ips": "0.00", "ips_held_owner_cash": "400.00"}'::jsonb,'balance is 300 + 100 after remove and edit');
 SELECT is((SELECT count(*) FROM public.owner_component_movements m,adj_scope s WHERE m.organization_id=s.org AND m.signed_amount<0 AND m.component='ips_held_owner_cash'
  AND m.event_date>current_date),0::bigint,'no movement lands in the future');
+
+SAVEPOINT next_month;
+UPDATE adj_scope SET edited_id=(result->>'adjustment_id')::uuid;
+SELECT is((SELECT public.correct_owner_balance_adjustment(org,edited_id,(month_start+interval '1 month')::date,90,
+ repeat('a',500),'adj-cross-month')->>'status' FROM adj_scope),'edited','cross-month edit accepts the full reason length');
+ROLLBACK TO next_month;
+
+SAVEPOINT old_session;
+RESET ROLE;
+INSERT INTO app_private.financial_write_controls(organization_id,generation,status,financial_start_date)
+ SELECT org,1,'frozen',month_start-365 FROM adj_scope ON CONFLICT(organization_id) DO NOTHING;
+UPDATE app_private.financial_write_controls SET status='open' WHERE organization_id=(SELECT org FROM adj_scope);
+SELECT set_config('request.headers','{}',true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT public.record_owner_balance_adjustment(org,property,owner,month_start+9,-500,
+ 'Excel balance end of month','adj-minus-500') FROM adj_scope$$,'22023','financial_generation_required',
+ 'replaying an adjustment still requires a current financial session');
+SELECT throws_ok($$SELECT public.correct_owner_balance_adjustment(org,plus_id,month_start+14,100,
+ 'Owner settled less','adj-edit-plus') FROM adj_scope$$,'22023','financial_generation_required',
+ 'replaying an edit also checks the financial session');
+ROLLBACK TO old_session;
 
 -- A locked month is refused.
 RESET ROLE;

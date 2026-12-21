@@ -1,4 +1,4 @@
-import { ownerStatementCash, type StatementCashView } from "@/features/reports/data/owner-statement-cash";
+import { ownerStatementCash, statementExportType, type StatementCashView } from "@/features/reports/data/owner-statement-cash";
 import { profitLossSummaryRows, profitLossFundingHeading, profitLossBasisNote } from "./profit-loss-funding";
 import type { OwnerStatementPresentation } from "@/features/reports/data/pdf";
 import { formatCalendarDate } from "@/lib/dates/format";
@@ -140,9 +140,9 @@ function ownerStatementSheetXml(
     ...cash.transactions.filter(line => line.cashInCents !== 0 || line.cashOutCents !== 0).map(line => {
       const detail = presentation?.transactionDetails?.[line.lineNumber];
       if (!detail?.unit) throw new Error("Statement transaction unit attribution is required before export.");
-      return [excelDateCell(line.date), { style: 4, value: line.type === "Deposit reclassification" ? line.type : line.cashInCents > 0 ? "Payment" : "Expense" },
+      return [excelDateCell(line.date), { style: 4, value: statementExportType(line) },
         { style: 4, value: presentation?.propertyLabel ?? "Not provided" }, { style: 4, value: detail.unit },
-        { style: 4, value: detail.name }, { style: 4, value: detail.category },
+        { style: 4, value: detail.name }, { style: 4, value: line.type === "Balance adjustment" ? detail.description || line.details : detail.category },
         money(line.cashOutCents), money(line.cashInCents), money(line.balanceCents)];
     }),
     [{ style: 2, span: 6, value: "Total" }, { ...money(cash.cashOutCents), style: 8 }, { ...money(cash.cashInCents), style: 8 }, { ...money(cash.closingCents), style: 8 }],

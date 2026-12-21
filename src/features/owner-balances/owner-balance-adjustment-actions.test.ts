@@ -44,6 +44,9 @@ describe("owner balance adjustment actions", () => {
   it("refuses a missing direction, zero or a short reason before calling the database", async () => {
     const base = { propertyId: property, ownerPersonId: owner, adjustmentDate: "2026-10-01", amount: "10", direction: "add", reason: "Fix", idempotencyKey: "owner-adjust-key-2" };
     expect(await recordOwnerBalanceAdjustmentAction(idle, form({ ...base, direction: "" }))).toMatchObject({ status: "error" });
+    for (const amount of ["-10", "1,25", "10,0.00"]) {
+      expect(await recordOwnerBalanceAdjustmentAction(idle, form({ ...base, amount }))).toMatchObject({ status: "error" });
+    }
     expect(await recordOwnerBalanceAdjustmentAction(idle, form({ ...base, amount: "0" }))).toMatchObject({ status: "error", message: "Enter an amount greater than zero." });
     expect(await recordOwnerBalanceAdjustmentAction(idle, form({ ...base, reason: "x" }))).toMatchObject({ status: "error" });
     expect(rpc).not.toHaveBeenCalled();

@@ -21,6 +21,15 @@ function balances(cash: [string, string], owed: [string, string]) {
 }
 
 describe("IPS owner statement shows the owner's whole balance", () => {
+  it("lists a deduction split between cash and debt once, with its reason", () => {
+    const parts = [side(1, 1, "owner_balance_adjustment", CASH, "-300.00"),
+      side(2, 1, "owner_balance_adjustment", OWED, "200.00")];
+    parts[0]!.description = "Balance adjustment: October correction";
+    const result = ownerStatementCash({ components: [...balances(["300.00","0.00"],["0.00","200.00"])],
+      lines: parts }, new Map());
+    expect(result.transactions).toEqual([expect.objectContaining({ cashOutCents: 50000,
+      balanceCents: -20000, type: "Balance adjustment", details: "Balance adjustment: October correction" })]);
+  });
   // Rent 700. Fee 70 and costs of 290.81 and 841.58. The owner's cash paid the fee
   // and 239.51 of the first cost; the rest waits as money the owner owes IPS.
   const lines = [

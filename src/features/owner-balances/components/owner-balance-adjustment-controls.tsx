@@ -91,7 +91,7 @@ function AdjustmentForm({ scope, propertyId, existing, onClose, onSuccess }: {
       </div>
       <p className="text-xs text-muted-foreground">Only the month must be right. If you do not know the day, use the 1st.</p>
       <label className="grid gap-1 text-sm">Reason
-        <Input aria-label="Reason" name="reason" required minLength={3} maxLength={500}
+        <Input aria-label="Reason" name="reason" required minLength={3} maxLength={500} defaultValue={existing?.reason}
           placeholder="For example: balance in the Excel file, end of October" />
       </label>
       <p className="text-xs text-muted-foreground">The owner sees this reason on the statement.</p>

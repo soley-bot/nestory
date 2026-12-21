@@ -36,6 +36,7 @@ describe("owner balance adjustment controls", () => {
     </BusinessDateProvider>);
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect((screen.getByLabelText("Amount (USD)") as HTMLInputElement).value).toBe("500.00");
+    expect((screen.getByLabelText("Reason") as HTMLInputElement).value).toBe(existing.reason);
     expect((document.querySelector('input[name="adjustmentId"]') as HTMLInputElement).value).toBe("adjustment-1");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));

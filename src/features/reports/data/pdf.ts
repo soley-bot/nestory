@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
 import { ipsRuleColor, ownerFacingProfitLossLine, type ReportLogo } from "./owner-report-brand";
-import { ownerStatementCash, type StatementCashView } from "@/features/reports/data/owner-statement-cash";
+import { ownerStatementCash, statementExportType, type StatementCashView } from "@/features/reports/data/owner-statement-cash";
 import { needsUnicodeFont, unicodeFontObjects, unicodeTextCommands, unicodeTextWidth, UnsupportedReportTextError } from "./pdf-unicode-font";
 import { profitLossSummaryRows, profitLossBasisNote, formatProfitLossAmount, type ProfitLossFunding } from "./profit-loss-funding";
 import {
@@ -327,12 +327,14 @@ export function buildOwnerCashStatementPdf(
   for (const transaction of cash.transactions.filter(row => row.cashInCents !== 0 || row.cashOutCents !== 0)) {
     const detail = presentation.transactionDetails?.[transaction.lineNumber];
     if (!detail?.unit) throw new Error("Statement transaction unit attribution is required before export.");
-    const fields = { details: [detail.category, 110], property: [presentation.propertyLabel, 110], unit: [detail.unit, 80], name: [detail.name, 130] } as const;
+    const label = transaction.type === "Balance adjustment" ? detail.description || transaction.details : detail.category;
+    const fields = { details: [label, 110], property: [presentation.propertyLabel, 110], unit: [detail.unit, 80], name: [detail.name, 130] } as const;
     const wrapped = Object.fromEntries(Object.entries(fields).map(([key, [text, width]]) => [key, chunk(wrapText(text, width - ownerStatementCellPadding * 2, fontSize, Number.MAX_SAFE_INTEGER), 24)]));
     const count = Math.max(1, ...Object.values(wrapped).map(parts => parts.length));
     for (let index = 0; index < count; index++) {
       const segment = (key: string) => wrapped[key]?.[index]?.join(" ") ?? "";
-      const row = { ...transaction, property: segment("property"), unit: segment("unit"), name: segment("name"), type: transaction.type === "Deposit reclassification" ? transaction.type : transaction.cashInCents > 0 ? "Payment" : "Expense", details: segment("details"), continued: index > 0 };
+      const row = { ...transaction, property: segment("property"), unit: segment("unit"), name: segment("name"),
+        type: statementExportType(transaction), details: segment("details"), continued: index > 0 };
       const height = ownerStatementTransactionHeight(row, fontSize);
       if (used + height > ownerStatementTableTop - headerRowHeight - ownerStatementTableBottom - ownerStatementRowHeight) {
         pages.push([]);

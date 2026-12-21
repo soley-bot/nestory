@@ -81,7 +81,7 @@ beforeEach(() => {
   mocks.financialRead.mockImplementation(async (_org, read) => read({ generation: 2, enforced: true }));
 });
 
-describe("Read owner payment timing", () => {
+describe("Read rent receipts and owner deductions", () => {
   it("keeps one-day cash net of reservations and excludes assigned costs and reversals from later months", async () => {
     const { rpc } = setup();
     const facts = await readPaymentTiming(scope);

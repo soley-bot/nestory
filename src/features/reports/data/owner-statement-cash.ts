@@ -4,6 +4,12 @@ import { ownerStatementLineSign } from "./owner-statement-line-sign";
 
 export type StatementCashView = Omit<ReturnType<typeof ownerStatementCash>, "depositCents"> & { depositCents: number | null };
 
+export function statementExportType(row: { type: string; cashInCents: number }) {
+  if (row.type === "Balance adjustment") return "Adjustment";
+  if (row.type === "Deposit reclassification") return row.type;
+  return row.cashInCents > 0 ? "Payment" : "Expense";
+}
+
 // With correction sources (IPS statements) the statement shows the owner's whole
 // balance: cash IPS holds for the owner minus what the owner owes IPS. Every cost
 // and fee is listed on its own date, even before the owner's cash has paid it,
@@ -71,7 +77,8 @@ export function ownerStatementCash(model: {
 
         date: line.businessDate,
 
-        details: correctionSources ? ownerLabel : ownerStatementDescription(line.description),
+        details: correctionSources && sourceType !== "owner_balance_adjustment"
+          ? ownerLabel : ownerStatementDescription(line.description),
 
         type: correctionSources ? ownerLabel : type,
 
@@ -213,7 +220,7 @@ export function ownerStatementCents(value: string) {
 
 function ownerStatementDescription(value: string) {
   return value
-    .replace(/\s+(?:\u00b7|\u00c2\u00b7|\|)\s+ips_held_owner_cash$/i, "")
+    .replace(/\s+(?:\u00b7|\u00c2\u00b7|\|)\s+(?:ips_held_owner_cash|owner_due_to_ips)$/i, "")
     .replace(/\bRent collected by (?:Nestory|IPS)\b/gi, "Rent received")
     .replace(/\bOwner invoice payment\b/gi, "Property expense paid")
     .replace(/\bOwner distribution\b/gi, "Payment to owner");

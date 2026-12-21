@@ -44,7 +44,11 @@ function commandError(error: DatabaseErrorLike, where: string) {
 function signedAmount(raw: string, dir: "add" | "take"): { amount: string } | { error: string } {
   let amount: string;
   try {
-    amount = canonicalizeOwnerOpeningAmount(raw.replace(/,/g, "").trim().replace(/^-/, ""));
+    const value = raw.trim();
+    if (value.includes(",") && !/^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d{1,2})?$/.test(value)) {
+      return { error: "Check the commas in the amount, for example 1,250.50." };
+    }
+    amount = canonicalizeOwnerOpeningAmount(value.replace(/,/g, ""));
   } catch {
     return { error: "Enter the amount as a number with up to 2 decimals, for example 1250.50." };
   }
