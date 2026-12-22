@@ -67,6 +67,27 @@ describe("P&L funding source loader", () => {
     expect(november.remainingBalanceCents).toBe(october.accountPeriod?.closingBalanceCents);
     expect(november).toMatchObject({ contributionCents: BigInt(0), accountPeriod: { closingBalanceCents: BigInt(104038) } });
   });
+  it.each([
+    { scope: "single-unit property", organizationId: PILOT_ORGANIZATION_ID, units: ["u1"], expected: { opening: -4500, closing: -9000 } },
+    { scope: "unit in a shared property", organizationId: PILOT_ORGANIZATION_ID, units: ["u1", "u2"], expected: { opening: -4500, closing: -9000 } },
+    { scope: "other organization", organizationId: "org", units: ["u1"], expected: { opening: 40500, closing: undefined } },
+  ])("keeps rent paid straight to the owner out of the Pilot balances: $scope", async ({ organizationId, units, expected }) => {
+    const entry = { organization_id: organizationId, property_id: "p1", unit_id: "u1" };
+    const h = createCappedReadHarness({ property_account_entries: [
+      { ...entry, event_date: "2026-10-01", created_at: "1", source_type: "management_fee_occurrence", source_id: "oct-fee", category: "management_fee_expense", balance_effect: "-45.00", running_balance: "-45.00" },
+      { ...entry, event_date: "2026-10-05", created_at: "2", source_type: "owner_collection_confirmation", source_id: "oct-rent", category: "rent_income", balance_effect: "450.00", running_balance: "405.00" },
+      { ...entry, event_date: "2026-11-01", created_at: "3", source_type: "management_fee_occurrence", source_id: "nov-fee", category: "management_fee_expense", balance_effect: "-45.00", running_balance: "360.00" },
+      { ...entry, event_date: "2026-11-05", created_at: "4", source_type: "owner_collection_confirmation", source_id: "nov-rent", category: "rent_income", balance_effect: "450.00", running_balance: "810.00" },
+      { ...entry, event_date: "2026-11-06", created_at: "5", source_type: "owner_collection_confirmation", source_id: "nov-rent-reversed", category: "rent_income", balance_effect: "-450.00", running_balance: "360.00" },
+      { ...entry, event_date: "2026-12-05", created_at: "6", source_type: "owner_collection_confirmation", source_id: "dec-rent", category: "rent_income", balance_effect: "450.00", running_balance: "810.00" },
+    ] }, { apiRowCap: 2, transformResult: (read, result) => read.select?.includes("balance_effect:running_balance")
+      ? { ...result, data: result.data?.map(row => ({ ...row, balance_effect: row.running_balance })) ?? null } : result });
+    const result = await loadProfitLossFunding({ ...options, organizationId, supabase: h.client as never,
+      financeContext: { units: units.map(id => ({ id, property_id: "p1" })) } as never,
+      period: { start: "2026-11-01", end: "2026-11-30" } });
+    expect(result.remainingBalanceCents).toBe(BigInt(expected.opening));
+    expect(result.accountPeriod?.closingBalanceCents).toBe(expected.closing === undefined ? undefined : BigInt(expected.closing));
+  });
   it("uses both cumulative snapshots for a single-unit property, across the end of the year", async () => {
     const property = { organization_id: PILOT_ORGANIZATION_ID, property_id: "p1", unit_id: null };
     const h = createCappedReadHarness({ property_account_entries: [

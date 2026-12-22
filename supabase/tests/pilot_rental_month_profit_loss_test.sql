@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(10);
+SELECT plan(14);
 
 CREATE TEMP TABLE pnl_scope (
   org uuid, pilot boolean, property uuid DEFAULT gen_random_uuid(), unit uuid DEFAULT gen_random_uuid(),
@@ -90,6 +90,82 @@ SELECT ok(NOT has_function_privilege('anon',
 SELECT throws_ok($$SELECT e.* FROM pnl_scope c CROSS JOIN LATERAL public.get_report_profit_loss_events_page(
   c.org, c.property, 'USD', '2034-10-01','2034-10-31', NULL, NULL, NULL, 1001, true) e$$,
   '22023', 'Complete bounded recognized-event scope is required', 'the monthly reader validates page bounds');
+
+-- A second pair of properties: a rent bill with parking added in a later month,
+-- and a rent bill the tenant pays straight to the owner.
+RESET ROLE;
+CREATE TEMP TABLE pnl_routes AS
+SELECT org, pilot, route, gen_random_uuid() AS property, gen_random_uuid() AS unit, gen_random_uuid() AS invoice,
+  gen_random_uuid() AS late_invoice, gen_random_uuid() AS category, gen_random_uuid() AS duplicate
+FROM pnl_scope CROSS JOIN (VALUES ('through_ips'), ('direct_to_owner')) r(route);
+GRANT SELECT ON pnl_routes TO authenticated;
+SET LOCAL session_replication_role = replica;
+INSERT INTO public.properties(id, organization_id, name, code, property_type)
+SELECT property, org, 'P&L route fixture', 'PNR-' || property, 'apartment' FROM pnl_routes;
+INSERT INTO public.finance_categories(id, organization_id, namespace, code, display_label, reporting_group, sort_order)
+SELECT category, org, 'tenant_billing', 'parking', 'Parking', 'parking', 90 FROM pnl_routes WHERE route = 'through_ips'
+ON CONFLICT DO NOTHING;
+INSERT INTO public.tenant_invoices(
+  id, organization_id, invoice_number, property_id, unit_id, lease_id, billing_term_id,
+  billing_period_start, billing_period_end, issue_date, due_date, collection_route,
+  recipient_kind, recipient_person_id, recipient_label, total_amount
+)
+SELECT id, org, 'TEST-' || id, property, unit, gen_random_uuid(), gen_random_uuid(),
+  '2034-10-01', '2034-10-31', '2034-10-01', '2034-10-01', route,
+  'individual', gen_random_uuid(), 'Test resident', total
+FROM pnl_routes CROSS JOIN LATERAL (VALUES (invoice, 825), (late_invoice, 30)) v(id, total);
+INSERT INTO public.tenant_invoice_lines(
+  id, organization_id, invoice_id, income_item_id, property_id, unit_id, line_type, customer_label,
+  amount, sort_order, currency, recognized_on, finance_category_id, reversal_of_id, correction_occurrence_id
+)
+SELECT v.id, org, invoice_id, CASE WHEN reversal IS NULL THEN gen_random_uuid() END, property, unit, kind, 'Charge', amount, ordinal, 'USD', posted,
+  CASE WHEN is_parking THEN (SELECT c.id FROM public.finance_categories c
+    WHERE c.organization_id = org AND c.namespace = 'tenant_billing' AND c.code = 'parking') END, reversal,
+  CASE WHEN reversal IS NOT NULL THEN gen_random_uuid() END
+FROM pnl_routes CROSS JOIN LATERAL (VALUES
+  (gen_random_uuid(), invoice, 'rent', 800, 1, date '2034-10-01', false, NULL::uuid),
+  (gen_random_uuid(), invoice, 'other', 25, 2, date '2034-12-15', true, NULL),
+  (duplicate, invoice, 'other', 26, 3, date '2034-12-15', true, NULL),
+  (gen_random_uuid(), invoice, 'other', -26, 4, date '2034-12-16', false, duplicate),
+  (gen_random_uuid(), invoice, 'other', 11, 5, date '2034-12-15', false, NULL),
+  (gen_random_uuid(), late_invoice, 'other', 30, 1, date '2034-12-15', true, NULL)
+) v(id, invoice_id, kind, amount, ordinal, posted, is_parking, reversal);
+INSERT INTO public.management_fee_occurrences(
+  organization_id, property_id, lease_id, tenant_invoice_id, billing_term_id, fee_date,
+  amount, fee_mode, fee_value, settlement_status
+)
+SELECT org, property, i.lease_id, i.id, i.billing_term_id, '2034-10-01', 80, 'percentage', 10, 'owner_due'
+FROM pnl_routes JOIN public.tenant_invoices i ON i.id = invoice;
+SET LOCAL session_replication_role = origin;
+CREATE TEMP VIEW pnl_route_months WITH (security_invoker = true) AS
+SELECT c.pilot, c.route, m.month_start, e.*
+FROM pnl_routes c CROSS JOIN (VALUES (date '2034-10-01'), (date '2034-12-01')) m(month_start)
+CROSS JOIN LATERAL public.get_report_profit_loss_events_page(c.org, c.property, 'USD', m.month_start,
+  (m.month_start + interval '1 month - 1 day')::date, NULL, NULL, NULL, 100, true) e;
+GRANT SELECT ON pnl_route_months TO authenticated;
+SET LOCAL ROLE authenticated;
+
+SELECT results_eq($$
+  SELECT to_char(month_start, 'YYYY-MM'), economic_class, signed_amount FROM pnl_route_months
+  WHERE pilot AND route = 'through_ips' ORDER BY 1, 2, 3
+$$, $$VALUES
+  ('2034-10'::text, 'owner_expense'::text, 80::numeric),
+  ('2034-10', 'owner_income', -26), ('2034-10', 'owner_income', 25), ('2034-10', 'owner_income', 26), ('2034-10', 'owner_income', 800),
+  ('2034-12', 'owner_income', 11), ('2034-12', 'owner_income', 30)$$,
+  'parking added or reversed later counts in the month of its rent bill; other charges and parking without rent keep their date');
+SELECT results_eq($$
+  SELECT to_char(month_start, 'YYYY-MM'), economic_class, signed_amount FROM pnl_route_months
+  WHERE pilot AND route = 'direct_to_owner'
+$$, $$VALUES ('2034-10'::text, 'owner_expense'::text, 80::numeric)$$,
+  'a bill the tenant pays straight to the owner leaves only its management fee');
+SELECT is((SELECT count(*) FROM pnl_route_months WHERE NOT pilot AND route = 'direct_to_owner'), 7::bigint,
+  'other organizations still report bills paid straight to the owner');
+SELECT results_eq($$
+  SELECT c.route, count(*), sum(e.signed_amount) FROM pnl_routes c CROSS JOIN LATERAL public.get_owner_profit_loss_events_page(
+    c.org, c.property, 'USD', '2034-12-01', '2034-12-31', NULL, NULL, NULL, 100) e
+  WHERE c.pilot GROUP BY c.route ORDER BY c.route$$,
+  $$VALUES ('direct_to_owner'::text, 5::bigint, 66::numeric), ('through_ips', 5, 66)$$,
+  'transaction activity and statement reconciliation still read every source line on its posting date');
 SELECT set_config('request.jwt.claim.sub', '9fa30000-0000-4000-8000-000000000002', true);
 SELECT throws_ok($$SELECT * FROM pnl_months$$, '42501', 'Not authorized',
   'the monthly reader enforces property finance access');

@@ -1,5 +1,6 @@
 import type { createSupabaseServerClient } from "@/lib/db/server";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
+import { formatExactCents, parseExactMoneyToCents } from "@/features/finance/data/property-cash-events.money";
 import type { ScopedFinanceContext } from "@/features/finance-operations/data/scoped-finance-context";
 import type { ReportsViewQuery } from "../reports.types";
 import { addIsoDays } from "../reports.filters";
@@ -7,6 +8,8 @@ import { buildProfitLossFunding, type FundingCashRow, type FundingActivityRow } 
 import { assertReportSourceWithinLimit, compareReportKeys, readReportSource, readReportSourceBatches, readReportSourceById } from "./report-source-completeness";
 
 type ReportClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+const DIRECT_RENT_SOURCE = "owner_collection_confirmation";
+
 async function loadUnitAccountActivity(supabase: ReportClient, organizationId: string, propertyId: string, before: string) {
   const activity = await readReportSource("complete unit account activity", (from, to) =>
     supabase.from("property_account_entries")
@@ -39,7 +42,9 @@ async function loadUnitAccountActivity(supabase: ReportClient, organizationId: s
     }
   }
   if (organizationId === PILOT_ORGANIZATION_ID) {
-    const reversals = activity.filter(row => row.unit_id === null && row.category === "owner_expense_reversal" && row.source_type === "expense_customer_adjustment");
+    // Rent the owner collected directly never reached the account.
+    const accountActivity = activity.filter(row => row.source_type !== DIRECT_RENT_SOURCE);
+    const reversals = accountActivity.filter(row => row.unit_id === null && row.category === "owner_expense_reversal" && row.source_type === "expense_customer_adjustment");
     const sources = await readReportSourceBatches("unit opening expense reversals", reversals.map(row => row.source_id),
       ids => readReportSourceById("resolve unit opening expense reversals", (from, to) =>
         supabase.from("expense_customer_adjustments").select("id, responsibility_id", { count: "exact" })
@@ -50,6 +55,7 @@ async function loadUnitAccountActivity(supabase: ReportClient, organizationId: s
     for (const reversal of reversals) {
       reversal.reversal_of_id = originalByAdjustment.get(reversal.source_id);
     }
+    return accountActivity;
   }
   return activity;
 }
@@ -78,6 +84,24 @@ async function loadPropertyBalanceBefore(supabase: ReportClient, organizationId:
   return data as FundingActivityRow[];
 }
 
+// The cumulative balance includes rent the owner collected directly. These
+// opposite entries take that rent back out, because IPS never held it.
+async function loadDirectRentOffsets(supabase: ReportClient, organizationId: string, propertyId: string, before: string) {
+  const rows = await readReportSource("rent collected directly by the owner", (from, to) =>
+    supabase.from("property_account_entries")
+      .select("property_id, unit_id, event_date, category, balance_effect, source_type, source_id", { count: "exact" })
+      .eq("organization_id", organizationId).eq("property_id", propertyId).lt("event_date", before)
+      .eq("source_type", DIRECT_RENT_SOURCE).order("source_id").range(from, to),
+    row => {
+      if (row.property_id !== propertyId || !row.event_date || row.event_date >= before || row.source_type !== DIRECT_RENT_SOURCE || !row.source_id) {
+        throw new Error("Direct owner rent escaped its report scope.");
+      }
+      return row.source_id;
+    }, (a, b) => compareReportKeys(a.source_id ?? "", b.source_id ?? "")) as FundingActivityRow[];
+  return rows.map(row => ({ ...row, source_type: `${DIRECT_RENT_SOURCE}_offset`,
+    balance_effect: formatExactCents(-parseExactMoneyToCents(row.balance_effect)) }));
+}
+
 export async function loadProfitLossFunding({ supabase, organizationId, financeContext, propertyIds, viewQuery, period }: {
   supabase: ReportClient; organizationId: string;
   financeContext: ScopedFinanceContext; propertyIds: string[]; viewQuery: ReportsViewQuery; period: { start: string; end: string };
@@ -102,7 +126,7 @@ export async function loadProfitLossFunding({ supabase, organizationId, financeC
   const closingActivity: FundingActivityRow[] = [];
   for (let offset = 0; offset < ids.length; offset += 4) {
     const results = await Promise.all(ids.slice(offset, offset + 4).map(async propertyId => {
-      const [contributions, prior, boundary, closing] = await Promise.all([
+      const [contributions, prior, boundary, closing, directRent] = await Promise.all([
         loadMonthlyContributions(supabase, organizationId, propertyId, period),
         loadPropertyBalanceBefore(supabase, organizationId, propertyId, period.start),
         organizationId === PILOT_ORGANIZATION_ID ? readReportSource("opening balance on the first day", (from, to) =>
@@ -117,8 +141,11 @@ export async function loadProfitLossFunding({ supabase, organizationId, financeC
             return row.source_id;
           }, (a, b) => compareReportKeys(a.source_id ?? "", b.source_id ?? "")) : [],
         closingCutoff ? loadPropertyBalanceBefore(supabase, organizationId, propertyId, closingCutoff) : [],
+        organizationId === PILOT_ORGANIZATION_ID ? loadDirectRentOffsets(supabase, organizationId, propertyId, closingCutoff ?? period.start) : [],
       ]);
-      return { contributions, opening: [...prior, ...(boundary as FundingActivityRow[])], closing };
+      const priorDirectRent = directRent.filter(row => row.event_date < period.start);
+      return { contributions, opening: [...prior, ...priorDirectRent, ...(boundary as FundingActivityRow[])],
+        closing: closingCutoff ? [...closing, ...directRent] : [] };
     }));
     for (const result of results) {
       assertReportSourceWithinLimit("P&L owner contributions", cash.length + result.contributions.length);
