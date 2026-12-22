@@ -537,6 +537,17 @@ describe("ordinary finance operation actions", () => {
     expect(rpc).toHaveBeenCalledOnce();
   });
 
+  it("asks for the real day when a month-only payment falls before the money arrived", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "23514", message: "insufficient_authoritative_held_cash" } });
+    const formData = withdrawalForm();
+    formData.set("withdrawalDate", "2026-08-01");
+    formData.set("dayUnknown", "1");
+    await expect(recordWithdrawalAction({}, formData)).resolves.toEqual({
+      message: "There is not enough owner money on the 1st of this month. Untick \"I don't know the day\" and enter the real Payment date.",
+      status: "error",
+    });
+  });
+
   it.each(["unknown_database_error: private_detail", "constructor"])("keeps unknown distribution failure %s generic", async (message) => {
     rpc.mockResolvedValueOnce({ data: null, error: { message } });
     expect(await recordWithdrawalAction({}, withdrawalForm())).toEqual({
