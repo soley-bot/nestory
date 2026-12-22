@@ -3,6 +3,7 @@ import { closedMonthMessageFor, isOwnerCashOrderError } from "@/lib/finance/clos
 import { financialFormValues, financialGenerationHeaders, FINANCIAL_GENERATION_HEADER } from "@/lib/finance/financial-write-context";
 import {
   logUnmappedFinanceError,
+  normalizeFinanceError,
   resolveFinanceError,
   type DatabaseErrorLike,
   type FinanceErrorRule,
@@ -1324,6 +1325,10 @@ export async function recordWithdrawalAction(
       date: parsed.data.withdrawalDate, organizationId: context.organizationId, propertyId: parsed.data.propertyId,
     });
     if (closed) return actionError(closed);
+  }
+  // A month-only payout is dated on the 1st, usually before that month's rent arrived.
+  if (error && notClear?.dayUnknown && normalizeFinanceError(error).token === "insufficient_authoritative_held_cash") {
+    return actionError("There is not enough owner money on the 1st of this month. Untick \"I don't know the day\" and enter the real Payment date.");
   }
   if (error) return databaseActionError(error, "record_owner_distribution", ownerDistributionRules);
   const withdrawalId = jsonUuid(distribution, "property_withdrawal_id");
