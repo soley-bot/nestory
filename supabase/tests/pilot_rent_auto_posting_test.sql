@@ -261,6 +261,80 @@ SELECT results_eq($$SELECT economic_class,recognized_on,signed_amount FROM paid_
 SELECT is((SELECT sum(e.signed_amount) FROM paid_review p CROSS JOIN LATERAL public.get_report_profit_loss_events_page(
   p.org,p.property_id,'USD',(p.month+interval '1 month')::date,(p.month+interval '2 months - 1 day')::date,
   NULL,NULL,NULL,100,true) e WHERE e.economic_class='owner_income'),450::numeric,'the following month counts only its own rent');
+
+SAVEPOINT duplicate_parking;
+CREATE TEMP TABLE parking AS
+SELECT p.org,p.lease_id,p.month,p.bank,(p.manual->>'invoiceId')::uuid AS bill,
+  a.id AS account_id,NULL::jsonb AS first_charge,NULL::jsonb AS second_charge,
+  NULL::uuid AS duplicate_payment,NULL::jsonb AS result
+FROM paid_review p JOIN public.finance_accounts a ON a.organization_id=p.org AND a.normalized_name='parking';
+GRANT SELECT,UPDATE ON parking TO authenticated;
+SET SESSION AUTHORIZATION authenticator;
+SET LOCAL ROLE authenticated;
+UPDATE parking SET first_charge=public.create_manual_tenant_charge_with_account(
+  org,lease_id,account_id,month,month+6,25,'Parking first charge','parking-first-charge');
+SELECT public.record_tenant_invoice_payment(org,bill,25,month+13,bank,'Parking paid',
+  jsonb_build_array(jsonb_build_object('lineId',first_charge->>'lineId','amount',25)),'parking-first-payment') FROM parking;
+UPDATE parking SET second_charge=public.create_manual_tenant_charge_with_account(
+  org,lease_id,account_id,month,month+6,25,'Parking repeated charge','parking-repeat-charge');
+UPDATE parking SET duplicate_payment=public.record_tenant_invoice_payment(org,bill,25,month+13,bank,'Duplicate parking',
+  jsonb_build_array(jsonb_build_object('lineId',second_charge->>'lineId','amount',25)),'parking-repeat-payment');
+CREATE FUNCTION pg_temp.remove_parking() RETURNS jsonb LANGUAGE sql AS $$
+  SELECT public.correct_tenant_invoice(org,bill,'duplicate_parking',(second_charge->>'lineId')::uuid,
+    'Duplicate parking charge after payment reversal','parking-reviewed-correction') FROM parking;
+$$;
+SELECT throws_ok($$SELECT pg_temp.remove_parking()$$,'23514','duplicate_parking_not_eligible',
+  'an active second parking payment cannot be removed');
+SAVEPOINT other_reason;
+SELECT public.reverse_tenant_invoice_payment(org,duplicate_payment,month+13,'Wrong bank','parking-other-reason') FROM parking;
+SELECT throws_ok($$SELECT pg_temp.remove_parking()$$,'23514','duplicate_parking_proof_missing',
+  'a reversed payment for another reason does not establish a duplicate charge');
+ROLLBACK TO SAVEPOINT other_reason;
+SELECT public.reverse_tenant_invoice_payment(org,duplicate_payment,month+13,'Entered twice','parking-reverse-payment') FROM parking;
+SELECT throws_ok($$SELECT public.correct_tenant_invoice(org,bill,'line_correction',(second_charge->>'lineId')::uuid,
+  'Generic correction','parking-generic-correction') FROM parking$$,'23514','tenant_invoice_settlement_active',
+  'the usual invoice correction still refuses bills with active settlements');
+SELECT throws_ok($$SELECT public.correct_tenant_invoice(org,bill,'duplicate_parking',(first_charge->>'lineId')::uuid,
+  'Wrong line','parking-wrong-correction') FROM parking$$,'23514','duplicate_parking_not_eligible',
+  'the paid parking line is protected');
+RESET ROLE;
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.sign_in(finance_id) FROM rent_setting;
+SET SESSION AUTHORIZATION authenticator;
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT pg_temp.remove_parking()$$,'42501','tenant_invoice_correction_forbidden',
+  'only a Pilot super admin can confirm duplicate parking');
+RESET ROLE;
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.sign_in(admin_id) FROM rent_setting;
+SET SESSION AUTHORIZATION authenticator;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.headers','{"x-nestory-financial-generation":"2"}',true);
+SELECT throws_ok($$SELECT pg_temp.remove_parking()$$,'40001','financial_generation_stale','old forms cannot post a correction');
+SELECT set_config('request.headers','{"x-nestory-financial-generation":"1"}',true);
+UPDATE parking SET result=pg_temp.remove_parking();
+SELECT is(pg_temp.remove_parking(),result,'retry returns the exact original correction') FROM parking;
+SELECT ok(result @> '{"tenant_line_reversal_count":1,"management_fee_reversal_count":0,"owner_allocation_reversal_count":0}',
+  'only one invoice line was reversed') FROM parking;
+SELECT results_eq($$SELECT b.total_amount,b.paid_through_ips,b.balance_due,b.payment_status FROM parking p
+  JOIN public.tenant_invoice_balances b ON b.id=p.bill$$,$$VALUES (475::numeric,475::numeric,0::numeric,'paid'::text)$$,
+  'the invoice still includes rent and one parking charge with no extra amount to collect');
+SELECT ok((SELECT count(*)=4 AND max(l.balance_due)=0 AND sum(l.amount)=475 FROM public.tenant_invoice_line_balances l
+  JOIN parking p ON p.bill=l.invoice_id),'the original lines and signed correction have no remaining line balance');
+SELECT throws_ok($$SELECT public.correct_tenant_invoice(org,bill,'duplicate_parking',(second_charge->>'lineId')::uuid,
+  'Repeat correction','parking-another-correction') FROM parking$$,'23503','tenant_invoice_correction_target_missing',
+  'a second key cannot duplicate the correction');
+RESET ROLE;
+RESET SESSION AUTHORIZATION;
+SELECT ok((SELECT count(*)=4 AND count(*) FILTER(WHERE t.reversal_of_id IS NOT NULL)=1
+    AND sum(CASE WHEN t.reversal_of_id IS NULL THEN t.amount ELSE -t.amount END)=475
+    FROM public.tenant_invoice_payments t WHERE t.invoice_id=p.bill)
+  AND (SELECT count(*)=1 AND sum(m.amount)=45 FROM public.management_fee_occurrences m WHERE m.tenant_invoice_id=p.bill)
+  AND (SELECT f.status='void' AND f.amount_received=0 FROM public.finance_income_items f
+    JOIN public.tenant_invoice_lines l ON l.income_item_id=f.id WHERE l.id=(p.second_charge->>'lineId')::uuid),
+  'all original payment history and the management fee survive and only the unpaid duplicate is void') FROM parking p;
+ROLLBACK TO SAVEPOINT duplicate_parking;
+
 SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
 CREATE FUNCTION pg_temp.confirmed_fee_preview(amount numeric) RETURNS jsonb LANGUAGE sql AS $$
