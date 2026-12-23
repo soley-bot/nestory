@@ -93,7 +93,7 @@ export function OwnerCloseScreen({
   const reopenForm = canReopenClosed ? (
     <ReportActionForm
       action={reopenReportMonthAction}
-      successMessage="Month reopened for correction. Refreshing readiness."
+      successMessage="Month reopened for correction. Refreshing."
       className="grid gap-3 rounded-lg border border-warning/30 bg-warning-soft/50 p-4 md:grid-cols-[1fr_auto]"
     >
       <input name="seriesId" type="hidden" value={data.series!.id} />
@@ -129,7 +129,7 @@ export function OwnerCloseScreen({
         </h2>
         {presentation === "close" ? (
           <p className="text-sm text-muted-foreground">
-            Close the selected owner month only after every balance and source check passes.
+            Close the month after every check passes.
           </p>
         ) : null}
       </header>}
@@ -138,7 +138,7 @@ export function OwnerCloseScreen({
         preserveDraft={!!(draftPreparation && hasPendingDeductions)}>
       {!hasExactScope || !step ? (
         <div className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
-          Select an exact property and owner assignment to inspect close readiness.
+          Choose a property and owner to see what is left to do.
         </div>
       ) : (
         <>
@@ -159,7 +159,7 @@ export function OwnerCloseScreen({
             {step.kind === "close" && canClose ? (
               <ReportActionForm
                 action={closeReportMonthAction}
-                successMessage="Owner month closed. Refreshing statement readiness."
+                successMessage="Owner month closed. Refreshing the statement."
                 className="grid gap-3 md:grid-cols-[1fr_auto]"
               >
                 <input name="currency" type="hidden" value="USD" />
@@ -565,7 +565,7 @@ function CorrectionForm({
       <div className="md:col-span-2 xl:col-span-4">
         <h3 className="font-semibold">Record close correction</h3>
         <p className="text-sm text-muted-foreground">
-          Adds an evidence-backed balance change without editing the prior close.
+          Adds a balance change. The closed month stays the same.
         </p>
       </div>
       <label className="grid gap-1 text-sm font-medium">
@@ -601,7 +601,7 @@ function CorrectionForm({
         />
       </label>
       <label className="grid gap-1 text-sm font-medium">
-        Source reference
+        Where this number comes from
         <Input className="h-10" minLength={3} name="sourceReference" required />
       </label>
       <label className="grid gap-1 text-sm font-medium md:col-span-2">
@@ -626,12 +626,12 @@ function RevisionHistory({ data, organizationName }: { data: OwnerCloseData; org
       <div>
         <h3 className="font-semibold" id="owner-close-history-heading">Past versions</h3>
         <p className="text-sm text-muted-foreground">
-          Closed revisions remain unchanged after a reopen or correction.
+          Closed versions stay the same after a reopen or correction.
         </p>
       </div>
       {data.revisions.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-        No close owner month record exists for this scope yet.
+        This month has not been closed yet.
         </p>
       ) : data.revisions.map((revision) => (
         <article
@@ -659,7 +659,7 @@ function RevisionHistory({ data, organizationName }: { data: OwnerCloseData; org
           </div>
           {revision.lines.length === 0 ? (
             <p className="px-4 py-3 text-sm text-muted-foreground">
-              This preparing revision has not been frozen by close.
+              This version is not closed yet.
             </p>
           ) : (
             <div className="divide-y divide-border/60">
@@ -678,7 +678,7 @@ function RevisionHistory({ data, organizationName }: { data: OwnerCloseData; org
                   {correction.effectiveDate} - {ownerComponentLabel(correction.component, organizationName)} - {formatExactMoney(correction.signedAmount)}
                 </p>
                 <p>{correction.reason} - {correction.sourceReference}</p>
-                <AuditDetails entries={[{ label: "Evidence fingerprint", value: correction.evidenceSha256 }]} />
+                <AuditDetails entries={[{ label: "File check code", value: correction.evidenceSha256 }]} />
               </li>
             ))}
           </ul>
@@ -706,8 +706,8 @@ function FrozenLine({ line, organizationName }: { line: OwnerCloseLine; organiza
             <p className="font-medium">{sourceTypeLabel(source.sourceType)}</p>
             <AuditDetails
               entries={[
-                { label: "Source line", value: source.sourceLineId },
-                { label: "Source fingerprint", value: source.sourceFingerprint },
+                { label: "Entry line", value: source.sourceLineId },
+                { label: "Check code", value: source.sourceFingerprint },
               ]}
             />
           </li>

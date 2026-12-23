@@ -43,14 +43,14 @@ export function EvidenceFileField() {
   const [status, setStatus] = useState("");
   const version = useRef(0);
   return <div className="space-y-1 text-sm">
-    <label className="grid gap-1">Evidence file
+    <label className="grid gap-1">File
       <Input type="file" required onChange={async event => {
         const current = ++version.current;
         const file = event.target.files?.[0];
         const input = event.target;
         setHash(""); input.setCustomValidity("Wait for evidence verification to finish.");
         if (!file) { setStatus(""); input.setCustomValidity(""); return; }
-        setStatus("Verifying evidence file…");
+        setStatus("Checking the file…");
         try {
           const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
           if (version.current !== current) return;
@@ -59,12 +59,12 @@ export function EvidenceFileField() {
         } catch {
           if (version.current !== current) return;
           setStatus("Could not read this file. Select it again or choose another file.");
-          input.setCustomValidity("Choose a readable evidence file.");
+          input.setCustomValidity("This file could not be read. Choose another file.");
         }
       }} />
     </label>
     <input name="evidenceSha256" type="hidden" value={hash} />
-    <p className="text-xs text-muted-foreground">The file is verified on this device. Keep the original evidence at the reference location; this records its fingerprint, not a file upload.</p>
+    <p className="text-xs text-muted-foreground">The file is checked but not uploaded. Keep the original in the place you wrote above.</p>
     {status ? <p role="status">{status}</p> : null}
   </div>;
 }

@@ -160,7 +160,7 @@ function sanitizeUnavailableActivityLog(
 
 function toUnavailableRecentChange(change: RecentChange): RecentChange {
   const entityLabel = change.target?.entityLabel ?? change.entityLabel;
-  const recordLabel = "Source missing. Check the history.";
+  const recordLabel = "The original record is gone. Check the history.";
 
   return {
     ...change,
@@ -168,7 +168,7 @@ function toUnavailableRecentChange(change: RecentChange): RecentChange {
     href: undefined,
     recordLabel,
     target: {
-      actionLabel: "Source missing. Check the history.",
+      actionLabel: "The original record is gone. Check the history.",
       entityLabel,
       focusMode: "unavailable",
       href: undefined,

@@ -47,7 +47,7 @@ describe("ActivityDetailPanel", () => {
         change={buildChange({
           href: undefined,
           target: {
-            actionLabel: "Source missing. Check the history.",
+            actionLabel: "The original record is gone. Check the history.",
             entityLabel: "Unknown",
             focusMode: "unavailable",
             recordLabel: "Retained audit detail",

@@ -48,7 +48,7 @@ const managerData: FinanceManagerWorkspaceData = {
       submittedByLabel: null,
       title: "Lobby repaint materials",
       tone: "danger",
-      statusLabel: "Missing evidence",
+      statusLabel: "Missing files",
     }),
   ],
   role: "finance_manager",
@@ -138,7 +138,7 @@ describe("Finance Manager workspace", () => {
     const chips = container.querySelector('[data-slot="workspace-chips"]');
 
     expect(chips?.textContent).toContain("Awaiting review");
-    expect(chips?.textContent).toContain("Missing evidence");
+    expect(chips?.textContent).toContain("Missing files");
     expect(chips?.textContent).not.toContain("Rent exceptions");
   });
 

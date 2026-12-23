@@ -218,7 +218,7 @@ describe("toRecentChange", () => {
         {
           after: "[2,3,4]",
           before: "-",
-          field: "Source rows",
+          field: "Records",
         },
         {
           after: "1",
@@ -580,7 +580,7 @@ describe("toRecentChange", () => {
 
     expect(change.href).toBeUndefined();
     expect(change.target).toMatchObject({
-      actionLabel: "Source missing. Check the history.",
+      actionLabel: "The original record is gone. Check the history.",
       focusMode: "unavailable",
       recordLabel: "Retained audit detail",
     });

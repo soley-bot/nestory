@@ -46,7 +46,7 @@ export function presentOwnerReport(model: ReturnType<typeof buildOwnerReportMode
   scopeName?: string;
 }): TrustedReport {
   if (options.expectedFingerprint !== undefined && options.expectedFingerprint !== model.sourceFingerprint) {
-    throw new Error("Owner report sources changed. Refresh before exporting.");
+    throw new Error("The records changed. Refresh before you download.");
   }
   const rows: TrustedReportRow[] = [];
   const add = (id: string, date: string, type: string, detail: string, cents: bigint | null) => {
@@ -84,7 +84,7 @@ export function presentOwnerReport(model: ReturnType<typeof buildOwnerReportMode
   return {
     kind: "unit-profit-loss", preserveRowDetails: true, title: `Profit & loss - ${model.basisLabel}`,
     description: "Ad hoc projection. Activity and unassigned amounts are excluded from operating totals. Profit is not management-held cash.",
-    emptyTitle: "No verified operating lines", emptyDescription: "Review source coverage before relying on totals.",
+    emptyTitle: "No verified operating lines", emptyDescription: "Some records are missing. Check before you use these totals.",
     exportFilenameBase: `owner-report-${model.basis}${scopeSlug}-${model.scope.periodStart}-${model.scope.periodEnd}`,
     generatedAt: options.generatedAt, periodLabel: formatReportDateRange(model.scope.periodStart, model.scope.periodEnd),
     scopeLabel,

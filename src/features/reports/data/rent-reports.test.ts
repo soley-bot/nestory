@@ -267,14 +267,14 @@ describe("rent reporting", () => {
         viewQuery: query({ unitId: "other-branch-unit" }),
         supabase: h.client,
       }),
-    ).rejects.toThrow("selected unit is unavailable");
+    ).rejects.toThrow("selected unit is not in this report");
     await expect(
       getRentReport({
         organizationId: "org",
         viewQuery: query({ propertyId: "other-branch-property" }),
         supabase: h.client,
       }),
-    ).rejects.toThrow("selected property is unavailable");
+    ).rejects.toThrow("selected property is not in this report");
     const ambiguous = context();
     ambiguous.terms.push({ ...ambiguous.terms[0] });
     await expect(

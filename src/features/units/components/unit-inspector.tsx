@@ -120,7 +120,7 @@ export function UnitInspector({
           <Detail label="Property" value={unit.propertyName} />
           <Detail label="Floor" value={unit.floorLabel} />
           <Detail
-            label="Operational readiness"
+            label="To check"
             value={formatUnitOperationalReadiness(unit.readiness.operational)}
           />
           <Detail

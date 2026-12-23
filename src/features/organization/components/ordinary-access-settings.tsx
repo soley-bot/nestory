@@ -55,7 +55,7 @@ function OrdinaryAccessSettingsState({
 
   const unavailable = (): OrdinaryAccessReadResult => ({
     kind: "unavailable",
-    message: "Staff access readiness could not be loaded. Refresh to try again.",
+    message: "The staff access check could not be loaded. Refresh the page.",
   });
   const acceptReadResult = (result: OrdinaryAccessReadResult): OrdinaryAccessReadResult =>
     result.kind === "ready" && result.readiness.organization_id !== organizationId
@@ -88,7 +88,7 @@ function OrdinaryAccessSettingsState({
     const reviewed = confirmation;
     startTransition(async () => {
       try {
-        let failure = "The activation result could not be confirmed. Review refreshed readiness before trying again.";
+        let failure = "The activation result could not be confirmed. Refresh the page and check before trying again.";
         try {
           const result = await activateOrdinaryAccessAction({
             confirm: true,
@@ -170,11 +170,11 @@ function OrdinaryAccessSettingsState({
       <div className="mt-3 flex flex-wrap gap-2">
         {!enabled && readiness?.activation_ready ? (
           <Button disabled={pending} onClick={() => refresh(true)} ref={reviewTrigger} type="button">
-            {pending && !confirmation ? "Checking readiness…" : "Review staff access"}
+            {pending && !confirmation ? "Checking…" : "Review staff access"}
           </Button>
         ) : null}
         <Button disabled={pending} onClick={() => refresh(false)} type="button" variant="outline">
-          {pending && !confirmation && !readiness?.activation_ready ? "Checking readiness…" : "Refresh readiness"}
+          {pending && !confirmation && !readiness?.activation_ready ? "Checking…" : "Refresh check"}
         </Button>
       </div>
 

@@ -4,7 +4,7 @@ import { runImportReadyRowsFlow } from "@/features/imports/import-ready-rows";
 describe("runImportReadyRowsFlow", () => {
   it("returns a staging error without attempting a commit", async () => {
     const stage = vi.fn().mockResolvedValue({
-      message: "The import payload could not be read.",
+      message: "The file could not be read. Choose the file again.",
       status: "error",
     });
     const commit = vi.fn();
@@ -16,7 +16,7 @@ describe("runImportReadyRowsFlow", () => {
     });
 
     expect(result).toEqual({
-      message: "The import payload could not be read.",
+      message: "The file could not be read. Choose the file again.",
       status: "error",
     });
     expect(commit).not.toHaveBeenCalled();

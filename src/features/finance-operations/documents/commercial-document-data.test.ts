@@ -69,7 +69,7 @@ describe("commercial document authoritative snapshot loading", () => {
       await expect(result).rejects.toThrow(tenantReceiptHistoryReviewMessage);
     } else {
       await expect(result).rejects.not.toBeInstanceOf(TenantReceiptHistoryReviewRequiredError);
-      await expect(result).rejects.toThrow("Tenant Receipt source is unavailable.");
+      await expect(result).rejects.toThrow("This receipt could not be opened. Refresh the page and try again.");
     }
   });
 
@@ -79,7 +79,7 @@ describe("commercial document authoritative snapshot loading", () => {
     } });
     await expect(loadTenantInvoicePdfModel(
       client as unknown as SupabaseClient<Database>, organizationId, invoiceId, publicationInput,
-    )).rejects.toThrow("Tenant Invoice source is unavailable.");
+    )).rejects.toThrow("This rent bill could not be opened. Refresh the page and try again.");
   });
 
   it("rejects an Invoice source hidden by organization scope instead of accepting caller identity", async () => {
@@ -94,7 +94,7 @@ describe("commercial document authoritative snapshot loading", () => {
         invoiceId,
         publicationInput,
       ),
-    ).rejects.toThrow("Tenant Invoice source is unavailable.");
+    ).rejects.toThrow("This rent bill could not be opened. Refresh the page and try again.");
   });
 
   it("rejects a void Invoice so a lifecycle change cannot create a new artifact", async () => {
@@ -325,7 +325,7 @@ describe("commercial document authoritative snapshot loading", () => {
         organizationId,
         paymentId,
       ),
-    ).rejects.toThrow("Tenant Receipt source is unavailable.");
+    ).rejects.toThrow("This receipt could not be opened. Refresh the page and try again.");
   });
 
   it.each([

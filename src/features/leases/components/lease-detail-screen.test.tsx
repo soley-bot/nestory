@@ -2332,7 +2332,7 @@ function makeLease() {
       category: "Lease",
       fileName: "Lease agreement.pdf",
       id: "document-1",
-      linkedRecordLabel: "Lease evidence",
+      linkedRecordLabel: "Lease files",
       mimeType: "application/pdf",
       sizeBytes: 1024,
       uploadedAt: "2026-07-01T00:00:00.000Z",

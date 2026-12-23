@@ -28,6 +28,8 @@ const roles = [
 ];
 const capabilityRoles = {
   workspace: roles,
+  // Shown in place of a page the login does not include; nobody navigates to it.
+  deniedPage: [],
   settingsEntry: ["super_admin"],
   canManageAccess: ["super_admin"],
   canConfigureLeases: ["super_admin", "finance_manager"],

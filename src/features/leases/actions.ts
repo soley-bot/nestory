@@ -107,7 +107,7 @@ const currentOccupancyEvidenceSchema = z
   .object({
     actualMoveInDate: dateSchema,
     leaseId: leaseIdSchema,
-    occupancyId: postgresUuid("Choose the occupancy evidence to repair."),
+    occupancyId: postgresUuid("Choose the dates to correct."),
     reason: z.string().trim().min(8, "Explain how occupancy was confirmed."),
     scheduledMoveInDate: optionalDateSchema,
     scheduledMoveOutDate: optionalDateSchema,
@@ -133,7 +133,7 @@ const leaseLifecycleTransitionSchema = z
     expectedStatus: leaseStatusSchema,
     idempotencyKey: z.string().trim().min(1),
     leaseId: leaseIdSchema,
-    reason: z.string().trim().min(8, "Explain the lifecycle evidence."),
+    reason: z.string().trim().min(8, "Say why these dates are changing."),
     scheduledMoveOutDate: optionalDateSchema,
     transition: z.enum([
       "activate",

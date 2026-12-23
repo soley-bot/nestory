@@ -15,9 +15,9 @@ describe("ordinary role permission preview", () => {
   it.each(PERMISSION_KEYS)("never turns %s into administrative authority", (permission) => {
     const preview = buildRolePermissionPreview([permission]);
     expect(preview.excluded).toContain("Staff access and role administration");
-    expect(preview.excluded).toContain("Maintenance evidence upload");
+    expect(preview.excluded).toContain("Repair job files");
     expect(preview.excluded).toContain("Maintenance archive and restore");
-    expect(preview.excluded).toContain("Reconciliation setup");
+    expect(preview.excluded).toContain("Bank check setup");
     expect(preview.excluded).toContain("Reopening locked financial months");
     expect(preview.permissions).toContain(permission);
   });
@@ -60,7 +60,7 @@ describe("ordinary role permission preview", () => {
   it("keeps all catalog permissions ordinary and rejects proposed unknown keys", () => {
     const preview = buildRolePermissionPreview(PERMISSION_KEYS);
     expect(preview.permissions).toEqual(PERMISSION_KEYS);
-    expect(preview.excluded).toContain("Maintenance evidence upload");
+    expect(preview.excluded).toContain("Repair job files");
     expect(() => buildRolePermissionPreview(["finance.export" as PermissionKey])).toThrow("Unknown permission key");
   });
 });

@@ -47,9 +47,9 @@ export function buildRolePermissionPreview(
   }
   const excluded: string[] = [];
   if (!workspace.canManageAccess) excluded.push("Staff access and role administration");
-  if (!maintenance.canUploadMaintenanceEvidence) excluded.push("Maintenance evidence upload");
+  if (!maintenance.canUploadMaintenanceEvidence) excluded.push("Repair job files");
   if (!maintenance.canArchiveCase) excluded.push("Maintenance archive and restore");
-  if (!workspace.canManageReconciliationSources) excluded.push("Reconciliation setup");
+  if (!workspace.canManageReconciliationSources) excluded.push("Bank check setup");
   if (!workspace.canUnlockFinancialMonth || !workspace.canReopenOwnerMonth) {
     excluded.push("Reopening locked financial months");
   }

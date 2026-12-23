@@ -42,7 +42,7 @@ const optionalReference = z.preprocess(
 );
 const optionalEvidenceFile = z.custom<File>(
   (value) => typeof File !== "undefined" && value instanceof File && value.size > 0,
-  "Choose a valid evidence file.",
+  "Choose a valid file.",
 ).optional();
 const documentMimeTypes = new Set([
   "application/pdf",
@@ -114,7 +114,7 @@ const initialSchema = z
       value.sourceReference !== null ||
       value.supportingDocumentId !== null ||
       value.evidenceFile !== undefined,
-    { message: "Attach verified evidence or enter its source reference." },
+    { message: "Attach a file, or write where this number comes from." },
   );
 
 const correctionSchema = z
@@ -134,7 +134,7 @@ const correctionSchema = z
       value.sourceReference !== null ||
       value.supportingDocumentId !== null ||
       value.evidenceFile !== undefined,
-    { message: "Attach verified evidence or enter its source reference." },
+    { message: "Attach a file, or write where this number comes from." },
   );
 
 const reviewSchema = z
@@ -416,7 +416,7 @@ async function prepareAtomicEvidence({
   if (supportingDocumentId) {
     return {
       document: null,
-      state: evidenceError("Choose either registered evidence or a new file."),
+      state: evidenceError("Choose a saved file or a new file, not both."),
     };
   }
 
@@ -432,7 +432,7 @@ async function prepareAtomicEvidence({
   if (!verifiedFile.ok) {
     return {
       document: null,
-      state: evidenceError("The evidence content does not match its file type."),
+      state: evidenceError("This file is damaged or has the wrong type. Choose another file."),
     };
   }
 
@@ -440,7 +440,7 @@ async function prepareAtomicEvidence({
   if (exactHash !== evidenceSha256) {
     return {
       document: null,
-      state: evidenceError("The evidence file no longer matches its fingerprint."),
+      state: evidenceError("The file changed after you chose it. Choose it again."),
     };
   }
 
@@ -462,7 +462,7 @@ async function prepareAtomicEvidence({
     if (!isExistingObjectError(upload.error)) {
       return {
         document: null,
-        state: evidenceError("The evidence file could not be uploaded. Try again."),
+        state: evidenceError("The file could not be uploaded. Try again."),
       };
     }
 
@@ -470,7 +470,7 @@ async function prepareAtomicEvidence({
     if (existing.error || !existing.data) {
       return {
         document: null,
-        state: evidenceError("The existing evidence object could not be verified."),
+        state: evidenceError("The saved file could not be checked. Try again."),
       };
     }
     const existingHash = await sha256Hex(await existing.data.arrayBuffer());
@@ -482,7 +482,7 @@ async function prepareAtomicEvidence({
       return {
         document: null,
         state: evidenceError(
-          "This replay key already has different evidence bytes or metadata.",
+          "This was already saved with a different file. Refresh the page.",
         ),
       };
     }
@@ -497,7 +497,7 @@ async function prepareAtomicEvidence({
     if (metadata.error) {
       return {
         document: null,
-        state: evidenceError("The existing evidence metadata could not be verified."),
+        state: evidenceError("The saved file could not be checked. Try again."),
       };
     }
     if (
@@ -516,7 +516,7 @@ async function prepareAtomicEvidence({
     ) {
       return {
         document: null,
-        state: evidenceError("This replay key already has different evidence metadata."),
+        state: evidenceError("This was already saved with a different file. Refresh the page."),
       };
     }
     uploadedThisAttempt = false;
@@ -544,13 +544,13 @@ async function cleanupPreparedEvidence(
 
 function validateEvidenceFile(file: File) {
   if (!file.name.trim() || file.name.length > 255) {
-    return "Use an evidence file name under 256 characters.";
+    return "The file name is too long. Make it shorter.";
   }
   if (file.size > MAX_SERVER_UPLOAD_BYTES) {
-    return "Evidence files must be 4 MB or smaller.";
+    return "The file must be 4 MB or smaller.";
   }
   if (!documentMimeTypes.has(file.type)) {
-    return "Upload a PDF, JPG, PNG, or WebP evidence file.";
+    return "Upload a PDF, JPG, PNG, or WebP file.";
   }
   return "";
 }

@@ -108,7 +108,7 @@ describe("draft Cash model to actual generic PDF/Excel acceptance", () => {
     expect(report.summary.map(item => item.value)).toEqual(["USD 100.03", "Unavailable", "Unavailable"]);
     for (const text of [pdf, sheet]) for (const token of ["Unavailable", "Management fee paid (not assigned to a unit)", "no unit attribution"]) expect(text.replace(/\s+/g, "")).toContain(token.replace(/\s+/g, ""));
     expect(outputs(model([receipt], { incomplete: true })).report.summary.every(item => item.value === "Unavailable")).toBe(true);
-    expect(() => presentOwnerReport(value, { generatedAt: "2026-10-04T00:00:00Z", expectedFingerprint: "stale" })).toThrow("Refresh before exporting");
+    expect(() => presentOwnerReport(value, { generatedAt: "2026-10-04T00:00:00Z", expectedFingerprint: "stale" })).toThrow("Refresh before you download");
   });
   it("paginates lengthy details without losing the final evidence or showing source IDs", () => {
     const long: OwnerReportFact = { ...receipt, sourceId: "synthetic-source-identity-with-a-long-suffix-0123456789",

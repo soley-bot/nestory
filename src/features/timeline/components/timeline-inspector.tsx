@@ -144,7 +144,7 @@ export function TimelineInspector({
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
                       {source.isArchived ? (
-                        <Badge tone="warning">Archived source</Badge>
+                        <Badge tone="warning">Archived record</Badge>
                       ) : null}
                       <ExternalLink className="text-primary" size={13} />
                     </span>

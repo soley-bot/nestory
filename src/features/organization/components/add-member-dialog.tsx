@@ -565,9 +565,9 @@ function AccessStep({
           </span>
         ) : null}
       </Field>
-      <Field label="Access scope" error={errors.branchId}>
+      <Field label="What they can see" error={errors.branchId}>
         <SelectControl
-          ariaLabel="Access scope"
+          ariaLabel="What they can see"
           disabled={organizationWide}
           onValueChange={(value) => setAccessField("branchId", value)}
           options={

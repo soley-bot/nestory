@@ -103,7 +103,7 @@ describe("historical rent correction actions", () => {
       p_invoice_id: invoiceId,
       p_organization_id: organizationId,
       p_preview_hash: "a".repeat(64),
-      p_reason: "Signed Lease evidence confirms the historical correction.",
+      p_reason: "Signed Lease files confirms the historical correction.",
     });
     expect(revalidatePath).toHaveBeenCalledWith("/ledger");
     expect(revalidatePath).toHaveBeenCalledWith("/reports");
@@ -305,7 +305,7 @@ function correctionForm() {
   form.set("correctedRentAmount", "850.00");
   form.set("idempotencyKey", "historical-rent:12345678");
   form.set("invoiceId", invoiceId);
-  form.set("reason", "Signed Lease evidence confirms the historical correction.");
+  form.set("reason", "Signed Lease files confirms the historical correction.");
   return form;
 }
 

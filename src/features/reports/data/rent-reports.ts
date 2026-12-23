@@ -136,7 +136,7 @@ export async function getRentReport({
     context.terms,
   ]) {
     if (rows.length > maxReportSourceRows)
-      throw new Error("Rent report scope is too large. Select a property.");
+      throw new Error("This is too much for one report. Choose a property.");
   }
   const properties = context.properties.filter(
     (property) =>
@@ -145,7 +145,7 @@ export async function getRentReport({
   );
   if (viewQuery.propertyId !== "all" && properties.length === 0)
     throw new Error(
-      "The selected property is unavailable in this report scope.",
+      "The selected property is not in this report.",
     );
   const propertyById = new Map(
     properties.map((property) => [property.id, property]),
@@ -159,7 +159,7 @@ export async function getRentReport({
     viewQuery.unitId !== "all" &&
     !allowedUnits.some((unit) => unit.id === viewQuery.unitId)
   )
-    throw new Error("The selected unit is unavailable in this report scope.");
+    throw new Error("The selected unit is not in this report.");
   if (viewQuery.ownerPersonId !== "all")
     throw new Error("Owner filtering is not supported for rent reports.");
   const now = new Date();
@@ -286,7 +286,7 @@ export async function getRentReport({
         const leases = activeLeasesForUnit(unit.unitId, unit.property_id);
         if (leases.length > 1)
           throw new Error(
-            "Multiple current leases occupy one rental space. Resolve the lease scope before reporting.",
+            "Multiple current leases occupy one rental space. Correct the leases first.",
           );
         const lease = leases[0];
         const terms = lease

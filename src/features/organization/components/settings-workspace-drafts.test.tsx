@@ -132,7 +132,7 @@ describe("SettingsWorkspace drafts", () => {
 
     expect((within(drawer).getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Bangkok");
     expect((within(drawer).getByRole("textbox", { name: "Branch code" }) as HTMLInputElement).value).toBe("BKK");
-    expect(within(drawer).getByText("Archiving is blocked while this branch has assigned access, active properties, teams, person links, maintenance work, recurrence, or pending scoped records. Nothing is deleted.")).not.toBeNull();
+    expect(within(drawer).getByText("Archiving is blocked while this branch has assigned access, active properties, teams, person links, maintenance work, recurrence, or unfinished records. Nothing is deleted.")).not.toBeNull();
     expect(within(drawer).getByRole("button", { name: "Archive branch" })).not.toBeNull();
   });
 

@@ -61,7 +61,7 @@ export function TransactionWorkspace({ organizationName, data, scope, actions, c
         <Link href={links.ownerStatement}>Owner statement (property)</Link>
         <Link href={links.profitLoss}>Profit &amp; loss</Link>
         <FinancialReportLink href={links.pdf}>P&amp;L PDF</FinancialReportLink><FinancialReportLink href={links.excel}>P&amp;L XLSX</FinancialReportLink>
-        <span className="text-xs text-muted-foreground">Owner statements cover property-wide cash; open a published revision for PDF or XLSX.</span>
+        <span className="text-xs text-muted-foreground">Owner statements cover property-wide cash; open a published statement for PDF or Excel.</span>
       </div></details> : null}
     </div>
     <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[960px] text-left text-[13px] leading-5"><thead className="bg-[var(--table-header-bg)]"><tr>{["Date", "Transaction", "Type", showUnit ? "Unit / tenant" : "Tenant", "Status", "Amount", "Actions"].map(label => <th key={label} className={`px-3 py-2 text-[11px] font-medium text-muted-foreground ${label === "Amount" || label === "Actions" ? "text-right" : ""}`}>{label}</th>)}</tr></thead><tbody>

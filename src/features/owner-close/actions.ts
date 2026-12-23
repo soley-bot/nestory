@@ -42,7 +42,7 @@ const reason = z.string().trim().min(3).max(500);
 const idempotencyKey = z.string().trim().min(8).max(160);
 const evidenceHash = z.string().regex(
   /^[0-9a-f]{64}$/,
-  "Use a lowercase SHA-256 evidence fingerprint.",
+  "The file check code is not valid. Choose the file again.",
 );
 
 const closeSchema = z.object({

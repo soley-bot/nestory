@@ -252,7 +252,7 @@ describe("OwnerCloseScreen", () => {
     Object.freeze(data.readiness.blockers);
     render(<AuditDetailsProvider visible={false}><OwnerCloseScreen canClose canLockMonth canReopen={false} data={data}
       monthStart="2026-08-01" propertyId={propertyId} ownerPersonId={ownerId}
-      sourceAuthority={<><button type="button">Assign reviewed transaction</button><AuditDetails entries={[{ label: "Source fingerprint", value: "synthetic-transaction-fingerprint" }]} /></>} /></AuditDetailsProvider>);
+      sourceAuthority={<><button type="button">Assign reviewed transaction</button><AuditDetails entries={[{ label: "Check code", value: "synthetic-transaction-fingerprint" }]} /></>} /></AuditDetailsProvider>);
 
     const preparation = within(screen.getByTestId("owner-close-readiness"));
     expect(preparation.getAllByRole("button").map(button => button.textContent)).toEqual(["Review unassigned transactions"]);
@@ -454,14 +454,14 @@ describe("OwnerCloseScreen", () => {
     />);
 
     expect(screen.getByRole("heading", { name: "Close owner month" })).toBeTruthy();
-    expect(screen.getByText("Close the selected owner month only after every balance and source check passes.")).toBeTruthy();
+    expect(screen.getByText("Close the month after every check passes.")).toBeTruthy();
     expect(screen.getByText("Owner month closed")).toBeTruthy();
     expect(screen.getByText("owner_close_reopen_required").closest("details")?.open).toBe(false);
     expect(screen.getByText("Revision 1 - Closed")).toBeTruthy();
     expect(screen.getByText("Content hash")).toBeTruthy();
     expect(screen.getByText("e".repeat(64))).toBeTruthy();
     expect(screen.getByText(/Tenant rent receipt - IPS-held owner cash/)).toBeTruthy();
-    expect(screen.getByText("Source line")).toBeTruthy();
+    expect(screen.getByText("Entry line")).toBeTruthy();
     expect(screen.getByText(/000000000009$/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Reopen month" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^close month$/i })).toBeNull();
@@ -531,7 +531,7 @@ describe("OwnerCloseScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record a correction" }));
     expect(screen.getByRole("button", { name: "Record correction" })).toBeTruthy();
     expect(screen.getByLabelText("Signed correction amount")).toBeTruthy();
-    expect(screen.getByLabelText("Evidence file").closest("details:not([open])"))
+    expect(screen.getByLabelText("File").closest("details:not([open])"))
       .toBeNull();
     expect(screen.getByText("Revision 1 - Closed")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Reopen month" })).toBeNull();

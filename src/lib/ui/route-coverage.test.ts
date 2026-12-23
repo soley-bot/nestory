@@ -78,7 +78,8 @@ describe("UI route coverage contract", () => {
       expect(contract.source).toMatch(/^src\/app\/.+\/page\.tsx$|^src\/app\/page\.tsx$/);
       expect(validPhases.has(contract.phase)).toBe(true);
       expect(validSurfaces.has(contract.surface)).toBe(true);
-      expect(contract.roles.length).toBeGreaterThan(0);
+      // Nobody navigates to the page shown in place of one the login does not include.
+      if (contract.route !== "/no-permission") expect(contract.roles.length).toBeGreaterThan(0);
       expect(contract.roles.every((role) => validRoles.has(role))).toBe(true);
       expect(contract.states.every((state) => validStates.has(state))).toBe(true);
 

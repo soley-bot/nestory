@@ -822,7 +822,7 @@ describe("tenant commercial document publication actions", () => {
     const formData = invoicePublicationForm();
     formData.set("invoiceId", foreignInvoiceId);
     publishTenantInvoiceArtifact.mockRejectedValueOnce(
-      new Error("Tenant Invoice source is unavailable."),
+      new Error("This rent bill could not be opened. Refresh the page and try again."),
     );
 
     await expect(publishTenantInvoicePdfAction({}, formData)).resolves.toEqual({
@@ -1299,7 +1299,7 @@ describe("expense approval actions", () => {
     formData.set("evidenceFile", new File([], name, { type: "application/pdf" }));
     await expect(submitExpenseAction({}, formData)).resolves.toMatchObject({
       status: "error",
-      message: "Choose a receipt evidence file.",
+      message: "Choose a receipt file.",
     });
     expect(adminUpload).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();

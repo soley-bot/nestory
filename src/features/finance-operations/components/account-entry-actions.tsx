@@ -48,7 +48,7 @@ export function AccountEntryActions({ entry, propertyLabel, canCorrectFinance, c
           <dt>Reference</dt><dd>{source?.reference || "No reference"}</dd>
           {entry.note ? <><dt>Details</dt><dd>{entry.note}</dd></> : null}
         </dl>
-        {!source ? <p className="text-muted-foreground">This entry is available for reference. Its source is unavailable for correction here.</p> : null}
+        {!source ? <p className="text-muted-foreground">You can see this entry, but it cannot be changed here.</p> : null}
         {source?.blockedReason ? <p className="text-muted-foreground">{source.blockedReason}</p> : null}
         {sourceAction?.href ? <Button asChild variant="outline"><Link href={sourceAction.href}>{sourceAction.label}</Link></Button> : sourceAction?.onSelect ? (
           <Button variant="outline" onClick={() => { setDetailsOpen(false); sourceAction.onSelect?.(); }}>{sourceAction.label}</Button>

@@ -528,7 +528,7 @@ function toRentReadiness(
     missing_due_day: "Due day missing",
     policy_unapproved: "Policy unapproved",
     ready: "Rent ready",
-    unknown: "Readiness not checked",
+    unknown: "Not checked yet",
     term_conflict: "Term conflict",
     unsupported_frequency: "Frequency unsupported",
     inactive_lease: "Lease inactive",
@@ -536,21 +536,21 @@ function toRentReadiness(
   const reasonLabels: Record<string, string> = {
     inactive_lease: "Lease inactive",
     missing_due_day: "Due day missing",
-    no_authoritative_term: "Authoritative term missing",
+    no_authoritative_term: "No lease dates or rent",
     policy_not_effective: "Billing rule not effective",
     policy_unapproved: "Billing rule incomplete",
-    scope_mismatch: "Lease scope mismatch",
+    scope_mismatch: "Wrong property or unit",
     term_conflict: "Term conflict",
     unsupported_frequency: "Frequency unsupported",
   };
   const repairs: Record<string, string> = {
     missing_due_day: "Replace the term with an explicit due day.",
-    no_authoritative_term: "Create an authoritative lease term.",
+    no_authoritative_term: "Add the lease dates and rent.",
     policy_not_effective: "Give the lease an effective billing rule.",
     policy_unapproved: "Complete the lease billing rule.",
     ready: "Lease term and billing rule are resolved.",
-    scope_mismatch: "Repair the lease, property, and unit scope.",
-    term_conflict: "Resolve overlapping authoritative terms.",
+    scope_mismatch: "Correct the property and unit on this lease.",
+    term_conflict: "Two lease periods overlap. Correct the dates.",
     unsupported_frequency: "Approve the frequency or replace the term.",
     inactive_lease: "Restore the lease or close its active term.",
   };
@@ -562,7 +562,7 @@ function toRentReadiness(
         : reasonLabels[reasonCode] ?? labels[status] ?? "Rent blocked",
     policyId: readiness?.policy_id ?? undefined,
     reasonCode,
-    repairLabel: repairs[reasonCode] ?? "Review rent authority.",
+    repairLabel: repairs[reasonCode] ?? "Check the rent on this lease.",
     status,
     termId: readiness?.term_id ?? undefined,
     tone:
@@ -637,7 +637,7 @@ function toOccupancyContext(
     id: occupancy.id,
     residentLabel: hasConfirmedResident
       ? "Confirmed resident"
-      : "Resident evidence missing",
+      : "No residents added",
     scheduledLabel,
     statusLabel: formatStoredLabel(occupancy.status),
     unitHref: occupancy.unit_id ? `/units/${occupancy.unit_id}` : undefined,
@@ -775,7 +775,7 @@ function toDocumentContext(document: LeaseDocumentRow): LeaseDocumentContext {
     category: document.category,
     fileName: document.file_name,
     id: document.id,
-    linkedRecordLabel: "Lease evidence",
+    linkedRecordLabel: "Lease files",
     mimeType: document.mime_type,
     sizeBytes: document.size_bytes,
     uploadedAt: document.uploaded_at,
@@ -860,10 +860,10 @@ function buildLeaseRiskIndicators({
     },
     {
       description: hasDocuments
-        ? "Lease evidence or supporting documents are attached."
-        : "No lease evidence or supporting documents are attached yet.",
+        ? "Lease files are attached."
+        : "No lease files are attached yet.",
       id: "documents",
-      label: hasDocuments ? "Evidence attached" : "Evidence missing",
+      label: hasDocuments ? "Files attached" : "No files",
       tone: hasDocuments ? "success" : "warning",
     },
   ];
@@ -902,9 +902,9 @@ function buildLeaseNextAction({
 
   if (recordCounts.documents === 0) {
     return {
-      description: "Attach lease agreement, ID, deposit, or move-in evidence.",
+      description: "Attach lease agreement, ID, deposit, or move-in files.",
       href: hrefs.addDocument,
-      label: "Attach evidence",
+      label: "Attach files",
       tone: "warning",
     };
   }

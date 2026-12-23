@@ -82,7 +82,7 @@ export function LedgerInspector({
             <span
               className={entry.sourceResolved ? "text-success" : "text-danger"}
             >
-              {entry.sourceResolved ? "Source linked" : "Needs review"}
+              {entry.sourceResolved ? "Record linked" : "Needs review"}
             </span>
           </CompactFact>
           {entry.reversalOfLedgerEntryId ? (

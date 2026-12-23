@@ -287,7 +287,7 @@ export async function commitStagedImportRunAction(
   if (run.status === "committing") {
     revalidatePath("/import");
     return {
-      message: "This import run is still committing. Reconcile it again shortly.",
+      message: "This import run is still committing. Check it again in a minute.",
       runId,
       runStatus: "committing",
       status: "error",
@@ -302,7 +302,7 @@ export async function commitStagedImportRunAction(
 
   if (stagedRowsResult.error) {
     return {
-      message: "The staged import rows could not be reconciled.",
+      message: "The imported rows could not be checked. Try again.",
       runId,
       runStatus: "staged",
       status: "error",
@@ -505,7 +505,7 @@ async function recoverStoredCommitResult({
   if (recovered.data.status === "committing") {
     revalidatePath("/import");
     return {
-      message: "This import run is still committing. Reconcile it again shortly.",
+      message: "This import run is still committing. Check it again in a minute.",
       runId,
       runStatus: "committing",
       status: "error",
@@ -594,7 +594,7 @@ function readJsonFormValue(formData: FormData, key: string) {
 
   if (typeof value !== "string") {
     return {
-      message: "The import payload is missing.",
+      message: "There is nothing to import. Choose the file again.",
       ok: false as const,
     };
   }
@@ -611,7 +611,7 @@ function readJsonFormValue(formData: FormData, key: string) {
     };
   } catch {
     return {
-      message: "The import payload could not be read.",
+      message: "The file could not be read. Choose the file again.",
       ok: false as const,
     };
   }

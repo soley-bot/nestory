@@ -490,16 +490,16 @@ export function OwnerBalanceLedger({
                       </ul>
                       <AuditDetails
                         entries={[
-                          { label: "Source type", value: source.sourceType },
+                          { label: "Entry type", value: source.sourceType },
                           {
                             label: "Component codes",
                             value: source.movements
                               .map((movement) => movement.component)
                               .join(", "),
                           },
-                          { label: "Source line", value: source.sourceLineId },
+                          { label: "Entry line", value: source.sourceLineId },
                           {
-                            label: "Source fingerprint",
+                            label: "Check code",
                             value: source.sourceFingerprint,
                           },
                           {
@@ -1090,7 +1090,7 @@ function PropertyAccountLedger({
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {unresolvedSourceCount > 0
                       ? `${unresolvedSourceCount} source issue${unresolvedSourceCount === 1 ? "" : "s"}`
-                      : "All recorded sources assigned"}
+                      : "All money is assigned"}
                   </p>
                 </div>
                 <div className="ml-auto flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -1518,7 +1518,7 @@ export function OwnerSourceResolution({ data, canAllocate, canResolveOwnership, 
   data: OwnerBalanceData; canAllocate: boolean; canResolveOwnership: boolean; returnTo?: string;
 }) {
   const unresolved = data.queue.filter(item => item.allocationState !== "allocated");
-  return unresolved.length === 0 ? <p>No unresolved sources were returned. Refresh before closing.</p> : (
+  return unresolved.length === 0 ? <p>Nothing left to assign. Refresh before closing.</p> : (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[36rem] text-left text-sm">
         <thead className="bg-[var(--table-header-bg)]"><tr>{["Date", "Source", "Amount", "Status", "Action"].map(label => <th key={label} scope="col" className="px-4 py-2">{label}</th>)}</tr></thead>
@@ -1560,7 +1560,7 @@ function RemediationRow({
         <AuditDetails
           className="mt-1"
           entries={[
-            { label: "Source line", value: item.sourceLineId },
+            { label: "Entry line", value: item.sourceLineId },
             {
               label: "Reason code",
               value: item.remediationCode ?? item.allocationState,
@@ -1601,15 +1601,15 @@ function RemediationRow({
               value={`owner-allocate-${randomUUID()}`}
             />
             <Button size="sm" type="submit" variant="outline">
-              {item.allocationState === "blocked" ? "Refresh and assign source" : "Assign to owner balance"}
+              {item.allocationState === "blocked" ? "Refresh and assign" : "Assign to owner balance"}
             </Button>
           </ReportActionForm>
         ) : null}
         {originalRequired ? <p className="text-xs">{originalDeposit
           ? "Assign the original deposit first, then recheck this reversal."
           : "Finance must locate and allocate the original deposit before rechecking this reversal."}</p> : null}
-        {!canAllocate && !setupPath && !originalRequired ? <p className="text-xs">Finance must review this source.</p> : null}
-        {canAllocate && !setupPath && !originalRequired && item.allocationState === "blocked" ? <p className="text-xs">Correct the source prerequisite, then recheck its assignment.</p> : null}
+        {!canAllocate && !setupPath && !originalRequired ? <p className="text-xs">Check this entry first.</p> : null}
+        {canAllocate && !setupPath && !originalRequired && item.allocationState === "blocked" ? <p className="text-xs">Correct the entry it depends on, then refresh.</p> : null}
         {setupPath && !canResolveOwnership ? <p className="text-xs">A property administrator must resolve ownership.</p> : null}
       </td>
     </tr>
@@ -1851,7 +1851,7 @@ function TransferAction({
         </label>
         <details className="md:col-span-2 xl:col-span-4">
           <summary className="w-fit cursor-pointer text-sm font-medium">
-            Audit evidence
+            Proof
           </summary>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <label className="grid gap-1 text-sm">
@@ -1945,9 +1945,9 @@ function remediationLabel(code: string | null) {
     return "Ownership needs resolution";
   }
   if (code === "source_fingerprint_drift")
-    return "Source changed after allocation";
+    return "Changed after it was assigned";
   if (code === "unresolved_transfer") return "Transfer instruction required";
-  if (code === "source_unsupported") return "Unsupported owner source";
+  if (code === "source_unsupported") return "This entry type cannot be assigned";
   return code ? "Needs review" : "Ready";
 }
 

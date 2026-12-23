@@ -154,9 +154,9 @@ async function submitOpeningBalances(page, origin, propertyId) {
     const dialog = page.getByRole("dialog", { name: "Submit starting balance" });
     await dialog.getByLabel("Starting balance").fill("0");
     await dialog.getByLabel("Reason").fill("Golden setup known-zero cutover");
-    await dialog.getByText("Audit evidence", { exact: true }).click();
-    await dialog.getByLabel("Evidence file fingerprint").fill(fingerprint);
-    await dialog.getByLabel("Source reference").fill(`${names.propertyCode}-OPENING-${index + 1}`);
+    await dialog.getByText("Proof", { exact: true }).click();
+    await dialog.getByLabel("File check code").fill(fingerprint);
+    await dialog.getByLabel("Where this number comes from").fill(`${names.propertyCode}-OPENING-${index + 1}`);
     await dialog.getByRole("button", { name: "Send for approval" }).click();
     await dialog.waitFor({ state: "detached" });
     await page.getByRole("status").filter({ hasText: /submitted for review/i }).waitFor();

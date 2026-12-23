@@ -117,7 +117,7 @@ describe("PettyCashScreen finance workspace contract", () => {
     ).not.toBeNull();
     expect(screen.getByRole("button", { name: "Close drawer" })).not.toBeNull();
     expect(
-      screen.getByText("Receipt and reconciliation").closest("details")?.open,
+      screen.getByText("Receipt and check").closest("details")?.open,
     ).toBe(false);
   });
 
@@ -245,7 +245,7 @@ describe("PettyCashScreen finance workspace contract", () => {
     await user.click(screen.getByRole("menuitem", { name: "Open next month" }));
 
     const consequence = screen.getByRole("region", {
-      name: "Reconciliation consequence",
+      name: "What happens next",
     });
     expect(consequence.textContent).toContain("USD 410.00");
     expect(
@@ -505,7 +505,7 @@ describe("PettyCashScreen finance workspace contract", () => {
       focusedEntryId: "missing-entry",
     });
 
-    expect(screen.getByText("Source record unavailable")).not.toBeNull();
+    expect(screen.getByText("Record not found")).not.toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

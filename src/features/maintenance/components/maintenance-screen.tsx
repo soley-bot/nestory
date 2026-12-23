@@ -211,7 +211,7 @@ function MaintenanceScreenContent({
   cases,
   createButtonLabel = "New job",
   emptyLabel = "No repair jobs found.",
-  flowLabel = "Current scope",
+  flowLabel = "Showing",
   initialTaskId,
   listLabel = "repair jobs",
   pagination,
@@ -831,7 +831,7 @@ function MaintenanceCasesCommandBar({
           >
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(180px,1fr)_160px_160px_160px]">
               <SelectControl
-                ariaLabel="Maintenance scope"
+                ariaLabel="Repair jobs shown"
                 onValueChange={replaceScope}
                 options={scopeOptions}
                 value={getScopeValue(viewQuery)}
@@ -1013,7 +1013,7 @@ function MaintenanceFilters({
           submitLabel={`Search ${listLabel}`}
         />
         <SelectControl
-          ariaLabel="Maintenance scope"
+          ariaLabel="Repair jobs shown"
           onValueChange={replaceScope}
           options={scopeOptions}
           value={getScopeValue(viewQuery)}

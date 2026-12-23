@@ -87,7 +87,7 @@ function managerExpenseItem(
     id: submission.id,
     kind: isMaintenance ? "maintenance-cost-review" : "expense-review",
     priority: isMaintenance ? 10 : isMissingEvidence ? 20 : 30,
-    statusLabel: isMissingEvidence ? "Evidence missing" : "Awaiting approval",
+    statusLabel: isMissingEvidence ? "No files" : "Awaiting approval",
     submittedByLabel: submission.submittedByLabel,
     submittedAt: submission.submittedAt,
     title: isMaintenance

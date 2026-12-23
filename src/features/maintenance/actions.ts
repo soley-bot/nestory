@@ -705,7 +705,7 @@ export async function executeCoordinatedMaintenanceTaskAction(
 
   if (!capabilities.canManageCaseState) {
     return {
-      message: "Only an administrator or scoped manager can coordinate this work.",
+      message: "Only an admin or this branch's manager can change this job.",
       status: "error",
     };
   }

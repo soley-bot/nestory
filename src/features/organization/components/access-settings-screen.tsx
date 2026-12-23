@@ -927,7 +927,7 @@ function MemberAccessForm({
                     draft.status === "saving" ||
                     draft.values.roleKind === "super_admin"
                   }
-                  label="Access scope"
+                  label="What they can see"
                   onValueChange={(value) => draft.setField("branchId", value)}
                   error={draft.fieldErrors.branchId}
                   options={branchOptions(branches, draft.values.roleKind)}
@@ -1391,7 +1391,7 @@ function accessRows(
       value: values.roleKind === "super_admin" ? "Super Admin" : role?.name ?? "Role unavailable",
     },
     {
-      label: "Branch scope",
+      label: "Branch",
       value: values.roleKind === "super_admin"
         ? "All branches in this company"
         : branch

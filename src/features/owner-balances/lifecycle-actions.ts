@@ -29,7 +29,7 @@ const firstOfMonth = z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])-01$/, "Choose th
 const idempotencyKey = z.string().trim().min(8).max(160);
 const reason = z.string().trim().min(3).max(500);
 const currency = z.literal("USD");
-const evidenceHash = z.string().regex(/^[0-9a-f]{64}$/, "Use a lowercase SHA-256 evidence fingerprint.");
+const evidenceHash = z.string().regex(/^[0-9a-f]{64}$/, "The file check code is not valid. Choose the file again.");
 const sourceTypes = [
   "tenant_rent_receipt",
   "owner_direct_rent_receipt",

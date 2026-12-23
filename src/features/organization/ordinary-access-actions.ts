@@ -53,7 +53,7 @@ export async function activateOrdinaryAccessAction(
       }
       return {
         kind: "error",
-        message: "Staff access could not be activated. Refresh readiness and review any remaining requirements.",
+        message: "Staff access could not be activated. Refresh the check and finish what is left.",
       };
     }
     const receipt = parseOrdinaryAccessActivationReceipt(data, context.organizationId);
@@ -63,7 +63,7 @@ export async function activateOrdinaryAccessAction(
     )) {
       return {
         kind: "error",
-        message: "The activation result could not be confirmed. Refresh readiness before trying again.",
+        message: "The activation result could not be confirmed. Refresh the check before trying again.",
       };
     }
     revalidatePath("/settings/access");
@@ -72,7 +72,7 @@ export async function activateOrdinaryAccessAction(
   } catch {
     return {
       kind: "error",
-      message: "The activation result could not be confirmed. Refresh readiness before trying again.",
+      message: "The activation result could not be confirmed. Refresh the check before trying again.",
     };
   }
 }

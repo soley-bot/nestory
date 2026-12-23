@@ -120,7 +120,7 @@ const fieldLabels: Record<string, string> = {
   size_sqm: "Size",
   size_bytes: "File size",
   status: "Status",
-  source_row_numbers: "Source rows",
+  source_row_numbers: "Records",
   task_id: "Repair job",
   tenant_request_id: "Maintenance request",
   timeline_event_id: "Timeline link",

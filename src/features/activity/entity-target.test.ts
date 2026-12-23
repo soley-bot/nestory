@@ -321,7 +321,7 @@ describe("resolveActivityEntityTarget", () => {
         recordLabel: "Unknown",
       }),
     ).toEqual({
-      actionLabel: "Source missing. Check the history.",
+      actionLabel: "The original record is gone. Check the history.",
       entityLabel: "Mystery Record",
       focusMode: "unavailable",
       recordLabel: "Unknown",

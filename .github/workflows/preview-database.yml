@@ -31,6 +31,10 @@ concurrency:
   group: preview-database
   cancel-in-progress: false
 
+env:
+  # Refuse to connect without encryption.
+  PGSSLMODE: require
+
 jobs:
   # Uses only the preview's own secret, so it can also run on a pull request.
   build_preview:

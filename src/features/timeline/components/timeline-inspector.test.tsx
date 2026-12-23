@@ -19,8 +19,8 @@ describe("TimelineInspector source records", () => {
       "href",
       "/maintenance?archiveState=all&taskId=77777777-7777-4777-8777-777777777777",
     );
-    expect(screen.getByText("Archived source")).toBeVisible();
-    expect(screen.getByText("Source missing. Check the history.")).toBeVisible();
+    expect(screen.getByText("Archived record")).toBeVisible();
+    expect(screen.getByText("The original record is gone. Check the history.")).toBeVisible();
     expect(
       screen.getByText("This record was removed, or your login cannot open it. Go back and refresh the list."),
     ).toBeVisible();
@@ -76,7 +76,7 @@ function makeEvent(): TimelineEvent {
       {
         availability: "unavailable",
         entityType: "petty_cash_entry",
-        label: "Source missing. Check the history.",
+        label: "The original record is gone. Check the history.",
         moduleLabel: "Petty Cash",
       },
     ],

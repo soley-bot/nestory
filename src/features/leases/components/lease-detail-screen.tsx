@@ -1327,7 +1327,7 @@ function HistoricalRentCorrectionModal({
     if (applyState.status !== "success") return;
     onSuccess(
       applyState.message ??
-        "Historical rent corrected. Issued evidence was retained.",
+        "Past rent corrected. The old bill is kept in the history.",
     );
     router.refresh();
   }, [applyState.message, applyState.status, onSuccess, router]);
@@ -1702,35 +1702,35 @@ function historicalRentBlockerLabel(code: string, feeOnly = false) {
     return "This month is closed. Reopen the month first, then try again.";
   }
   if (code === "historical_rent_dependent_owner_cash") {
-    return "Collected rent has funded another owner charge or distribution. Reverse that dependent transaction through its correction workflow, then preview again.";
+    return "This rent was already used for an expense or a payment to the owner. Undo that one first, then preview again.";
   }
   if (code === "historical_rent_owner_roster_changed") {
-    return "Owner shares have changed since collection. Resolve the ownership handoff before replaying this period.";
+    return "The owner shares changed after this rent was paid. Check the owner dates on the property first.";
   }
   if (code === "historical_rent_tenant_credit_unsupported") {
-    return "Rent cannot be reduced below money already collected until tenant-credit accounting is available. No refund has been recorded.";
+    return "The new rent is lower than the money already received. Undo the payment first. No refund was recorded.";
   }
   if (code === "historical_rent_payment_account_unavailable") {
-    return "Restore the original payment account or resolve its missing account history, then preview again.";
+    return "The account that received this payment is closed. Open the account again, then preview again.";
   }
   if (code === "financial_month_locked") {
-    return "Unlock the current financial month before settlement replay.";
+    return "This month is closed. Unlock the month first, then try again.";
   }
   if (code === "historical_rent_owner_close_reopen_required") {
-    return "Reopen the affected Owner Close month; prior statements remain immutable.";
+    return "This month is closed for the owner. Reopen the month first. Old statements stay the same.";
   }
   if (code === "owner_invoice_settlement_active") {
     return feeOnly
       ? "The owner already paid this fee. Undo the fee payment first, then correct it."
-      : "Reverse the management-fee owner settlement first.";
+      : "The owner already paid this fee. Undo the fee payment first.";
   }
   if (code === "historical_rent_owner_custody_changed") {
-    return "The direct-rent owner has changed; preserve custody by resolving that handoff first.";
+    return "The owner who collects this rent changed. Check the owner dates on the property first.";
   }
   if (code === "historical_rent_settlement_owner_effect_missing") {
     return "A rent payment on this bill is not shared to the owner yet. Open the owner account and assign the payment first.";
   }
-  return "Resolve the accounting evidence blocker before applying.";
+  return "This rent bill cannot be corrected here yet. Check its payments first.";
 }
 
 function formatCorrectionMoney(amount: number, currency: string) {

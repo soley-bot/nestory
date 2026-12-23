@@ -52,7 +52,7 @@ export function RolePermissionPreview({
         </ul>
       </div>
       <p className="text-xs text-muted-foreground">
-        Record scope, staff assignment and workflow checks still apply.
+        They still only see the records of their branch.
       </p>
     </section>
   );

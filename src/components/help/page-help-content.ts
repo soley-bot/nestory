@@ -27,7 +27,7 @@ export const depositHelp: PageHelpContent = {
 const dashboard: PageHelpContent = {
   title: "Overview",
   purpose: "Get a portfolio overview and find work that needs attention.",
-  steps: ["Review the portfolio metrics and Attention items.", "Choose a property and month for the cash-flow view.", "Open a linked item to review its sources."],
+  steps: ["Review the portfolio metrics and Attention items.", "Choose a property and month for the cash-flow view.", "Open a linked item to see where it came from."],
   example: "Choose one property and September to review its recorded cash flow for that month.",
   questions: [{ question: "Where do I start?", answer: "Start by adding a property, then add or import units, people, and leases." }, { question: "What does Actual cash flow include?", answer: "It shows recorded ledger activity. It does not include unrecorded expected payments." }],
   terms: [{ term: "Ledger activity", meaning: "Recorded financial entries used to build the cash-flow view." }],
@@ -98,9 +98,9 @@ const rent: PageHelpContent = {
 const finance: PageHelpContent = {
   title: "Finance",
   purpose: "Review rent, expenses, and owner accounts.",
-  steps: ["Choose the finance section for the work you need to review.", "Use its filters and open the relevant source.", "Review details, then use an available action and check the saved result."],
+  steps: ["Choose the finance section for the work you need to review.", "Use its filters and open the record you need.", "Review details, then use an available action and check the saved result."],
   example: "Open Rent to find a tenant invoice, or Expenses to review a property cost.",
-  questions: [{ question: "Why don't I see every action?", answer: "The message under the button says why. If it says only an admin can do this, your login does not include it." }, { question: "How do I check a transaction?", answer: "Open the transaction to see its source and history." }],
+  questions: [{ question: "Why don't I see every action?", answer: "The message under the button says why. If it says only an admin can do this, your login does not include it." }, { question: "How do I check a transaction?", answer: "Open the transaction to see where it came from and its history." }],
 };
 
 const expenses: PageHelpContent = {

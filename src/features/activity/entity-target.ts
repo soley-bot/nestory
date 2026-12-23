@@ -288,7 +288,7 @@ export function resolveActivityEntityTarget(
 
   if (!definition || !isUuid(reference.entityId)) {
     return {
-      actionLabel: "Source missing. Check the history.",
+      actionLabel: "The original record is gone. Check the history.",
       entityLabel: definition?.entityLabel ?? toReadableLabel(reference.entityType),
       focusMode: "unavailable",
       recordLabel:
@@ -299,7 +299,7 @@ export function resolveActivityEntityTarget(
   const href = definition.getHref?.(reference);
   if (!href) {
     return {
-      actionLabel: "Source missing. Check the history.",
+      actionLabel: "The original record is gone. Check the history.",
       entityLabel: definition.entityLabel,
       focusMode: "unavailable",
       recordLabel: reference.recordLabel ?? definition.fallbackRecordLabel,

@@ -25,7 +25,7 @@ const report: TrustedReport = {
     href: '/leases/synthetic-lease?section=rent', nextActionHref: '/leases/synthetic-lease?section=rent',
     sourceCount: 1, sourceLinks: [{ id: 'synthetic-lease', label: 'Review lease rent and billing', href: '/leases/synthetic-lease?section=rent', recordType: 'lease' }],
     sourceSummary: 'Lease has no issued rent invoice.', cells: { property: 'Synthetic property', tenant: 'Synthetic tenant', issue: 'Monthly rent invoice is missing.' } }],
-  summary: [], generatedAt: '2026-11-07T00:00:00Z', periodLabel: '2026-10', scopeLabel: 'Selected scope',
+  summary: [], generatedAt: '2026-11-07T00:00:00Z', periodLabel: '2026-10', scopeLabel: 'What you selected',
   exportFilenameBase: 'unit-profit-loss', totalsTraceLabel: 'Totals unavailable until billing complete.',
   emptyTitle: 'Monthly billing needs review', emptyDescription: 'Billing is incomplete.',
   exportValidation: { code: 'monthly_rent_incomplete', message: 'Monthly rent billing is incomplete. Review the linked leases and generate the missing invoices before using this report.', status: 409 },

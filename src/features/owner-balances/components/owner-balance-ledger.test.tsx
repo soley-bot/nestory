@@ -216,7 +216,7 @@ describe("OwnerBalanceLedger", () => {
       selectedPropertyId={propertyId} selectedOwnerPersonId={ownerId} selectedSourceLineId={selectedSourceLineId} />);
     const details = screen.getByText("Items to resolve").closest("details")!;
     expect(details.open).toBe(open);
-    expect(screen.queryByRole("button", { name: "Refresh and assign source" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Refresh and assign" })).toBeNull();
   });
 
   it("opens an authorized matching source without expanding a different month after navigation", () => {
@@ -251,7 +251,7 @@ describe("OwnerBalanceLedger", () => {
       month: "2025-12", view: "summary", propertyId, ownerPersonId: ownerId, sourceLineId: sourceId,
     });
     expect(target.hash).toBe(`#owner-source-${originalType}-${sourceId}`);
-    const form = within(row).getByRole("button", { name: "Refresh and assign source" }).closest("form")!;
+    const form = within(row).getByRole("button", { name: "Refresh and assign" }).closest("form")!;
     expect(new FormData(form).get("sourceType")).toBe("reversal");
     expect(new FormData(form).get("sourceLineId")).toBe(sourceLineId);
     expect(within(row).getByText("Assign the original deposit first, then recheck this reversal.")).toBeTruthy();
@@ -259,7 +259,7 @@ describe("OwnerBalanceLedger", () => {
     rerender(<OwnerBalanceLedger {...props} canAllocate={false} />);
     expect(within(screen.getByTestId(`owner-remediation-${sourceLineId}`))
       .getByRole("link", { name: /Review original/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Refresh and assign source" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Refresh and assign" })).toBeNull();
 
     const original = { ...input.queue[0], sourceType: originalType, sourceLineId: sourceId,
       eventDate: "2025-12-15", remediationCode: null, remediationDetail: null, allocationState: "pending" };
@@ -275,8 +275,8 @@ describe("OwnerBalanceLedger", () => {
     }] }} />);
     const blockedOriginal = screen.getByTestId(`owner-remediation-${sourceId}`);
     expect(within(blockedOriginal).getByText("Original month is closed.")).toBeTruthy();
-    expect(within(blockedOriginal).getByText("Correct the source prerequisite, then recheck its assignment.")).toBeTruthy();
-    expect(new FormData(within(blockedOriginal).getByRole("button", { name: "Refresh and assign source" }).closest("form")!).get("sourceType")).toBe(originalType);
+    expect(within(blockedOriginal).getByText("Correct the entry it depends on, then refresh.")).toBeTruthy();
+    expect(new FormData(within(blockedOriginal).getByRole("button", { name: "Refresh and assign" }).closest("form")!).get("sourceType")).toBe(originalType);
   });
 
   it.each([null, { original_source_type: "owner_distribution" }, {
@@ -366,7 +366,7 @@ describe("OwnerBalanceLedger", () => {
     const input = data(); input.queue[0] = { ...input.queue[0], remediationCode: "source_fingerprint_drift", remediationDetail: null };
     vi.mocked(assignReportSourceAction).mockResolvedValueOnce({ status: "success" });
     render(<OwnerBalanceLedger canAllocate canCorrect={false} canTransfer={false} data={input} organizationName="IPS" selectedMonth="2026-08" selectedPropertyId={propertyId} selectedOwnerPersonId={ownerId} />);
-    await user.click(screen.getByRole("button", { name: "Refresh and assign source" }));
+    await user.click(screen.getByRole("button", { name: "Refresh and assign" }));
     expect(vi.mocked(assignReportSourceAction).mock.calls.at(-1)?.[0].get("sourceLineId")).toBe(sourceLineId);
     await screen.findByText(/Saved/);
   });
@@ -520,7 +520,7 @@ describe("OwnerBalanceLedger", () => {
     expect(
       within(source).getByText(/Ownership at event 100.000%/),
     ).toBeTruthy();
-    expect(within(source).getByText("Source fingerprint")).toBeTruthy();
+    expect(within(source).getByText("Check code")).toBeTruthy();
     expect(within(source).getByText("b".repeat(64))).toBeTruthy();
     expect(
       within(source).getByText("Owner funds held by IPS +USD 100.01"),

@@ -3116,7 +3116,7 @@ function ExpenseDetails({
       submission.maintenanceTask ? (
         <div className="border-y border-border py-3 text-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Maintenance source
+            From repair job
           </p>
           <Link
             className="mt-1 block font-medium text-primary underline-offset-2 hover:underline"

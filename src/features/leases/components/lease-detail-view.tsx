@@ -788,7 +788,7 @@ function getTermStatusLabel(status: LeaseSummary["terms"][number]["status"]) {
 
 function getMoveInConfirmation(actualLabel: string, residentLabel: string) {
   if (actualLabel === "Not recorded") return "Not confirmed";
-  if (residentLabel === "Resident evidence missing") {
+  if (residentLabel === "No residents added") {
     return "Resident needs confirmation";
   }
 

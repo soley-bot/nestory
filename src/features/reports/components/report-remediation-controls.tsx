@@ -106,7 +106,7 @@ export function ReportActionForm({ action, blockedAttemptOperation, children, cl
 export function LockReportMonth({ month }: { month: string }) {
   return <ReportRemediation label="Lock financial month">
     <ReportActionForm action={async (data) => setLedgerPeriodLockAction({}, data)}
-      className="space-y-3" successMessage="Financial month locked. Refreshing report readiness.">
+      className="space-y-3" successMessage="Financial month locked. Refreshing the report.">
       <input type="hidden" name="periodStart" value={month} />
       <input type="hidden" name="lockState" value="locked" />
       <p className="text-sm">Locking {month} prevents financial changes for the entire company. Finish recording and reviewing this month first.</p>

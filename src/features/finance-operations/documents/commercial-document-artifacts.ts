@@ -646,8 +646,8 @@ async function loadPublicationSource(
     if (sourceKind === "receipt") throw tenantReceiptSourceError(result.error);
     throw new Error(
       sourceKind === "invoice"
-        ? "Tenant Invoice source is unavailable."
-        : "Tenant Receipt source is unavailable.",
+        ? "This rent bill could not be opened. Refresh the page and try again."
+        : "This receipt could not be opened. Refresh the page and try again.",
     );
   }
   return record(result.data, "Invalid commercial document publication source.");

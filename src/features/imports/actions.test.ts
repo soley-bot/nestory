@@ -146,7 +146,7 @@ describe("commitStagedImportRunAction", () => {
     const result = await commitStagedImportRunAction({}, formData);
 
     expect(result).toEqual({
-      message: "This import run is still committing. Reconcile it again shortly.",
+      message: "This import run is still committing. Check it again in a minute.",
       runId: "75aa9d2c-ae7f-40a0-b384-45970cdfa16a",
       runStatus: "committing",
       status: "error",

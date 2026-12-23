@@ -3276,7 +3276,7 @@
     "source": "src/app/(dashboard)/no-permission/page.tsx",
     "phase": 6,
     "surface": "workspace",
-    "roles": ["super_admin", "finance_manager", "finance_member", "operations_manager", "operations_member"],
+    "roles": [],
     "states": ["permission-blocked"],
     "evidence": {
       "permission-blocked": [

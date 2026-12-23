@@ -146,7 +146,7 @@ export function AccessRegister({
               value={role}
             />
             <SelectControl
-              ariaLabel="Filter by access scope"
+              ariaLabel="Filter by what they can see"
               className="h-8"
               disabled={activeView === "no_access"}
               onValueChange={setScope}

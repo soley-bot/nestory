@@ -27,7 +27,7 @@ describe("LedgerInspector managed receipt projections", () => {
       screen.queryByRole("button", { name: "Archive ledger entry" }),
     ).toBeNull();
     expect(screen.queryByText(/accounting|journal/i)).toBeNull();
-    expect(screen.getByText("Source linked")).not.toBeNull();
+    expect(screen.getByText("Record linked")).not.toBeNull();
 
     view.rerender(
       <LedgerInspector
@@ -44,7 +44,7 @@ describe("LedgerInspector managed receipt projections", () => {
       <LedgerInspector
         entry={{
           ...receiptProjection(),
-          sourceLabel: "Source unavailable",
+          sourceLabel: "Record not found",
           sourceResolved: false,
           sourceType: "unknown",
         }}
@@ -52,9 +52,9 @@ describe("LedgerInspector managed receipt projections", () => {
       />,
     );
 
-    expect(screen.getByText("Source unavailable")).not.toBeNull();
+    expect(screen.getByText("Record not found")).not.toBeNull();
     expect(screen.getByText("Needs review")).not.toBeNull();
-    expect(screen.queryByText("Source linked")).toBeNull();
+    expect(screen.queryByText("Record linked")).toBeNull();
   });
 });
 

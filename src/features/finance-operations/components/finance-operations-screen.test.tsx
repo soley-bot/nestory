@@ -3608,12 +3608,12 @@ describe("FinanceOperationsScreen", () => {
       />,
     );
 
-    expect(screen.queryByText("Maintenance source")).toBeNull();
+    expect(screen.queryByText("From repair job")).toBeNull();
     await user.click(
       screen.getByRole("button", { name: "Review Sokha Repairs" }),
     );
     const details = screen.getByRole("dialog", { name: "Paid cost details" });
-    expect(within(details).getByText("Maintenance source")).not.toBeNull();
+    expect(within(details).getByText("From repair job")).not.toBeNull();
     await user.click(
       within(details).getByRole("button", { name: "Approve Sokha Repairs" }),
     );

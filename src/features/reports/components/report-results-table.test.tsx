@@ -59,7 +59,7 @@ describe("Shared report results table", () => {
       name: "Profit & loss",
     });
     const heading = title.parentElement;
-    const rowCount = within(heading!).getByText("1 scope");
+    const rowCount = within(heading!).getByText("1 row");
 
     expect(heading).not.toBeNull();
     expect(heading?.className).toContain("flex");
@@ -147,7 +147,7 @@ describe("Shared report results table", () => {
     renderReport({ report });
 
     expect(screen.queryByText("P2 - Property Two")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Show 1 scope with no activity" }));
+    await user.click(screen.getByRole("button", { name: "Show 1 row with no activity" }));
     expect(screen.getByText("P2 - Property Two")).toBeTruthy();
   });
 

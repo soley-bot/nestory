@@ -79,7 +79,7 @@ export function ReportResultsTable({
   const operational = ["transactions", "management-fees", "rent-roll", "rent-collections"].includes(report.kind);
   const countLabel =
     report.kind === "unit-profit-loss"
-      ? `${reportRowCount} ${reportRowCount === 1 ? "scope" : "scopes"}`
+      ? `${reportRowCount} ${reportRowCount === 1 ? "row" : "rows"}`
       : report.kind === "monthly-owner-activity"
         ? `${reportRowCount} ${reportRowCount === 1 ? "property" : "properties"}`
         : `${reportRowCount} ${reportRowCount === 1 ? "record" : "records"}`;
@@ -107,8 +107,8 @@ export function ReportResultsTable({
               variant="ghost"
             >
               {showZeroActivity
-                ? "Hide scopes with no activity"
-                : `Show ${zeroActivityRows.length} ${zeroActivityRows.length === 1 ? "scope" : "scopes"} with no activity`}
+                ? "Hide rows with no activity"
+                : `Show ${zeroActivityRows.length} ${zeroActivityRows.length === 1 ? "row" : "rows"} with no activity`}
             </Button>
           ) : null}
         </div>
@@ -152,7 +152,7 @@ export function ReportResultsTable({
                       {isProfitLoss && query ? "No matching property or unit" : report.emptyTitle}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {isProfitLoss && query ? "Try a different search or show scopes with no activity. Report totals and exports still cover the full selected scope." : report.emptyDescription}
+                      {isProfitLoss && query ? "Try a different search or show rows with no activity. Report totals and exports still cover everything you selected." : report.emptyDescription}
                     </p>
                   </TableCell>
                 </TableRow>
@@ -373,7 +373,7 @@ function ReportRowDetails({
         {unitLines ? <ProfitLossUnitTransactions returnTo={returnTo} lines={unitLines} /> : null}
         <section aria-labelledby="report-row-sources">
           <h3 className="font-semibold text-foreground" id="report-row-sources">
-            Source records
+            Records
           </h3>
           {row.sourceLinks.length === 0 ? (
             <p className="mt-2 text-muted-foreground">{row.sourceSummary}</p>

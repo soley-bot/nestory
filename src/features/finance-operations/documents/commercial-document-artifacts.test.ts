@@ -72,7 +72,7 @@ describe("commercial document artifact publication", () => {
       await expect(publication).rejects.toBeInstanceOf(TenantReceiptHistoryReviewRequiredError);
     } else {
       await expect(publication).rejects.not.toBeInstanceOf(TenantReceiptHistoryReviewRequiredError);
-      await expect(publication).rejects.toThrow("Tenant Receipt source is unavailable.");
+      await expect(publication).rejects.toThrow("This receipt could not be opened. Refresh the page and try again.");
     }
     expect(client.rpc).toHaveBeenCalledOnce();
     expect(createSupabaseAdminClient).not.toHaveBeenCalled();

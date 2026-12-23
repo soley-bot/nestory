@@ -131,7 +131,7 @@ async function choose(user: ReturnType<typeof userEvent.setup>, label: string, o
 async function reachStaffStep(user: ReturnType<typeof userEvent.setup>) {
   const dialog = screen.getByRole("dialog", { name: "Add member" });
   await user.type(within(dialog).getByLabelText("Invitation email"), "ops@example.com");
-  await choose(user, "Access scope", "Bangkok");
+  await choose(user, "What they can see", "Bangkok");
   await user.click(within(dialog).getByRole("button", { name: "Continue" }));
   return screen.getByRole("dialog", { name: "Add member" });
 }
@@ -179,7 +179,7 @@ describe("AddMemberDialog", () => {
     render(<DialogHarness defaults={{ email: "signin@example.com", personId: mina.id }} />);
     const dialog = await openDialog(user);
 
-    await choose(user, "Access scope", "Bangkok");
+    await choose(user, "What they can see", "Bangkok");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
 
@@ -332,7 +332,7 @@ describe("invitation recovery and pending protection", () => {
     const user = userEvent.setup();
     render(<DialogHarness defaults={{ email: "signin@example.com", personId: mina.id }} />);
     const dialog = await openDialog(user);
-    await choose(user, "Access scope", "Bangkok");
+    await choose(user, "What they can see", "Bangkok");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(within(dialog).getByRole("button", { name: "Send invitation" }));

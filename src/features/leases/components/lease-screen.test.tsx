@@ -590,7 +590,7 @@ describe("LeaseScreen redesign contract", () => {
         evidenceLabel: "Accepted",
         evidenceState: "accepted",
         id: "occupancy-1",
-        residentLabel: "Resident evidence missing",
+        residentLabel: "No residents added",
         scheduledLabel: "Not recorded",
         statusLabel: "Occupied",
         unitHref: "/units/unit-1",
@@ -609,7 +609,7 @@ describe("LeaseScreen redesign contract", () => {
       }),
     ).toBeNull();
     expect(
-      within(quickView).queryByText("Resident evidence missing"),
+      within(quickView).queryByText("No residents added"),
     ).toBeNull();
   });
 

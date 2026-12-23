@@ -341,7 +341,7 @@ function getLedgerDrawerDescription(drawer: DrawerState) {
     return "Review the before and after values recorded in the activity log.";
   }
 
-  return "Attach supporting evidence without changing the source-owned Ledger event.";
+  return "Attach a file. The amount does not change.";
 }
 
 type LedgerReviewContext = {
@@ -388,7 +388,7 @@ export function getLedgerReviewContext(
     return {
       description: "Dashboard ledger net opens this month-to-date view.",
       nextStep:
-        "Select an entry to inspect its details and open its source record.",
+        "Select an entry to inspect its details and open its record.",
     };
   }
 
@@ -403,7 +403,7 @@ export function getLedgerReviewContext(
     return {
       description: `Dashboard expense review shows expenses from the last 30 days${threshold}.`,
       nextStep:
-        "Check the largest entries first, then open their source records for details.",
+        "Check the largest entries first, then open their records for details.",
     };
   }
 
@@ -422,7 +422,7 @@ export function getLedgerReviewContext(
         viewQuery.dateFrom,
         viewQuery.dateTo,
       )}.`,
-      nextStep: "Select an entry to inspect its details and open its source record.",
+      nextStep: "Select an entry to inspect its details and open its record.",
     };
   }
 

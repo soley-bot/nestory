@@ -43,7 +43,7 @@ export function FinanceManagerWorkspace({
             count: data.totals.maintenanceHandoffs,
             label: "Maintenance handoffs",
           },
-          { count: data.totals.missingEvidence, label: "Missing evidence" },
+          { count: data.totals.missingEvidence, label: "Missing files" },
           { count: data.totals.rentExceptions, label: "Rent exceptions" },
         ]}
       />

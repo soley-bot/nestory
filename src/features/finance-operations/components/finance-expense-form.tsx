@@ -488,7 +488,7 @@ function OwnerExpenseTransactionForm({
             <dt>{tenantCorrection ? "Charge on tenant invoice" : "Cost charged to owner"}</dt><dd className="font-medium tabular-nums">{formatMoneyDisplay(chargedTotal).primary}</dd>
           </div>
         </dl>
-        {tenantCorrection ? <p className="text-xs text-muted-foreground">The corrected cost and markup remain charged to the original tenant invoice. Existing settlements must be reconciled before correction.</p> : <details className="text-xs text-muted-foreground">
+        {tenantCorrection ? <p className="text-xs text-muted-foreground">The corrected cost and markup remain charged to the original tenant invoice. If it was already paid, undo the payment first.</p> : <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer py-1 focus-visible:outline-2 focus-visible:outline-ring">How owner cash is applied</summary>
           <p className="mt-1">Available owner cash is applied; the remainder is due from the owner.</p>
         </details>}

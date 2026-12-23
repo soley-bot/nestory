@@ -161,12 +161,12 @@ try {
       await page.getByRole("option", { name: /^Owner funds held by / }).click();
       await correction.getByLabel("Effective date").fill(currentMonthEnd);
       await correction.getByLabel("Signed correction amount").fill(correctionAmount);
-      await correction.getByLabel("Source reference").fill(correctionReference);
+      await correction.getByLabel("Where this number comes from").fill(correctionReference);
       await correction.getByLabel("Reason").fill(
         "Record late bank charge after immutable revision one",
       );
-      await correction.getByText("Audit evidence", { exact: true }).click();
-      await correction.getByLabel("Evidence file fingerprint").fill(correctionEvidence);
+      await correction.getByText("Proof", { exact: true }).click();
+      await correction.getByLabel("File check code").fill(correctionEvidence);
       await correction.getByRole("button", { name: "Record correction" }).click();
       await waitForDb("append-only close correction", `
         SELECT count(*) = 1

@@ -356,7 +356,7 @@ function getLeaseReviewContext(
     return {
       countLabel: `with ${viewQuery.status.replace("_", " ")} status`,
       description: "Showing leases filtered by operational status.",
-      nextStep: "The register is scoped to this lifecycle state.",
+      nextStep: "The list shows only this status.",
     };
   }
 

@@ -645,21 +645,21 @@ function buildUnitHealthIndicators({
 
   if (financialSummary.incomeUsd <= 0) {
     indicators.push({
-      description: "No unit-scoped income appears in the trailing 12-month ledger.",
+      description: "This unit had no income in the last 12 months.",
       id: "noi",
       label: "No recent income",
       tone: "warning",
     });
   } else if (financialSummary.noiUsd < 0) {
     indicators.push({
-      description: "Unit-scoped expenses exceed income in the trailing 12-month ledger.",
+      description: "This unit cost more than it earned in the last 12 months.",
       id: "noi",
       label: "Losing money",
       tone: "danger",
     });
   } else {
     indicators.push({
-      description: "Unit-scoped income covers recorded expenses in the trailing 12 months.",
+      description: "This unit earned more than it cost in the last 12 months.",
       id: "noi",
       label: "Making a profit",
       tone: "success",
@@ -698,7 +698,7 @@ function buildUnitHealthIndicators({
     description:
       counts.documents > 0
         ? "Documents or receipts are attached to this unit."
-        : "No unit-scoped documents or receipts are attached yet.",
+        : "No files or receipts are attached to this unit yet.",
     id: "evidence",
     label: counts.documents > 0 ? "Files added" : "No files yet",
     tone: counts.documents > 0 ? "success" : "warning",

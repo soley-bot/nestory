@@ -109,7 +109,7 @@ try {
       "Authenticated zero correction acceptance",
     );
     assert.equal(
-      await dialog.getByLabel("Source reference").inputValue(),
+      await dialog.getByLabel("Where this number comes from").inputValue(),
       "BROWSER-ZERO-CORRECTION-001",
     );
     await fillEvidenceFingerprint(dialog);
@@ -293,14 +293,14 @@ async function fillOpeningDialog(page, title, amountLabel, values) {
   await dialog.getByLabel(amountLabel).fill(values.amount);
   await dialog.getByLabel("Reason").fill(values.reason);
   await fillEvidenceFingerprint(dialog);
-  await dialog.getByLabel("Source reference").fill(values.source);
+  await dialog.getByLabel("Where this number comes from").fill(values.source);
   await dialog.getByRole("button", { name: "Send for approval" }).click();
 }
 
 async function fillEvidenceFingerprint(dialog) {
-  const field = dialog.getByLabel("Evidence file fingerprint");
+  const field = dialog.getByLabel("File check code");
   if (!(await field.isVisible())) {
-    await dialog.getByText("Audit evidence", { exact: true }).click();
+    await dialog.getByText("Proof", { exact: true }).click();
   }
   await field.fill(evidenceHash);
 }

@@ -169,7 +169,7 @@ describe("UnitDetailScreen focused operating record", () => {
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "More" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Unit next action" })).toBeNull();
-    expect(screen.queryByText("Operational readiness: Available")).toBeNull();
+    expect(screen.queryByText("To check: Available")).toBeNull();
     expect(screen.queryByText("Lease state: Occupied")).toBeNull();
     expect(screen.getByText(/Occupied.*Lease ends/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();

@@ -188,8 +188,8 @@ export function OwnerAccountOperations({
           activeOperation === "opening"
             ? "Set the starting balance for this owner account."
             : activeOperation === "generation"
-              ? "Calculate this owner account month from its recorded sources."
-              : "Review readiness and close this owner account month."
+              ? "Calculate this month from what is recorded."
+              : "Check and close this month."
         }
         onClose={() => {
           setActiveOperation(null);
