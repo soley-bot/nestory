@@ -14,6 +14,8 @@ vi.mock("@sentry/nextjs", () => ({ captureException }));
 vi.mock("next/navigation", () => ({
   unstable_isUnrecognizedActionError: isUnrecognizedActionError,
 }));
+const autoRetry = vi.hoisted(() => vi.fn(() => false));
+vi.mock("@/components/ui/use-auto-retry", () => ({ useAutoRetry: autoRetry }));
 
 describe("DashboardError", () => {
   beforeEach(() => {
@@ -28,18 +30,25 @@ describe("DashboardError", () => {
   });
 
   it("names the page failure and gives a safe retry instruction", () => {
-    render(<DashboardError error={new Error("load failed")} reset={vi.fn()} />);
+    render(<DashboardError error={new Error("load failed")} retry={vi.fn()} />);
     expect(screen.getByText("This page didn't load", { exact: true })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("If you were saving, check that it saved before you save again.");
+  });
+
+  it("says the page is loading again while another try is coming", () => {
+    autoRetry.mockReturnValueOnce(true);
+    render(<DashboardError error={new Error("load failed")} retry={vi.fn()} />);
+    expect(screen.getByText("Loading again…")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("check that it saved before you save again");
   });
 
   it("reports the failure and preserves the retry action", async () => {
     const error = Object.assign(new Error("dashboard exploded"), {
       digest: "dashboard-digest",
     });
-    const reset = vi.fn();
+    const retry = vi.fn();
 
-    render(<DashboardError error={error} reset={reset} />);
+    render(<DashboardError error={error} retry={retry} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent(
       "This page didn't load. Try again. If you were saving, check that it saved before you save again.",
@@ -53,18 +62,18 @@ describe("DashboardError", () => {
       },
     });
     screen.getByRole("button", { name: "Try again" }).click();
-    expect(reset).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
   });
 
   it("offers an explicit hard reload without reporting expected deployment skew", () => {
     const error = new Error("stale deployment action");
-    const reset = vi.fn();
+    const retry = vi.fn();
     const historyGo = vi.spyOn(window.history, "go").mockImplementation(() => {});
     isUnrecognizedActionError.mockImplementation(
       (candidate) => candidate === error,
     );
 
-    render(<DashboardError error={error} reset={reset} />);
+    render(<DashboardError error={error} retry={retry} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Reload the current version. If you were saving, check that it saved before you save again.",
@@ -76,6 +85,6 @@ describe("DashboardError", () => {
     screen.getByRole("button", { name: "Reload current version" }).click();
 
     expect(historyGo).toHaveBeenCalledWith(0);
-    expect(reset).not.toHaveBeenCalled();
+    expect(retry).not.toHaveBeenCalled();
   });
 });

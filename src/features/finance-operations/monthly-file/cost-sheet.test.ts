@@ -81,6 +81,14 @@ describe("cost sheet import", () => {
     expect(planCostImport(twice, { ...options, existing }, "2026-11-02").map((line) => line.status)).toEqual(["already", "ready"]);
   });
 
+  it("leaves a line for staff to tick when the same cost is saved on another day", () => {
+    const twice = [lines[1], { ...lines[1], rowNumber: 40 }];
+    const existing = [{ amount: 40, date: "2026-11-15", propertyId: "p1", unitId: "u1" }];
+    const planned = planCostImport(twice, { ...options, existing }, "2026-11-02");
+    expect(planned.map((line) => [line.status, Boolean(line.possibleRepeat)])).toEqual([["ready", true], ["ready", false]]);
+    expect(planned[0].note).toContain("Maybe already in Nestory on");
+  });
+
   it("groups by payee, at most 10 lines each, with keys that repeat for the same lines", () => {
     const many = Array.from({ length: 12 }, (_, index) => ({ ...lines[1], rowNumber: 100 + index }));
     const ready = planCostImport([...many, lines[6]], options, "2026-11-02");

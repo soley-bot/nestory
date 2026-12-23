@@ -11,6 +11,8 @@ vi.mock("@sentry/nextjs", () => ({
   captureException: mocks.captureException,
 }));
 
+vi.mock("@/components/ui/use-auto-retry", () => ({ useAutoRetry: () => false }));
+
 import OwnerAccountsError from "./error";
 
 describe("OwnerAccountsError", () => {

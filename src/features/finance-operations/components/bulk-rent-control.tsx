@@ -43,6 +43,8 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
   const allFullSelected = fullMonth.length > 0 && fullMonth.every(row => selected.has(row.leaseId));
   const sameIssueDate = picked.every(row => row.issueDate === picked[0]?.issueDate);
   const rent = picked.reduce((sum, row) => sum + row.rent, 0);
+  const parking = picked.reduce((sum, row) => sum + row.parking, 0);
+  const parkingText = parking > 0 ? ` · Parking ${formatMoney(parking)}` : "";
   const fees = picked.reduce((sum, row) => sum + row.fee, 0);
 
   async function review(value: string) {
@@ -161,11 +163,11 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
         </>}
         {phase === "select" && ready.length > 0 &&
           <ModalFooter className="-mx-4 -mb-4">
-            <div aria-live="polite"><strong>{picked.length} selected · Rent {formatMoney(rent)}</strong>
+            <div aria-live="polite"><strong>{picked.length} selected · Rent {formatMoney(rent)}{parkingText}</strong>
               <div className="text-xs text-muted-foreground">Owner management fees {formatMoney(fees)}</div></div>
             <Button type="button" disabled={!available || !picked.length || loading} onClick={() => setPhase("confirm")}>Review selected invoices</Button>
           </ModalFooter>}
-        {phase === "confirm" && <div className="rounded-md bg-muted p-3"><strong>Total rent {formatMoney(rent)}</strong>
+        {phase === "confirm" && <div className="rounded-md bg-muted p-3"><strong>Total rent {formatMoney(rent)}{parkingText}</strong>
           <div>Owner management fees {formatMoney(fees)}</div></div>}
         {phase === "confirm" && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setPhase("select")}>Back to selection</Button>
           <Button type="button" disabled={!available} onClick={() => void generate()}>Generate {picked.length} {picked.length === 1 ? "invoice" : "invoices"}</Button></div>}
@@ -192,7 +194,7 @@ function LeaseDetails({ row, collectorLabel }: { row: ReadyRent; collectorLabel:
       {row.prorated && <p className="font-medium">Prorated · {formatDate(row.from)} – {formatDate(row.through)}</p>}
       {row.note && <p className="text-muted-foreground">{row.note}</p>}
     </div>
-    <div className="sm:text-right"><strong>Rent {formatMoney(row.rent)}</strong><p>Fee {formatMoney(row.fee)}</p>
+    <div className="sm:text-right"><strong>Rent {formatMoney(row.rent)}</strong>{row.parking > 0 && <p>Parking {formatMoney(row.parking)}</p>}<p>Fee {formatMoney(row.fee)}</p>
       <p className="text-xs text-muted-foreground">Collected by {row.route === "through_ips" ? collectorLabel : "owner"}</p></div>
   </div>;
 }

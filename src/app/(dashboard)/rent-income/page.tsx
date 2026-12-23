@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { financeReturnHref } from "@/features/finance-operations/finance-tab-route";
+import { LeaseEndingReminder } from "@/features/leases/components/lease-ending-reminder";
 import { ReportReturnNavigation } from "@/features/reports/components/report-return-navigation";
 import { reportReturnHref } from "@/features/reports/report-return";
 import { createSupabaseServerClient } from "@/lib/db/server";
@@ -58,6 +60,11 @@ export default async function RentIncomePage({
     {leaseReturn}
     <ReportReturnNavigation returnTo={reportReturnHref(query.returnTo)} />
     {query.invoiceId && !selectedInvoice?.data ? <p role="alert" className="workspace-gutter-x py-3">This report invoice is unavailable or outside your access.</p> : null}
+    {context.organizationId === PILOT_ORGANIZATION_ID && context.permissionKeys.has("leases.view") && !query.leaseId && !query.invoiceId ? (
+      <Suspense fallback={null}>
+        <LeaseEndingReminder organizationId={context.organizationId} propertyId={selectedPropertyId} />
+      </Suspense>
+    ) : null}
     <FinanceOperationsScreen
       key={selectedInvoice?.data?.id ?? "rent"}
       initialInvoiceId={selectedInvoice?.data?.id}

@@ -827,7 +827,7 @@ function getScreen(
           {props.canSubmitExpense ? <Button variant="outline" onClick={() => openDrawer({ mode: "expense", initialResponsibility: "owner", fixedScope: transactionScope })}>Add expense</Button> : null}
           {props.canRecordOwnerCash && position?.ownerPersonId ? <>
             <OwnerContributionControl units={props.unitOptions} unitId={effectiveScope.unitId} selectedMonth={month} canRecordOwnerCash propertyId={position.propertyId} ownerPersonId={position.ownerPersonId} ownerLabel={position.ownerLabel} />
-            {!effectiveScope.unitId ? <Button variant="outline" disabled={position.availableWithdrawal <= 0} onClick={() => openModal({ mode: "withdrawal", position })}>Owner distribution</Button> : null}
+            {!effectiveScope.unitId ? <Button variant="outline" disabled={position.availableWithdrawal <= 0} onClick={() => openModal({ mode: "withdrawal", position })}>Pay owner</Button> : null}
           </> : null}
         </>; }}
       />,
@@ -3240,7 +3240,7 @@ function OwnerBalanceDetails({
             <Money amount={position.cashHeldByIps} key="cash-collected" />,
           ],
           [
-            "Available to distribute",
+            "Ready to pay owner",
             <Money
               amount={position.availableWithdrawal}
               key="available-to-distribute"
@@ -3274,7 +3274,7 @@ function OwnerBalanceDetails({
           {canRecordOwnerCash &&
           position.ownerPersonId &&
           position.availableWithdrawal > 0 ? (
-            <Button onClick={onWithdrawal}>Record owner distribution</Button>
+            <Button onClick={onWithdrawal}>Pay owner</Button>
           ) : null}
         </div>
       </FormFooter>
@@ -3325,7 +3325,7 @@ function PropertyAccountView({
       >
         <AccountPositionItem
           action={position.ownerPersonId ? <OwnerContributionControl units={units} canRecordOwnerCash={canRecordOwnerCash} propertyId={position.propertyId} ownerPersonId={position.ownerPersonId} ownerLabel={position.ownerLabel} /> : undefined}
-          description="Income and contributions minus owner costs and distributions"
+          description="Money held for the owner minus what the owner still owes"
           label="Owner balance"
           value={<Money amount={position.runningBalance} />}
         />
@@ -3333,12 +3333,12 @@ function PropertyAccountView({
           action={
             onRecordWithdrawal ? (
               <Button onClick={onRecordWithdrawal} size="sm" variant="outline">
-                Record owner distribution
+                Pay owner
               </Button>
             ) : undefined
           }
-          description="Cash held here and ready to distribute"
-          label="Cash available"
+          description="The most you can pay the owner now"
+          label="Ready to pay owner"
           value={<Money amount={position.availableWithdrawal} />}
         />
       </section>
@@ -3862,8 +3862,12 @@ function WithdrawalForm({
         rows={[
           ["Property", position.propertyLabel],
           ["Owner", position.ownerLabel],
+          ...(position.ownerOwesIps > 0 ? [
+            ["Money held for the owner", formatMoneyDisplay(position.cashHeldByIps).primary] as [string, string],
+            ["Owner still owes", formatMoneyDisplay(position.ownerOwesIps).primary] as [string, string],
+          ] : []),
           [
-            "Available now",
+            "Most you can pay now",
             formatMoneyDisplay(position.availableWithdrawal).primary,
           ],
         ]}
@@ -3922,7 +3926,7 @@ function WithdrawalForm({
         <FinancialFormCancel onClick={onClose} type="button" variant="ghost">
           Cancel
         </FinancialFormCancel>
-        <SubmitButton label="Record owner distribution" />
+        <SubmitButton label="Pay owner" />
       </FormFooter>
     </FinancialForm>
   );
@@ -4194,7 +4198,7 @@ function getModalTitle(modal: ModalState) {
   }
   if (modal.mode === "expense-reversal") return "Reverse expense";
   if (modal.mode === "settlement-reversal") return modal.intent === "remove" ? "Remove payment" : modal.intent === "change_date" ? "Change payment date" : "Fix payment";
-  return "Record owner distribution";
+  return "Pay owner";
 }
 
 function isFinanceDetailSurface(modal: ModalState): modal is Extract<

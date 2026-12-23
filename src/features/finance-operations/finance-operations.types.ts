@@ -238,16 +238,12 @@ export type PropertyFinancePosition = {
   ownerSearchLabels?: string[];
   availableWithdrawal: number;
   cashHeldByIps: number;
-  managementFeeExpense: number;
-  ownerExpense: number;
   ownerLabel: string;
   ownerOwesIps: number;
   ownerPersonId: string | null;
   propertyId: string;
   propertyLabel: string;
-  rentIncome: number;
   runningBalance: number;
-  withdrawals: number;
 };
 
 export type PropertyAccountEntry = {
@@ -321,6 +317,8 @@ export type LeasePaymentResolutionData = {
 };
 
 export type FinanceOperationsActionState = {
+  /** A new cost that probably counts twice. Sending the same text back saves it anyway. */
+  costWarning?: string;
   fieldErrors?: Record<string, string[] | undefined>;
   artifactHref?: string;
   artifactId?: string;

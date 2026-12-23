@@ -1,3 +1,4 @@
+import { formatCalendarDate } from "@/lib/dates/format";
 import type { FinanceAccountOption } from "@/features/finance-accounts/finance-accounts.types";
 import type { FinanceOption } from "@/features/finance-operations/finance-operations.types";
 import type { WorkbookCell, WorkbookSheet } from "./read-xlsx";
@@ -20,6 +21,8 @@ export type PlannedCostLine = CostSheetLine & {
   categoryAccountId: string;
   description: string;
   note: string;
+  /** The same cost is in Nestory on another day of the month, so it is not ticked. */
+  possibleRepeat?: boolean;
   payee: CostLinePayee;
   propertyId: string | null;
   propertyLabel: string;
@@ -109,9 +112,9 @@ function notCostReason(line: CostSheetLine) {
     return "Balance from last month. Nestory keeps this balance by itself.";
   }
   if (detail.includes("withdraw")) return "Payment to the owner. Record it with Pay owner.";
-  if (detail.includes("withholding")) return "Money kept back, not a cost. Ask a finance admin.";
-  if (detail.includes("over transfer")) return "Correction of a transfer, not a cost. Ask a finance admin.";
-  if (detail.includes("repayment")) return "Repayment of money, not a cost. Ask a finance admin.";
+  if (detail.includes("withholding")) return "Money kept back, not a cost. It stays in the owner balance, so do not add it.";
+  if (detail.includes("over transfer")) return "Correction of a transfer, not a cost. Use Adjust balance on the owner's balance page.";
+  if (detail.includes("repayment")) return "Repayment of money, not a cost. Use Adjust balance on the owner's balance page.";
   return null;
 }
 
@@ -162,9 +165,13 @@ export function findPropertyUnit(code: string, sheetUnitName: string, properties
 /** Matches every sheet line to Nestory records. Nothing is saved here. */
 export function planCostImport(lines: readonly CostSheetLine[], options: CostImportOptions, date: string): PlannedCostLine[] {
   const unused = new Map<string, number>();
+  const otherDays = new Map<string, string[]>();
   for (const existing of options.existing) {
-    if (existing.date !== date) continue;
     const key = `${existing.propertyId}|${existing.unitId ?? ""}|${Math.round(existing.amount * 100)}`;
+    if (existing.date !== date) {
+      otherDays.set(key, [...(otherDays.get(key) ?? []), existing.date]);
+      continue;
+    }
     unused.set(key, (unused.get(key) ?? 0) + 1);
   }
   const fallbackVendor = options.vendors.find((vendor) => plain(vendor.label) === fallbackVendorName);
@@ -199,6 +206,11 @@ export function planCostImport(lines: readonly CostSheetLine[], options: CostImp
     if (left > 0) {
       unused.set(key, left - 1);
       return { ...base, note: "Same property, unit, amount and date is already in Nestory.", status: "already" as const };
+    }
+    // The same cost was often typed by hand on another day of the month.
+    const otherDay = otherDays.get(key)?.shift();
+    if (otherDay) {
+      return { ...base, note: `Maybe already in Nestory on ${formatCalendarDate(otherDay)}. Tick only if this is a second cost.`, possibleRepeat: true, status: "ready" as const };
     }
     return { ...base, note: "", status: "ready" as const };
   });

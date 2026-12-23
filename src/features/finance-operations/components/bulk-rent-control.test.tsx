@@ -14,7 +14,7 @@ vi.mock("@/lib/finance/financial-write-provider", () => ({
 const ready: ReadyRent[] = Array.from({ length: 12 }, (_, i) => ({
   leaseId: `00000000-0000-4000-a000-${String(i+1).padStart(12,"0")}`, token: "c".repeat(32),
   property: "River apartments", unit: `Unit ${i+1}`, tenant: `Tenant ${i+1}`, recipient: `Tenant ${i+1}`,
-  note: null, status: "ready", rent: 100, fee: 10, currency: "USD",
+  note: null, status: "ready", rent: 100, parking: 0, fee: 10, currency: "USD",
   from: "2026-10-01", through: i === 11 ? "2026-10-10" : "2026-10-31",
   issueDate: "2026-11-26", prorated: i === 11, route: "through_ips",
 }));

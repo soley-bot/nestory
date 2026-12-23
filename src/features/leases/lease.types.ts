@@ -68,6 +68,12 @@ export type LeaseCreateContext = {
   unitLabel: string | null;
 };
 
+/** Optional amounts used when a new monthly rent bill is made. */
+export type LeaseMonthlyExtras = {
+  minimumManagementFee: number | null;
+  monthlyParkingAmount: number | null;
+};
+
 export type LeaseBillingRuleState = "current" | "historical" | "scheduled";
 
 export type LeaseBillingRule = {

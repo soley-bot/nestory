@@ -56,6 +56,8 @@ export const transactionCommandRules: readonly FinanceErrorRule[] = [
     message: "The reversal date cannot be before the day the owner got the rent. Choose that day or a later day." },
   { pattern: /forbidden|permission|not authorized/i, message: "You do not have permission to change this. Ask a finance admin." },
   { pattern: /closed|month_locked|month is locked/i, message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
+  { codes: ["owner_cash_consumption_incomplete"],
+    message: "This owner's money is not fully assigned yet. Open the owner statement, choose Prepare draft, then try again." },
   { pattern: /dependent_owner_cash|consumed|held_cash|insufficient|underfund/i,
     message: "This money is already used by a later payment. Check the later payments before you reverse this one." },
   { pattern: /already|not_issued|target_missing/i, message: "This was already changed. Refresh the page to see it." },

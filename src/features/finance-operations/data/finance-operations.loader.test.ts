@@ -338,8 +338,8 @@ describe("finance operations initial reads", () => {
       ]);
       expect(work).toEqual({ ...baseline, expenseSubmissions: [] });
       expect(work.positions).toEqual([
-        expect.objectContaining({ propertyId: "property-1", rentIncome: 780, ownerExpense: 200, runningBalance: 502, availableWithdrawal: 140 }),
-        expect.objectContaining({ propertyId: "property-2", rentIncome: 1200, ownerExpense: 300, runningBalance: 900, availableWithdrawal: 900 }),
+        expect.objectContaining({ propertyId: "property-1", runningBalance: 502, availableWithdrawal: 140 }),
+        expect.objectContaining({ propertyId: "property-2", runningBalance: 900, availableWithdrawal: 900 }),
       ]);
       expect(work.tenantInvoices).toEqual([
         expect.objectContaining({

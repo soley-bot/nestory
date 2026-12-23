@@ -421,6 +421,12 @@ function uniqueAccountAssignments<T extends OwnerAssignment>(assignments: T[]) {
   return [...unique.values()];
 }
 
+/** One slow read should not lose the whole list. These reads change nothing, so a second try is safe. */
+async function readTwice<T extends { error: unknown }>(read: () => PromiseLike<T>): Promise<T> {
+  const first = await read();
+  return first.error ? read() : first;
+}
+
 async function loadOwnerAccountRegister({
   assignments,
   currency,
@@ -448,13 +454,13 @@ async function loadOwnerAccountRegister({
     propertyIds,
     OWNER_ACCOUNT_REGISTER_RPC_CONCURRENCY,
     async (propertyId) => {
-      const result = await supabase.rpc("get_owner_event_allocation_queue", {
+      const result = await readTwice(() => supabase.rpc("get_owner_event_allocation_queue", {
           p_currency: currency,
           p_organization_id: organizationId,
           p_period_end: asOfDate,
           p_period_start: periodStart,
           p_property_id: propertyId,
-        });
+        }));
       if (result.error) {
         throw new Error("Unable to load authoritative owner account register.");
       }
@@ -471,21 +477,21 @@ async function loadOwnerAccountRegister({
     Math.max(1, Math.floor(OWNER_ACCOUNT_REGISTER_RPC_CONCURRENCY / 2)),
     async (assignment) => {
       const [ledgerResult, capacityResult] = await Promise.all([
-        supabase.rpc("get_owner_balance_ledger", {
+        readTwice(() => supabase.rpc("get_owner_balance_ledger", {
           p_currency: currency,
           p_organization_id: organizationId,
           p_owner_person_id: assignment.person_id,
           p_period_end: periodEnd,
           p_period_start: periodStart,
           p_property_id: assignment.property_id,
-        }),
-        supabase.rpc("get_owner_available_withdrawal", {
+        })),
+        readTwice(() => supabase.rpc("get_owner_available_withdrawal", {
           p_as_of_date: asOfDate,
           p_currency: currency,
           p_organization_id: organizationId,
           p_owner_person_id: assignment.person_id,
           p_property_id: assignment.property_id,
-        }),
+        })),
       ]);
 
       if (ledgerResult.error || capacityResult.error) {
