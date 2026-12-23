@@ -1,5 +1,6 @@
 "use server";
 
+import { optionalReasonSchema } from "@/features/leases/lease-reason";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/context";
@@ -14,7 +15,7 @@ const inputSchema = z.object({
   amount: money,
   expectedAmount: money,
   expectedDepositId: z.union([postgresUuid("Refresh the lease and try again."), z.literal("")]),
-  reason: z.string().trim().min(8, "Explain why the required deposit is changing.").max(500),
+  reason: optionalReasonSchema,
   idempotencyKey: postgresUuid("Refresh the form and try again."),
 });
 

@@ -1,6 +1,6 @@
 # Authenticated route discoverability
 
-<!-- contract-sha256:631e35835dba3ec2a7396b14ede81b88aed58ebb60c737e0c2660811495d3cee -->
+<!-- contract-sha256:ed3e86b28a012cf2e5ab3b4883f4d4777321454cd4cb3e4f64a07138295579ab -->
 
 This report is generated from `config/authenticated-route-discoverability.json`. The contract covers all 53 production pages inside the authenticated dashboard layout. `/workspace` is the authenticated arrival router and is verified once per role as the shell entry.
 

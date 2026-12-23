@@ -6,6 +6,7 @@ import { financialFormValues } from "@/lib/finance/financial-write-context";
 import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 import { requireSuperAdminContext } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
+import { isNothingChanged, NOTHING_CHANGED_MESSAGE } from "@/lib/finance/nothing-changed";
 import { formatDate } from "@/lib/dates/format";
 import { canonicalizeOwnerOpeningAmount, previewBalanceChange } from "./owner-balance.money";
 
@@ -35,7 +36,6 @@ const RULES: readonly FinanceErrorRule[] = [
   { pattern: /period_closed|financial_month_locked|month_locked|_closed\b/, message: "This month is closed. Choose a date in an open month, or reopen this month first." },
   { pattern: /owner_not_effective|owner_mismatch|roster/, message: "This person was not an owner of the property on this date. Check the date." },
   { pattern: /already_removed/, message: "This adjustment was already removed. Refresh the page." },
-  { pattern: /adjustment_unchanged/, message: "Nothing changed. Change the amount, date or reason, or close the form." },
   { pattern: /adjustment_not_found/, message: "This adjustment is no longer available. Refresh the page." },
   { pattern: /idempotency_key_reused/, message: "This form was already sent with other details. Close it and start again." },
   { pattern: /privileged_email_step_up_required/, message: "Check your email to confirm it is you, then try again." },
@@ -117,6 +117,7 @@ export async function correctOwnerBalanceAdjustmentAction(_previous: OwnerBalanc
       p_adjustment_date: input.adjustmentDate, p_signed_amount: value.amount,
       p_reason: input.reason, p_idempotency_key: input.idempotencyKey,
     });
+    if (isNothingChanged(result.error)) return { status: "success", message: NOTHING_CHANGED_MESSAGE };
     if (result.error) return { status: "error", message: commandError(result.error, "correctOwnerBalanceAdjustment") };
   } catch { return { status: "error", message: "The adjustment could not be changed. Refresh the page and check before you try again." }; }
   refresh(input.propertyId);

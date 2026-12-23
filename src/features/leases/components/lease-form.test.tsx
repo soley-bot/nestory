@@ -417,7 +417,9 @@ describe("LeaseForm current-step validation", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     await user.click(screen.getByRole("button", { name: "Save and start lease" }));
+    await waitFor(() => expect(form.getAttribute("aria-busy")).toBe("false"));
     await user.click(screen.getByRole("button", { name: "Save as draft" }));
+    await waitFor(() => expect(createLeaseActionMock).toHaveBeenCalledTimes(2));
 
     const [started, draft] = createLeaseActionMock.mock.calls.map((call) => call[1] as FormData);
     expect(["status", "termStatus", "actualMoveInDate"].map((key) => started!.get(key)))

@@ -59,11 +59,16 @@ describe("fee payment date actions", () => {
     expect(await previewFeePaymentDateCorrectionAction(input)).toMatchObject({ status: "preview", preview: { canApply: false, blockers: ["closed_period"] } });
   });
 
-  it("requires reason, preview hash and idempotency key", async () => {
-    for (const values of [{ ...correction, reason: "" }, { ...correction, previewHash: "" }, { ...correction, idempotencyKey: "invalid" }]) {
+  it("requires preview hash and idempotency key", async () => {
+    for (const values of [{ ...correction, previewHash: "" }, { ...correction, idempotencyKey: "invalid" }]) {
       expect((await correctFeePaymentDateAction(values)).status).toBe("error");
     }
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("accepts an empty reason", async () => {
+    await correctFeePaymentDateAction({ ...correction, reason: "" });
+    expect(rpc).toHaveBeenCalledWith("correct_fee_payment_date", expect.objectContaining({ p_reason: "No reason given" }));
   });
 
   it("fails closed when the recovery permission check rejects", async () => {

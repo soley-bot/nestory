@@ -179,7 +179,6 @@ describe("historical rent correction actions", () => {
     await expect(previewHistoricalRentCorrectionAction({}, form)).resolves.toMatchObject({
       status: "preview", preview: { canApply: false },
     });
-    form.set("previewHash", "a".repeat(64));
     await expect(applyHistoricalRentCorrectionAction({}, form)).resolves.toMatchObject({ status: "error" });
     expect(rpc).toHaveBeenCalledOnce();
     expect(rpc).toHaveBeenCalledWith("preview_historical_rent_correction", expect.any(Object));

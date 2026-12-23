@@ -145,8 +145,8 @@ function FeePaymentDateContent({ leaseId, onClose, onSuccess }: {
               <label className="grid gap-1.5 text-sm font-medium">Actual payment date
                 <DatePickerField key={allocationId} ariaLabel="Actual payment date" name="paymentDate" defaultValue={selected?.paymentDate ?? ""} required onValueChange={(value) => { invalidatePreview(); setPaymentDate(value); }} />
               </label>
-              <label className="grid gap-1.5 text-sm font-medium">Reason
-                <Input name="reason" required minLength={8} maxLength={500} value={reason} onChange={(event) => { setReason(event.target.value); idempotencyKey.current = null; }} />
+              <label className="grid gap-1.5 text-sm font-medium">Reason (optional)
+                <Input name="reason" maxLength={500} value={reason} onChange={(event) => { setReason(event.target.value); idempotencyKey.current = null; }} />
               </label>
               <ReasonButton type="submit" variant="outline" disabled={pending} reason={!pending && (!paymentDate || paymentDate === selected?.paymentDate) && "Choose a different payment date."}>{pending ? "Working…" : "Preview correction"}</ReasonButton>
             </fieldset>
@@ -160,7 +160,7 @@ function FeePaymentDateContent({ leaseId, onClose, onSuccess }: {
               </dl>
               {preview.currentBalanceChange !== 0 ? <p className="text-muted-foreground">Existing cash records will be corrected. No new payment is recorded.</p> : null}
               {preview.blockers.length ? <ul className="space-y-1 text-destructive" role="alert">{preview.blockers.map((blocker) => <li key={blocker}>{blockerMessage(blocker)}</li>)}</ul> : null}
-              <ReasonButton type="button" disabled={pending || !preview.canApply} reason={!pending && preview.canApply && reason.trim().length < 8 && "Write why, at least 8 letters."} onClick={() => void applyCorrection()}>Confirm payment date correction</ReasonButton>
+              <ReasonButton type="button" disabled={pending || !preview.canApply} onClick={() => void applyCorrection()}>Confirm payment date correction</ReasonButton>
             </div> : null}
           </FinancialForm>
         )}

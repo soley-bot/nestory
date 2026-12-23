@@ -1,7 +1,7 @@
 "use client";
 
 import { ReasonButton } from "@/components/ui/reason-button";
-import { blockedControl, reportActionFailure, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
+import { reportActionFailure, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialDraftBoundary, FinancialForm, FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 
 import dynamic from "next/dynamic";
@@ -1170,7 +1170,9 @@ function LeaseBillingRulesForm({
           ? `Editing scheduled billing rules: ${editableRule.effectiveFrom}–${editableRule.effectiveTo}. These rules apply from ${editableRule.effectiveFrom}; saving is allowed only while the scheduled rule remains unused.`
           : lease.statusValue === "draft"
             ? "Billing setup applies when this draft Lease is activated."
-            : "Starts after this month and any already issued months. The start date is confirmed when saved."}
+            : lease.billingRules.length === 0
+              ? "These rules cover the whole lease, from its start date. Rent can be created after you save."
+              : "Starts after this month and any already issued months. The start date is confirmed when saved."}
         companyOptions={billingFormConfig?.companyOptions}
         defaults={editableRule}
         fieldErrors={state.fieldErrors}
@@ -1461,14 +1463,12 @@ function HistoricalRentCorrectionModal({
               </div>
             </div> : null}
             <label className="grid gap-1.5 text-sm font-medium">
-              Reason
+              Reason (optional)
               <Input
                 maxLength={500}
-                minLength={8}
                 name="reason"
                 onChange={(event) => setReason(event.target.value)}
-                placeholder={feeOnly ? "Why is the fee changing? (8 characters minimum)" : "Why is this charge changing?"}
-                required
+                placeholder={feeOnly ? "Why is the fee changing?" : "Why is this charge changing?"}
                 value={reason}
               />
             </label>
@@ -1651,10 +1651,7 @@ function HistoricalRentCorrectionPreviewPanel({
           ) : null}
           <div className="flex justify-end gap-2">
             {correctedManagementFeeAmount !== undefined ? <GuardedCancelButton onClose={onClose} /> : null}
-            <span className="inline-flex" {...(!previewPending && !applyPending && reason.trim().length < 8
-              ? blockedControl(correctedManagementFeeAmount !== undefined ? "management_fee" : "rent_correction", "required_field")
-              : {})}>
-            <ReasonButton disabled={previewPending || applyPending} reason={!previewPending && !applyPending && reason.trim().length < 8 && "Write why, at least 8 letters."} type="submit" variant={correctedManagementFeeAmount !== undefined ? "default" : "destructive"}>
+            <Button disabled={previewPending || applyPending} type="submit" variant={correctedManagementFeeAmount !== undefined ? "default" : "destructive"}>
               {applyPending
                 ? "Applying..."
                 : correctedManagementFeeAmount !== undefined
@@ -1662,8 +1659,7 @@ function HistoricalRentCorrectionPreviewPanel({
                   : currentMonthOnly
                     ? "Save this month's rent"
                     : "Apply historical correction"}
-            </ReasonButton>
-            </span>
+            </Button>
           </div>
         </GuardedFinancialForm>
       )}
@@ -1783,6 +1779,10 @@ function LeaseTermModal({
           title: "Change rent",
         };
 
+  const [startDate, setStartDate] = useState(defaults.startDate);
+  const renewalGap = mode === "renewal" && !monthToMonth && term.endDate !== "infinity"
+    && startDate > addDaysIso(term.endDate, 1);
+
   useEffect(() => {
     if (state.status !== "success") return;
     onSuccess(state.message ?? copy.successMessage);
@@ -1822,6 +1822,7 @@ function LeaseTermModal({
               ariaLabel={copy.startDateLabel}
               defaultValue={defaults.startDate}
               name="startDate"
+              onValueChange={setStartDate}
               required
             />
           </label>
@@ -1871,6 +1872,7 @@ function LeaseTermModal({
           </label>
         </div>}
 
+        {renewalGap ? <p className="text-sm text-warning" role="status">The old lease period ends on {formatCalendarDate(term.endDate)}, so there is a gap. No rent is created for the days in between. You can still save.</p> : null}
         {mode === "renewal" && !monthToMonth ? <p className="text-sm text-muted-foreground">{continuationRule ? "The collection route, billing recipient and recurring management fees carry forward. One-time proration amounts stay with the earlier period." : "Review the missing billing rule before renewing this lease."}</p> : null}
         {mode !== "renewal" ? <p className="text-sm text-muted-foreground">Choose the first day of the month to change its rent, including the current or a past month within this active term. For an earlier term, use Correct historical rent. Issued rent and the ongoing schedule update together. Previous amounts remain in history.</p> : null}
 
@@ -1967,12 +1969,11 @@ function LeaseTransitionModal({
         )}
 
         <label className="grid gap-1.5 text-sm font-medium">
-          Reason or note
+          Reason or note (optional)
           <textarea
             aria-label="Reason or note"
             className="min-h-24 resize-y rounded-md border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
             name="reason"
-            required
           />
           <FieldError errors={state.fieldErrors?.reason} />
         </label>
@@ -2148,7 +2149,7 @@ function LeaseActivationModal({
           <input name="activationDate" type="hidden" value={today} />
         )}
 
-        {outcome === "staying" && expiredTerm && !canRenew ? <p className="text-sm text-muted-foreground">Ask a colleague with permission to change lease terms to confirm the renewal.</p> : null}
+        {outcome === "staying" && expiredTerm && !canRenew ? <p className="text-sm text-muted-foreground">Only an admin can renew this lease.</p> : null}
         {outcome === "staying" && expiredTerm ? (
           <>
             <div className="grid gap-1.5 text-sm font-medium">
@@ -2178,8 +2179,8 @@ function LeaseActivationModal({
               <DatePickerField ariaLabel="Actual move-out date" name="moveOutDate" defaultValue={lease.formValues.leaseEndDate} required />
             </div>
             <label className="grid gap-1.5 text-sm font-medium">
-              Note
-              <Input name="reason" required minLength={8} placeholder="Explain the historical entry" />
+              Note (optional)
+              <Input name="reason" placeholder="Explain the historical entry" />
             </label>
             <div className="rounded border border-border p-3 text-sm">
               <p className="font-medium">Rent preview</p>

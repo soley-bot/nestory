@@ -57,9 +57,15 @@ describe("owner cash commands", () => {
     expect(await correctOwnerDistributionDateAction(idle, form())).toMatchObject({ status: "error" });
     expect(mocks.revalidate).not.toHaveBeenCalled();
   });
-  it.each([["already_reversed", "already been reversed"], ["financial_month_locked", "closed"], ["date_unchanged", "different"], ["privileged_email_step_up_required", "Check your email"]])("explains command error %s", async (code, text) => {
+  it.each([["already_reversed", "already been reversed"], ["financial_month_locked", "closed"], ["privileged_email_step_up_required", "Check your email"]])("explains command error %s", async (code, text) => {
     mocks.rpc.mockResolvedValue({ error: { message: code } });
     expect((await correctOwnerDistributionDateAction(idle, form())).message).toContain(text);
+  });
+  it("treats an unchanged date as saved", async () => {
+    mocks.rpc.mockResolvedValue({ error: { message: "owner_distribution_date_unchanged" } });
+    expect(await correctOwnerDistributionDateAction(idle, form())).toEqual({
+      message: "Nothing to change. It was already saved this way.", status: "success",
+    });
   });
   it("does not write after permission rejection", async () => {
     mocks.correction.mockRejectedValue(new Error("Forbidden")); mocks.operation.mockRejectedValue(new Error("Forbidden"));

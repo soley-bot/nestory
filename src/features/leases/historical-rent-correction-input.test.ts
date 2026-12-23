@@ -32,7 +32,7 @@ describe("historical rent correction input", () => {
     ["correctedRentAmount", "0", "Enter a rent amount greater than zero."],
     ["correctedRentAmount", "1.001", "Use no more than two decimal places."],
     ["correctedDueDay", "32", "Enter a due day from 1 to 31."],
-    ["reason", "short", "Explain the correction in at least 8 characters."],
+    ["reason", "a".repeat(501), "Keep the reason under 500 characters."],
     ["previewHash", "", "Preview this correction again before applying it."],
   ] as const)("rejects invalid %s", (field, value, message) => {
     const result = parseHistoricalRentCorrectionInput({

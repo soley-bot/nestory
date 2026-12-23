@@ -1,4 +1,5 @@
 "use server";
+import { optionalReasonSchema } from "@/features/leases/lease-reason";
 import { withFinancialIntentReadContext } from "@/lib/finance/financial-write-context.server";
 import { financeErrorMessage, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
@@ -21,7 +22,7 @@ const previewSchema = z.object({
   cashChangeOnEarlierDate: z.number().finite(), currentBalanceChange: z.number().finite(),
 }).refine((value) => !value.canApply || value.blockers.length === 0);
 const applySchema = inputSchema.extend({
-  reason: z.string().trim().min(8, "Explain why the payment date needs correcting.").max(500),
+  reason: optionalReasonSchema,
   previewHash: z.string().regex(/^[a-f0-9]{64}$/i, "Preview the correction again."),
   idempotencyKey: postgresUuid("Refresh this correction and try again."),
 });

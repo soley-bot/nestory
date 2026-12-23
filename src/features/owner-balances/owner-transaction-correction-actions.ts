@@ -1,5 +1,6 @@
 "use server";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
+import { isNothingChanged, NOTHING_CHANGED_MESSAGE } from "@/lib/finance/nothing-changed";
 import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 import { revalidatePath } from "next/cache";
@@ -63,6 +64,7 @@ export async function correctOwnerTransactionAction(_previous: OwnerCashActionSt
       : await supabase.rpc("correct_owner_contribution", {
           ...common, p_cash_event_id: input.originalId, p_event_date: input.date,
         });
+    if (isNothingChanged(result.error)) return { status: "success", message: NOTHING_CHANGED_MESSAGE };
     if (result.error) return { status: "error", message: correctionError(result.error) };
     const receipt = resultSchema.safeParse(result.data);
     if (!receipt.success || receipt.data.originalId !== input.originalId || receipt.data.newDate !== input.date

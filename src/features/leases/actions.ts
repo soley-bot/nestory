@@ -1,5 +1,6 @@
 "use server";
 
+import { optionalReasonSchema } from "@/features/leases/lease-reason";
 import { continueLeaseMonthToMonthAction } from "./month-to-month-action";
 
 import { revalidatePath } from "next/cache";
@@ -109,7 +110,7 @@ const currentOccupancyEvidenceSchema = z
     actualMoveInDate: dateSchema,
     leaseId: leaseIdSchema,
     occupancyId: postgresUuid("Choose the dates to correct."),
-    reason: z.string().trim().min(8, "Explain how occupancy was confirmed."),
+    reason: optionalReasonSchema,
     scheduledMoveInDate: optionalDateSchema,
     scheduledMoveOutDate: optionalDateSchema,
   })
@@ -134,7 +135,7 @@ const leaseLifecycleTransitionSchema = z
     expectedStatus: leaseStatusSchema,
     idempotencyKey: z.string().trim().min(1),
     leaseId: leaseIdSchema,
-    reason: z.string().trim().min(8, "Say why these dates are changing."),
+    reason: optionalReasonSchema,
     scheduledMoveOutDate: optionalDateSchema,
     transition: z.enum([
       "activate",
@@ -749,7 +750,7 @@ export async function recordCompletedDraftLeaseAction(
     occupancyId: postgresUuid("Choose the recorded occupancy."),
     moveInDate: dateSchema,
     moveOutDate: dateSchema,
-    reason: z.string().trim().min(8, "Add a short explanation."),
+    reason: optionalReasonSchema,
     idempotencyKey: z.string().min(8).max(200),
   }).safeParse({
     confirmed: readString(formData, "confirmHistory"),

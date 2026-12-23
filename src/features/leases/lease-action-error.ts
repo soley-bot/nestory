@@ -37,9 +37,6 @@ export function leaseActionErrorMessage(error: {
   if (errorMessage.includes("lease_activation_date_in_past")) {
     return "This date is too early. Choose a date between the lease start and end dates.";
   }
-  if (errorMessage.includes("lease_activation_billing_rules_required")) {
-    return "Set how rent is collected for that date first, then start the lease.";
-  }
   if (errorMessage.includes("lease_activation_stale_status") || errorMessage.includes("lease_activation_stale_occupancy")) {
     return "This lease changed after the page loaded. Refresh it before trying again.";
   }

@@ -1,3 +1,4 @@
+import { optionalReasonSchema } from "@/features/leases/lease-reason";
 import { z } from "zod";
 import { financeErrorMessage, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 import { postgresUuid } from "@/lib/validation/postgres-uuid";
@@ -42,11 +43,7 @@ const historicalRentCorrectionSchema = z.object({
       previewHashPattern,
       "Preview this correction again before applying it.",
     ),
-  reason: z
-    .string()
-    .trim()
-    .min(8, "Explain the correction in at least 8 characters.")
-    .max(500, "Keep the reason under 500 characters."),
+  reason: optionalReasonSchema,
 });
 
 const historicalRentCorrectionPreviewSchema =

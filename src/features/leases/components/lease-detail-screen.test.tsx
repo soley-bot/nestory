@@ -683,7 +683,7 @@ describe("LeaseDetailScreen", () => {
     ).not.toBeNull();
     expect(within(dialog).getByLabelText("Corrected rent amount")).not.toBeNull();
     expect(within(dialog).getByLabelText("Corrected due day")).not.toBeNull();
-    expect(within(dialog).getByLabelText("Reason")).not.toBeNull();
+    expect(within(dialog).getByLabelText("Reason (optional)")).not.toBeNull();
     expect(
       within(dialog).getByRole("button", { name: "Preview correction" }),
     ).not.toBeNull();
@@ -755,12 +755,11 @@ describe("LeaseDetailScreen", () => {
     fireEvent.change(within(dialog).getByLabelText("Corrected rent amount"), {
       target: { value: "1100" },
     });
-    await user.click(within(dialog).getByRole("button", { name: "Preview correction" }));
-    expect((within(dialog).getByLabelText("Reason") as HTMLInputElement).validity.valueMissing).toBe(true);
+    expect((within(dialog).getByLabelText("Reason (optional)") as HTMLInputElement).validity.valueMissing).toBe(false);
     expect(historicalCorrectionMocks.preview).not.toHaveBeenCalled();
     expect(within(dialog).queryByRole("button", { name: "Save this month's rent" })).toBeNull();
     await user.type(
-      within(dialog).getByLabelText("Reason"),
+      within(dialog).getByLabelText("Reason (optional)"),
       "Signed correction for this month",
     );
     await user.click(within(dialog).getByRole("button", { name: "Preview correction" }));
@@ -805,7 +804,7 @@ describe("LeaseDetailScreen", () => {
     await user.click(screen.getByRole("button", { name: "Manage lease" }));
     await user.click(screen.getByRole("menuitem", { name: "Correct historical rent" }));
     fireEvent.change(screen.getByLabelText("Corrected rent amount"), { target: { value: "800" } });
-    await user.type(screen.getByLabelText("Reason"), "Signed lease amount correction");
+    await user.type(screen.getByLabelText("Reason (optional)"), "Signed lease amount correction");
     await user.click(screen.getByRole("button", { name: "Preview correction" }));
     expect(await screen.findByRole("heading", { name: "Review correction" })).not.toBeNull();
     expect(screen.getByText("Management fee change")).not.toBeNull();
@@ -889,7 +888,7 @@ describe("LeaseDetailScreen", () => {
     expect(within(dialog).queryByLabelText("Corrected rent amount")).toBeNull();
     expect(within(dialog).queryByLabelText("Corrected due day")).toBeNull();
     fireEvent.change(screen.getByLabelText("Corrected management fee amount"), { target: { value: "48.33" } });
-    await user.type(screen.getByLabelText("Reason"), "Missing management fee on issued invoice");
+    await user.type(screen.getByLabelText("Reason (optional)"), "Missing management fee on issued invoice");
     expect(await screen.findByRole("button", { name: "Save fee" })).not.toBeNull();
     expect(within(screen.getByRole("region", { name: "Correction preview" })).queryByText("Due date")).toBeNull();
     expect(screen.getByText("September 2026 only")).not.toBeNull();
@@ -938,8 +937,7 @@ describe("LeaseDetailScreen", () => {
     expect(within(preview).getByText(/Tenant rent and receipt stay unchanged/)).not.toBeNull();
     expect(historicalCorrectionMocks.apply).not.toHaveBeenCalled();
     const save = within(preview).getByRole<HTMLButtonElement>("button", { name: "Save fee" });
-    expect(save.disabled).toBe(true);
-    await user.type(within(dialog).getByLabelText("Reason"), "Correct owner fee for September");
+    await user.type(within(dialog).getByLabelText("Reason (optional)"), "Correct owner fee for September");
     expect(save.disabled).toBe(false);
     historicalCorrectionMocks.apply.mockResolvedValue({ status: "success", message: "Saved" });
     await user.click(save);
@@ -1009,7 +1007,7 @@ describe("LeaseDetailScreen", () => {
     await user.click(screen.getByRole("menuitem", { name: "Correct management fee" }));
     const dialog = screen.getByRole("dialog", { name: "Correct management fee" });
     fireEvent.change(within(dialog).getByLabelText("Corrected management fee amount"), { target: { value: "155" } });
-    await user.type(within(dialog).getByLabelText("Reason"), "Correct owner fee for September");
+    await user.type(within(dialog).getByLabelText("Reason (optional)"), "Correct owner fee for September");
     expect(await within(dialog).findByText(message)).not.toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Save fee" })).toBeNull();
     const reason = code.endsWith("_locked") ? "period_locked" : code.endsWith("_cash") ? "insufficient_funds" : "dependent_entry";
@@ -1035,7 +1033,7 @@ describe("LeaseDetailScreen", () => {
     const mode = within(dialog).getByRole("combobox", { name: "Activation timing" });
     expect(mode.textContent).toContain("Activate today");
     expect(within(dialog).queryByLabelText("Activation date")).toBeNull();
-    expect(within(dialog).queryByLabelText("Reason or note")).toBeNull();
+    expect(within(dialog).queryByLabelText("Reason or note (optional)")).toBeNull();
     expect(
       dialog.querySelector<HTMLInputElement>('input[name="activationDate"]')?.value,
     ).toBeTruthy();
@@ -1076,7 +1074,7 @@ describe("LeaseDetailScreen", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Cancel draft" });
     expect(within(dialog).getByLabelText("Cancellation date")).not.toBeNull();
-    expect(within(dialog).getByLabelText("Reason or note")).not.toBeNull();
+    expect(within(dialog).getByLabelText("Reason or note (optional)")).not.toBeNull();
     expect(
       dialog.querySelector<HTMLInputElement>('input[name="transition"]')?.value,
     ).toBe("cancel");
@@ -1092,7 +1090,7 @@ describe("LeaseDetailScreen", () => {
     renderDetail("overview", lease);
     await user.click(screen.getByRole("button", { name: "Cancel draft" }));
     const dialog = screen.getByRole("dialog", { name: "Cancel draft" });
-    await user.type(within(dialog).getByLabelText("Reason or note"), "Tenant changed plans");
+    await user.type(within(dialog).getByLabelText("Reason or note (optional)"), "Tenant changed plans");
     fireEvent.submit(dialog.querySelector("form")!);
     await waitFor(() => expect(lifecycleMocks.transition).toHaveBeenCalledOnce());
     expect(within(dialog).getByRole("button", { name: "Cancel" }).matches(":disabled")).toBe(true);
@@ -1101,7 +1099,7 @@ describe("LeaseDetailScreen", () => {
     await user.click(screen.getByRole("button", { name: "Continue waiting" }));
     await act(async () => finish({ status: "error", message: "Review the date and try again." }));
     expect(await screen.findByText("Review the date and try again.")).not.toBeNull();
-    expect((within(dialog).getByLabelText("Reason or note") as HTMLTextAreaElement).value).toBe("Tenant changed plans");
+    expect((within(dialog).getByLabelText("Reason or note (optional)") as HTMLTextAreaElement).value).toBe("Tenant changed plans");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("alertdialog", { name: "Discard unsaved changes?" })).not.toBeNull();
   });
@@ -1184,6 +1182,29 @@ describe("LeaseDetailScreen", () => {
     ).toBe("term-1");
   });
 
+  it("warns about a gap before a renewal without blocking it", async () => {
+    const user = userEvent.setup();
+    const lease = makeLease();
+    lease.terms[0].endDate = "2026-09-03";
+    renderDetail("overview", lease);
+    await user.click(screen.getByRole("button", { name: "Renew lease" }));
+    const dialog = screen.getByRole("dialog", { name: "Renew lease" });
+    expect(within(dialog).queryByText(/there is a gap/)).toBeNull();
+    fireEvent.input(dialog.querySelector('input[name="startDate"]')!, { target: { value: "2026-09-14" } });
+    expect(within(dialog).getByText(/there is a gap/)).not.toBeNull();
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Renew lease" }).disabled).toBe(false);
+  });
+
+  it("lets staff set billing rules after a lease has started without them", async () => {
+    const lease = makeLease();
+    lease.billingRules = [];
+    renderDetail("rent", lease);
+    expect(screen.getByText("No billing rules yet. Rent is not created until you set them.")).not.toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Set billing rules" }));
+    expect(screen.getByRole("form", { name: "Lease billing rules" })).not.toBeNull();
+    expect(screen.getByText(/These rules cover the whole lease/)).not.toBeNull();
+  });
+
   it.each(["Renew lease", "Change rent"])("preserves edited %s fields on Escape and blocks dismissal while saving", async title => {
     let finish!: (value: { status: string; message: string }) => void;
     leaseEditorMocks.term.mockReturnValue(new Promise(resolve => { finish = resolve; }));
@@ -1264,7 +1285,7 @@ describe("LeaseDetailScreen", () => {
     expect(
       within(dialog).getByLabelText("Planned move-out date"),
     ).not.toBeNull();
-    expect(within(dialog).getByLabelText("Reason or note")).not.toBeNull();
+    expect(within(dialog).getByLabelText("Reason or note (optional)")).not.toBeNull();
     expect(
       within(dialog).queryByRole("combobox", { name: "Status" }),
     ).toBeNull();
@@ -1284,10 +1305,10 @@ describe("LeaseDetailScreen", () => {
     await user.click(screen.getByRole("button", { name: "Manage lease" }));
     await user.click(screen.getByRole("menuitem", { name: "Record notice" }));
     const dialog = screen.getByRole("dialog", { name: "Record notice" });
-    await user.type(within(dialog).getByLabelText("Reason or note"), "Tenant gave written notice");
+    await user.type(within(dialog).getByLabelText("Reason or note (optional)"), "Tenant gave written notice");
     await user.keyboard("{Escape}");
     expect(screen.getByRole("alertdialog", { name: "Discard unsaved changes?" })).not.toBeNull();
-    expect(within(dialog).getByLabelText<HTMLTextAreaElement>("Reason or note").value).toBe("Tenant gave written notice");
+    expect(within(dialog).getByLabelText<HTMLTextAreaElement>("Reason or note (optional)").value).toBe("Tenant gave written notice");
   });
 
   it.each([
@@ -1317,7 +1338,7 @@ describe("LeaseDetailScreen", () => {
     const amount = await within(drawer).findByRole("textbox", { name: /Required deposit \(USD\)/ });
     await user.clear(amount);
     await user.type(amount, "1750");
-    await user.type(within(drawer).getByRole("textbox", { name: /Reason for change/ }), "Agreed revised lease deposit");
+    await user.type(within(drawer).getByRole("textbox", { name: /Reason/ }), "Agreed revised lease deposit");
     await user.click(within(drawer).getByRole("button", { name: "Save required deposit" }));
     await waitFor(() => expect(depositActionMocks.requirement).toHaveBeenCalledOnce());
     const data = depositActionMocks.requirement.mock.calls[0]![1] as FormData;
@@ -1347,7 +1368,7 @@ describe("LeaseDetailScreen", () => {
     await user.click(screen.getByRole("button", { name: "Edit required deposit" }));
     const amount = await screen.findByRole("textbox", { name: /Required deposit \(USD\)/ });
     await user.clear(amount); await user.type(amount, "1750");
-    await user.type(screen.getByRole("textbox", { name: /Reason for change/ }), "Agreed revised lease deposit");
+    await user.type(screen.getByRole("textbox", { name: /Reason/ }), "Agreed revised lease deposit");
     await user.click(screen.getByRole("button", { name: "Save required deposit" }));
     await screen.findByText(/The save could not be confirmed/);
     expect((amount as HTMLInputElement).value).toBe("1750");
@@ -1368,7 +1389,7 @@ describe("LeaseDetailScreen", () => {
     const amount = await within(drawer).findByRole("textbox", { name: /Required deposit \(USD\)/ });
     await user.clear(amount);
     await user.type(amount, "1750");
-    await user.type(within(drawer).getByRole("textbox", { name: /Reason for change/ }), "Agreed revised lease deposit");
+    await user.type(within(drawer).getByRole("textbox", { name: /Reason/ }), "Agreed revised lease deposit");
     await user.click(within(drawer).getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("alertdialog", { name: "Discard unsaved changes?" })).not.toBeNull();
     await user.click(screen.getByRole("button", { name: "Keep editing" }));
@@ -1380,7 +1401,7 @@ describe("LeaseDetailScreen", () => {
     await user.click(screen.getByRole("button", { name: "Continue waiting" }));
     await act(async () => finish({ status: "error", message: "Review the required deposit and retry." }));
     expect((amount as HTMLInputElement).value).toBe("1750");
-    expect((within(drawer).getByRole("textbox", { name: /Reason for change/ }) as HTMLInputElement).value).toBe("Agreed revised lease deposit");
+    expect((within(drawer).getByRole("textbox", { name: /Reason/ }) as HTMLInputElement).value).toBe("Agreed revised lease deposit");
   });
 
   it("hides requirement editing for closed and archived leases", () => {
