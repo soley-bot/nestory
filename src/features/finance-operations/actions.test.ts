@@ -499,7 +499,7 @@ describe("ordinary finance operation actions", () => {
     formData.set("notClear", "1");
     formData.set("notClearNote", "Which bank account?");
     await expect(recordWithdrawalAction({}, formData)).resolves.toEqual({
-      message: "Owner distribution recorded. Added to Not clear.", status: "success",
+      message: "Payment to owner recorded. Added to Not clear.", status: "success",
     });
     expect(rpc).toHaveBeenLastCalledWith("flag_finance_entry_not_clear", {
       p_day_unknown: true,
@@ -522,6 +522,7 @@ describe("ordinary finance operation actions", () => {
   it.each([
     ["owner_cash_source_remediation_required", "Older owner money records for this property must be fixed first"],
     ["insufficient_authoritative_held_cash", "There is not enough owner money on this Payment date"],
+    ["owner_distribution_exceeds_owner_balance", "more than the owner's balance"],
     ["backdated_owner_cash_consumer", "Later payments already use this owner money"],
     ["financial_month_locked", "This month is closed"],
     ["owner_roster_missing", "No owner is set for this property"],
@@ -537,15 +538,35 @@ describe("ordinary finance operation actions", () => {
     expect(rpc).toHaveBeenCalledOnce();
   });
 
-  it("asks for the real day when a month-only payment falls before the money arrived", async () => {
+  it("uses the first day with enough money when the payment day is not known", async () => {
+    const withdrawalId = "11111111-2222-4333-8444-555555555555";
     rpc.mockResolvedValueOnce({ data: null, error: { code: "23514", message: "insufficient_authoritative_held_cash" } });
+    rpc.mockResolvedValueOnce({ data: "2026-08-14", error: null });
+    rpc.mockResolvedValueOnce({ data: { property_withdrawal_id: withdrawalId, status: "recorded" }, error: null });
+    rpc.mockResolvedValueOnce({ data: "flag-id", error: null });
+    const formData = withdrawalForm();
+    formData.set("withdrawalDate", "2026-08-01");
+    formData.set("dayUnknown", "1");
+    const result = await recordWithdrawalAction({}, formData);
+    expect(result.status).toBe("success");
+    expect(result.message).toContain("the first day with enough owner money. Added to Not clear.");
+    expect(rpc).toHaveBeenNthCalledWith(3, "record_owner_distribution", expect.objectContaining({ p_distribution_date: "2026-08-14" }));
+    expect(rpc).toHaveBeenLastCalledWith("flag_finance_entry_not_clear", expect.objectContaining({
+      p_day_unknown: false, p_note: "Payment day not known", p_source_id: withdrawalId,
+    }));
+  });
+
+  it("says so when no day of the month has enough money", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "23514", message: "owner_distribution_exceeds_owner_balance" } });
+    rpc.mockResolvedValueOnce({ data: null, error: null });
     const formData = withdrawalForm();
     formData.set("withdrawalDate", "2026-08-01");
     formData.set("dayUnknown", "1");
     await expect(recordWithdrawalAction({}, formData)).resolves.toEqual({
-      message: "There is not enough owner money on the 1st of this month. Untick \"I don't know the day\" and enter the real Payment date.",
+      message: "There is not enough owner money in this month for this amount. Check the Amount and the month.",
       status: "error",
     });
+    expect(rpc).toHaveBeenCalledTimes(2);
   });
 
   it.each(["unknown_database_error: private_detail", "constructor"])("keeps unknown distribution failure %s generic", async (message) => {

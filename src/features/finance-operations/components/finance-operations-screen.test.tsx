@@ -360,7 +360,7 @@ describe("FinanceOperationsScreen", () => {
     </FinancialWriteProvider>);
     await user.click(screen.getByRole("combobox",{name:"Transaction unit"}));
     await user.click(screen.getByRole("option",{name:"Unit 02"}));
-    expect(screen.queryByRole("button",{name:"Owner distribution"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Pay owner"})).toBeNull();
     await user.click(screen.getByRole("button",{name:"Add charge"}));
     expect(screen.getByRole("dialog").querySelector<HTMLInputElement>('input[name="leaseId"]')?.value).toBe("lease-2");
     await user.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Cancel"}));
@@ -390,9 +390,9 @@ describe("FinanceOperationsScreen", () => {
     financeActionMocks.recordWithdrawalAction.mockResolvedValue({ status: "error", message: "Earlier owner cash records need reconciliation before this distribution can be recorded." });
     render(<FinanceOperationsScreen {...data()} {...financeCapabilities({ canRecordOwnerCash: true })} organizationName="IPS" view="balances" />);
     await user.click(screen.getByRole("button", { name: "View balance for Sokha Owner" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Owner balance details" })).getByRole("button", { name: "Record owner distribution" }));
-    const dialog = screen.getByRole("dialog", { name: "Record owner distribution" });
-    expect(within(dialog).getByText("Available now")).toBeTruthy();
+    await user.click(within(screen.getByRole("dialog", { name: "Owner balance details" })).getByRole("button", { name: "Pay owner" }));
+    const dialog = screen.getByRole("dialog", { name: "Pay owner" });
+    expect(within(dialog).getByText("Most you can pay now")).toBeTruthy();
     expect(within(dialog).getByText(/actual payment date, not the rent month/)).toBeTruthy();
     expect(within(dialog).getByText(/Partial payouts are allowed/)).toBeTruthy();
     const amount = within(dialog).getByLabelText("Amount") as HTMLInputElement;
@@ -402,7 +402,7 @@ describe("FinanceOperationsScreen", () => {
     const selectedDate = date.value;
     await user.type(amount, "454.40");
     await user.type(reference, "August owner transfer");
-    await user.click(within(dialog).getByRole("button", { name: "Record owner distribution" }));
+    await user.click(within(dialog).getByRole("button", { name: "Pay owner" }));
     expect(await within(dialog).findByText(/Earlier owner cash records need reconciliation/)).toBeTruthy();
     expect(amount.value).toBe("454.40");
     expect(reference.value).toBe("August owner transfer");
@@ -4746,7 +4746,7 @@ describe("FinanceOperationsScreen", () => {
     const user = userEvent.setup();
     const input = data();
     input.positions[0].availableWithdrawal = 0;
-    input.accountEntries = [{ id: "composite-row", sourceWithdrawalId: "actual-withdrawal", source: { kind: "distribution", id: "actual-withdrawal", reference: null }, amount: 50, category: "withdrawal", createdAt: "2026-09-01", date: "2026-09-01", label: "Owner distribution", note: null, propertyId: "property-1", runningBalance: 0, sourceType: "property_withdrawal" }];
+    input.accountEntries = [{ id: "composite-row", sourceWithdrawalId: "actual-withdrawal", source: { kind: "distribution", id: "actual-withdrawal", reference: null }, amount: 50, category: "withdrawal", createdAt: "2026-09-01", date: "2026-09-01", label: "Pay owner", note: null, propertyId: "property-1", runningBalance: 0, sourceType: "property_withdrawal" }];
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordOwnerCash: true, canCorrectFinance: true })} organizationName="Sokha Property Services" selectedPropertyId="property-1" view="account" />);
     expect(screen.getByRole("button", { name: "Record owner contribution" })).not.toBeNull();
     await user.click(screen.getByRole("button", { name: /Actions for Owner distribution/ }));
@@ -4801,7 +4801,7 @@ describe("FinanceOperationsScreen", () => {
       screen.queryByRole("button", { name: "Owner invoice payment" }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Record owner distribution" }),
+      screen.queryByRole("button", { name: "Pay owner" }),
     ).toBeNull();
     expect(screen.queryByRole("button", { name: "More" })).toBeNull();
     await user.click(
@@ -4842,11 +4842,11 @@ describe("FinanceOperationsScreen", () => {
     });
     await user.click(
       within(balanceDialog).getByRole("button", {
-        name: "Record owner distribution",
+        name: "Pay owner",
       }),
     );
     const dialog = screen.getByRole("dialog", {
-      name: "Record owner distribution",
+      name: "Pay owner",
     });
     expect(
       dialog.querySelector<HTMLInputElement>('input[name="ownerPersonId"]')
@@ -5180,22 +5180,22 @@ describe("FinanceOperationsScreen", () => {
     expect(summary.className).toContain("shadow-sm");
     expect(within(summary).getByText("Owner balance")).not.toBeNull();
     expect(
-      within(summary).getByText("Income and contributions minus owner costs and distributions"),
+      within(summary).getByText("Money held for the owner minus what the owner still owes"),
     ).not.toBeNull();
-    expect(within(summary).getByText("Cash available")).not.toBeNull();
+    expect(within(summary).getByText("Ready to pay owner")).not.toBeNull();
     expect(
-      within(summary).getByText("Cash held here and ready to distribute"),
+      within(summary).getByText("The most you can pay the owner now"),
     ).not.toBeNull();
     expect(within(summary).queryByText("Running balance")).toBeNull();
     expect(within(summary).queryByText("Owner funds held")).toBeNull();
     expect(within(summary).queryByText("Owner owes Sokha Property Services")).toBeNull();
 
     const action = within(summary).getByRole("button", {
-      name: "Record owner distribution",
+      name: "Pay owner",
     });
     await user.click(action);
     const dialog = screen.getByRole("dialog", {
-      name: "Record owner distribution",
+      name: "Pay owner",
     });
     expect(
       within(dialog).queryByRole("navigation", { name: "Setup progress" }),

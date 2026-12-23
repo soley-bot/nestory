@@ -12,7 +12,7 @@ CREATE TEMP TABLE payout_case (
   owner_id uuid DEFAULT gen_random_uuid(), property_id uuid DEFAULT gen_random_uuid(),
   lease_id uuid DEFAULT gen_random_uuid(), m0 date DEFAULT (date_trunc('month',current_date)-interval '3 months')::date
 );
-INSERT INTO payout_case(scenario) VALUES ('emmanuel'),('needed'),('chain'),('payout'),('closed'),('reversed');
+INSERT INTO payout_case(scenario) VALUES ('emmanuel'),('needed'),('chain'),('payout'),('closed'),('reversed'),('owes');
 GRANT SELECT ON payout_case TO authenticated;
 
 SET LOCAL session_replication_role=replica;
@@ -85,6 +85,9 @@ SELECT pg_temp.receive('needed',0,14,400),pg_temp.charge('needed',1,5,40),pg_tem
 -- the charge before it can be paid on its own date.
 SELECT pg_temp.receive('chain',0,14,400),pg_temp.receive('chain',1,14,100),pg_temp.charge('chain',1,20,350),
   pg_temp.charge('chain',2,5,100),pg_temp.receive('chain',2,14,100),pg_temp.charge('chain',2,20,50);
+-- 400 came in, and a 150 cost of the same day is still owed to IPS.
+SELECT pg_temp.receive('owes',0,14,400),pg_temp.charge('owes',0,14,150);
+DELETE FROM public.owner_charge_cash_allocations c USING payout_case t WHERE t.property_id=c.property_id AND t.scenario='owes';
 SET LOCAL session_replication_role=origin;
 
 CREATE FUNCTION pg_temp.post_all(which text) RETURNS void LANGUAGE plpgsql AS $$
@@ -189,6 +192,24 @@ FROM payout_case WHERE scenario='closed';
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT pg_temp.pay_owner('closed',0,14,360,'bdp-closed')$$,'23514',
   'backdated_owner_cash_consumer','charges in a closed owner month are never matched again');
+
+-- The cash is there, but the owner still owes IPS a part of it.
+SELECT throws_ok($$SELECT pg_temp.pay_owner('owes',0,14,400,'bdp-owes-all')$$,'23514',
+  'owner_distribution_exceeds_owner_balance','an owner is never paid money they still owe');
+SELECT throws_ok($$SELECT pg_temp.pay_owner('owes',0,14,250.01,'bdp-owes-cent')$$,'23514',
+  'owner_distribution_exceeds_owner_balance','one cent above the balance is refused');
+SELECT is((SELECT count(*) FROM public.property_withdrawals w JOIN payout_case t ON t.property_id=w.property_id
+  WHERE t.scenario='owes'),0::bigint,'a refused payout leaves nothing behind');
+SELECT is((SELECT public.get_first_owner_payout_date(org,property_id,owner_id,'USD',m0,250) FROM payout_case WHERE scenario='owes'),
+  (SELECT pg_temp.day(t,0,14) FROM payout_case t WHERE scenario='owes'),'an unknown day becomes the first day with enough money');
+SELECT is((SELECT public.get_first_owner_payout_date(org,property_id,owner_id,'USD',m0,250.01) FROM payout_case WHERE scenario='owes'),
+  NULL::date,'no day is offered when the balance is too small');
+SELECT is((SELECT jsonb_build_array(running_balance,cash_held_by_ips,owner_owes_ips,available_withdrawal)
+  FROM public.property_finance_positions p JOIN payout_case t ON t.property_id=p.property_id WHERE t.scenario='owes'),
+  '[250.00,400.00,150.00,250.00]'::jsonb,'the Finance page offers the balance, not all the cash');
+SELECT is(pg_temp.pay_owner('owes',0,14,250,'bdp-owes-balance')->>'status','recorded','the whole balance can be paid');
+SELECT is((SELECT public.get_owner_available_withdrawal(org,property_id,owner_id,'USD',current_date)->>'owner_balance'
+  FROM payout_case WHERE scenario='owes'),'0.00','nothing is left and nothing is overpaid');
 
 SELECT * FROM finish();
 ROLLBACK;

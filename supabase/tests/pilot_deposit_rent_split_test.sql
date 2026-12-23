@@ -277,10 +277,10 @@ SELECT is((SELECT count(*) FROM public.property_account_entries e JOIN split_sco
 SELECT is((SELECT e.running_balance FROM public.property_account_entries e JOIN split_scope s ON s.property=e.property_id
  WHERE e.event_date<'2026-11-01' ORDER BY e.event_date DESC,e.created_at DESC,e.source_type DESC,e.source_id DESC LIMIT 1),
  578::numeric,'October closing and November opening include rent, key income, fee and only the first cost');
-SELECT ok((SELECT p.running_balance=51 AND p.cash_held_by_ips=1000 AND p.available_withdrawal=0 AND p.owner_owes_ips=949
+SELECT ok((SELECT p.running_balance=51 AND p.cash_held_by_ips=1000 AND p.available_withdrawal=51 AND p.owner_owes_ips=949
  AND p.rent_income=1000 AND p.management_fee_expense=100 AND p.owner_expense=949
  FROM public.property_finance_positions p JOIN split_scope s ON s.property=p.property_id),
- 'both costs appear in the current balance without settling them or raising the withdrawal limit');
+ 'both costs appear in the current balance, and only what is left can be paid to the owner');
 SELECT is((SELECT count(*) FROM public.property_account_entries e JOIN split_scope s ON s.property=e.property_id
  WHERE e.source_type IN ('owner_contribution','tenant_invoice_payment')),0::bigint,'no new contribution or rent receipt');
 SELECT public.prepare_pilot_owner_statement_draft(org,property,owner,'2026-10-01','split-draft-first') FROM split_scope;

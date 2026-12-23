@@ -12754,6 +12754,17 @@ export type Database = {
         Args: { p_organization_id: string }
         Returns: Json
       }
+      get_first_owner_payout_date: {
+        Args: {
+          p_amount: number
+          p_currency: Database["public"]["Enums"]["currency_code"]
+          p_month: string
+          p_organization_id: string
+          p_owner_person_id: string
+          p_property_id: string
+        }
+        Returns: string
+      }
       get_ips_cutover_batch: {
         Args: { p_batch_id: string; p_organization_id: string }
         Returns: Json

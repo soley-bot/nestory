@@ -20,6 +20,7 @@ import { retainExpenseEvidence } from "./retain-expense-evidence";
 import { flagEntryNotClear, readNotClearRequest, withNotClearMessage } from "./not-clear";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
+import { formatCalendarDate } from "@/lib/dates/format";
 import { z } from "zod";
 import { canonicalizeOwnerOpeningAmount } from "@/features/owner-balances/owner-balance.money";
 import {
@@ -1310,41 +1311,70 @@ export async function recordWithdrawalAction(
   if (notClear && "error" in notClear) return { message: notClear.error, status: "error" };
   const context = await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
-  const { data: distribution, error } = await supabase.rpc("record_owner_distribution", {
+  let paymentDate = parsed.data.withdrawalDate;
+  const record = () => supabase.rpc("record_owner_distribution", {
     p_amount: parsed.data.amount,
     p_currency: "USD",
-    p_distribution_date: parsed.data.withdrawalDate,
+    p_distribution_date: paymentDate,
     p_idempotency_key: parsed.data.idempotencyKey,
     p_organization_id: context.organizationId,
     p_owner_person_id: parsed.data.ownerPersonId,
     p_property_id: parsed.data.propertyId,
     p_reference: parsed.data.reference,
   });
+  let { data: distribution, error } = await record();
+  // A month-only payout is dated on the 1st, usually before that month's rent
+  // arrived. Use the first day of the month with enough owner money instead.
+  if (error && notClear?.dayUnknown && isOwnerMoneyShortage(error)) {
+    const { data: firstDay } = await supabase.rpc("get_first_owner_payout_date", {
+      p_amount: Number(parsed.data.amount),
+      p_currency: "USD",
+      p_month: parsed.data.withdrawalDate,
+      p_organization_id: context.organizationId,
+      p_owner_person_id: parsed.data.ownerPersonId,
+      p_property_id: parsed.data.propertyId,
+    });
+    if (!firstDay) {
+      return actionError("There is not enough owner money in this month for this amount. Check the Amount and the month.");
+    }
+    paymentDate = firstDay;
+    ({ data: distribution, error } = await record());
+  }
   if (error && isOwnerCashOrderError(error)) {
     const closed = await closedMonthMessageFor(supabase, {
-      date: parsed.data.withdrawalDate, organizationId: context.organizationId, propertyId: parsed.data.propertyId,
+      date: paymentDate, organizationId: context.organizationId, propertyId: parsed.data.propertyId,
     });
     if (closed) return actionError(closed);
   }
-  // A month-only payout is dated on the 1st, usually before that month's rent arrived.
-  if (error && notClear?.dayUnknown && normalizeFinanceError(error).token === "insufficient_authoritative_held_cash") {
-    return actionError("There is not enough owner money on the 1st of this month. Untick \"I don't know the day\" and enter the real Payment date.");
-  }
   if (error) return databaseActionError(error, "record_owner_distribution", ownerDistributionRules);
   const withdrawalId = jsonUuid(distribution, "property_withdrawal_id");
-  const flagged = notClear && withdrawalId
-    ? await flagEntryNotClear(supabase, context.organizationId, "property_withdrawal", withdrawalId, notClear)
+  const moved = paymentDate !== parsed.data.withdrawalDate;
+  const flag = notClear && moved
+    ? { dayUnknown: false, note: ["Payment day not known", notClear.note].filter(Boolean).join(". ") }
+    : notClear;
+  const flagged = flag && withdrawalId
+    ? await flagEntryNotClear(supabase, context.organizationId, "property_withdrawal", withdrawalId, flag)
     : false;
   revalidateFinance();
-  return { message: withNotClearMessage("Owner distribution recorded.", notClear, flagged), status: "success" };
+  const saved = moved
+    ? `Payment to owner recorded on ${formatCalendarDate(paymentDate)}, the first day with enough owner money.`
+    : "Payment to owner recorded.";
+  return { message: withNotClearMessage(saved, flag, flagged), status: "success" };
 }
 
-// Messages for the owner distribution form (Record owner distribution). They win over the shared catalog.
+function isOwnerMoneyShortage(error: Parameters<typeof normalizeFinanceError>[0]) {
+  return ["insufficient_authoritative_held_cash", "owner_distribution_exceeds_owner_balance"]
+    .includes(normalizeFinanceError(error).token ?? "");
+}
+
+// Messages for the Pay owner form. They win over the shared catalog.
 const ownerDistributionRules: readonly FinanceErrorRule[] = [
   { codes: ["owner_cash_source_remediation_required"],
     message: "Older owner money records for this property must be fixed first. Ask a finance admin." },
   { codes: ["insufficient_authoritative_held_cash"],
     message: "There is not enough owner money on this Payment date for this amount. Check the Amount and the Payment date." },
+  { codes: ["owner_distribution_exceeds_owner_balance"],
+    message: "This is more than the owner's balance on this Payment date. The owner still owes IPS part of this money. Enter a smaller Amount." },
   { codes: ["backdated_owner_cash_consumer"],
     message: "Later payments already use this owner money. Choose a later Payment date, or ask a finance admin." },
   { codes: ["owner_roster_missing"],
