@@ -3,8 +3,8 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SELECT no_plan();
 
 -- Staff enter an old payout after later charges were already paid. Later
--- charge payments must keep their dates and amounts, and no cash may be used
--- twice. Dates are counted from the first day of the month three months ago.
+-- charges keep their amounts. They keep their dates while there is money,
+-- otherwise they wait for the next money. No cash may be used twice. Dates are counted from the first day of the month three months ago.
 CREATE TEMP TABLE payout_case (
   scenario text PRIMARY KEY,
   org uuid DEFAULT '752a87b8-bd04-4a45-9cb8-00687af66e73',
@@ -12,7 +12,7 @@ CREATE TEMP TABLE payout_case (
   owner_id uuid DEFAULT gen_random_uuid(), property_id uuid DEFAULT gen_random_uuid(),
   lease_id uuid DEFAULT gen_random_uuid(), m0 date DEFAULT (date_trunc('month',current_date)-interval '3 months')::date
 );
-INSERT INTO payout_case(scenario) VALUES ('emmanuel'),('needed'),('chain'),('payout'),('closed'),('reversed'),('owes');
+INSERT INTO payout_case(scenario) VALUES ('emmanuel'),('needed'),('chain'),('payout'),('closed'),('reversed'),('owes'),('waits');
 GRANT SELECT ON payout_case TO authenticated;
 
 SET LOCAL session_replication_role=replica;
@@ -38,7 +38,8 @@ BEGIN
   INSERT INTO public.tenant_invoices(id,organization_id,invoice_number,property_id,lease_id,billing_term_id,
     billing_period_start,billing_period_end,issue_date,due_date,collection_route,recipient_kind,recipient_person_id,recipient_label,total_amount)
   VALUES(bill,t.org,'BDP-'||bill,t.property_id,t.lease_id,gen_random_uuid(),date_trunc('month',on_day)::date,
-    (date_trunc('month',on_day)+interval '1 month - 1 day')::date,on_day,on_day,'through_ips','individual',t.owner_id,'Tenant',paid);
+    (date_trunc('month',on_day)+interval '1 month - 1 day')::date,on_day,on_day,'through_ips','individual',t.owner_id,'Tenant',paid)
+  ON CONFLICT (organization_id,lease_id,billing_period_start) DO UPDATE SET total_amount=excluded.total_amount RETURNING id INTO bill;
   INSERT INTO public.tenant_invoice_lines(id,organization_id,invoice_id,income_item_id,property_id,line_type,customer_label,amount,sort_order,currency,recognized_on)
   VALUES(line,t.org,bill,income,t.property_id,'rent','Rent',paid,1,'USD',date_trunc('month',on_day)::date);
   INSERT INTO public.finance_receipts(id,organization_id,property_id,received_date,amount,payer_label,reconciliation_source_id,settlement_contract_version)
@@ -75,12 +76,40 @@ BEGIN
   VALUES(t.org,t.property_id,line,on_day,cost,t.actor);
 END; $$;
 
+-- Turn the charge of this amount into a management fee.
+CREATE FUNCTION pg_temp.make_fee(which text, fee numeric) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE t payout_case; l public.owner_invoice_lines; fee_id uuid:=gen_random_uuid(); term uuid:=gen_random_uuid(); bill uuid:=gen_random_uuid();
+BEGIN
+  SELECT * INTO STRICT t FROM payout_case WHERE scenario=which;
+  SELECT * INTO STRICT l FROM public.owner_invoice_lines WHERE property_id=t.property_id AND amount=fee;
+  INSERT INTO public.leases(id,organization_id,property_id,primary_tenant_person_id,status)
+  VALUES(t.lease_id,t.org,t.property_id,t.owner_id,'draft');
+  INSERT INTO public.lease_billing_terms(id,organization_id,lease_id,property_id,effective_from,effective_to,confirmed_by,
+    collection_route,management_fee_mode,management_fee_value,billing_recipient_kind,billing_recipient_person_id)
+  VALUES(term,t.org,t.lease_id,t.property_id,t.m0,(t.m0+interval '1 year')::date,t.actor,'through_ips','flat',fee,'individual',t.owner_id);
+  INSERT INTO public.tenant_invoices(id,organization_id,invoice_number,property_id,lease_id,billing_term_id,
+    billing_period_start,billing_period_end,issue_date,due_date,collection_route,recipient_kind,recipient_person_id,recipient_label,total_amount)
+  VALUES(bill,t.org,'BDP-FEE-'||bill,t.property_id,t.lease_id,term,date_trunc('month',l.recognized_on)::date,
+    (date_trunc('month',l.recognized_on)+interval '1 month - 1 day')::date,l.recognized_on,l.recognized_on,'through_ips','individual',t.owner_id,'Tenant',100);
+  INSERT INTO public.management_fee_occurrences(id,organization_id,property_id,lease_id,billing_term_id,tenant_invoice_id,
+    fee_date,fee_mode,fee_value,amount,settlement_status)
+  VALUES(fee_id,t.org,t.property_id,t.lease_id,term,bill,
+    l.recognized_on,'flat',fee,fee,'held_cash');
+  DELETE FROM public.finance_payment_allocations WHERE id=l.source_id;
+  DELETE FROM public.finance_payments WHERE id=l.source_id;
+  DELETE FROM public.ips_expense_responsibilities WHERE id=l.source_id;
+  UPDATE public.owner_invoice_lines SET source_type='management_fee',source_id=fee_id,customer_label='Management fee' WHERE id=l.id;
+END; $$;
+
 -- The reported case: 400 in, 40 paid, 400 in, then two later 40 charges that
 -- were matched to the first receipt. 360 was available on the first receipt day.
 SELECT pg_temp.receive(s,0,14,400),pg_temp.charge(s,0,14,40),pg_temp.receive(s,1,14,400),
   pg_temp.charge(s,2,8,40),pg_temp.charge(s,2,8,40) FROM unnest(ARRAY['emmanuel','payout','closed','reversed']) s;
 -- A later charge falls before the next receipt, so it needs the first one.
 SELECT pg_temp.receive('needed',0,14,400),pg_temp.charge('needed',1,5,40),pg_temp.receive('needed',1,14,400);
+-- The newest cost and fee have no later receipt to wait for.
+SELECT pg_temp.receive('waits',0,14,400),pg_temp.receive('waits',1,14,400),pg_temp.charge('waits',2,3,40),pg_temp.charge('waits',2,8,25);
+SELECT pg_temp.make_fee('waits',25);
 -- The last charge holds none of the first receipt, but must move as well so
 -- the charge before it can be paid on its own date.
 SELECT pg_temp.receive('chain',0,14,400),pg_temp.receive('chain',1,14,100),pg_temp.charge('chain',1,20,350),
@@ -108,6 +137,9 @@ CREATE FUNCTION pg_temp.pay_owner(which text, months int, days int, paid numeric
 CREATE FUNCTION pg_temp.held(which text, months int, days int) RETURNS numeric LANGUAGE sql AS $$
   SELECT coalesce(sum(m.signed_amount),0) FROM public.owner_component_movements m JOIN payout_case t ON t.property_id=m.property_id
   WHERE t.scenario=which AND m.component='ips_held_owner_cash' AND m.event_date<=pg_temp.day(t,months,days) $$;
+CREATE FUNCTION pg_temp.owed(which text, months int, days int) RETURNS numeric LANGUAGE sql AS $$
+  SELECT coalesce(sum(m.signed_amount),0) FROM public.owner_component_movements m JOIN payout_case t ON t.property_id=m.property_id
+  WHERE t.scenario=which AND m.component='owner_due_to_ips' AND m.event_date<=pg_temp.day(t,months,days) $$;
 -- Active charge payments as "date:amount", without cancelled pairs.
 CREATE FUNCTION pg_temp.charges(which text) RETURNS text LANGUAGE sql AS $$
   SELECT string_agg(s.event_date||':'||m.signed_amount,',' ORDER BY s.event_date,m.signed_amount)
@@ -159,10 +191,45 @@ SELECT is(pg_temp.pay_owner('emmanuel',1,20,320,'bdp-emmanuel-next')->>'status',
   'the next month''s payout can follow');
 SELECT is(pg_temp.held('emmanuel',2,28),0::numeric,'both payouts and all charges use the cash exactly once');
 
-SELECT throws_ok($$SELECT pg_temp.pay_owner('needed',0,14,400,'bdp-needed')$$,'23514',
-  'backdated_owner_cash_consumer','a payout cannot take money a later charge needs before the next rent');
-SELECT is(pg_temp.pay_owner('needed',0,14,360,'bdp-needed-less')->>'status','recorded',
-  'the part that no charge needs can be paid');
+SELECT throws_ok($$SELECT pg_temp.pay_owner('needed',0,14,400.01,'bdp-needed-cent')$$,'23514',
+  'insufficient_authoritative_held_cash','one cent more than the owner had that day is refused');
+SELECT is(pg_temp.pay_owner('needed',0,14,400,'bdp-needed')->>'status','recorded',
+  'a cost before the next rent does not block a payout the owner had money for');
+SELECT is(pg_temp.charges('needed'),(SELECT pg_temp.day(t,1,14)||':-40.00' FROM payout_case t WHERE scenario='needed'),
+  'that cost is paid from the next rent, on the day the rent arrived');
+SELECT is(pg_temp.owed('needed',1,13),40::numeric,'until then the owner owes the cost to IPS');
+SELECT is(pg_temp.owed('needed',2,28),0::numeric,'nothing is owed after the next rent');
+SELECT is(pg_temp.held('needed',2,28),360::numeric,'the balance today is 800 less 400 and 40');
+SELECT is(pg_temp.bad_uses('needed'),0::bigint,'the moved cost uses the next rent within its amount and date');
+SELECT is((SELECT l.new_values->'charges'->0->>'newDate' FROM public.activity_logs l JOIN payout_case t ON l.organization_id=t.org
+  JOIN public.property_withdrawals w ON w.id=l.entity_id AND w.property_id=t.property_id
+  WHERE t.scenario='needed' AND l.action='rematched_later_owner_charges'),
+  (SELECT pg_temp.day(t,1,14)::text FROM payout_case t WHERE scenario='needed'),'the activity log keeps the new date');
+
+-- Two old payouts, oldest first, take all the money before the newest cost and
+-- fee. The owner owes both to IPS until more rent arrives.
+SELECT is(pg_temp.pay_owner('waits',0,14,400,'bdp-waits-first')->>'status','recorded','the first old payout is recorded');
+SELECT is(pg_temp.charges('waits'),(SELECT charges FROM before_charges WHERE scenario='waits'),
+  'the cost and fee keep their dates while the second rent covers them');
+SELECT is(pg_temp.pay_owner('waits',1,16,400,'bdp-waits-second')->>'status','recorded','the second old payout is recorded');
+SELECT is(pg_temp.charges('waits'),NULL::text,'no money is left for the cost and the fee');
+SELECT is(pg_temp.held('waits',2,28),0::numeric,'all the rent was paid to the owner');
+SELECT is(pg_temp.owed('waits',2,28),65::numeric,'the owner owes the cost and the fee to IPS');
+RESET ROLE;
+SELECT is((SELECT jsonb_build_array(r.held_cash_amount,r.ips_advance_amount) FROM public.ips_expense_responsibilities r
+  JOIN payout_case t ON t.property_id=r.property_id WHERE t.scenario='waits'),'[0.00,40.00]'::jsonb,'the cost shows as not paid by the owner yet');
+SELECT is((SELECT f.settlement_status FROM public.management_fee_occurrences f JOIN payout_case t ON t.property_id=f.property_id
+  WHERE t.scenario='waits'),'owner_due','the fee shows as owed by the owner');
+SET LOCAL session_replication_role=replica;
+SELECT pg_temp.receive('waits',2,10,100);
+SET LOCAL session_replication_role=origin;
+SELECT is((SELECT app_private.apply_available_owner_cash(org,property_id,pg_temp.day(t,2,10),actor) FROM payout_case t WHERE scenario='waits'),
+  65::numeric,'the next rent pays both');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.post_all('waits');
+SELECT is(pg_temp.owed('waits',2,28),0::numeric,'nothing is owed after the next rent pays them');
+SELECT is(pg_temp.held('waits',2,28),35::numeric,'the rest of the next rent belongs to the owner');
+SELECT is(pg_temp.bad_uses('waits'),0::bigint,'every receipt is used within its amount and date');
 
 SELECT is(pg_temp.pay_owner('chain',0,14,50,'bdp-chain')->>'status','recorded',
   'later charges are matched again in date order');

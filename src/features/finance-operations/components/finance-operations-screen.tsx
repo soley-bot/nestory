@@ -827,7 +827,7 @@ function getScreen(
           {props.canSubmitExpense ? <Button variant="outline" onClick={() => openDrawer({ mode: "expense", initialResponsibility: "owner", fixedScope: transactionScope })}>Add expense</Button> : null}
           {props.canRecordOwnerCash && position?.ownerPersonId ? <>
             <OwnerContributionControl units={props.unitOptions} unitId={effectiveScope.unitId} selectedMonth={month} canRecordOwnerCash propertyId={position.propertyId} ownerPersonId={position.ownerPersonId} ownerLabel={position.ownerLabel} />
-            {!effectiveScope.unitId ? <Button variant="outline" disabled={position.availableWithdrawal <= 0} onClick={() => openModal({ mode: "withdrawal", position })}>Pay owner</Button> : null}
+            {!effectiveScope.unitId ? <Button variant="outline" onClick={() => openModal({ mode: "withdrawal", position })}>Pay owner</Button> : null}
           </> : null}
         </>; }}
       />,
@@ -1069,9 +1069,7 @@ function getScreen(
           canRecordOwnerCash={props.canRecordOwnerCash}
           canCorrectFinance={props.canCorrectFinance}
           onRecordWithdrawal={
-            props.canRecordOwnerCash &&
-            position?.ownerPersonId &&
-            position.availableWithdrawal > 0
+            props.canRecordOwnerCash && position?.ownerPersonId
               ? () => openModal({ mode: "withdrawal", position })
               : undefined
           }
@@ -3271,9 +3269,7 @@ function OwnerBalanceDetails({
               Owner invoice payment
             </Button>
           ) : null}
-          {canRecordOwnerCash &&
-          position.ownerPersonId &&
-          position.availableWithdrawal > 0 ? (
+          {canRecordOwnerCash && position.ownerPersonId ? (
             <Button onClick={onWithdrawal}>Pay owner</Button>
           ) : null}
         </div>
@@ -3849,7 +3845,11 @@ function WithdrawalForm({
   const idempotencyKey = useStableActionId("withdrawal");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
-  const [withdrawalDate, setWithdrawalDate] = useState(getBusinessDateValue());
+  const today = getBusinessDateValue();
+  const [withdrawalDate, setWithdrawalDate] = useState(today);
+  // Today's limit already takes off later costs and fees. An older payout can be
+  // higher; the server checks the owner money on the payment date.
+  const isPastPayment = withdrawalDate < today;
   const [state, action, pending] = useActionState(
     recordWithdrawalAction,
     actionInitialState,
@@ -3907,7 +3907,9 @@ function WithdrawalForm({
             />
           </DayOrMonthField>
           <p id="distribution-date-help" className="mt-1 text-xs text-muted-foreground">
-            Use the actual payment date, not the rent month. Available cash is checked on this date.
+            Use the actual payment date, not the rent month. {isPastPayment
+              ? "This is a past date, so the amount can be more than the most you can pay now. Nestory checks the owner money on this date when you save."
+              : "Available cash is checked on this date."}
           </p>
         </div>
         <Field label="Reference">
