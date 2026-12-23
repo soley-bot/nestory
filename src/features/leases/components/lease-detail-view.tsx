@@ -19,11 +19,13 @@ import {
 } from "@/features/leases/lease-detail-route";
 import type {
   LeaseBillingRule,
+  LeaseMonthlyExtras as MonthlyExtras,
   LeaseSummary,
 } from "@/features/leases/lease.types";
 import { formatFileSize } from "@/features/documents/components/document-list";
 import { formatCalendarDate, formatDate } from "@/lib/dates/format";
 import { cn } from "@/lib/utils";
+import { LeaseMonthlyExtras } from "@/features/leases/components/lease-monthly-extras";
 import { RenewalBillingRecovery } from "@/features/leases/components/renewal-billing-recovery";
 
 const sections: Array<{ id: LeaseRecordSection; label: string }> = [
@@ -46,6 +48,7 @@ export function LeaseDetailView({
   returnTo,
   rentChargesHref,
   lease,
+  monthlyExtras,
   permissions,
   onAttachFile,
   onChangeBillingRules,
@@ -58,6 +61,7 @@ export function LeaseDetailView({
   returnTo?: string;
   rentChargesHref?: string;
   lease: LeaseSummary;
+  monthlyExtras?: MonthlyExtras;
   permissions: LeaseActionPermissions;
   onAttachFile: () => void;
   onChangeBillingRules: () => void;
@@ -86,6 +90,7 @@ export function LeaseDetailView({
           <LeaseRentAndDeposit
             rentChargesHref={rentChargesHref}
             lease={lease}
+            monthlyExtras={monthlyExtras}
             onChangeBillingRules={onChangeBillingRules}
             onManageDeposit={onManageDeposit}
             onEditDepositRequirement={onEditDepositRequirement}
@@ -229,6 +234,7 @@ function LeaseOverview({
 function LeaseRentAndDeposit({
   rentChargesHref,
   lease,
+  monthlyExtras,
   onChangeBillingRules,
   onManageDeposit,
   onEditDepositRequirement,
@@ -237,6 +243,7 @@ function LeaseRentAndDeposit({
 }: {
   rentChargesHref?: string;
   lease: LeaseSummary;
+  monthlyExtras?: MonthlyExtras;
   onChangeBillingRules: () => void;
   onManageDeposit: () => void;
   onEditDepositRequirement: () => void;
@@ -399,6 +406,14 @@ function LeaseRentAndDeposit({
         {permissions.canChangeTerms && !lease.isArchived && ["active", "notice_given"].includes(lease.statusValue)
           ? <RenewalBillingRecovery lease={lease} /> : null}
       </section>
+
+      {monthlyExtras ? (
+        <LeaseMonthlyExtras
+          canChange={permissions.canChangeTerms && !lease.isArchived && ["active", "notice_given"].includes(lease.statusValue)}
+          extras={monthlyExtras}
+          leaseId={lease.id}
+        />
+      ) : null}
 
     </div>
   );

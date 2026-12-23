@@ -80,6 +80,7 @@ import {
 import type {
   LeasePropertyOption,
   LeaseBillingFormConfig,
+  LeaseMonthlyExtras,
   LeaseDepositContext,
   HistoricalRentCorrectionCandidate,
   LeaseSummary,
@@ -175,6 +176,7 @@ export function LeaseDetailScreen({
   historicalRentCorrectionCandidates = [],
   lease,
   leaseDepositAccounts,
+  monthlyExtras,
   paymentResolution,
   permissions,
   propertyOptions,
@@ -194,6 +196,7 @@ export function LeaseDetailScreen({
   historicalRentCorrectionCandidates?: HistoricalRentCorrectionCandidate[];
   lease: LeaseSummary;
   leaseDepositAccounts: FinanceOperationsData["leaseDepositAccounts"];
+  monthlyExtras?: LeaseMonthlyExtras;
   permissions: LeaseActionPermissions;
   propertyOptions: LeasePropertyOption[];
   tenantOptions: LeaseTenantOption[];
@@ -415,6 +418,7 @@ export function LeaseDetailScreen({
             setStatusMessage(null);
             setUploadOpen(true);
           }}
+          monthlyExtras={monthlyExtras}
           onChangeBillingRules={() => openDrawer({ mode: "billing" })}
           onLifecycleChange={(nextTransition) => {
             setStatusMessage(null);

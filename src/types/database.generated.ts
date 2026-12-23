@@ -4769,6 +4769,8 @@ export type Database = {
           deposit_amount: number | null
           deposit_currency: Database["public"]["Enums"]["currency_code"] | null
           id: string
+          minimum_management_fee: number | null
+          monthly_parking_amount: number | null
           organization_id: string
           primary_tenant_person_id: string
           property_id: string
@@ -4785,6 +4787,8 @@ export type Database = {
           deposit_amount?: number | null
           deposit_currency?: Database["public"]["Enums"]["currency_code"] | null
           id?: string
+          minimum_management_fee?: number | null
+          monthly_parking_amount?: number | null
           organization_id: string
           primary_tenant_person_id: string
           property_id: string
@@ -4801,6 +4805,8 @@ export type Database = {
           deposit_amount?: number | null
           deposit_currency?: Database["public"]["Enums"]["currency_code"] | null
           id?: string
+          minimum_management_fee?: number | null
+          monthly_parking_amount?: number | null
           organization_id?: string
           primary_tenant_person_id?: string
           property_id?: string
@@ -14566,6 +14572,15 @@ export type Database = {
           p_management_fee_value: number
           p_organization_id: string
           p_supersedes_billing_term_id: string
+        }
+        Returns: string
+      }
+      set_lease_monthly_extras: {
+        Args: {
+          p_lease_id: string
+          p_minimum_management_fee: number
+          p_monthly_parking_amount: number
+          p_organization_id: string
         }
         Returns: string
       }

@@ -10,6 +10,7 @@ import {
   getHistoricalRentCorrectionCandidates,
   getLeasesScreenData,
 } from "@/features/leases/data/leases";
+import { getLeaseMonthlyExtras } from "@/features/leases/data/monthly-extras";
 import { getClosedFinancialMonths } from "@/features/leases/data/closed-financial-months";
 import { parseLeaseSearchParams } from "@/features/leases/lease.filters";
 import { canCorrectIssuedCharge, parseLeaseDetailQuery } from "@/features/leases/lease-detail-route";
@@ -30,7 +31,7 @@ export default async function LeasePage({ params, searchParams }: LeasePageProps
     ...parseLeaseSearchParams({ archiveState: "all" }),
     leaseId,
   };
-  const [leaseData, paymentResolution, financeAccountData, closedMonths] = await Promise.all([
+  const [leaseData, paymentResolution, financeAccountData, closedMonths, monthlyExtras] = await Promise.all([
     getLeasesScreenData(context.organizationId, viewQuery),
     paymentInvoiceId
       ? getLeasePaymentResolutionData({
@@ -42,6 +43,7 @@ export default async function LeasePage({ params, searchParams }: LeasePageProps
       : Promise.resolve(null),
     getFinanceAccountsData(context.organizationId),
     getClosedFinancialMonths(context.organizationId),
+    getLeaseMonthlyExtras(context.organizationId, leaseId),
   ]);
   const {
     billingFormConfig,
@@ -136,6 +138,7 @@ export default async function LeasePage({ params, searchParams }: LeasePageProps
           : undefined
       }
       lease={lease}
+      monthlyExtras={monthlyExtras}
       leaseDepositAccounts={getLeaseDepositAccountOptions(
         financeAccountData.groups.flatMap((group) => group.accounts),
       ).filter(

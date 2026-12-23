@@ -9,7 +9,7 @@ const row = z.object({
 });
 export const bulkRentRow = z.discriminatedUnion("status", [
   row.extend({
-    status: z.literal("ready"), token, rent: z.number().positive(), fee: z.number().nonnegative(), currency: z.literal("USD"),
+    status: z.literal("ready"), token, rent: z.number().positive(), fee: z.number().nonnegative(), parking: z.number().nonnegative().default(0), currency: z.literal("USD"),
     from: z.iso.date(), through: z.iso.date(), issueDate: z.iso.date(), prorated: z.boolean(),
     recipient: z.string(), route: z.string(),
   }),

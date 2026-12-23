@@ -34,6 +34,9 @@ vi.mock("@/features/leases/data/leases", () => ({
 vi.mock("@/features/leases/data/closed-financial-months", () => ({
   getClosedFinancialMonths: async () => ["2026-09"],
 }));
+vi.mock("@/features/leases/data/monthly-extras", () => ({
+  getLeaseMonthlyExtras: async () => ({ minimumManagementFee: null, monthlyParkingAmount: null }),
+}));
 vi.mock("@/features/leases/components/lease-detail-screen", () => ({
   LeaseDetailScreen: (props: Record<string, unknown>) => {
     detailSpy(props);
