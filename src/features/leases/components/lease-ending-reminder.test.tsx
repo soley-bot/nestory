@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db/server", () => ({ createSupabaseServerClient: vi.fn() }));
 
-import { leasesNeedingRenewal } from "@/features/leases/data/lease-endings";
-import { LeaseEndingNotice } from "./lease-ending-reminder";
+import { billsAfterLeaseEnd, leasesNeedingRenewal } from "@/features/leases/data/lease-endings";
+import { LateBillNotice, LeaseEndingNotice } from "./lease-ending-reminder";
 
 afterEach(cleanup);
 
@@ -39,6 +39,19 @@ describe("lease ending reminder", () => {
     expect(screen.getByRole("link", { name: "A1" }).getAttribute("href")).toBe("/leases/two");
     expect(screen.getByText(/ended 01 Dec 2026/)).toBeTruthy();
     expect(screen.getByText(/ends 31 Dec 2026/)).toBeTruthy();
+  });
+
+  it("finds only unpaid bills for months after the lease ended", () => {
+    const bills = billsAfterLeaseEnd(
+      [lease("ended", "J1", [term("2026-12-01", "superseded"), term("2026-11-30", "terminated")])],
+      [
+        { billing_period_start: "2026-11-01", id: "nov", lease_id: "ended" },
+        { billing_period_start: "2026-12-01", id: "dec", lease_id: "ended" },
+      ],
+    );
+    expect(bills.map((bill) => bill.invoiceId)).toEqual(["dec"]);
+    render(<LateBillNotice bills={bills} />);
+    expect(screen.getByRole("link", { name: "J1, Dec 2026" }).getAttribute("href")).toBe("/rent-income?invoiceId=dec");
   });
 
   it("stays hidden when nothing needs a decision", () => {
