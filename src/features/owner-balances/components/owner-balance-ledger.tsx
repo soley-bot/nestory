@@ -637,19 +637,19 @@ function OwnerAccountRegister({
         >
           {selectedView !== "statements" ? (
             <colgroup>
-              <col className="w-[16%]" />
-              <col className="w-[24%]" />
+              <col className="w-[20%]" />
+              <col className="w-[22%]" />
               <col className="w-[12%]" />
               <col className="w-[13%]" />
-              <col className="w-[9%]" />
-              <col className="w-[12%]" />
+              <col className="w-[8%]" />
+              <col className="w-[11%]" />
               <col className="w-[14%]" />
             </colgroup>
           ) : null}
           <thead className="bg-[var(--table-header-bg)] text-[11px] font-medium text-muted-foreground">
             <tr>
+              <th className="px-3 py-2" scope="col">Unit</th>
               <th className="px-3 py-2" scope="col">Owner</th>
-              <th className="px-3 py-2" scope="col">Property</th>
               {selectedView !== "statements" ? <>
               <th className="px-3 py-2 text-right" scope="col">{data.accounts.some(a => a.ownerBalance) ? "Owner balance" : "Available"}</th>
               <th className="px-3 py-2" scope="col">Status</th>
@@ -730,8 +730,11 @@ function OwnerAccountRegisterRow({
 
   return (
     <tr>
-      <th className="px-3 py-3 font-medium" scope="row">{account.ownerLabel}</th>
-      <td className="px-3 py-3">{account.propertyLabel}</td>
+      <th className="px-3 py-3 font-medium" scope="row">{account.unitLabel || "Whole property"}</th>
+      <td className="px-3 py-3">
+        <p>{account.ownerLabel}</p>
+        <p className="text-xs text-muted-foreground">{account.propertyLabel}</p>
+      </td>
       {selectedView !== "statements" ? <>
       <td className="whitespace-normal px-3 py-3 text-right font-medium tabular-nums [overflow-wrap:anywhere]">
         {account.ownerBalance ? (

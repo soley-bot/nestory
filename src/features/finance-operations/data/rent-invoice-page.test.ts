@@ -79,7 +79,7 @@ describe("rent invoice page", () => {
   });
 
   it("normalizes ambiguous and unbounded URL filters before querying", () => {
-    expect(parseRentInvoiceQuery({ page: "Infinity", status: ["open", "paid"], sort: "bad", property: "all" })).toMatchObject({ page: 1, status: "all", sort: "default", propertyId: undefined });
+    expect(parseRentInvoiceQuery({ page: "Infinity", status: ["open", "paid"], sort: "bad", property: "all" })).toMatchObject({ page: 1, status: "all", sort: "unit_asc", propertyId: undefined });
     expect(parseRentInvoiceQuery({ page: "9999999999" }).page).toBe(2147483647);
   });
 });

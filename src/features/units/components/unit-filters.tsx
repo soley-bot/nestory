@@ -200,8 +200,8 @@ export function UnitFilters({
                           replaceParam("sort", value, DEFAULT_UNIT_SORT)
                         }
                         options={[
-                          { label: "Property", value: "property_asc" },
                           { label: "Unit", value: "unit_asc" },
+                          { label: "Property", value: "property_asc" },
                           { label: "Occupancy", value: "status_asc" },
                           { label: "Rent", value: "rent_desc" },
                           { label: "Profit (money in minus money out)", value: "net_desc" },

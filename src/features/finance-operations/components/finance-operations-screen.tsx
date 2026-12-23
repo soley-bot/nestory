@@ -1,5 +1,6 @@
 "use client";
 
+import { compareUnitNames, summarizeUnitNames } from "@/lib/unit-order";
 import { ReasonButton } from "@/components/ui/reason-button";
 import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialFormCancel, FinancialForm, FinancialReportBoundary, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
@@ -2007,16 +2008,16 @@ function RentView({
               className="table-fixed min-w-[800px]"
             >
               <colgroup>
-                <col className="w-[23%]" />
                 <col className="w-[32%]" />
+                <col className="w-[23%]" />
                 <col className="w-[13%]" />
                 <col className="w-[17%]" />
                 <col className="w-[15%]" />
               </colgroup>
               <thead className="bg-[var(--table-header-bg)]">
                 <tr>
+                  <Th>Unit</Th>
                   <Th>Invoice</Th>
-                  <Th>Tenant / property</Th>
                   <Th>Collected by</Th>
                   <Th align="right">Balance</Th>
                   <Th>Status</Th>
@@ -2025,6 +2026,17 @@ function RentView({
               <tbody>
                 {filteredInvoices.map((invoice) => (
                   <tr className="border-b border-border" key={invoice.id}>
+                    <Td className="overflow-hidden">
+                      <p className="whitespace-normal [overflow-wrap:anywhere] font-medium">
+                        {invoice.unitLabel}
+                      </p>
+                      <p className="whitespace-normal [overflow-wrap:anywhere] text-xs">
+                        {invoice.recipientLabel}
+                      </p>
+                      <p className="whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground">
+                        {invoice.propertyLabel}
+                      </p>
+                    </Td>
                     <Td className="overflow-hidden">
                       <button
                         type="button"
@@ -2045,17 +2057,6 @@ function RentView({
                       </p>
                       <p className="whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground">
                         Due {formatDate(invoice.dueDate)}
-                      </p>
-                    </Td>
-                    <Td className="overflow-hidden">
-                      <p className="whitespace-normal [overflow-wrap:anywhere] font-medium" title={invoice.recipientLabel}>
-                        {invoice.recipientLabel}
-                      </p>
-                      <p
-                        className="whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground"
-                        title={`${invoice.propertyLabel} · ${invoice.unitLabel}`}
-                      >
-                        {invoice.propertyLabel} · {invoice.unitLabel}
                       </p>
                     </Td>
                     <Td className="overflow-hidden">
@@ -2196,7 +2197,8 @@ function ExpensesView({
   };
   const [search, setSearch] = useState("");
   const filtered = submissions.filter((item) => (!month || item.date.startsWith(month)) &&
-    matchesSearchText(search, [item.propertyLabel, item.unitLabel, positions.find(position => position.propertyId === item.propertyId)?.ownerLabel, ...(positions.find(position => position.propertyId === item.propertyId)?.ownerSearchLabels ?? []), item.vendorLabel, item.categoryLabel, item.reference, ...(item.lines ?? []).map(line => line.unitLabel)]));
+    matchesSearchText(search, [item.propertyLabel, item.unitLabel, positions.find(position => position.propertyId === item.propertyId)?.ownerLabel, ...(positions.find(position => position.propertyId === item.propertyId)?.ownerSearchLabels ?? []), item.vendorLabel, item.categoryLabel, item.reference, ...(item.lines ?? []).map(line => line.unitLabel)]))
+    .sort((left, right) => compareUnitNames(expenseUnitLabel(left), expenseUnitLabel(right)) || right.date.localeCompare(left.date));
 
   return (
     <div className="mx-auto w-full max-w-[1280px] space-y-4 px-4 py-4 sm:px-6 2xl:px-8">
@@ -2205,7 +2207,7 @@ function ExpensesView({
         <label className="grid gap-1 text-xs font-medium">Month
           <MonthPickerField key={month || "all"} ariaLabel="Expense month" name="expenseMonth" defaultValue={month} onValueChange={setMonth} className="w-44" />
         </label>
-        <SearchCombo ariaLabel="Search expenses" className="basis-full sm:max-w-sm sm:basis-auto" placeholder="Search property, unit, owner, vendor or reference" query={search} onQueryChange={setSearch} onSubmit={event => event.preventDefault()} submitLabel="Search expenses" showSubmitButton={false} />
+        <SearchCombo ariaLabel="Search expenses" className="basis-full sm:max-w-sm sm:basis-auto" placeholder="Search unit, property, owner, vendor or reference" query={search} onQueryChange={setSearch} onSubmit={event => event.preventDefault()} submitLabel="Search expenses" showSubmitButton={false} />
         {month || search ? <Button variant="ghost" onClick={() => { setMonth(""); setSearch(""); }}>Clear filters</Button> : null}
       </div>
       <Tabs
@@ -2248,6 +2250,11 @@ function ExpensesView({
   );
 }
 
+function expenseUnitLabel(submission: ExpenseSubmissionSummary) {
+  const units = [...new Set((submission.lines ?? []).map(line => line.unitLabel))];
+  return units.length > 1 ? summarizeUnitNames(units) : units[0] ?? submission.unitLabel;
+}
+
 function ExpenseSubmissionTable({
   canReview,
   filtered,
@@ -2280,18 +2287,18 @@ function ExpenseSubmissionTable({
     <TableFrame>
       <Table scrollRegionLabel="Finance records" className="table-fixed min-w-[960px]">
         <colgroup>
+          <col className="w-[27%]" />
           <col className="w-[13%]" />
           <col className="w-[24%]" />
-          <col className="w-[25%]" />
           <col className="w-[13%]" />
           {status === "rejected" ? <col className="w-[17%]" /> : null}
           <col className="w-[8%]" />
         </colgroup>
         <thead className="bg-[var(--table-header-bg)]">
           <tr>
+            <Th>Unit</Th>
             <Th>Date</Th>
-            <Th>Paid cost</Th>
-            <Th>Property / charged to</Th>
+            <Th>Expense</Th>
             <Th align="right">Amount</Th>
             {status === "rejected" ? <Th>Status</Th> : null}
             <Th align="right">Action</Th>
@@ -2300,6 +2307,13 @@ function ExpenseSubmissionTable({
         <tbody>
           {submissions.map((submission) => (
             <tr className="border-b border-border" key={submission.id}>
+              <Td>
+                <p className="whitespace-normal break-words font-medium">{expenseUnitLabel(submission)}</p>
+                <p className="whitespace-normal break-words text-xs text-muted-foreground">{submission.propertyLabel}</p>
+                <p className="text-xs text-muted-foreground">
+                  Charged to {submission.responsibility === "owner" ? "owner" : "tenant"}
+                </p>
+              </Td>
               <Td className="whitespace-nowrap tabular-nums">{formatDate(submission.date)}</Td>
               <Td>
                 <p className="whitespace-normal break-words font-medium">
@@ -2307,14 +2321,6 @@ function ExpenseSubmissionTable({
                 </p>
                 <p className="whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground" title={submission.vendorLabel}>
                   {submission.vendorLabel}
-                </p>
-              </Td>
-              <Td>
-                <p className="whitespace-normal break-words font-medium" title={submission.propertyLabel}>{submission.propertyLabel}</p>
-                <p className="text-xs text-muted-foreground">
-                  {submission.responsibility === "owner"
-                    ? "Property owner"
-                    : "Tenant"}
                 </p>
               </Td>
               <Td align="right">

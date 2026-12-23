@@ -37,7 +37,7 @@ export function parseRentInvoiceQuery(params: RentInvoiceSearchParams) {
     page: Number.isSafeInteger(page) && page > 0 ? Math.min(page, 2_147_483_647) : 1,
     propertyId: property && property !== "all" ? property : undefined,
     query: boundRentInvoiceSearch(value(Array.isArray(params.q) ? params.q[0] : params.q)),
-    sort: oneOf(value(params.sort), ["balance_desc", "default", "due_asc", "due_desc", "tenant_asc"] as const, "default"),
+    sort: oneOf(value(params.sort), ["balance_desc", "due_asc", "due_desc", "tenant_asc", "unit_asc"] as const, "unit_asc"),
     status: oneOf(value(params.status), ["all", "open", "paid", "partly_paid", "unpaid"] as const, "all"),
   };
 }

@@ -111,6 +111,6 @@ describe("complete unit registers under API row caps", () => {
       return read.range?.[0] === 10 ? { ...result, count: 13 } : result;
     } });
     vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
-    await expect(getUnitsScreenData(organizationId, parseUnitSearchParams(failure === "changing count" ? { page: "999" } : {}))).rejects.toThrow();
+    await expect(getUnitsScreenData(organizationId, parseUnitSearchParams(failure === "changing count" ? { page: "999", sort: "property_asc" } : { sort: "property_asc" }))).rejects.toThrow();
   });
 });

@@ -50,16 +50,16 @@ export function LeasesTable({
         <div aria-label="Leases table" className="overflow-x-auto" role="region">
           <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
             <colgroup>
-              <col className="w-[22%]" />
-              <col className="w-[25%]" />
+              <col className="w-[27%]" />
+              <col className="w-[20%]" />
               <col className="w-[22%]" />
               <col className="w-[14%]" />
               <col className="w-[17%]" />
             </colgroup>
             <thead className="sticky top-0 z-10 bg-[var(--table-header-bg)] text-xs uppercase tracking-[0] text-muted-foreground shadow-[0_1px_0_var(--border)]">
               <tr>
-                <th className="px-2.5 py-2.5 font-semibold">Tenant</th>
-                <th className="px-1.5 py-2.5 font-semibold">Unit / Property</th>
+                <th className="px-2.5 py-2.5 font-semibold">Unit</th>
+                <th className="px-1.5 py-2.5 font-semibold">Tenant</th>
                 <th className="px-1.5 py-2.5 font-semibold">Term</th>
                 <th className="px-1.5 py-2.5 text-right font-semibold">Rent</th>
                 <th className="px-1.5 py-2.5 font-semibold">Status</th>
@@ -93,15 +93,9 @@ export function LeasesTable({
                     onOpenLease(lease.id);
                   }}
                 >
-                  <td className="max-w-[15rem] px-2.5 py-2 align-middle">
+                  <td className="max-w-[18rem] px-2.5 py-2 align-middle">
                     <div className="flex min-w-0 items-start justify-between gap-2">
-                      <RecordLink
-                        className="items-start [&>span]:min-w-0 [&>span]:overflow-visible [&>span]:whitespace-normal [&>span]:[overflow-wrap:anywhere]"
-                        href={getLeaseHref(lease.id)}
-                        title={`Open lease for ${lease.tenantName}`}
-                      >
-                        {lease.tenantName}
-                      </RecordLink>
+                      <RecordContextLinks href={getLeaseHref(lease.id)} lease={lease} />
                       <button
                         aria-label={`Preview lease for ${lease.tenantName}`}
                         aria-pressed={selectedLeaseId === lease.id}
@@ -113,6 +107,9 @@ export function LeasesTable({
                         <PanelRightOpen aria-hidden="true" className="size-3.5" />
                       </button>
                     </div>
+                  </td>
+                  <td className="max-w-[15rem] px-1.5 py-2 align-middle">
+                    <p className="whitespace-normal [overflow-wrap:anywhere]">{lease.tenantName}</p>
                     {partySummary ? (
                       <p
                         className="mt-0.5 whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground"
@@ -121,9 +118,6 @@ export function LeasesTable({
                         {partySummary}
                       </p>
                     ) : null}
-                  </td>
-                  <td className="max-w-[18rem] px-1.5 py-2 align-middle">
-                    <RecordContextLinks lease={lease} />
                   </td>
                   <td className="w-px whitespace-nowrap px-1.5 py-2 align-middle tabular-nums">
                     <p className="whitespace-normal [overflow-wrap:anywhere]">
@@ -164,12 +158,16 @@ export function LeasesTable({
   );
 }
 
-function RecordContextLinks({ lease }: { lease: LeaseSummary }) {
+function RecordContextLinks({ href, lease }: { href: string; lease: LeaseSummary }) {
   return (
     <div className="min-w-0">
-      <span className="block whitespace-normal [overflow-wrap:anywhere] font-medium" title={lease.unitLabel}>
+      <RecordLink
+        className="items-start [&>span]:min-w-0 [&>span]:overflow-visible [&>span]:whitespace-normal [&>span]:[overflow-wrap:anywhere]"
+        href={href}
+        title={`Open lease for ${lease.tenantName}`}
+      >
         {lease.unitLabel}
-      </span>
+      </RecordLink>
       <Link
         className="mt-0.5 block whitespace-normal [overflow-wrap:anywhere] rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         href={`/properties/${lease.propertyId}/account`}
@@ -210,10 +208,10 @@ function LeaseCard({
             href={getLeaseHref(lease.id)}
             title={`Open lease for ${lease.tenantName}`}
           >
-            {lease.tenantName}
-          </RecordLink>
-          <p className="mt-1 whitespace-normal [overflow-wrap:anywhere] text-xs font-medium" title={lease.unitLabel}>
             {lease.unitLabel}
+          </RecordLink>
+          <p className="mt-1 whitespace-normal [overflow-wrap:anywhere] text-xs font-medium">
+            {lease.tenantName}
           </p>
           <p className="mt-0.5 whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground">{lease.propertyName}</p>
         </div>

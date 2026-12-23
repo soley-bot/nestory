@@ -415,30 +415,21 @@ describe("searchWorkspace", () => {
     ).toBe("exact");
   });
 
-  it("trims the query, requires two characters, and does not touch data for short input", async () => {
+  it("does not touch data for a blank search", async () => {
     const { client, queries } = createSearchClient({});
 
     await expect(
       searchWorkspace({
         client: client as never,
         context: superAdminContext(),
-        query: "  a  ",
+        query: "   ",
       }),
     ).resolves.toEqual([]);
     expect(queries).toEqual([]);
   });
 
   it("counts complete Unicode code points and normalizes canonically", async () => {
-    const { client, queries } = createSearchClient({});
-
-    await expect(
-      searchWorkspace({
-        client: client as never,
-        context: superAdminContext(),
-        query: "🧰",
-      }),
-    ).resolves.toEqual([]);
-    expect(queries).toEqual([]);
+    expect(normalizeWorkspaceSearchQuery("🧰")).toBe("🧰");
     expect(normalizeWorkspaceSearchQuery("  Cafe\u0301\t records ")).toBe(
       "Café records",
     );
@@ -861,3 +852,21 @@ function superAdminContext() {
     permissionKeys: permissions(),
   };
 }
+
+describe("unit search from one character", () => {
+  const unit = (id: string, label: string) => ({ id, kind: "unit" as const, label: `Unit ${label}`, meta: "", href: `/units/${id}` });
+
+  it("puts the exact unit above longer numbers and other records", () => {
+    const results = rankWorkspaceSearchResults("8", [
+      { id: "p", kind: "property", label: "8 Rivers", meta: "", href: "/properties/p" },
+      unit("802", "Embassy Central #802"),
+      unit("8", "St. 136 #8"),
+      unit("18", "J Tower #18"),
+    ]);
+    expect(results[0].id).toBe("8");
+  });
+
+  it("finds a unit number inside a building name", () => {
+    expect(rankWorkspaceSearchResults("802", [unit("1802", "Embassy Central #1802"), unit("802", "Embassy Central #802")])[0].id).toBe("802");
+  });
+});

@@ -127,6 +127,11 @@ SELECT is(public.get_rent_invoice_page(s.org,p.property_id,p_selected_invoice_id
 FROM invoice_page_state s CROSS JOIN invoice_page_properties p CROSS JOIN invoice_page_rows hidden WHERE p.kind='primary' AND hidden.kind='hidden';
 SELECT is((public.get_rent_invoice_page(s.org,p.property_id,p_unit_id=>p.unit_id,p_lease_id=>p.lease_id)#>>'{pagination,totalCount}')::integer,1551,'unit and lease context is applied before paging')
 FROM invoice_page_state s CROSS JOIN invoice_page_properties p WHERE p.kind='primary';
+SELECT is((public.get_rent_invoice_page(s.org,p.property_id,p_sort=>'unit_asc')->'pagination'),
+  (public.get_rent_invoice_page(s.org,p.property_id)->'pagination'),'sorting by unit keeps the same invoices and pages')
+FROM invoice_page_state s CROSS JOIN invoice_page_properties p WHERE p.kind='primary';
+SELECT is((SELECT array_agg(name ORDER BY name COLLATE app_private.unit_order) FROM unnest(ARRAY['Central #1002','Central #802','#27E4','#7E1']) name),
+  ARRAY['#7E1','#27E4','Central #802','Central #1002'],'unit order reads numbers inside names as numbers');
 
 -- Reproducible synthetic transfer comparison. The old invoker view can spend
 -- much longer evaluating RLS than the authorized projection. Bound diagnostics

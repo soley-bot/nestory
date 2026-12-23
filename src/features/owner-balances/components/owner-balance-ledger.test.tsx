@@ -60,7 +60,7 @@ describe("OwnerBalanceLedger", () => {
     input.accounts = [{
       availableAmount: null, issueCodes: [], issueCount: 3, lastActivityDate: "2026-08-31",
       ownerLabel: "Nora Owner", ownerPersonId: ownerId, periodStatus: null, propertyId, propertyLabel: "Riverside",
-      remediationPath: null, withdrawalStatus: "blocked",
+      unitLabel: "A-01", remediationPath: null, withdrawalStatus: "blocked",
       ownerBalance: { amount: "-47.84", postedDue: "0.00", pendingCharges: "1731.71", pendingCount: 12 },
     }];
     render(<OwnerBalanceLedger canAllocate canCorrect canTransfer={false} data={input} organizationName="IPS" selectedMonth="2026-08" />);
@@ -163,7 +163,7 @@ describe("OwnerBalanceLedger", () => {
     const input: OwnerBalanceData = { ...data(), accountTotal: 1, accounts: [{
       availableAmount: canonicalizeSignedOwnerOpeningAmount("975.00"), issueCodes: [], issueCount: 0,
       lastActivityDate: "2026-08-28", lastActivityDetail: "sources=1", ownerLabel: "Nora Owner", ownerPersonId: ownerId,
-      periodStatus: "ready", propertyId, propertyLabel: "Riverside", remediationPath: null, withdrawalStatus: "available",
+      periodStatus: "ready", propertyId, propertyLabel: "Riverside", unitLabel: "A-01", remediationPath: null, withdrawalStatus: "available",
     }] };
     const view = (generation: number) => <FinancialWriteProvider organizationId="org" context={{ ...context, generation }}>
       <OwnerBalanceLedger canAllocate={false} canCorrect={false} canTransfer={false} data={input} organizationName="IPS" selectedMonth="2026-08" />
@@ -336,7 +336,7 @@ describe("OwnerBalanceLedger", () => {
       availableAmount: canonicalizeSignedOwnerOpeningAmount("975.00"), issueCodes: [], issueCount: 0,
       lastActivityDate, lastActivityDetail: null,
       ownerLabel: "Nora Owner", ownerPersonId: ownerId, periodStatus: "ready",
-      propertyId, propertyLabel: "Riverside", remediationPath: null,
+      propertyId, propertyLabel: "Riverside", unitLabel: "A-01", remediationPath: null,
       withdrawalStatus: "available",
     }];
     input.accountTotal = 1;
@@ -377,7 +377,7 @@ describe("OwnerBalanceLedger", () => {
       availableAmount: null, issueCodes: ["owner_roster_missing"], issueCount: 1,
       lastActivityDate: "2026-08-28", lastActivityDetail: "sources=1",
       ownerLabel: "Nora Owner", ownerPersonId: ownerId, periodStatus: "blocked",
-      propertyId, propertyLabel: "Riverside", remediationPath: `/properties/${propertyId}`,
+      propertyId, propertyLabel: "Riverside", unitLabel: "A-01", remediationPath: `/properties/${propertyId}`,
       withdrawalStatus: "blocked",
     }];
     input.accountTotal = 1;
@@ -460,7 +460,7 @@ describe("OwnerBalanceLedger", () => {
       availableAmount: null, issueCodes: ["owner_roster_missing"], issueCount: 1,
       lastActivityDate: "2026-08-28", lastActivityDetail: "sources=1",
       ownerLabel: "Nora Owner", ownerPersonId: ownerId, periodStatus: "stale",
-      propertyId, propertyLabel: "Riverside", remediationPath: `/properties/${propertyId}`,
+      propertyId, propertyLabel: "Riverside", unitLabel: "A-01", remediationPath: `/properties/${propertyId}`,
       withdrawalStatus: "stale",
     }];
     registerData.accountTotal = 1;
@@ -568,6 +568,7 @@ describe("OwnerBalanceLedger", () => {
               propertyId,
               propertyLabel: "Riverside — RS-01",
               remediationPath: `/properties/${propertyId}`,
+              unitLabel: "A-01",
               withdrawalStatus: "stale",
             },
           ],
@@ -587,7 +588,8 @@ describe("OwnerBalanceLedger", () => {
     const register = screen.getByRole("table", { name: "Owner account register" });
     expect(screen.queryByText(/Open an account (for balances|to view its saved statements)/)).toBeNull();
     expect(within(register).getByRole("columnheader", { name: "Owner" })).toBeTruthy();
-    expect(within(register).getByRole("columnheader", { name: "Property" })).toBeTruthy();
+    expect(within(register).getAllByRole("columnheader")[0].textContent).toBe("Unit");
+    expect(within(register).getByRole("rowheader", { name: "A-01" })).toBeTruthy();
     expect(within(register).getByRole("columnheader", { name: "Available" })).toBeTruthy();
     expect(within(register).getByRole("columnheader", { name: "Status" })).toBeTruthy();
     expect(within(register).getByRole("columnheader", { name: "Issues" })).toBeTruthy();
@@ -595,7 +597,7 @@ describe("OwnerBalanceLedger", () => {
     expect(within(register).getByRole("columnheader", { name: "Next action" })).toBeTruthy();
 
     const account = within(register)
-      .getByRole("rowheader", { name: "Nora Owner" })
+      .getByRole("rowheader", { name: "A-01" })
       .closest("tr")!;
     expect(within(account).getByText("Action required")).toBeTruthy();
     expect(within(account).getByText("High priority")).toBeTruthy();
@@ -825,7 +827,7 @@ describe("OwnerBalanceLedger", () => {
       availableAmount: withdrawalStatus === "available" ? "975.00" : null,
       issueCodes: [], issueCount: 0, lastActivityDate: "2026-08-31", lastActivityDetail: null,
       ownerLabel: "Nora Owner", ownerPersonId: ownerId, periodStatus: "ready",
-      propertyId, propertyLabel: "Riverside", remediationPath: null, withdrawalStatus,
+      propertyId, propertyLabel: "Riverside", unitLabel: "A-01", remediationPath: null, withdrawalStatus,
     }] as OwnerBalanceData["accounts"];
     input.accountTotal = 1;
     render(<OwnerBalanceLedger canAllocate={false} canCorrect={false} canTransfer={false}

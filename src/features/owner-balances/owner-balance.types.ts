@@ -260,6 +260,8 @@ export type OwnerAccountRegisterRecord = {
   propertyId: string;
   propertyLabel: string;
   remediationPath: string | null;
+  /** The units of the property, in unit order. Empty for a whole-property rental. */
+  unitLabel: string;
   withdrawalStatus: string;
 };
 

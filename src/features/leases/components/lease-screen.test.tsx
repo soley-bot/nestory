@@ -58,7 +58,7 @@ const defaultViewQuery: LeaseViewQuery = {
   pageSize: 50,
   propertyId: "all",
   query: "",
-  sort: "start_desc",
+  sort: "unit_asc",
   status: "all",
   tenantStatus: "all",
   unitId: "all",
@@ -116,7 +116,7 @@ describe("LeaseScreen redesign contract", () => {
     renderLeases();
     const row = screen.getAllByRole("row")[1]!;
     expect(row.tabIndex).toBe(-1);
-    expect(within(row).getByRole("link", { name: "Alice Tenant" }).tabIndex).toBe(0);
+    expect(within(row).getByRole("link", { name: "Unit 2A" }).tabIndex).toBe(0);
     fireEvent.click(row.querySelectorAll("td")[2]!);
     expect(navigation.push).toHaveBeenCalledExactlyOnceWith("/leases/lease-1");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -151,7 +151,7 @@ describe("LeaseScreen redesign contract", () => {
     const row = screen.getAllByRole("row")[1]!;
     const target = entry === "row" ? row : entry === "preview"
       ? within(row).getByRole("button", { name: "Preview lease for Alice Tenant" })
-      : within(row).getByRole("link", { name: entry === "record" ? "Alice Tenant" : "Riverside House" });
+      : within(row).getByRole("link", { name: entry === "record" ? "Unit 2A" : "Riverside House" });
     if (target.tagName === "A") target.addEventListener("click", event => event.preventDefault());
     fireEvent.click(target);
     await act(() => vi.advanceTimersByTimeAsync(1500));
@@ -164,7 +164,7 @@ describe("LeaseScreen redesign contract", () => {
     vi.useFakeTimers();
     renderLeases();
     fireEvent.change(screen.getByRole("textbox", { name: "Search leases" }), { target: { value: "River" } });
-    const link = within(screen.getByRole("table")).getByRole("link", { name: "Alice Tenant" });
+    const link = within(screen.getByRole("table")).getByRole("link", { name: "Unit 2A" });
     link.addEventListener("click", event => event.preventDefault());
     fireEvent.click(link, { ctrlKey: true });
     await act(() => vi.advanceTimersByTimeAsync(500));
@@ -271,7 +271,7 @@ describe("LeaseScreen redesign contract", () => {
       Array.from(table.querySelectorAll("colgroup col"), (column) =>
         column.getAttribute("class"),
       ),
-    ).toEqual(["w-[22%]", "w-[25%]", "w-[22%]", "w-[14%]", "w-[17%]"]);
+    ).toEqual(["w-[27%]", "w-[20%]", "w-[22%]", "w-[14%]", "w-[17%]"]);
   });
 
   it("keeps deposit attention beside the status badge on desktop", () => {
@@ -382,7 +382,7 @@ describe("LeaseScreen redesign contract", () => {
     ).toHaveLength(0);
     expect(
       within(rows[0]!)
-        .getByRole("link", { name: "Alice Tenant" })
+        .getByRole("link", { name: "Unit 2A" })
         .getAttribute("href"),
     ).toBe("/leases/lease-1");
     // Term is one cell now, not stacked start/end lines.
@@ -662,8 +662,8 @@ describe("LeaseScreen redesign contract", () => {
     ).toBe("/leases/lease-1");
     const financeRow = screen.getAllByRole("row")[1]!;
     expect(
-      within(financeRow).queryByRole("link", { name: "Unit 2A" }),
-    ).toBeNull();
+      within(financeRow).getByRole("link", { name: "Unit 2A" }).getAttribute("href"),
+    ).toContain("lease-1");
     expect(
       within(financeRow)
         .getByRole("link", { name: "Riverside House" })

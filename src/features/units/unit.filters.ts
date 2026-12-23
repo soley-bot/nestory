@@ -17,7 +17,7 @@ import {
 export const DEFAULT_UNIT_ARCHIVE_STATE: UnitArchiveState = "active";
 export const DEFAULT_UNIT_PAGE_SIZE = 10;
 export const UNIT_PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
-export const DEFAULT_UNIT_SORT: UnitSortKey = "property_asc";
+export const DEFAULT_UNIT_SORT: UnitSortKey = "unit_asc";
 
 type UnitSearchParams = Record<string, SearchParamValue>;
 
@@ -78,7 +78,7 @@ function parseStatus(value: string | string[] | undefined): UnitStatusFilter {
 function parseSort(value: string | string[] | undefined): UnitSortKey {
   const candidate = getFirstSearchParam(value);
 
-  return candidate === "unit_asc" ||
+  return candidate === "property_asc" ||
     candidate === "status_asc" ||
     candidate === "rent_desc" ||
     candidate === "net_desc"

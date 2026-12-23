@@ -61,7 +61,7 @@ describe("parseLeaseSearchParams", () => {
       pageSize: 50,
       propertyId: "all",
       query: "",
-      sort: "start_desc",
+      sort: "unit_asc",
       status: "all",
       tenantStatus: "all",
       unitId: "all",

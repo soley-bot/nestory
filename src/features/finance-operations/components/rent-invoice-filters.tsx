@@ -1,5 +1,6 @@
 "use client";
 
+import { compareUnitNames } from "@/lib/unit-order";
 import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +24,7 @@ type RentInvoiceFilters = {
   overdueDays: "all" | "7" | "30" | "60";
   propertyId: string;
   query: string;
-  sort: "balance_desc" | "default" | "due_asc" | "due_desc" | "tenant_asc";
+  sort: "balance_desc" | "due_asc" | "due_desc" | "tenant_asc" | "unit_asc";
   status: "all" | "open" | VisibleTenantInvoiceStatus;
 };
 
@@ -48,7 +49,7 @@ const RENT_AGING_OPTIONS = [
   { label: "60 days", value: "60" },
 ];
 const RENT_SORT_OPTIONS = [
-  { label: "Current order", value: "default" },
+  { label: "Unit", value: "unit_asc" },
   { label: "Due date · oldest", value: "due_asc" },
   { label: "Due date · newest", value: "due_desc" },
   { label: "Balance · highest", value: "balance_desc" },
@@ -84,7 +85,7 @@ export function RentInvoiceFilterBar({
   const replaceFilters = (updates: Record<string, string>, resetSearch = false) => {
     const nextParams = new URLSearchParams((navigation.params ?? searchParams).toString());
     for (const [key, value] of Object.entries(updates)) {
-      if (!value || value === "all" || value === "default") {
+      if (!value || value === "all" || value === "unit_asc") {
         nextParams.delete(key);
       } else {
         nextParams.set(key, value);
@@ -123,7 +124,7 @@ export function RentInvoiceFilterBar({
                   overdueDays: "all",
                   property: "all",
                   q: "",
-                  sort: "default",
+                  sort: "unit_asc",
                   status: "all",
                 }, true)
               }
@@ -240,8 +241,8 @@ function getRentInvoiceFilters(searchParams: RentSearchParams): RentInvoiceFilte
     query: boundRentInvoiceSearch(searchParams.get("q")?.trim() ?? ""),
     sort: oneOf(
       searchParams.get("sort"),
-      ["balance_desc", "default", "due_asc", "due_desc", "tenant_asc"] as const,
-      "default",
+      ["balance_desc", "due_asc", "due_desc", "tenant_asc", "unit_asc"] as const,
+      "unit_asc",
     ),
     status: oneOf(
       searchParams.get("status"),
@@ -328,12 +329,12 @@ function filterAndSortRentInvoices(
     }
     return true;
   });
-  if (filters.sort === "default") return filtered;
   return [...filtered].sort((left, right) => {
     if (filters.sort === "due_asc") return left.dueDate.localeCompare(right.dueDate);
     if (filters.sort === "due_desc") return right.dueDate.localeCompare(left.dueDate);
     if (filters.sort === "balance_desc") return right.balanceDue - left.balanceDue;
-    return left.recipientLabel.localeCompare(right.recipientLabel);
+    if (filters.sort === "tenant_asc") return left.recipientLabel.localeCompare(right.recipientLabel);
+    return compareUnitNames(left.unitLabel, right.unitLabel) || right.dueDate.localeCompare(left.dueDate);
   });
 }
 
@@ -344,7 +345,7 @@ function countAdvancedFilters(filters: RentInvoiceFilters) {
     filters.duePeriod,
     filters.overdueDays,
     filters.sort,
-  ].filter((value) => value !== "all" && value !== "default").length;
+  ].filter((value) => value !== "all" && value !== "unit_asc").length;
 }
 
 function uniqueRentPropertyOptions(invoices: TenantInvoiceSummary[]) {

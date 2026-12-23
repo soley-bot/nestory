@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { buildLeaseRecordHref } from "@/features/leases/lease-detail-route";
 import { matchesSearchText } from "@/lib/search/text";
+import { compareUnitNames } from "@/lib/unit-order";
 import type { CurrentLeaseRentStatus, FinanceLease, FinanceOperationsData, RentUnitTarget } from "../finance-operations.types";
 
 const STATUS_LABEL: Record<CurrentLeaseRentStatus["status"], string> = {
@@ -75,7 +76,7 @@ export function RentUnitList({
         ? [{ key: `property:${property.id}`, label: "Whole property", propertyLabel: property.label, targets: propertyTargets }]
         : [];
     }),
-  ].sort((left, right) => `${left.propertyLabel} ${left.label}`.localeCompare(`${right.propertyLabel} ${right.label}`));
+  ].sort((left, right) => compareUnitNames(left.label, right.label) || compareUnitNames(left.propertyLabel, right.propertyLabel));
   const matchingRows = rows.filter(row => matchesSearchText(query, [row.label, row.propertyLabel, ...row.targets.map(target => target.tenantLabel)]));
   const filtered = filter === "all" ? matchingRows : matchingRows.filter(row => row.targets.some(target => statusByLease.get(target.id)?.status === filter));
   const setupCount = matchingRows.filter(row => row.targets.some(target => statusByLease.get(target.id)?.status === "setup_needed")).length;
@@ -108,7 +109,7 @@ export function RentUnitList({
         aria-label="Search units for rent"
         className="max-w-md"
         onChange={event => { setQuery(event.target.value); setVisibleCount(40); }}
-        placeholder="Search property, code, unit or tenant"
+        placeholder="Search unit, property or tenant"
         type="search"
         value={query}
       />

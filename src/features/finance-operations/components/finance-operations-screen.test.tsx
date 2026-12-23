@@ -2736,7 +2736,7 @@ describe("FinanceOperationsScreen", () => {
         propertyLabel: "HOME — Riverside Home",
       },
     },
-  ])("opens the invoice from the first column in the $label workspace", ({ scope }) => {
+  ])("opens the invoice from the column beside the unit in the $label workspace", ({ scope }) => {
     const input = data();
     input.tenantInvoices = [tenantInvoice()];
 
@@ -2760,7 +2760,7 @@ describe("FinanceOperationsScreen", () => {
     });
     expect(preview.className).toContain("h-8");
     expect(preview.className).toContain("w-8");
-    expect(preview.closest("td")?.cellIndex).toBe(0);
+    expect(preview.closest("td")?.cellIndex).toBe(1);
   });
 
   it("filters the mixed work queue without losing the oldest-first order", async () => {
@@ -2824,8 +2824,8 @@ describe("FinanceOperationsScreen", () => {
       container.querySelectorAll('[data-slot="rent-invoices-surface"] col'),
     );
     expect(columns.map((column) => column.className)).toEqual([
-      "w-[23%]",
       "w-[32%]",
+      "w-[23%]",
       "w-[13%]",
       "w-[17%]",
       "w-[15%]",
@@ -2853,7 +2853,7 @@ describe("FinanceOperationsScreen", () => {
     expect(screen.getByRole("combobox", { name: "Due period" })).not.toBeNull();
     expect(screen.getByRole("combobox", { name: "Overdue at least" })).not.toBeNull();
     expect(screen.getByRole("combobox", { name: "Sort invoices" })).not.toBeNull();
-    expect(screen.getByText(/Riverside Home.*Unit 01/)).not.toBeNull();
+    expect(within(screen.getByRole("table")).getByText(/Riverside Home/)).not.toBeNull();
     expect(screen.getByRole("heading", { name: "Rent", level: 1 })).not.toBeNull();
     const preview = screen.getByRole("button", {
       name: "View invoice INV-202608-001",
@@ -3441,9 +3441,9 @@ describe("FinanceOperationsScreen", () => {
     expect(
       screen.getAllByRole("columnheader").map((header) => header.textContent),
     ).toEqual([
+      "Unit",
       "Date",
-      "Paid cost",
-      "Property / charged to",
+      "Expense",
       "Amount",
       "Action",
     ]);
@@ -4974,8 +4974,8 @@ describe("FinanceOperationsScreen", () => {
     expect(
       screen.getAllByRole("columnheader").map((header) => header.textContent),
     ).toEqual([
+      "Unit",
       "Invoice",
-      "Tenant / property",
       "Collected by",
       "Balance",
       "Status",

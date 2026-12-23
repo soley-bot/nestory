@@ -1,5 +1,6 @@
 "use client";
 
+import { compareUnitNames } from "@/lib/unit-order";
 import Link from "next/link";
 import { ReasonButton } from "@/components/ui/reason-button";
 import { useRef, useState } from "react";
@@ -63,8 +64,8 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
       if (request !== loadId.current) return;
       if (response.data) {
         const matchingRows = response.data.filter(row => !leaseId || row.leaseId === leaseId);
-        setRows(matchingRows.sort((a,b) => a.property.localeCompare(b.property) ||
-          (a.unit ?? "").localeCompare(b.unit ?? "", undefined, { numeric: true }) || a.tenant.localeCompare(b.tenant)));
+        setRows(matchingRows.sort((a,b) => compareUnitNames(a.unit, b.unit) ||
+          a.property.localeCompare(b.property) || a.tenant.localeCompare(b.tenant)));
       } else setError(response.error);
     } catch {
       if (request === loadId.current) setError("Could not load the rent review. Try again.");

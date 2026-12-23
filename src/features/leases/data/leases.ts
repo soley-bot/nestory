@@ -1,3 +1,5 @@
+import { readCompleteRows } from "@/lib/db/complete-read";
+import { compareUnitNames } from "@/lib/unit-order";
 import { needsBoundedSearch, readBoundedSearch } from "@/lib/search/bounded-register";
 import { loadPortfolioSearch } from "@/lib/search/portfolio.server";
 import type { PortfolioSearch } from "@/lib/search/portfolio";
@@ -236,8 +238,33 @@ async function loadLeasesScreenData(organizationId: string, viewQuery: LeaseView
       .order("tenant_name", { ascending: true });
   };
 
+  // Units live outside the lease list, and "802" must come before "1002", so
+  // unit order is worked out here from every matching lease.
+  const readLeasesByUnit = async (from: number, to: number) => {
+    const rows = await readCompleteRows<LeaseRow>({
+      context: "Could not load leases",
+      getRowId: (row) => row.id,
+      compareRows: (previous, current) => previous.id.localeCompare(current.id),
+      readPage: async (start, end) => {
+        const result = await readBoundedSearch(searchGroups,
+          (first, last, filters) => buildFilteredLeasesQuery({ count: "exact", filters, sort: "none" }).order("id").range(first, last),
+          start, end, page => parseScopedLeaseRows(page.data));
+        return { count: result.count, data: result.error ? null : parseScopedLeaseRows(result.data), error: result.error };
+      },
+    });
+    const unitName = (row: LeaseRow) => (row.unit_id ? unitsById.get(row.unit_id)?.unit_number : null);
+    const propertyName = (row: LeaseRow) => propertiesById.get(row.property_id)?.name;
+    rows.sort((left, right) =>
+      Number(Boolean(left.archived_at)) - Number(Boolean(right.archived_at)) ||
+      compareUnitNames(unitName(left), unitName(right)) ||
+      compareUnitNames(propertyName(left), propertyName(right)) ||
+      right.lease_start_date.localeCompare(left.lease_start_date) ||
+      left.id.localeCompare(right.id));
+    return { count: rows.length, data: rows.slice(from, to + 1), error: null };
+  };
+
   const buildLeasesQuery = (options: Parameters<typeof buildFilteredLeasesQuery>[0] = {}) => {
-    const range = (from: number, to: number) => readBoundedSearch(searchGroups,
+    const range = (from: number, to: number) => viewQuery.sort === "unit_asc" && !viewQuery.leaseId ? readLeasesByUnit(from, to) : readBoundedSearch(searchGroups,
       (start, end, filters) => buildFilteredLeasesQuery({ ...options, filters }).order("id").range(start, end),
       from, to, result => parseScopedLeaseRows(result.data));
     return { range };

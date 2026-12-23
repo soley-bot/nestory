@@ -50,8 +50,8 @@ export function UnitsTable({
         <div aria-label="Units table" className="overflow-x-auto" role="region">
           <table className="w-full min-w-[980px] table-fixed border-collapse text-left text-sm">
             <colgroup>
-              <col className="w-[20%]" />
-              <col className="w-[15%]" />
+              <col className="w-[17%]" />
+              <col className="w-[18%]" />
               <col className="w-[12%]" />
               <col className="w-[15%]" />
               <col className="w-[10%]" />
@@ -61,18 +61,18 @@ export function UnitsTable({
             <thead className="sticky top-0 z-10 bg-[var(--table-header-bg)] text-xs uppercase tracking-[0] text-muted-foreground shadow-[0_1px_0_var(--border)]">
               <tr>
                 <SortableHeader
-                  active={sort === "property_asc"}
-                  direction="ascending"
-                  label="Property"
-                  onClick={() => onSortChange("property_asc")}
-                  sortLabel="Sort units by property"
-                />
-                <SortableHeader
                   active={sort === "unit_asc"}
                   direction="ascending"
                   label="Unit"
                   onClick={() => onSortChange("unit_asc")}
                   sortLabel="Sort units by unit number"
+                />
+                <SortableHeader
+                  active={sort === "property_asc"}
+                  direction="ascending"
+                  label="Property"
+                  onClick={() => onSortChange("property_asc")}
+                  sortLabel="Sort units by property"
                 />
                 <SortableHeader
                   active={sort === "status_asc"}
@@ -110,19 +110,11 @@ export function UnitsTable({
                   </td>
                 </tr>
               ) : null}
-              {units.map((unit, index) => {
-                const startsPropertyGroup =
-                  index === 0 || units[index - 1]?.propertyId !== unit.propertyId;
-                const propertyGroupSize = startsPropertyGroup
-                  ? getConsecutivePropertyCount(units, index)
-                  : 0;
-
-                return (
+              {units.map((unit) => (
                 <tr
                   aria-label={`Open unit ${unit.unitNumber}`}
                   className={cn(
                     unitRowClassName,
-                    startsPropertyGroup && index > 0 && "border-t-2 border-border",
                     unit.isArchived && "text-muted-foreground",
                   )}
                   key={unit.id}
@@ -137,24 +129,7 @@ export function UnitsTable({
                   }}
                   title={`Open unit ${unit.unitNumber}`}
                 >
-                  {startsPropertyGroup ? (
-                    <td
-                      className="cursor-default whitespace-nowrap bg-card px-3.5 py-2.5 align-top"
-                      onClick={(event) => event.stopPropagation()}
-                      rowSpan={propertyGroupSize}
-                      title="Property group"
-                    >
-                      <div className="min-w-0 max-w-[18rem] leading-4">
-                        <p className="whitespace-normal [overflow-wrap:anywhere] font-medium" title={unit.propertyName}>
-                          {unit.propertyName}
-                        </p>
-                        <p className="whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground" title={unit.propertyOwnerName}>
-                          {unit.propertyOwnerName}
-                        </p>
-                      </div>
-                    </td>
-                  ) : null}
-                  <td className="whitespace-nowrap px-2 py-2.5">
+                  <td className="px-2.5 py-2.5">
                     <RecordLink
                       aria-label={`View unit ${unit.unitNumber} details`}
                       className="py-0"
@@ -169,6 +144,14 @@ export function UnitsTable({
                     >
                       {unit.unitNumber}
                     </RecordLink>
+                  </td>
+                  <td className="px-1.5 py-2.5">
+                    <p className="whitespace-normal [overflow-wrap:anywhere]" title={unit.propertyName}>
+                      {unit.propertyName}
+                    </p>
+                    <p className="whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground" title={unit.propertyOwnerName}>
+                      {unit.propertyOwnerName}
+                    </p>
                   </td>
                   <td className="w-px whitespace-nowrap px-1.5 py-2.5 text-center">
                     <div className="flex flex-wrap justify-center gap-1.5">
@@ -208,8 +191,7 @@ export function UnitsTable({
                     <TableMoneyDisplay value={unit.ledgerNetDisplay} />
                   </td>
                 </tr>
-                );
-              })}
+              ))}
             </tbody>
           </table>
         </div>
@@ -328,21 +310,6 @@ function getOperationalReadinessTone(unit: UnitSummary) {
   }
 
   return "success" as const;
-}
-
-function getConsecutivePropertyCount(units: UnitSummary[], startIndex: number) {
-  const propertyId = units[startIndex]?.propertyId;
-  let count = 0;
-
-  for (let index = startIndex; index < units.length; index += 1) {
-    if (units[index]?.propertyId !== propertyId) {
-      break;
-    }
-
-    count += 1;
-  }
-
-  return count;
 }
 
 function TableMoneyDisplay({

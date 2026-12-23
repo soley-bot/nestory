@@ -44,7 +44,7 @@ const defaultViewQuery: UnitViewQuery = {
   pageSize: 10,
   propertyId: "all",
   query: "",
-  sort: "property_asc",
+  sort: "unit_asc",
   status: "all",
 };
 
@@ -476,8 +476,8 @@ describe("UnitScreen redesign contract", () => {
     expect(
       Array.from(table.querySelectorAll("col"), (column) => column.className),
     ).toEqual([
-      "w-[20%]",
-      "w-[15%]",
+      "w-[17%]",
+      "w-[18%]",
       "w-[12%]",
       "w-[15%]",
       "w-[10%]",
@@ -498,24 +498,16 @@ describe("UnitScreen redesign contract", () => {
     expect(within(firstRow).getByText("—")).toBeTruthy();
   });
 
-  it("groups consecutive units under a non-interactive property cell", async () => {
+  it("puts the unit first and names the property on every row", async () => {
     const user = userEvent.setup();
-    const groupedUnits = [
+    renderUnits({ units: [
       makeUnit("unit-a", "A-01", "property-1", "HOME", "Home Residence"),
       makeUnit("unit-b", "A-02", "property-1", "HOME", "Home Residence"),
-      makeUnit("unit-c", "B-01", "property-2", "RIVER", "Riverside House"),
-    ];
-
-    renderUnits({ units: groupedUnits });
+    ] });
 
     const table = screen.getByRole("table");
-    const propertyNames = within(table).getAllByText("Home Residence");
-    expect(propertyNames).toHaveLength(1);
-    expect(propertyNames[0]?.closest("td")?.rowSpan).toBe(2);
-    expect(within(table).getByText("Riverside House").closest("td")?.rowSpan).toBe(1);
-
-    await user.click(propertyNames[0]!);
-    expect(navigation.push).not.toHaveBeenCalled();
+    expect(within(table).getAllByRole("columnheader").slice(0, 2).map(header => header.textContent)).toEqual(["Unit", "Property"]);
+    expect(within(table).getAllByText("Home Residence")).toHaveLength(2);
 
     await user.click(within(table).getByRole("link", { name: "View unit A-01 details" }));
     expect(navigation.push).toHaveBeenCalledWith("/units/unit-a");
