@@ -29,6 +29,7 @@ BEGIN
             AND proposed_amount = 0
             AND status = 'approved'
             AND correction_of_entry_id IS NULL
+            AND source_reference IS NOT NULL
           )
         )
     $sql$,

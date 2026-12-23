@@ -179,10 +179,10 @@ ROLLBACK TO SAVEPOINT contract_assertion_drift;
 SAVEPOINT ordinary_opening_self_review;
 SELECT pg_temp.reset_fixture_claims(maker) FROM empty_books_state;
 SELECT public.submit_owner_opening_balance(org,property,owner,'USD','2026-10-01',
- (enum_range(NULL::public.owner_balance_component))[1],0,'Ordinary synthetic opening','Ordinary synthetic evidence',NULL,repeat('a',64),NULL,'ordinary-self-review-probe') FROM empty_books_state;
+ (enum_range(NULL::public.owner_balance_component))[1],100,'Ordinary synthetic opening','Ordinary synthetic evidence',NULL,repeat('a',64),NULL,'ordinary-self-review-probe') FROM empty_books_state;
 SELECT throws_ok($$SELECT public.review_owner_opening_balance(s.org,r.id,'approve','Ordinary review','ordinary-self-review-denied')
  FROM empty_books_state s JOIN public.owner_opening_balance_requests r ON r.organization_id=s.org$$,
- '22023','Owner opening submitter cannot review the same request','ordinary public opening RPC retains independent review even for the selected sole administrator');
+ '22023','Owner opening submitter cannot review the same request','ordinary public opening RPC retains independent review of a non-zero balance even for the selected sole administrator');
 ROLLBACK TO SAVEPOINT ordinary_opening_self_review;
 INSERT INTO public.lease_deposits(id,organization_id,lease_id,amount,currency,status,notes,created_by,updated_by)
 SELECT pg_temp.empty_books_id(400+n),org,lease,1234.56,'USD','pending','Contract requirement is unchanged',maker,maker
