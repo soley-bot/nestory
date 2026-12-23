@@ -216,7 +216,7 @@ describe("OpeningBalanceScreen", () => {
     fireEvent.change(within(dialog).getByLabelText("Owner owes Riverside Management"), {
       target: { value: "15.00" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Evidence reference"), {
+    fireEvent.change(within(dialog).getByLabelText("Where this number comes from"), {
       target: { value: "Migration workbook row 12" },
     });
     await user.click(
@@ -520,7 +520,7 @@ describe("OpeningBalanceScreen", () => {
       target: { value: "IPS workbook row 8" },
     });
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit for review" }),
+      within(dialog).getByRole("button", { name: "Send for approval" }),
     );
 
     expect(mocks.initial).toHaveBeenCalledOnce();
@@ -603,7 +603,7 @@ describe("OpeningBalanceScreen", () => {
       target: { value: "Corrected from reconciled evidence" },
     });
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit for review" }),
+      within(dialog).getByRole("button", { name: "Send for approval" }),
     );
 
     const submitted = mocks.correction.mock.calls[0]?.[1] as FormData;
@@ -630,7 +630,7 @@ describe("OpeningBalanceScreen", () => {
     expect(amount.value).toBe("615.38");
     expect(dialog.queryByLabelText("Evidence file")).toBeNull();
     await user.type(dialog.getByLabelText("Reason"), "Prior month balance per owner worksheet");
-    await user.click(dialog.getByRole("button", { name: "Submit for review" }));
+    await user.click(dialog.getByRole("button", { name: "Send for approval" }));
     await waitFor(() => expect(mocks.correction).toHaveBeenCalledOnce());
     expect(Object.fromEntries(mocks.correction.mock.calls[0][1])).toMatchObject({
       entryId: openingEntryId, replacementAmount: "615.38", evidenceSha256: fingerprint,
@@ -709,7 +709,7 @@ describe("OpeningBalanceScreen", () => {
       target: { value: "Reconciled uploaded evidence" },
     });
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit for review" }),
+      within(dialog).getByRole("button", { name: "Send for approval" }),
     );
 
     await waitFor(() => expect(mocks.initial).toHaveBeenCalledOnce());
@@ -749,7 +749,7 @@ describe("OpeningBalanceScreen", () => {
       target: { value: "IPS workbook row 19" },
     });
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit for review" }),
+      within(dialog).getByRole("button", { name: "Send for approval" }),
     );
 
     expect(await screen.findByRole("alert")).toBeTruthy();
@@ -792,7 +792,7 @@ describe("OpeningBalanceScreen", () => {
       target: { value: "Reconciled opening evidence" },
     });
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit for review" }),
+      within(dialog).getByRole("button", { name: "Send for approval" }),
     );
 
     await waitFor(() => {

@@ -268,7 +268,7 @@ function UnitOverviewPanel({
             moneyValue={unit.rentDisplay}
             value={unit.rentLabel}
           />
-          <Detail label="Money in minus out" moneyValue={unit.ledgerNetDisplay} />
+          <Detail label="Profit (money in minus money out)" moneyValue={unit.ledgerNetDisplay} />
         </dl>
       </section>
 
@@ -446,7 +446,7 @@ function UnitFinancePanel({
           className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
           href={`/units/${unit.id}/finance?view=rent`}
         >
-          Rent & charges
+          Rent
         </Link>
         <Link
           className="inline-flex h-8 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted"
@@ -488,7 +488,7 @@ function UnitFinancePanel({
             value={unit.financialSummary.expenseDisplay}
           />
           <Metric
-            label="NOI"
+            label="Profit"
             note={unit.financialSummary.marginLabel}
             tone={unit.financialSummary.noiUsd >= 0 ? "success" : "danger"}
             value={unit.financialSummary.noiDisplay}

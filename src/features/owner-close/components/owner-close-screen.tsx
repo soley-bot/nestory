@@ -93,7 +93,7 @@ export function OwnerCloseScreen({
   const reopenForm = canReopenClosed ? (
     <ReportActionForm
       action={reopenReportMonthAction}
-      successMessage="Month reopened for correction. Rechecking readiness."
+      successMessage="Month reopened for correction. Refreshing readiness."
       className="grid gap-3 rounded-lg border border-warning/30 bg-warning-soft/50 p-4 md:grid-cols-[1fr_auto]"
     >
       <input name="seriesId" type="hidden" value={data.series!.id} />
@@ -147,7 +147,7 @@ export function OwnerCloseScreen({
           <NotClearList
             canApplyRetainedDeposit={canApplyRetainedDeposit}
             canCorrectMoveOut={canCorrectMoveOut}
-            description="Check each item before publishing. Mark as clear only closes the question."
+            description="Check each item before publishing. Mark as checked only closes the question."
             entries={notClearEntries}
             title="Check before publishing"
           />
@@ -159,7 +159,7 @@ export function OwnerCloseScreen({
             {step.kind === "close" && canClose ? (
               <ReportActionForm
                 action={closeReportMonthAction}
-                successMessage="Owner month closed. Rechecking statement readiness."
+                successMessage="Owner month closed. Refreshing statement readiness."
                 className="grid gap-3 md:grid-cols-[1fr_auto]"
               >
                 <input name="currency" type="hidden" value="USD" />
@@ -421,7 +421,7 @@ function ReadinessCard({
           : <p>Only an admin can reopen this month.</p>)}
         {step.kind === "closed" && !data.publicationReadiness?.existingPublicationId &&
           !data.publications.some(item => item.revisionId === data.series?.currentClosedRevisionId && !item.supersededByPublicationId) &&
-          <><p>Recheck this month before publishing.</p><RecheckReport /></>}
+          <><p>Refresh this month before publishing.</p><RecheckReport /></>}
         {blocker && <>
           {task && !rentCheck && <p className="max-w-prose text-muted-foreground">{task.description}</p>}
           {rentCheck ? (
@@ -520,7 +520,7 @@ function BalanceBreakdown({ data, organizationName, open = false }: { data: Owne
 }
 
 function CalculateMonthForm({ monthStart, propertyId, ownerPersonId, again }: { monthStart: string; propertyId: string; ownerPersonId: string; again: boolean }) {
-  return <ReportActionForm action={calculateReportMonthAction} newCommandLabel="Start a new calculation" successMessage="Calculation finished. Rechecking the next step.">
+  return <ReportActionForm action={calculateReportMonthAction} newCommandLabel="Start a new calculation" successMessage="Calculation finished. Refreshing the next step.">
     <input type="hidden" name="propertyId" value={propertyId} />
     <input type="hidden" name="ownerPersonId" value={ownerPersonId} />
     <input type="hidden" name="monthStart" value={monthStart} />

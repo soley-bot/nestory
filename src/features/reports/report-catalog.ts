@@ -23,7 +23,7 @@ export const ownerStatementCatalogItem = {
     "Numbered PDF and Excel artifacts retained from an immutable closed owner-month revision.",
   kind: "owner-statement",
   tabLabel: "Owner Statement",
-  title: "Official Owner Statement",
+  title: "Owner statement",
 } as const;
 
 const reportDefinitions: ReportCatalogItem[] = [
@@ -42,8 +42,8 @@ const reportDefinitions: ReportCatalogItem[] = [
     description:
       "Income, expenses, and net income by unit for the selected month.",
     kind: "unit-profit-loss",
-    tabLabel: "Unit P&L",
-    title: "Monthly Unit Profit & Loss",
+    tabLabel: "Profit & loss",
+    title: "Profit & loss",
   },
 ];
 

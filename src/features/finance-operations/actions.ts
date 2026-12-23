@@ -1501,18 +1501,18 @@ const expenseErrorRules: readonly FinanceErrorRule[] = [
   { pattern: /Upload a new receipt for the replacement/,
     message: "Add the receipt again for this change. The old receipt stays in the history." },
   { pattern: /Only the submitter or Super Admin/,
-    message: "Only the person who added this cost can change or cancel it. You can reject it instead, and they can add it again." },
+    message: "Only the person who added this expense can change or cancel it. You can reject it instead, and they can add it again." },
   { pattern: /status changed|Conflicting expense|Only a pending expense/,
     message: "This expense has changed. Refresh the page before trying again." },
   { pattern: /The submitter cannot review the same expense transaction/,
-    message: "You added this cost, so another person must approve or reject it." },
+    message: "You added this expense, so another person must approve or reject it." },
   { pattern: /settled|payment allocation|deposit application|active receipt/i,
     message: "This charge already has a payment, so it cannot be changed here. Undo the payment first." },
   // "financial_writes_frozen" is a session error with its own message, so it is not matched here.
   { pattern: /published statement|(?<!writes_)frozen/i,
-    message: "This cost is in a finished owner statement. Reopen that month on the owner statement, then change it." },
+    message: "This expense is in a finished owner statement. Reopen that month on the owner statement, then change it." },
   { pattern: /legacy|attribution|original invoice|original property|original unit/i,
-    message: "You cannot change the property, unit or who pays on this expense. Keep them as they were, or undo this cost and add it again." },
+    message: "You cannot change the property, unit or who pays on this expense. Keep them as they were, or undo this expense and add it again." },
 ];
 
 const reverseExpenseDateRule: FinanceErrorRule = {

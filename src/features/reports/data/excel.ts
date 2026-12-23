@@ -193,7 +193,7 @@ function profitLossSheetXml(report: TrustedReport, hasLogo: boolean, ipsBranded 
   ];
   const rows: OwnerWorkbookCell[][] = [
     [],
-    [{ style: 1, span: hasLogo ? 5 : 7, value: ipsBranded ? "PROFIT & LOSS" : "Profit and loss details" }],
+    [{ style: 1, span: hasLogo ? 5 : 7, value: ipsBranded ? "PROFIT & LOSS" : "Profit & loss details" }],
     [],
     [{ style: 9, span: hasLogo ? 5 : 7, value: report.periodLabel }],
     report.unitProfitLossDetailScope === "single-unit" ? [{ style: 4, span: 7, value: report.scopeLabel }] : [],
@@ -208,7 +208,7 @@ function profitLossSheetXml(report: TrustedReport, hasLogo: boolean, ipsBranded 
     ...detail("expense"),
     ...profitLossSummaryRows(lines, report.unitProfitLossFunding).slice(2).flatMap((row, index) => [
       ...(index === 1 ? [[{ style: 10, span: 7, value: profitLossFundingHeading }]] : []),
-      row.label === "Net operating income" || row.isClosingBalance
+      row.label === "Profit" || row.isClosingBalance
         ? total(row.label, row.amountCents)
         : [{ style: 4, value: row.label }, ...Array.from({ length: 5 }, () => ({ value: "" })),
           row.amountCents === null ? { value: "Unavailable" } : money(row.amountCents)]]),

@@ -54,7 +54,7 @@ import type {
 
 export const REPORT_OPTIONS: Array<{ label: string; value: ReportKind }> = [
   { label: "Owner activity", value: "monthly-owner-activity" },
-  { label: "Monthly Unit Profit & Loss", value: "unit-profit-loss" },
+  { label: "Profit & loss", value: "unit-profit-loss" },
 ];
 
 const reportLeaseSelect =
@@ -497,8 +497,8 @@ async function loadTrustedReport({
       viewQuery,
     });
     report.unitProfitLossFunding = await loadProfitLossFunding({ supabase, organizationId, financeContext, propertyIds, viewQuery, period });
-    report.summary = report.summary.map(metric => metric.label === "Net income" ? { ...metric, label: "Net operating income" } : metric);
-    report.columns = report.columns.map(column => column.key === "netIncome" ? { ...column, label: "Net operating income" } : column);
+    report.summary = report.summary.map(metric => metric.label === "Net income" ? { ...metric, label: "Profit" } : metric);
+    report.columns = report.columns.map(column => column.key === "netIncome" ? { ...column, label: "Profit" } : column);
     return report;
   }
 
@@ -816,7 +816,7 @@ function buildUnitPerformanceReport(context: ReportContext): TrustedReport {
   return baseReport(context, {
     columns: moneyColumns(["property", "unit", "income", "expenses", "noi", "maintenance", "documents"]),
     description:
-      "Unit-level income, expenses, NOI, maintenance costs, and evidence counts for the selected month.",
+      "Unit-level income, expenses, profit, maintenance costs, and evidence counts for the selected month.",
     emptyDescription: "Add units or ledger entries for the selected period.",
     emptyTitle: "No unit performance rows",
     exportFilenameBase: "unit-performance",
@@ -1029,7 +1029,7 @@ function buildUnitProfitLossReport(context: ReportContext): TrustedReport {
       ),
       metric("Scopes", String(rows.length), "Unit and property-level rows", rows.length),
     ],
-    title: "Monthly Unit Profit & Loss",
+    title: "Profit & loss",
     totalsTraceLabel: `Totals trace to ${recognizedEvents.length} recognized owner event${recognizedEvents.length === 1 ? "" : "s"} in ${context.periodLabel}, including ${propertyLevelCount} property-level event${propertyLevelCount === 1 ? "" : "s"}. Tenant settlements, Ledger rows, and tenant-recharge company costs are not recognition sources.`,
     unitProfitLossBasisNote: context.pilotMonthlyProfitLoss ? pilotProfitLossBasisNote : undefined,
     unitProfitLossDetailScope:
@@ -1103,7 +1103,7 @@ function buildPropertyPerformanceReport(context: ReportContext): TrustedReport {
   return baseReport(context, {
     columns: moneyColumns(["property", "occupancy", "income", "expenses", "noi", "maintenance", "risk"]),
     description:
-      "Property-level occupancy, income, expenses, NOI, maintenance, and missing operating-record risks.",
+      "Property-level occupancy, income, expenses, profit, maintenance, and missing operating-record risks.",
     emptyDescription: "Add active properties or adjust the property filter.",
     emptyTitle: "No property performance rows",
     exportFilenameBase: "property-performance",
@@ -1687,7 +1687,7 @@ function financialSummary(
       expenseSourceCount,
     ),
     metric(
-      "NOI",
+      "Profit",
       moneyFromUsd(incomeUsd - expenseUsd, context),
       "Income less expenses",
       ledgerSourceCount,
@@ -1723,7 +1723,7 @@ function moneyColumns(keys: string[]) {
         income: "Income",
         maintenance: "Maintenance",
         net: "Net",
-        noi: "NOI",
+        noi: "Profit",
         occupancy: "Occupancy",
         owner: "Owner",
         ownership: "Ownership",

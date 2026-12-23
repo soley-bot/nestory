@@ -132,7 +132,7 @@ describe("Reports screen", () => {
     expect(screen.getByRole("link", { name: "Review billing for Example Tenant" }).getAttribute("href")).toContain("/leases/lease-1?section=rent");
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
-    expect(screen.queryByText("Net operating income")).toBeNull();
+    expect(screen.queryByText("Profit")).toBeNull();
   });
 
   it("offers clearly named PDF and Excel exports through one menu", async () => {
@@ -367,7 +367,7 @@ function unitProfitLossReport(): TrustedReport {
         value: "1",
       },
     ],
-    title: "Monthly Unit Profit & Loss",
+    title: "Profit & loss",
     totalsTraceLabel: "Totals trace to 2 unit-linked ledger rows.",
   };
 }

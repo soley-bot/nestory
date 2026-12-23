@@ -31,7 +31,7 @@ export async function downloadOwnerStatementArtifact(
     p_artifact_id: artifactId,
     p_organization_id: organizationId,
   });
-  if (metadata.error) throw new Error("Official Owner Statement artifact is unavailable.");
+  if (metadata.error) throw new Error("Owner statement artifact is unavailable.");
 
   const row = record(metadata.data);
   const format = row.format;
@@ -51,7 +51,7 @@ export async function downloadOwnerStatementArtifact(
 
   const stored = await client.storage.from("owner-statements").download(storagePath);
   if (stored.error || !stored.data) {
-    throw new Error("Official Owner Statement artifact bytes are unavailable.");
+    throw new Error("Owner statement artifact bytes are unavailable.");
   }
   const bytes = new Uint8Array(await stored.data.arrayBuffer());
   const downloadedHash = createHash("sha256").update(bytes).digest("hex");

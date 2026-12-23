@@ -22,7 +22,7 @@ vi.mock("@/components/ui/select-control", () => ({ SelectControl: (props: { aria
 import { TenantInvoiceVoidControl } from "./tenant-invoice-void-control";
 
 const successMessage =
-  "Invoice voided and removed from Rent & collections. Review the lease to prevent future charges.";
+  "Invoice voided and removed from Rent. Review the lease to prevent future charges.";
 
 beforeAll(() => {
   if (!globalThis.crypto?.randomUUID) {
@@ -102,7 +102,7 @@ describe("TenantInvoiceVoidControl", () => {
     await user.click(screen.getByRole("button", { name: "Void invoice" }));
     const dialog = screen.getByRole("dialog", { name: "Void invoice" });
     expect(dialog).not.toBeNull();
-    expect(within(dialog).getByText(/current balances and Rent & collections/)).not.toBeNull();
+    expect(within(dialog).getByText(/current balances and Rent/)).not.toBeNull();
     expect(within(dialog).getByText(/lease controls future rent/)).not.toBeNull();
     expect(within(dialog).getByText(/returns any fee paid from held funds/)).not.toBeNull();
     expect(within(dialog).getByLabelText("Why void it?")).not.toBeNull();

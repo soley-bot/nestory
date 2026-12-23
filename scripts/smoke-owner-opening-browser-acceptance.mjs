@@ -113,7 +113,7 @@ try {
       "BROWSER-ZERO-CORRECTION-001",
     );
     await fillEvidenceFingerprint(dialog);
-    await dialog.getByRole("button", { name: "Submit for review" }).click();
+    await dialog.getByRole("button", { name: "Send for approval" }).click();
     await expectSuccessFocus(page, /submitted for review/i);
   });
   assertDbPhase("linked correction resubmitted", `
@@ -294,7 +294,7 @@ async function fillOpeningDialog(page, title, amountLabel, values) {
   await dialog.getByLabel("Reason").fill(values.reason);
   await fillEvidenceFingerprint(dialog);
   await dialog.getByLabel("Source reference").fill(values.source);
-  await dialog.getByRole("button", { name: "Submit for review" }).click();
+  await dialog.getByRole("button", { name: "Send for approval" }).click();
 }
 
 async function fillEvidenceFingerprint(dialog) {

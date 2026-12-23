@@ -71,7 +71,7 @@ export function PropertiesTable({
                   active={sort === "net_asc" || sort === "net_desc"}
                   align="right"
                   direction={sort === "net_asc" ? "ascending" : "descending"}
-                  label="Net"
+                  label="Profit"
                   onClick={onNetSortChange}
                   sortLabel="Sort properties by net"
                 />
@@ -209,7 +209,7 @@ function PropertyRow({ onOpenProperty, property }: {
           <dd className="[&_span]:whitespace-normal"><TableLeaseHealth property={property} /></dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">Net</dt>
+          <dt className="text-xs text-muted-foreground">Profit</dt>
           <dd className="font-semibold tabular-nums [overflow-wrap:anywhere]">{formatMoneyWithSymbol(property.netIncome.primary)}</dd>
         </div>
       </dl>

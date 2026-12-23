@@ -24,7 +24,7 @@ describe("report catalog", () => {
       "Rent roll",
       "Rent collections",
       "Owner activity",
-      "Monthly Unit Profit & Loss",
+      "Profit & loss",
     ]);
   });
 });
@@ -33,7 +33,7 @@ describe("official Owner Statement catalog boundary", () => {
   it("catalogs the statement only as immutable publication authority", () => {
     expect(ownerStatementCatalogItem).toEqual(expect.objectContaining({
       kind: "owner-statement",
-      title: "Official Owner Statement",
+      title: "Owner statement",
     }));
     expect(() => buildOwnerStatementAuthorityHref({
       month: "2026-08",
@@ -57,7 +57,7 @@ describe("official Owner Statement catalog boundary", () => {
 });
 
 describe("buildReportBuilderHref", () => {
-  it("keeps unit scope only on Monthly Unit Profit & Loss links", () => {
+  it("keeps unit scope only on Profit & loss links", () => {
     const query = new URLSearchParams({
       month: "2026-07",
       ownerPersonId: "owner-person-1",

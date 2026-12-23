@@ -134,7 +134,7 @@ export function PropertyInspector({
             data-slot="property-preview-fact-card"
           >
             <dt className="text-sm font-medium text-muted-foreground">
-              Money in minus out (all time)
+              Profit, all time (money in minus money out)
             </dt>
             <dd className="mt-1 text-2xl font-semibold tracking-tight">
               <MoneyDisplay value={property.netIncome} />

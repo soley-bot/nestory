@@ -472,7 +472,7 @@ function getActivePropertyFilters(
   if (viewQuery.netStatus !== "all") {
     filters.push({
       defaultValue: "all",
-      label: "Net",
+      label: "Profit",
       param: "netStatus",
       value: getOptionLabel(netFilterOptions, viewQuery.netStatus),
     });

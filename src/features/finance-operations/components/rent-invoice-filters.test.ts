@@ -51,7 +51,7 @@ function invoice(
 }
 
 describe("rent invoice visibility", () => {
-  it("keeps voided invoices out of the daily Rent & collections view", () => {
+  it("keeps voided invoices out of the daily Rent view", () => {
     const current = invoice("unpaid", "current");
     const voided = invoice("voided", "voided");
 

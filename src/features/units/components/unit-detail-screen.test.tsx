@@ -194,7 +194,7 @@ describe("UnitDetailScreen focused operating record", () => {
     expect(within(summary).getAllByRole("term")).toHaveLength(3);
     expect(within(summary).getByText("Tenant")).toBeTruthy();
     expect(within(summary).getByText("Monthly rent")).toBeTruthy();
-    expect(within(summary).getByText("Money in minus out")).toBeTruthy();
+    expect(within(summary).getByText("Profit (money in minus money out)")).toBeTruthy();
     expect(within(panel).getByRole("region", { name: "Unit attention" })).toBeTruthy();
     expect(within(panel).queryByText("Status needs review")).toBeNull();
     expect(within(panel).queryByText(/unit status is not occupied/i)).toBeNull();

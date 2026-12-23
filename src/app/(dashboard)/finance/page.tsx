@@ -49,4 +49,4 @@ export default async function FinancePage(_props: {
   );
 }
 
-export const metadata: Metadata = { title: "Portfolio review" };
+export const metadata: Metadata = { title: "To do" };

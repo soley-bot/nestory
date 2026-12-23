@@ -36,7 +36,7 @@ it('FIN-01 keeps incomplete P&L unavailable and exposes remediation links', () =
   expect(screen.getByText('Report unavailable')).toBeTruthy();
   expect(screen.queryByRole('row', { name: 'Income USD 0.00' })).toBeNull();
   expect(screen.queryByRole('row', { name: 'Operating expenses USD 0.00' })).toBeNull();
-  expect(screen.queryByRole('row', { name: 'Net operating income USD 0.00' })).toBeNull();
+  expect(screen.queryByRole('row', { name: 'Profit USD 0.00' })).toBeNull();
   expect(screen.queryByText('No income in this period.')).toBeNull();
   expect(screen.getByRole('link', { name: 'Review billing for Synthetic tenant' }).getAttribute('href')).toContain('/leases/synthetic-lease?section=rent');
   const cash = new URL(screen.getByRole('link', { name: 'View property owner cash for October 2026' }).getAttribute('href')!, 'http://localhost');

@@ -43,7 +43,7 @@ describe("Not clear list", () => {
     expect(screen.queryByRole("button", { name: "Correct move-out" })).toBeNull();
     view.rerender(<NotClearList entries={[entry]} canCorrectMoveOut />);
     expect(screen.getByRole("button", { name: "Correct move-out" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Mark as clear" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mark as checked" })).toBeTruthy();
     view.rerender(<NotClearList entries={[{ ...entry, canCorrectMoveOut: false }]} canCorrectMoveOut />);
     expect(screen.queryByRole("button", { name: "Correct move-out" })).toBeNull();
   });
@@ -79,8 +79,8 @@ describe("Not clear list", () => {
       ...question, amount: 500, sourceType: "lease_deposit_event", entryLabel: "Deposit kept", canApplyRetainedDeposit: true,
     }]} />);
     expect(screen.getByRole("button", { name: "Apply to owner statement" })).toBeTruthy();
-    expect(screen.getByText("Already credited or nothing due? Mark as clear.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Mark as clear" })).toBeTruthy();
+    expect(screen.getByText("Already credited or nothing due? Mark as checked.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mark as checked" })).toBeTruthy();
   });
 
   it.each(["tenant_invoice_line", "tenant_invoice_correction", "lease_lifecycle_event"] as const)("shows %s as a review question without money or a Fix link", (sourceType) => {
@@ -97,7 +97,7 @@ describe("Not clear list", () => {
     expect(within(row).getAllByRole("cell")[2].textContent).toBe("—");
     expect(within(row).getByText("Please verify the source record")).toBeTruthy();
     expect(within(row).queryByRole("link", { name: "Fix" })).toBeNull();
-    expect(within(row).getByRole("button", { name: "Mark as clear" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Mark as checked" })).toBeTruthy();
   });
 
   it("keeps the day inside the booked month and saves it from the row", async () => {
@@ -107,7 +107,7 @@ describe("Not clear list", () => {
     const day = screen.getByLabelText("Day for Unit A28, Expense · General Supplier");
     expect(day.getAttribute("min")).toBe("2026-10-01");
     expect(day.getAttribute("max")).toBe("2026-10-31");
-    expect(screen.getByRole("button", { name: "Mark as clear" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mark as checked" })).toBeTruthy();
     await user.type(day, "2026-10-12");
     await user.click(screen.getByRole("button", { name: "Save day" }));
     const formData = mocks.clear.mock.calls[0][1] as FormData;
@@ -119,7 +119,7 @@ describe("Not clear list", () => {
     mocks.clear.mockResolvedValue({ status: "error", message: "We could not save this. Try again." });
     const user = userEvent.setup();
     render(<NotClearList entries={[question]} />);
-    await user.click(screen.getByRole("button", { name: "Mark as clear" }));
+    await user.click(screen.getByRole("button", { name: "Mark as checked" }));
     const formData = mocks.clear.mock.calls[0][1] as FormData;
     expect(formData.get("actualDate")).toBe("");
     expect((await screen.findByRole("alert")).textContent).toBe("We could not save this. Try again.");

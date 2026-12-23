@@ -49,7 +49,7 @@ export function AccountScreen({
         {profile ? (
           <dl className="mt-3 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
             <AccountFact label="Name" value={profile.displayName} />
-            <AccountFact label="Legal name" value={profile.legalName ?? "Not set"} />
+            <AccountFact label="Full name on ID" value={profile.legalName ?? "Not set"} />
             <AccountFact label="Profile type" value={formatPartyType(profile.partyType)} />
             <AccountFact label="Staff email" value={profile.email ?? "Not set"} />
             <AccountFact label="Phone" value={profile.phone ?? "Not set"} />

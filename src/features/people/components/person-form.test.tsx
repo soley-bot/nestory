@@ -75,7 +75,7 @@ describe("PersonForm role-specific presentation", () => {
         screen.getByRole("group", { name: new RegExp(notesLabel) }),
       ).toBeTruthy();
       expect(
-        Boolean(screen.queryByRole("group", { name: "Tax identifier" })),
+        Boolean(screen.queryByRole("group", { name: "Tax ID (optional)" })),
       ).toBe(showsTaxIdentifier);
       expect(
         container.querySelector<HTMLInputElement>(

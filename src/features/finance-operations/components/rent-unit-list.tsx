@@ -11,8 +11,8 @@ import type { CurrentLeaseRentStatus, FinanceLease, FinanceOperationsData, RentU
 
 const STATUS_LABEL: Record<CurrentLeaseRentStatus["status"], string> = {
   posted: "Rent posted",
-  voided: "Voided · review invoice",
-  missing: "Rent to generate",
+  voided: "Cancelled, check it",
+  missing: "Rent not created yet",
   setup_needed: "Billing setup needed",
   unknown: "Rent status unavailable",
 };
@@ -116,7 +116,7 @@ export function RentUnitList({
         <select aria-label="Unit rent status" className="h-9 rounded-md border border-input bg-card px-2 focus-visible:outline-2 focus-visible:outline-ring"
           value={filter} onChange={event => { setFilter(unitRentFilter(event.target.value)); setVisibleCount(40); }}>
           <option value="all">All rent statuses</option>
-          <option value="missing">Rent to generate</option>
+          <option value="missing">Rent not created yet</option>
           <option value="setup_needed">Billing setup needed ({setupCount})</option>
         </select>
       </label>

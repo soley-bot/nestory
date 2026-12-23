@@ -408,7 +408,7 @@ async function authenticate(browserContext, credentials) {
 
     const finalPath = new URL(page.url()).pathname;
 
-    if (["/login", "/no-access"].includes(finalPath)) {
+    if (["/login", "/no-access", "/no-permission"].includes(finalPath)) {
       throw new Error(`E2E account cannot access a workspace: ${page.url()}`);
     }
   } finally {
@@ -1201,7 +1201,7 @@ function getAccessResult({
     return "login-required";
   }
 
-  if (finalPath === "/no-access") {
+  if (finalPath === "/no-access" || finalPath === "/no-permission") {
     return "permission-blocked";
   }
 

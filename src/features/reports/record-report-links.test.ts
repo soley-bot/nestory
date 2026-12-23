@@ -24,7 +24,7 @@ describe("record detail report links", () => {
     );
   });
 
-  it("opens a unit directly in Monthly Unit Profit & Loss", () => {
+  it("opens a unit directly in Profit & loss", () => {
     expect(
       buildUnitProfitLossHref(
         { id: "unit-1", propertyId: "property-1" },

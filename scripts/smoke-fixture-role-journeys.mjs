@@ -54,7 +54,7 @@ async function runJourney(browserInstance, journey) {
 
     await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
     const finalPath = new URL(page.url()).pathname;
-    if (["/login", "/no-access"].includes(finalPath)) {
+    if (["/login", "/no-access", "/no-permission"].includes(finalPath)) {
       throw new FixtureJourneyError("access denied");
     }
 

@@ -110,7 +110,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
       {saved && <p role="status" className="font-medium">{saved}</p>}
       {draftPaused && !editing && <p role="status" className="font-medium">Check the deduction before preparing this draft.</p>}
       {blocked && !reconnecting ? <p role="alert">Reload the statement to check this account again.</p> : <>
-        {failure && <p role="alert">Could not verify the saved payments. Recheck before making a change.</p>}
+        {failure && <p role="alert">Could not verify the saved payments. Refresh before making a change.</p>}
         {result && <>
           {earlierMonthPending && <p className="text-muted-foreground">
             {review ? "You can check these bills now. The opening balance may change when the earlier month is finished."
@@ -175,7 +175,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
             })}</ul>
           </details>)}
         </>}
-        {!editing && !busy && <Button type="button" variant="outline" size="sm" onClick={() => load()}>Recheck payments</Button>}
+        {!editing && !busy && <Button type="button" variant="outline" size="sm" onClick={() => load()}>Refresh payments</Button>}
       </>}
     </section>}
   </div>;

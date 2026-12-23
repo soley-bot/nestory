@@ -45,7 +45,7 @@ export async function GET(request: Request) {
       return attachment(artifact.bytes, artifact.filename, artifact.contentType);
     } catch (error) {
       captureUnexpectedServerError(error, "report_excel_artifact_download");
-      return textResponse("Official Owner Statement artifact is unavailable.", 409);
+      return textResponse("Owner statement artifact is unavailable.", 409);
     }
   }
 

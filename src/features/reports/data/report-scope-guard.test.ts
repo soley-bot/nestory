@@ -60,7 +60,7 @@ describe("financial report scope guard", () => {
     expect(result.scopeValidation).toBeUndefined();
     expect(result.rows[0].cells.unit).toBe("Unit A1 (archived)");
   });
-  it("loads the owner identity used by Unit P&L exports", async () => {
+  it("loads the owner identity used by Profit & loss exports", async () => {
     mocks.context.mockResolvedValue({
       properties: [{ id: property, code: "P1", name: "Property", archived_at: null }],
       units: [{ id: unit, property_id: property, unit_number: "A1", archived_at: null }],
@@ -93,7 +93,7 @@ describe("financial report scope guard", () => {
     expect(result.exportValidation).toBeUndefined();
     expect(result.scopeValidation).toBeUndefined();
     expect(mocks.events).toHaveBeenCalledOnce();
-    expect(result.summary.find(metric => metric.label === "Net operating income")?.value).toBe("USD 0.00");
+    expect(result.summary.find(metric => metric.label === "Profit")?.value).toBe("USD 0.00");
   });
   it("keeps an unfiltered empty portfolio exportable", async () => {
     mocks.context.mockResolvedValue({ properties: [], units: [] });

@@ -170,7 +170,7 @@ describe("FinanceOperationsScreen", () => {
     const owner = new URL(nav.getByRole("link", { name: "Owner account (Property)" }).getAttribute("href")!, "https://nestory.invalid");
     expect(owner.pathname).toBe("/properties/property-1/finance");
     expect(owner.searchParams.get("returnTo")).toBe(leaseReturn);
-    const rent = new URL(nav.getByRole("link", { name: "Rent & charges" }).getAttribute("href")!, "https://nestory.invalid");
+    const rent = new URL(nav.getByRole("link", { name: "Rent" }).getAttribute("href")!, "https://nestory.invalid");
     navigation.searchParams = rent.searchParams;
     journey.rerender(element("rent"));
     expect(new URL(screen.getByRole("link", { name: "Expenses" }).getAttribute("href")!, "https://nestory.invalid").searchParams.get("expenseMonth")).toBe("2026-09");
@@ -207,7 +207,7 @@ describe("FinanceOperationsScreen", () => {
     navigation.searchParams = new URLSearchParams("view=expenses&expenseMonth=2026-09");
     rendered.rerender(element("expenses"));
     nav = within(screen.getByRole("navigation", { name: "Unit finance" }));
-    const rentHref = nav.getByRole("link", { name: "Rent & charges" }).getAttribute("href")!;
+    const rentHref = nav.getByRole("link", { name: "Rent" }).getAttribute("href")!;
     expect(rentHref).toBe("/units/unit-1/finance?view=rent&q=Alice&sort=due&status=unpaid");
     navigation.searchParams = new URLSearchParams(new URL(rentHref, "https://nestory.invalid").search);
     rendered.rerender(element("rent"));
@@ -530,7 +530,7 @@ describe("FinanceOperationsScreen", () => {
     await user.click(screen.getByRole("tab", { name: "Approved (1)" }));
     await user.click(screen.getByRole("button", { name: "View Sokha Repairs" }));
     await user.click(screen.getByRole("button", { name: "Edit expense" }));
-    const form = await screen.findByRole("form", { name: "Record property expense form" });
+    const form = await screen.findByRole("form", { name: "Add expense form" });
     const details = screen.getByText(/Only if Finance asks/).closest("details")!;
     expect(details.open).toBe(false);
     expect(valueOfNamedInput(form, "reversalDate")).toBe(input.expenseSubmissions[0].date);
@@ -571,7 +571,7 @@ describe("FinanceOperationsScreen", () => {
     await user.click(screen.getByRole("tab", { name: "Approved (1)" }));
     await user.click(screen.getByRole("button", { name: "View Sokha Repairs" }));
     await user.click(screen.getByRole("button", { name: "Edit expense" }));
-    const form = await screen.findByRole("form", { name: "Record property expense form" });
+    const form = await screen.findByRole("form", { name: "Add expense form" });
     const reason = screen.getByRole<HTMLInputElement>("textbox", { name: /^Reason for change/ });
     await user.type(reason, "Repair amount changed");
     const key = valueOfNamedInput(form, "idempotencyKey");
@@ -600,7 +600,7 @@ describe("FinanceOperationsScreen", () => {
     const user = userEvent.setup();
     render(<FinanceOperationsScreen {...data()} {...financeCapabilities({ canSubmitExpense: true })}
       initialExpenseIntent="owner" organizationName="IPS" view="expenses" />);
-    const form = await screen.findByRole("form", { name: "Record property expense form" });
+    const form = await screen.findByRole("form", { name: "Add expense form" });
     const allocation = screen.getByLabelText("Use owner funds held by management");
     const disclosure = allocation.closest("details");
     expect(disclosure).not.toBeNull();
@@ -637,7 +637,7 @@ describe("FinanceOperationsScreen", () => {
     });
     render(<FinanceOperationsScreen {...data()} {...financeCapabilities({ canSubmitExpense: true })}
       initialExpenseIntent="owner" organizationName="IPS" view="expenses" />);
-    const form = await screen.findByRole("form", { name: "Record property expense form" });
+    const form = await screen.findByRole("form", { name: "Add expense form" });
     const allocation = screen.getByLabelText<HTMLInputElement>("Use owner funds held by management");
     const disclosure = allocation.closest("details")!;
     const summary = within(disclosure).getByText(/Owner cash/);
@@ -669,7 +669,7 @@ describe("FinanceOperationsScreen", () => {
     const user = userEvent.setup();
     render(<FinanceOperationsScreen {...data()} {...financeCapabilities({ canSubmitExpense: true })}
       initialExpenseIntent="owner" organizationName="IPS" view="expenses" />);
-    const form = await screen.findByRole("form", { name: "Record property expense form" });
+    const form = await screen.findByRole("form", { name: "Add expense form" });
     await user.type(screen.getByLabelText("Line amount"), "30");
     fireEvent.submit(form);
     await screen.findByText("Choose a vendor or one-time payee.");
@@ -702,7 +702,7 @@ describe("FinanceOperationsScreen", () => {
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canSubmitExpense: true })}
       initialExpenseIntent="owner" organizationName="IPS" view="expenses"
       scope={{id:"unit-1",kind:"unit",label:"Unit 1",propertyId:"property-1",propertyLabel:"Riverside"}} />);
-    const form = await screen.findByRole("form", { name: "Record property expense form" });
+    const form = await screen.findByRole("form", { name: "Add expense form" });
     expect(JSON.parse(valueOfNamedInput(form,"lines")!)[0].unitId).toBe("unit-1");
     await user.click(screen.getByRole("combobox", {name:"Property"}));
     await user.click(screen.getByRole("option", {name:"Garden House"}));
@@ -720,7 +720,7 @@ describe("FinanceOperationsScreen", () => {
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canSubmitExpense: true })}
       initialExpenseIntent="owner" organizationName="IPS" view="expenses"
       scope={{ id: "property-1", kind: "property", label: "Riverside", propertyId: "property-1", propertyLabel: "Riverside" }} />);
-    expect(valueOfNamedInput(await screen.findByRole("form", { name: "Record property expense form" }), "payFromAccountId")).toBe("configured");
+    expect(valueOfNamedInput(await screen.findByRole("form", { name: "Add expense form" }), "payFromAccountId")).toBe("configured");
   });
   it.each(["submitted", "approved"] as const)("keeps a partial %s transaction read-only even for reviewers", async (status) => {
     const user = userEvent.setup();
@@ -753,10 +753,10 @@ describe("FinanceOperationsScreen", () => {
     const dialog = screen.getByRole("dialog", { name: "Paid cost details" });
     expect(within(dialog).getByText("Operating account")).not.toBeNull();
     if (isMaker) {
-      expect(within(dialog).getByText(/You added this cost/)).not.toBeNull();
+      expect(within(dialog).getByText(/You added this expense/)).not.toBeNull();
       expect(within(dialog).queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
     } else {
-      expect(within(dialog).queryByText(/You added this cost/)).toBeNull();
+      expect(within(dialog).queryByText(/You added this expense/)).toBeNull();
       await user.click(within(dialog).getByRole("button", { name: "Approve Sokha Repairs" }));
       expect(screen.getByRole("checkbox", { name: /I confirm Operating account/ })).not.toBeNull();
     }
@@ -769,7 +769,7 @@ describe("FinanceOperationsScreen", () => {
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canReviewExpense: true })}
       currentUserId="maker" canApproveOwnExpense organizationName="IPS" view="expenses" />);
     await user.click(screen.getByRole("button", { name: "Review Sokha Repairs" }));
-    expect(screen.queryByText(/You added this cost/)).toBeNull();
+    expect(screen.queryByText(/You added this expense/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Reject Sokha Repairs" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Approve Sokha Repairs" }));
     const dialog = screen.getByRole("dialog", { name: "Approve paid cost" });
@@ -782,7 +782,7 @@ describe("FinanceOperationsScreen", () => {
     const user = userEvent.setup();
     render(<FinanceOperationsScreen {...data()} {...financeCapabilities({ canSubmitExpense: true })}
       canCreateVendor organizationName="IPS" view="expenses" />);
-    await user.click(screen.getByRole("button", { name: "Record property expense" }));
+    await user.click(screen.getByRole("button", { name: "Add expense" }));
     expect(screen.getByRole("link", { name: "Create vendor" }).getAttribute("href")).toBe("/vendors?action=create");
   });
 
@@ -818,7 +818,7 @@ describe("FinanceOperationsScreen", () => {
     );
 
     await user.click(
-      screen.getByRole("button", { name: "Record property expense" }),
+      screen.getByRole("button", { name: "Add expense" }),
     );
     await user.click(screen.getByRole("combobox", { name: /^Paid to/ }));
     expect(
@@ -882,9 +882,9 @@ describe("FinanceOperationsScreen", () => {
     input.tenantInvoices = [tenantInvoice()];
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({})}
       organizationName="IPS" view="rent" />);
-    expect(screen.getByRole("link", { name: "Rent & collections" }).getAttribute("href")).toBe("/rent-income");
-    expect(screen.queryByRole("button", { name: "Bill tenant" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Record tenant payment" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Rent" }).getAttribute("href")).toBe("/rent-income");
+    expect(screen.queryByRole("button", { name: "Add charge" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Receive payment" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "View invoice INV-202608-001" }));
     expect(screen.getByRole("dialog", { name: "Invoice details" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /record.*payment|receive.*(?:cash|payment)|confirm.*(?:collection|cash)/i })).toBeNull();
@@ -1045,7 +1045,7 @@ describe("FinanceOperationsScreen", () => {
       />,
     );
     await user.click(
-      screen.getByRole("button", { name: "Record property expense" }),
+      screen.getByRole("button", { name: "Add expense" }),
     );
     await user.click(screen.getByRole("combobox", { name: "Category" }));
     expect(screen.getByRole("option", { name: "Landscaping" })).not.toBeNull();
@@ -1060,7 +1060,7 @@ describe("FinanceOperationsScreen", () => {
         view="rent"
       />,
     );
-    await user.click(screen.getByRole("button", { name: "Bill tenant" }));
+    await user.click(screen.getByRole("button", { name: "Add charge" }));
     await user.click(screen.getByRole("combobox", { name: "Category" }));
     expect(screen.getByRole("option", { name: "Parking" })).not.toBeNull();
     expect(screen.queryByRole("option", { name: "Landscaping" })).toBeNull();
@@ -1506,9 +1506,9 @@ describe("FinanceOperationsScreen", () => {
     );
 
     expect(
-      screen.queryByRole("button", { name: "Record tenant payment" }),
+      screen.queryByRole("button", { name: "Receive payment" }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: "Bill tenant" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add charge" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Record" })).toBeNull();
     expect(
       screen.getByRole("link", { name: "Review tenant payment" }),
@@ -1590,11 +1590,11 @@ describe("FinanceOperationsScreen", () => {
     expect(screen.getByRole("link", { name: "Review lease billing" }).getAttribute("href")).toBe("/leases/lease-1?section=rent");
     expect(screen.getByText("Approve the monthly rent policy for this organization.").closest("details")).not.toBeNull();
     if (ready) {
-      expect(screen.getByText(/Recheck this earlier exception against the current lease billing rules/)).not.toBeNull();
-      expect(screen.getByRole("button", { name: "Recheck and generate missing rent for Sep 2026" })).not.toBeNull();
+      expect(screen.getByText(/Refresh this earlier exception against the current lease billing rules/)).not.toBeNull();
+      expect(screen.getByRole("button", { name: "Refresh and generate missing rent for Sep 2026" })).not.toBeNull();
     } else {
       expect(screen.getByText(/Set up the lease billing rules before rechecking/)).not.toBeNull();
-      expect(screen.queryByRole("button", { name: /Recheck and generate/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Refresh and generate/ })).toBeNull();
     }
   });
 
@@ -1677,7 +1677,7 @@ describe("FinanceOperationsScreen", () => {
     );
 
     expect(screen.queryByText("Generated automatically")).toBeNull();
-    expect(screen.getByText("Rent").parentElement?.textContent).toBe("Rent · August 2026");
+    expect(screen.getAllByText("Rent").find((item) => item.parentElement?.textContent?.includes("August"))!.parentElement?.textContent).toBe("Rent · August 2026");
     expect(screen.queryByText("Prorated")).toBeNull();
     await user.click(
       screen.getByRole("button", {
@@ -1783,12 +1783,12 @@ describe("FinanceOperationsScreen", () => {
       screen.queryByRole("button", { name: "Recover missed month" }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Bill tenant" }),
+      screen.queryByRole("button", { name: "Add charge" }),
     ).toBeNull();
     expect(screen.getByText("INV-FOCUSED").closest("tbody")?.rows).toHaveLength(1);
 
     await user.click(
-      screen.getByRole("button", { name: "Record tenant payment" }),
+      screen.getByRole("button", { name: "Receive payment" }),
     );
     const dialog = screen.getByRole("dialog", { name: "Confirm owner collection" });
     expect(await within(dialog).findByText("INV-FOCUSED")).not.toBeNull();
@@ -1802,7 +1802,7 @@ describe("FinanceOperationsScreen", () => {
     const unrelated = { ...october, id: "other-invoice", leaseId: "other-lease", invoiceNumber: "INV-OTHER" };
     render(<FinanceOperationsScreen {...data()} {...financeCapabilities({ canRecordPayments: true })} initialRentLeaseId={november.leaseId}
       organizationName="Pilot" tenantInvoices={[november, unrelated, october]} view="rent" />);
-    await user.click(screen.getByRole("button", { name: "Record tenant payment" }));
+    await user.click(screen.getByRole("button", { name: "Receive payment" }));
     const chooser = screen.getByRole("dialog");
     expect(within(chooser).queryByText(/INV-OTHER/)).toBeNull();
     await user.type(within(chooser).getByRole("searchbox", { name: "Search open invoices" }), "Oct 2026");
@@ -1838,8 +1838,8 @@ describe("FinanceOperationsScreen", () => {
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordPayments: true })}
       organizationName="Pilot" view="rent" />);
     expect(screen.getByText("No rent invoices")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Bill tenant" })).toHaveProperty("disabled", false);
-    expect(screen.getByText("Use Bill tenant to create a charge for a lease and billing month.")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Add charge" })).toHaveProperty("disabled", false);
+    expect(screen.getByText("Use Add charge to create a charge for a lease and billing month.")).not.toBeNull();
     expect(screen.queryByText(/generated automatically/)).toBeNull();
   });
 
@@ -2062,7 +2062,7 @@ describe("FinanceOperationsScreen", () => {
     </FinancialWriteProvider>);
     expect(screen.getByRole("tab", { name: "Units for rent" }).getAttribute("aria-selected")).toBe("true");
     const list = screen.getByRole("region", { name: "Units for rent" });
-    expect(within(list).getByText(/Dara Tenant: Voided · review invoice/)).not.toBeNull();
+    expect(within(list).getByText(/Dara Tenant: Cancelled, check it/)).not.toBeNull();
     expect(within(list).getByText(/Second Tenant: Billing setup needed/)).not.toBeNull();
     expect(within(list).getByText(/Third Tenant: Rent status unavailable/)).not.toBeNull();
     expect(within(list).getByText(/Termless Tenant: Billing setup needed/)).not.toBeNull();
@@ -2096,7 +2096,7 @@ describe("FinanceOperationsScreen", () => {
     );
 
     expect(
-      screen.queryByRole("button", { name: "Bill tenant" }),
+      screen.queryByRole("button", { name: "Add charge" }),
     ).toBeNull();
     leaseTermsOnly.unmount();
 
@@ -2109,8 +2109,8 @@ describe("FinanceOperationsScreen", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Bill tenant" }));
-    const dialog = screen.getByRole("dialog", { name: "Bill tenant" });
+    await user.click(screen.getByRole("button", { name: "Add charge" }));
+    const dialog = screen.getByRole("dialog", { name: "Add charge" });
     expect(
       dialog.querySelector<HTMLInputElement>('input[name="leaseId"]')?.value,
     ).toBe("");
@@ -2145,14 +2145,14 @@ describe("FinanceOperationsScreen", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Bill tenant" }));
-    const dialog = screen.getByRole("dialog", { name: "Bill tenant" });
+    await user.click(screen.getByRole("button", { name: "Add charge" }));
+    const dialog = screen.getByRole("dialog", { name: "Add charge" });
     expect(
       dialog.querySelector<HTMLInputElement>('input[name="categoryAccountId"]')?.value,
     ).toBe("account-income-rent");
     expect(within(dialog).getAllByText("Rental income").length).toBeGreaterThan(0);
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog", { name: "Bill tenant" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Add charge" })).toBeNull();
   });
 
   it("distinguishes overdue rent from a payment completed after its due date", () => {
@@ -2267,8 +2267,8 @@ describe("FinanceOperationsScreen", () => {
       screen.queryByRole("navigation", { name: "Setup progress" }),
     ).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Bill tenant" }));
-    const dialog = screen.getByRole("dialog", { name: "Bill tenant" });
+    await user.click(screen.getByRole("button", { name: "Add charge" }));
+    const dialog = screen.getByRole("dialog", { name: "Add charge" });
     expect(
       dialog.querySelector<HTMLInputElement>('input[name="leaseId"]')?.value,
     ).toBe("lease-1");
@@ -2299,8 +2299,8 @@ describe("FinanceOperationsScreen", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Bill tenant" }));
-    const dialog = screen.getByRole("dialog", { name: "Bill tenant" });
+    await user.click(screen.getByRole("button", { name: "Add charge" }));
+    const dialog = screen.getByRole("dialog", { name: "Add charge" });
     expect(
       dialog.querySelector<HTMLInputElement>('input[name="leaseId"]')?.value,
     ).toBe("lease-1");
@@ -2341,7 +2341,7 @@ describe("FinanceOperationsScreen", () => {
     );
 
     const payment = screen.getByRole("button", {
-      name: "Record tenant payment",
+      name: "Receive payment",
     });
     expect(payment).toHaveProperty("disabled", true);
     expect(screen.getByText("No open tenant invoices")).not.toBeNull();
@@ -2388,7 +2388,7 @@ describe("FinanceOperationsScreen", () => {
     });
     expect(
       within(financeNavigation)
-        .getByRole("link", { name: "Portfolio review" })
+        .getByRole("link", { name: "To do" })
         .getAttribute("aria-current"),
     ).toBe("page");
     expect(screen.getByText("Set up lease billing")).not.toBeNull();
@@ -2854,7 +2854,7 @@ describe("FinanceOperationsScreen", () => {
     expect(screen.getByRole("combobox", { name: "Overdue at least" })).not.toBeNull();
     expect(screen.getByRole("combobox", { name: "Sort invoices" })).not.toBeNull();
     expect(screen.getByText(/Riverside Home.*Unit 01/)).not.toBeNull();
-    expect(screen.getByText("Rent")).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "Rent", level: 1 })).not.toBeNull();
     const preview = screen.getByRole("button", {
       name: "View invoice INV-202608-001",
     });
@@ -3022,8 +3022,8 @@ describe("FinanceOperationsScreen", () => {
 
   it.each([true, false])("offers direct owner expense posting only with existing self-approval authority (%s)", (selfApproval) => {
     render(<FinanceOperationsScreen {...data()} {...financeCapabilities({ canSubmitExpense: true, canReviewExpense: true })} canApproveOwnExpense={selfApproval} organizationName="IPS" view="expenses" />);
-    fireEvent.click(screen.getByRole("button", { name: "Record property expense" }));
-    expect(screen.getByRole("button", { name: selfApproval ? "Post expense" : "Submit for review" })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    expect(screen.getByRole("button", { name: selfApproval ? "Save expense" : "Send for approval" })).not.toBeNull();
     const confirmation = screen.queryByRole("checkbox", { name: /I confirm this expense was paid from/ });
     if (selfApproval) {
       expect(confirmation).toHaveProperty("required", true);
@@ -3034,16 +3034,16 @@ describe("FinanceOperationsScreen", () => {
   it("requires paid-from confirmation again when the account changes", async () => {
     const user = userEvent.setup();
     render(<FinanceOperationsScreen {...data()} {...financeCapabilities({ canSubmitExpense: true, canReviewExpense: true })} canApproveOwnExpense organizationName="IPS" view="expenses" scope={{ id: "property-1", kind: "property", label: "Home", propertyId: "property-1", propertyLabel: "Home" }} />);
-    await user.click(screen.getByRole("button", { name: "Record property expense" }));
+    await user.click(screen.getByRole("button", { name: "Add expense" }));
     await user.click(screen.getByRole("checkbox", { name: /I confirm this expense was paid from/ }));
     expect(screen.getByRole("checkbox", { name: /I confirm this expense was paid from/ })).toHaveProperty("checked", true);
-    const submitted = new FormData(screen.getByRole("form", { name: "Record property expense form" }) as HTMLFormElement);
+    const submitted = new FormData(screen.getByRole("form", { name: "Add expense form" }) as HTMLFormElement);
     expect(submitted.get("expenseIntent")).toBe("post");
     expect(submitted.get("confirmedPayFromAccountId")).toBe(submitted.get("payFromAccountId"));
     await user.click(screen.getByLabelText("Pay from"));
     await user.click(await screen.findByRole("option", { name: "Company card" }));
     expect(screen.getByRole("checkbox", { name: /I confirm this expense was paid from Company card/ })).toHaveProperty("checked", false);
-    expect(new FormData(screen.getByRole("form", { name: "Record property expense form" }) as HTMLFormElement).get("confirmedPayFromAccountId")).toBeNull();
+    expect(new FormData(screen.getByRole("form", { name: "Add expense form" }) as HTMLFormElement).get("confirmedPayFromAccountId")).toBeNull();
   });
 
   it("previews the owner-borne expense before review", async () => {
@@ -3059,14 +3059,14 @@ describe("FinanceOperationsScreen", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "Record recoverable cost" }),
+      screen.getByRole("button", { name: "Add expense the tenant pays back" }),
     ).toHaveProperty("disabled", true);
     expect(screen.getByText("Needs an open tenant invoice")).not.toBeNull();
     fireEvent.click(
-      screen.getByRole("button", { name: "Record property expense" }),
+      screen.getByRole("button", { name: "Add expense" }),
     );
     expect(
-      screen.getByRole("dialog", { name: "Record property expense" }),
+      screen.getByRole("dialog", { name: "Add expense" }),
     ).not.toBeNull();
     expect(screen.getByRole("button", { name: "Close drawer" })).not.toBeNull();
     expect(screen.queryByText("Already paid")).toBeNull();
@@ -3098,7 +3098,7 @@ describe("FinanceOperationsScreen", () => {
       screen.getByLabelText("Reference (optional)"),
     ).toHaveProperty("required", false);
     const evidence = screen.getByLabelText("Receipt (optional)");
-    const expenseForm = screen.getByRole("form", { name: "Record property expense form" }) as HTMLFormElement;
+    const expenseForm = screen.getByRole("form", { name: "Add expense form" }) as HTMLFormElement;
     expect(evidence).toHaveProperty("required", false);
     expect(new FormData(expenseForm).has("evidenceFile")).toBe(false);
     expect(evidence.getAttribute("accept")).toBe(
@@ -3115,7 +3115,7 @@ describe("FinanceOperationsScreen", () => {
     expect(screen.queryByRole("button", { name: "Remove receipt" })).toBeNull();
     expect(screen.queryByText("Service fee")).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Submit for review" }),
+      screen.getByRole("button", { name: "Send for approval" }),
     ).not.toBeNull();
   });
 
@@ -3139,10 +3139,10 @@ describe("FinanceOperationsScreen", () => {
     );
 
     await user.click(
-      screen.getByRole("button", { name: "Record property expense" }),
+      screen.getByRole("button", { name: "Add expense" }),
     );
     const form = screen.getByRole("form", {
-      name: "Record property expense form",
+      name: "Add expense form",
     });
 
     expect(JSON.parse(valueOfNamedInput(form, "lines")!)[0]).toMatchObject({ propertyId: "", categoryAccountId: "" });
@@ -3185,10 +3185,10 @@ describe("FinanceOperationsScreen", () => {
     );
 
     await user.click(
-      screen.getByRole("button", { name: "Record property expense" }),
+      screen.getByRole("button", { name: "Add expense" }),
     );
     const form = screen.getByRole("form", {
-      name: "Record property expense form",
+      name: "Add expense form",
     });
     expect(JSON.parse(valueOfNamedInput(form, "lines")!)[0]).toMatchObject({ propertyId: "", categoryAccountId: "" });
     expect(valueOfNamedInput(form, "payFromAccountId")).toBe("");
@@ -3210,10 +3210,10 @@ describe("FinanceOperationsScreen", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Record recoverable cost" }),
+      screen.getByRole("button", { name: "Add expense the tenant pays back" }),
     );
     const drawer = screen.getByRole("dialog", {
-      name: "Record recoverable cost",
+      name: "Add expense the tenant pays back",
     });
     expect(within(drawer).getByText("Company cost")).not.toBeNull();
     expect(within(drawer).getByText("Tenant invoice")).not.toBeNull();
@@ -3242,10 +3242,10 @@ describe("FinanceOperationsScreen", () => {
     );
 
     await user.click(
-      screen.getByRole("button", { name: "Record recoverable cost" }),
+      screen.getByRole("button", { name: "Add expense the tenant pays back" }),
     );
     const form = screen.getByRole("form", {
-      name: "Record recoverable cost form",
+      name: "Add expense the tenant pays back form",
     });
 
     expect(valueOfNamedInput(form, "propertyId")).toBe("");
@@ -3260,7 +3260,7 @@ describe("FinanceOperationsScreen", () => {
         "Choose a property to see its open invoices.",
       ),
     ).not.toBeNull();
-    expect(within(form).queryByRole("link", { name: "Open Rent & collections" })).toBeNull();
+    expect(within(form).queryByRole("link", { name: "Open Rent" })).toBeNull();
 
     await user.click(within(form).getByRole("combobox", { name: "Property" }));
     await user.click(screen.getByRole("option", { name: "HOME — Riverside Home" }));
@@ -3271,7 +3271,7 @@ describe("FinanceOperationsScreen", () => {
       }),
     );
     expect(
-      within(form).getByRole("button", { name: canPost ? "Post expense" : "Submit for review" }),
+      within(form).getByRole("button", { name: canPost ? "Save expense" : "Send for approval" }),
     ).not.toBeNull();
     const key = valueOfNamedInput(form, "idempotencyKey");
 
@@ -3341,13 +3341,13 @@ describe("FinanceOperationsScreen", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Record property expense" }),
+      screen.getByRole("button", { name: "Add expense" }),
     );
     const drawer = screen.getByRole("dialog", {
-      name: "Record property expense",
+      name: "Add expense",
     });
     const form = within(drawer).getByRole("form", {
-      name: "Record property expense form",
+      name: "Add expense form",
     });
 
     expect(
@@ -3378,7 +3378,7 @@ describe("FinanceOperationsScreen", () => {
     await user.click(within(form).getByRole("button", { name: "Cancel" }));
 
     expect(
-      screen.queryByRole("dialog", { name: "Record property expense" }),
+      screen.queryByRole("dialog", { name: "Add expense" }),
     ).toBeNull();
     expect(screen.queryByText("Discard unsaved changes?")).toBeNull();
   });
@@ -3397,7 +3397,7 @@ describe("FinanceOperationsScreen", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "Record property expense" }),
+      screen.getByRole("button", { name: "Add expense" }),
     ).not.toBeNull();
     expect(screen.getByRole("tab", { name: /Awaiting approval/ }).getAttribute("aria-selected")).toBe("true");
     expect(
@@ -3539,10 +3539,10 @@ describe("FinanceOperationsScreen", () => {
     );
 
     expect(
-      screen.queryByRole("button", { name: "Record property expense" }),
+      screen.queryByRole("button", { name: "Add expense" }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Record recoverable cost" }),
+      screen.queryByRole("button", { name: "Add expense the tenant pays back" }),
     ).toBeNull();
     await user.click(
       screen.getByRole("button", { name: "Review Sokha Repairs" }),
@@ -3729,18 +3729,18 @@ describe("FinanceOperationsScreen", () => {
     expect(headerActions).not.toBeNull();
     fireEvent.click(
       within(headerActions!).getByRole("button", {
-        name: "Record tenant payment",
+        name: "Receive payment",
       }),
     );
     const chooser = screen.getByRole("dialog", {
-      name: "Record tenant payment",
+      name: "Receive payment",
     });
     fireEvent.click(
       within(chooser).getByText("Sokha Trading Co.").closest("button")!,
     );
 
     expect(
-      screen.getByRole("dialog", { name: "Record tenant payment" }),
+      screen.getByRole("dialog", { name: "Receive payment" }),
     ).not.toBeNull();
     expect(
       await screen.findByRole("button", { name: "Choose another" }),
@@ -4048,7 +4048,7 @@ describe("FinanceOperationsScreen", () => {
     expect(within(drawer).getByText("billing@ips.example")).not.toBeNull();
   });
 
-  it("keeps a voided invoice out of Rent & collections", () => {
+  it("keeps a voided invoice out of Rent", () => {
     const input = data();
     const invoice = tenantInvoice();
     invoice.collectionRoute = "through_ips";
@@ -4866,7 +4866,7 @@ describe("FinanceOperationsScreen", () => {
     );
 
     expect(
-      screen.getByRole("dialog", { name: "Record property expense" }),
+      screen.getByRole("dialog", { name: "Add expense" }),
     ).not.toBeNull();
   });
 
@@ -4951,7 +4951,7 @@ describe("FinanceOperationsScreen", () => {
     );
 
     expect(
-      screen.getByRole("region", { name: "Property account activity" }),
+      screen.getByRole("region", { name: "Owner account activity" }),
     ).not.toBeNull();
   });
 
@@ -5597,7 +5597,7 @@ it("keeps an off-page report selection current after refresh and hides it after 
   expect(screen.getByRole("dialog").textContent).toContain("INV-202608-001");
   input.selectedTenantInvoice = { ...input.selectedTenantInvoice, balanceDue: 0, paymentStatus: "paid", collectedByOwner: 640 };
   view.rerender(element());
-  expect(within(screen.getByRole("dialog")).queryByRole("button", { name: /Record tenant payment/ })).toBeNull();
+  expect(within(screen.getByRole("dialog")).queryByRole("button", { name: /Receive payment/ })).toBeNull();
   input.selectedTenantInvoice = undefined;
   view.rerender(element());
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -5624,14 +5624,14 @@ it("verifies an invoice outside the filtered page before allowing a manual charg
     <FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordPayments: true })}
       organizationName="IPS" scope={{ id: "property-1", kind: "property", label: "Home", propertyId: "property-1", propertyLabel: "Home" }} view="rent" />
   </FinancialWriteProvider>);
-  await user.click(screen.getByRole("button", { name: "Bill tenant" }));
-  const dialog = screen.getByRole("dialog", { name: "Bill tenant" });
-  expect(within(dialog).getByRole("button", { name: "Bill tenant" })).toHaveProperty("disabled", true);
+  await user.click(screen.getByRole("button", { name: "Add charge" }));
+  const dialog = screen.getByRole("dialog", { name: "Add charge" });
+  expect(within(dialog).getByRole("button", { name: "Add charge" })).toHaveProperty("disabled", true);
   expect(dialog.querySelector('input[name="dueDate"]')).toBeNull();
   expect(manualChargeContextMock.load).toHaveBeenLastCalledWith({ leaseId: "lease-1", billingPeriod: getBusinessDateValue().slice(0, 7) }, expect.any(FormData));
   expect(manualChargeContextMock.load.mock.lastCall?.[1].get("__financialGeneration")).toBe("3");
   resolveInvoice({ id: "outside-page-paid", invoiceNumber: "OLD-PAID-INVOICE", dueDate: "2099-12-25", hasRentLine: true });
-  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Bill tenant" })).toHaveProperty("disabled", false));
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Add charge" })).toHaveProperty("disabled", false));
   const dueDate = dialog.querySelector<HTMLInputElement>('input[name="dueDate"]');
   expect(dueDate?.type).toBe("hidden");
   expect(dueDate?.value).toBe("2099-12-25");
@@ -5653,11 +5653,11 @@ it("sends rent to a rent bill instead of saving it as another charge", async () 
   expect(warning.textContent).toContain("has no rent bill for");
   expect(warning.textContent).toContain("For another charge, choose another category.");
   expect(within(warning).getByRole("link", { name: "Open lease rent" }).getAttribute("href")).toBe("/leases/lease-1?section=rent");
-  expect(within(dialog).getByRole("button", { name: "Bill tenant" })).toHaveProperty("disabled", true);
+  expect(within(dialog).getByRole("button", { name: "Add charge" })).toHaveProperty("disabled", true);
   await user.click(within(dialog).getByRole("combobox", { name: "Category" }));
   await user.click(screen.getByRole("option", { name: "Other tenant income" }));
   expect(within(dialog).queryByRole("alert")).toBeNull();
-  expect(within(dialog).getByRole("button", { name: "Bill tenant" })).toHaveProperty("disabled", false);
+  expect(within(dialog).getByRole("button", { name: "Add charge" })).toHaveProperty("disabled", false);
   view.unmount();
 
   input.tenantInvoices = [{ ...tenantInvoice(), billingPeriodStart: `${month}-01`, billingPeriodEnd: `${month}-28` }];
@@ -5667,5 +5667,5 @@ it("sends rent to a rent bill instead of saving it as another charge", async () 
   dialog = screen.getByRole("dialog");
   expect(dialog.querySelector<HTMLInputElement>('input[name="categoryAccountId"]')?.value).toBe("account-income-rent");
   expect(within(dialog).queryByRole("alert")).toBeNull();
-  expect(within(dialog).getByRole("button", { name: "Bill tenant" })).toHaveProperty("disabled", false);
+  expect(within(dialog).getByRole("button", { name: "Add charge" })).toHaveProperty("disabled", false);
 });

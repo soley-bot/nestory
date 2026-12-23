@@ -82,7 +82,7 @@ export function presentOwnerReport(model: ReturnType<typeof buildOwnerReportMode
     rows[rows.length - 1].cells.amount = "";
   }
   return {
-    kind: "unit-profit-loss", preserveRowDetails: true, title: `Owner operating report - ${model.basisLabel}`,
+    kind: "unit-profit-loss", preserveRowDetails: true, title: `Profit & loss - ${model.basisLabel}`,
     description: "Ad hoc projection. Activity and unassigned amounts are excluded from operating totals. Profit is not management-held cash.",
     emptyTitle: "No verified operating lines", emptyDescription: "Review source coverage before relying on totals.",
     exportFilenameBase: `owner-report-${model.basis}${scopeSlug}-${model.scope.periodStart}-${model.scope.periodEnd}`,
@@ -93,7 +93,7 @@ export function presentOwnerReport(model: ReturnType<typeof buildOwnerReportMode
     summary: [
       { label: "Income", value: formatProfitLossAmount(model.incomeCents), detail: model.basisLabel, sourceCount: model.lines.filter(line => line.direction === "income").length },
       { label: "Expenses", value: formatProfitLossAmount(model.expenseCents), detail: model.basisLabel, sourceCount: model.lines.filter(line => line.direction === "expense").length },
-      { label: "Net operating income", value: formatProfitLossAmount(model.netOperatingIncomeCents), detail: model.basisLabel, sourceCount: model.lines.length },
+      { label: "Profit", value: formatProfitLossAmount(model.netOperatingIncomeCents), detail: model.basisLabel, sourceCount: model.lines.length },
     ],
     totalsTraceLabel: model.basisLabel,
   };

@@ -159,7 +159,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
 
     const overview = screen.getByRole("tabpanel", { name: "Overview" });
     expect(
-      within(overview).getByRole("heading", { name: "Rental structure" }),
+      within(overview).getByRole("heading", { name: "Rented as" }),
     ).toBeTruthy();
     expect(within(overview).queryByText(/Choose the real operating structure/)).toBeNull();
     expect(
@@ -305,7 +305,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     expect(container.querySelectorAll('[role="tabpanel"]')).toHaveLength(1);
   });
 
-  it("shows the operational workspace, one primary next action, and period-specific NOI", () => {
+  it("shows the operational workspace, one primary next action, and period-specific Profit", () => {
     const { container } = renderPropertyDetail({
       propertyOverride: propertyWithWorkflowAttention,
     });
@@ -326,7 +326,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     expect(within(propertySummary!).getByText("Active lease")).toBeTruthy();
     expect(within(propertySummary!).getByText("Monthly rent")).toBeTruthy();
     expect(
-      within(propertySummary!).getByText("NOI / Trailing 12 months"),
+      within(propertySummary!).getByText("Profit / Trailing 12 months"),
     ).toBeTruthy();
     expect(within(propertySummary!).getByText("USD 1,100.00")).toBeTruthy();
     expect(within(overviewPanel).getAllByText("District 1").length).toBeGreaterThan(0);
@@ -856,7 +856,7 @@ const propertyWithWorkflowAttention: PropertyDetail = {
     {
       description: "Property income covers recorded expenses in the trailing 12 months.",
       id: "noi",
-      label: "NOI positive",
+      label: "Making a profit",
       tone: "success",
     },
   ],

@@ -497,7 +497,7 @@ function MemberExecutionPanel({
             title="Send to manager"
           >
             <ExecutionButton action={action} actionName="submit_for_review" disabled={pending} taskId={maintenanceCase.id} primary>
-              <Send size={14} /> Submit for review
+              <Send size={14} /> Send for approval
             </ExecutionButton>
           </ActionConsequence>
         </>

@@ -95,7 +95,7 @@ describe("live Finance report reads", () => {
     ]);
   });
 
-  it("keeps property-level Unit P&L activity when the property has no active units", async () => {
+  it("keeps property-level Profit & loss activity when the property has no active units", async () => {
     // Break caught: deriving report scope from directly readable units (or
     // requiring at least one unit) drops valid property-level recognition.
     const harness = createReportReadHarness({

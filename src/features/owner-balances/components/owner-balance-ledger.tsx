@@ -981,7 +981,7 @@ function PropertyAccountLedger({
         }
         className="px-4 sm:px-6 2xl:px-8"
         description={propertyLabel}
-        title="Property account"
+        title="Owner account"
       />
 
       <div
@@ -1065,7 +1065,7 @@ function PropertyAccountLedger({
                 }
               />
               <PropertyAccountMetric
-                label="Available to distribute"
+                label="Ready to pay"
                 tone="success"
                 value={
                   data.withdrawalCapacity?.status === "available" &&
@@ -1458,7 +1458,7 @@ function OwnerBalanceSummary({ capacity, ownerBalance, canAdjust, ownerLabel, ow
     : amount === "0.00" ? "No payout is due."
     : capacity.status === "historical" ? "Past month. Check the current month before paying the owner."
     : review ? "Review unmatched transactions before paying the owner."
-    : payout ? `Available to distribute: ${formatExactMoney(payout)}`
+    : payout ? `Ready to pay: ${formatExactMoney(payout)}`
     : "Check this month before paying the owner.";
   return (
     <section aria-label="Owner balance" data-testid="owner-withdrawal-capacity" className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-4">
@@ -1492,7 +1492,7 @@ function WithdrawalCapacityCard({
     >
       <h2 className="text-sm font-medium text-muted-foreground">
         {available
-          ? "Available to distribute"
+          ? "Ready to pay"
           : "Distribution amount unavailable"}
       </h2>
       {available ? (
@@ -1518,7 +1518,7 @@ export function OwnerSourceResolution({ data, canAllocate, canResolveOwnership, 
   data: OwnerBalanceData; canAllocate: boolean; canResolveOwnership: boolean; returnTo?: string;
 }) {
   const unresolved = data.queue.filter(item => item.allocationState !== "allocated");
-  return unresolved.length === 0 ? <p>No unresolved sources were returned. Recheck before closing.</p> : (
+  return unresolved.length === 0 ? <p>No unresolved sources were returned. Refresh before closing.</p> : (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[36rem] text-left text-sm">
         <thead className="bg-[var(--table-header-bg)]"><tr>{["Date", "Source", "Amount", "Status", "Action"].map(label => <th key={label} scope="col" className="px-4 py-2">{label}</th>)}</tr></thead>
@@ -1601,7 +1601,7 @@ function RemediationRow({
               value={`owner-allocate-${randomUUID()}`}
             />
             <Button size="sm" type="submit" variant="outline">
-              {item.allocationState === "blocked" ? "Recheck and assign source" : "Assign to owner balance"}
+              {item.allocationState === "blocked" ? "Refresh and assign source" : "Assign to owner balance"}
             </Button>
           </ReportActionForm>
         ) : null}
@@ -1855,7 +1855,7 @@ function TransferAction({
           </summary>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <label className="grid gap-1 text-sm">
-              Evidence reference
+              Where this number comes from
               <Input
                 className="h-9"
                 minLength={3}

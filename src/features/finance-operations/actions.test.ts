@@ -1830,7 +1830,7 @@ describe("expense approval actions", () => {
     formData.set("transactionId", submissionId);
     await expect(reviewExpenseAction({}, formData)).resolves.toEqual({
       status: "error",
-      message: "You added this cost, so another person must approve or reject it.",
+      message: "You added this expense, so another person must approve or reject it.",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });

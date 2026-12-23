@@ -181,8 +181,8 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
       name: [account.ownerLabel, statements[keyOf(account)]?.unit?.label ?? account.propertyLabel, file.label].join(" · ") })));
   const reconnecting = financialSession?.temporarilyUnavailable && expectedGeneration !== undefined &&
     financialSession.context.generation === expectedGeneration && financialSession.context.status === "open";
-  if (sessionBlocked && !reconnecting) return <section aria-label="Owner statements report" className="workspace-gutter-x py-6"><p role="alert">Reload the page to verify the current financial session before viewing statements or saved files.</p><Button variant="outline" onClick={() => window.location.reload()}>Reload page</Button></section>;
-  return <section className="w-full pb-6" aria-label="Owner statements report" hidden={reconnecting} inert={reconnecting}>
+  if (sessionBlocked && !reconnecting) return <section aria-label="Owner statement" className="workspace-gutter-x py-6"><p role="alert">Reload the page to verify the current financial session before viewing statements or saved files.</p><Button variant="outline" onClick={() => window.location.reload()}>Reload page</Button></section>;
+  return <section className="w-full pb-6" aria-label="Owner statement" hidden={reconnecting} inert={reconnecting}>
     <header className="workspace-gutter-x flex min-h-12 items-center gap-3 border-b py-2">
       <Link href="/reports" className="flex items-center gap-1 text-xs text-muted-foreground"><ArrowLeft className="size-4" />All reports</Link>
       <h1 className="text-sm font-semibold">Owner statement</h1>

@@ -515,7 +515,7 @@ function OwnerAccountSetupModal({
                 </Field>
               ))}
             </div>
-            <Field label="Evidence reference">
+            <Field label="Where this number comes from">
               <Input
                 maxLength={240}
                 minLength={3}
@@ -1134,7 +1134,7 @@ function OpeningFormModal({
               Cancel
             </Button>
             <Button disabled={pending || !evidenceHash} type="submit">
-              {pending ? "Submitting…" : "Submit for review"}
+              {pending ? "Submitting…" : "Send for approval"}
             </Button>
           </div>
         </FinancialForm>

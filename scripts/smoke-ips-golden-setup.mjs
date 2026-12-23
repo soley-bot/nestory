@@ -157,7 +157,7 @@ async function submitOpeningBalances(page, origin, propertyId) {
     await dialog.getByText("Audit evidence", { exact: true }).click();
     await dialog.getByLabel("Evidence file fingerprint").fill(fingerprint);
     await dialog.getByLabel("Source reference").fill(`${names.propertyCode}-OPENING-${index + 1}`);
-    await dialog.getByRole("button", { name: "Submit for review" }).click();
+    await dialog.getByRole("button", { name: "Send for approval" }).click();
     await dialog.waitFor({ state: "detached" });
     await page.getByRole("status").filter({ hasText: /submitted for review/i }).waitFor();
   }
@@ -305,7 +305,7 @@ async function gotoOk(page, url) {
     new URL(url).origin,
     "Route redirected away from the approved local origin",
   );
-  assert.ok(!["/login", "/no-access"].includes(new URL(page.url()).pathname));
+  assert.ok(!["/login", "/no-access", "/no-permission"].includes(new URL(page.url()).pathname));
 }
 
 async function attestLocalApp(baseUrl) {

@@ -514,7 +514,7 @@ describe("buildUnitDetail next action", () => {
 });
 
 describe("buildUnitFinancialSummary", () => {
-  it("calculates trailing revenue, expenses, NOI, and repair ratio", () => {
+  it("calculates trailing revenue, expenses, Profit, and repair ratio", () => {
     const summary = buildUnitFinancialSummary({
       currentDate: new Date("2026-06-28T00:00:00.000Z"),
       ledgerEntries: [
@@ -550,7 +550,7 @@ describe("buildUnitFinancialSummary", () => {
       incomeUsd: 1000,
       maintenanceExpenseUsd: 250,
       maintenanceRatioLabel: "100% of expenses",
-      marginLabel: "75% NOI margin",
+      marginLabel: "75% profit margin",
       noiUsd: 750,
       rentRevenueUsd: 1000,
     });

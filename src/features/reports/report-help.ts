@@ -19,7 +19,7 @@ export const unitProfitLossHelp: PageHelpContent = {
   ],
   terms: [
     { term: "Accrual", meaning: "Income counts when earned and expenses when incurred, even before payment." },
-    { term: "Net operating income", meaning: "Recognized income minus recognized expenses. Pending expenses are excluded." },
+    { term: "Profit", meaning: "Recognized income minus recognized expenses. Pending expenses are excluded." },
     { term: "Opening account activity", meaning: "Recorded property-account entries before the selected month. This is not cash available for withdrawal." },
   ],
 };

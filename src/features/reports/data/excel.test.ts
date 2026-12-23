@@ -79,7 +79,7 @@ describe("trusted report Excel export", () => {
     const files = unzipSync(buildTrustedReportXlsx(report));
     const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
     const styles = strFromU8(files["xl/styles.xml"]!);
-    const labels = ["Profit and loss details", "Account", "Income", "Rent", "Operating expenses", "Custom cost", "Net operating income", "Owner funding contributions", "Opening account activity"];
+    const labels = ["Profit &amp; loss details", "Account", "Income", "Rent", "Operating expenses", "Custom cost", "Profit", "Owner funding contributions", "Opening account activity"];
     expect(sheet).not.toContain("Zero transaction omitted");
     expect(sheet).not.toContain(">Utilities</t>");
     let previous = -1;
@@ -171,7 +171,7 @@ describe("trusted report Excel export", () => {
     );
 
     const worksheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
-    expect(worksheet).toContain("Monthly Unit Profit &amp; Loss");
+    expect(worksheet).toContain("Profit &amp; loss");
     expect(worksheet).toContain("P1 - Property One");
     expect(worksheet).toContain("USD 380.00");
     expect(worksheet).toContain("Net income");
@@ -311,7 +311,7 @@ function reportFixture(): TrustedReport {
         value: "USD 380.00",
       },
     ],
-    title: "Monthly Unit Profit & Loss",
+    title: "Profit & loss",
     totalsTraceLabel: "Totals trace to 2 unit-linked ledger rows.",
   };
 }

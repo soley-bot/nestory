@@ -51,7 +51,7 @@ describe("AppShell Shadcn dashboard block", () => {
 
   it("uses the dashboard block quick-create action", () => {
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
-    expect(screen.getByRole("link", { name: "Quick create" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Add" }).getAttribute("href")).toBe(
       "/properties?action=create",
     );
   });
@@ -66,8 +66,8 @@ describe("AppShell Shadcn dashboard block", () => {
     }
 
     for (const label of [
-      "Portfolio review",
-      "Rent & collections",
+      "To do",
+      "Rent",
       "Expenses",
       "Owner accounts",
       "Petty cash & accounts",
@@ -92,8 +92,8 @@ describe("AppShell Shadcn dashboard block", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual([
-      "Portfolio review",
-      "Rent & collections",
+      "To do",
+      "Rent",
       "Expenses",
       "Owner accounts",
       "Petty cash & accounts",
@@ -152,7 +152,7 @@ describe("AppShell Shadcn dashboard block", () => {
       </AppShell>,
     );
 
-    expect(screen.getByRole("link", { name: "Portfolio review" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "To do" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Petty cash & accounts" })).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", { name: "Expand Properties navigation" }),
@@ -177,8 +177,8 @@ describe("AppShell Shadcn dashboard block", () => {
       </AppShell>,
     );
 
-    expect(screen.getByRole("link", { name: "Portfolio review" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Rent & collections" }).getAttribute("href")).toBe("/rent-income");
+    expect(screen.getByRole("link", { name: "To do" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Rent" }).getAttribute("href")).toBe("/rent-income");
     expect(screen.getByRole("link", { name: "Expenses" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Owner accounts" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Petty cash & accounts" })).toBeTruthy();
@@ -233,7 +233,7 @@ describe("AppShell Shadcn dashboard block", () => {
     navigation.pathname = "/finance/advanced";
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
     expect(screen.getByRole("link", { name: "Petty cash & accounts" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("link", { name: "Portfolio review" }).getAttribute("aria-current")).toBeNull();
+    expect(screen.getByRole("link", { name: "To do" }).getAttribute("aria-current")).toBeNull();
   });
 
   it.each([
@@ -308,12 +308,12 @@ describe("AppShell Shadcn dashboard block", () => {
       render(<AppShell permissionKeys={["finance.view"]} roleKind="custom" roleName={roleName}><div>Workspace content</div></AppShell>);
 
       fireEvent.click(screen.getByRole("button", { name: "Expand Finance navigation" }));
-      expect(screen.getByRole("link", { name: "Portfolio review" }).getAttribute("href")).toBe(
+      expect(screen.getByRole("link", { name: "To do" }).getAttribute("href")).toBe(
         "/finance",
       );
       expect(screen.queryByRole("link", { name: /Maintenance/ })).toBeNull();
       expect(screen.queryByRole("link", { name: /Settings/ })).toBeNull();
-      expect(screen.queryByRole("link", { name: "Quick create" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Add" })).toBeNull();
     },
   );
 

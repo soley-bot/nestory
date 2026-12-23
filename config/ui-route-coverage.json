@@ -3287,11 +3287,11 @@
     "smoke": {
       "path": "/no-permission",
       "expectedAccess": {
-        "super_admin": "accessible",
-        "finance_manager": "accessible",
-        "finance_member": "accessible",
-        "operations_manager": "accessible",
-        "operations_member": "accessible",
+        "super_admin": "permission-blocked",
+        "finance_manager": "permission-blocked",
+        "finance_member": "permission-blocked",
+        "operations_manager": "permission-blocked",
+        "operations_member": "permission-blocked",
         "anonymous": "login-required"
       },
       "queryContract": "not-applicable",

@@ -299,7 +299,7 @@ async function openContextJourney(page, journey, chain) {
           '[data-slot="app-shell-content"] a[href^="/properties/"][href$="/account"]:visible',
         )
         .first();
-      const label = (await accountLink.textContent())?.trim() || "Property account";
+      const label = (await accountLink.textContent())?.trim() || "Owner account";
       await clickAndWait(page, accountLink, journey.route);
       chain.push(label);
     },
@@ -368,7 +368,7 @@ async function openAdvancedFinanceTool(page, chain, route, label) {
 }
 
 async function openInvoiceFinance(page, chain, route, label) {
-  await fromGlobal(page, chain, "/rent-income", "Rent & collections");
+  await fromGlobal(page, chain, "/rent-income", "Rent");
   const invoiceButton = page
     .getByRole("button", { name: /^View invoice / })
     .first();
@@ -476,14 +476,14 @@ async function openDirectDenial(page, route) {
     timeout: 30_000,
     waitUntil: "domcontentloaded",
   });
-  await page.waitForURL((url) => url.pathname === "/no-access", {
+  await page.waitForURL((url) => url.pathname === "/no-permission", {
     timeout: 30_000,
   });
 }
 
 function assertAuthorizedDestination(page, route) {
   const pathname = new URL(page.url()).pathname;
-  if (["/login", "/no-access"].includes(pathname)) {
+  if (["/login", "/no-access", "/no-permission"].includes(pathname)) {
     throw new Error(`${route ?? "workspace arrival"} ended at ${pathname}`);
   }
   if (route && !matchesContractPath(pathname, route)) {

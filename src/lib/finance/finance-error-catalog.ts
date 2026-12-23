@@ -209,7 +209,7 @@ export const FINANCE_ERROR_CATALOG: readonly FinanceErrorRule[] = [
   { pattern: /The submitter cannot review the same expense|Owner opening submitter cannot review the same request/i,
     message: "You added this, so another person must approve it." },
   { pattern: /Only the submitter or (?:Super Admin|an authorized Finance Manager) can (?:edit|cancel)/i,
-    message: "Only the person who added this cost, or an admin, can change it." },
+    message: "Only the person who added this expense, or an admin, can change it." },
   { pattern: /Only an approved (?:legacy )?expense(?: transaction)? can be (?:reversed|corrected)/i,
     message: "Only an approved expense can be reversed or corrected. Refresh the page to see its status." },
   { pattern: /Only a submitted expense(?: transaction)? can be (?:reviewed|approved)|Only a pending expense(?: transaction)? can be cancelled|Expense status changed; refresh|Expense submission changed during (?:review|reversal)/i,

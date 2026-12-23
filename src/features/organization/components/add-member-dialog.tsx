@@ -647,9 +647,9 @@ function StaffStep({
               setStaffErrors((current) => ({ ...current, displayName: undefined }));
             }} />
           </Field>
-          <Field label="Party type">
+          <Field label="Person or company?">
             <SelectControl
-              ariaLabel="Party type"
+              ariaLabel="Person or company?"
               onValueChange={(value) => setStaff((current) => ({ ...current, partyType: value as StaffValues["partyType"] }))}
               options={[{ label: "Individual", value: "individual" }, { label: "Company", value: "company" }]}
               value={staff.partyType}

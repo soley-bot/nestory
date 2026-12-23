@@ -161,7 +161,7 @@ describe("synthetic owner-report acceptance boundaries", () => {
       expect(start).toBeGreaterThan(-1);
       expect(textCells[start + 1]).toBe(`USD ${value}`);
     }
-    for (const [label, value] of [["Income", "100.03"], ["Operating expenses", "10.02"], ["Net operating income", "90.01"]]) {
+    for (const [label, value] of [["Income", "100.03"], ["Operating expenses", "10.02"], ["Profit", "90.01"]]) {
       const row = sheet.match(/<row\b[^>]*>[\s\S]*?<\/row>/g)?.find(item => item.includes(`>${label}</t>`));
       expect(row).toContain(`<v>${value}</v>`);
     }

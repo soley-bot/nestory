@@ -149,12 +149,12 @@ export function PersonForm({
 
           <RecordField
             error={state.fieldErrors?.partyType?.[0]}
-            label="Party type"
+            label="Person or company?"
             name="partyType"
             required
           >
             <SelectControl
-              ariaLabel="Party type"
+              ariaLabel="Person or company?"
               defaultValue={defaults.partyType}
               name="partyType"
               options={[
@@ -168,7 +168,7 @@ export function PersonForm({
 
         <RecordField
           error={state.fieldErrors?.legalName?.[0]}
-          label="Legal name"
+          label="Full name on ID"
           name="legalName"
         >
           <Input
@@ -300,7 +300,7 @@ export function PersonForm({
           {presentation.showTaxIdentifier ? (
             <RecordField
               error={state.fieldErrors?.taxIdentifier?.[0]}
-              label="Tax identifier"
+              label="Tax ID (optional)"
               name="taxIdentifier"
             >
               <Input

@@ -65,7 +65,7 @@ async function login(actor) {
   await page.getByLabel("Email").fill(actor.email);
   await page.getByLabel("Password", { exact: true }).fill("123456789");
   await page.getByRole("button", { name: /sign in/i }).click();
-  await page.waitForURL(url => !["/login", "/no-access"].includes(url.pathname));
+  await page.waitForURL(url => !["/login", "/no-access", "/no-permission"].includes(url.pathname));
 }
 async function navigate(href) {
   await page.goto(`${base}${href}`, { waitUntil: "domcontentloaded" });

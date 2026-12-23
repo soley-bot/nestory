@@ -64,9 +64,9 @@ try {
     `);
     await page.reload({ waitUntil: "networkidle" });
     await page.getByText("Reconciled", { exact: true }).waitFor();
-    const replayForm = page.getByRole("button", { name: "Recheck imported totals" }).locator("xpath=ancestor::form");
+    const replayForm = page.getByRole("button", { name: "Refresh imported totals" }).locator("xpath=ancestor::form");
     await replayForm.getByLabel("Approval reason").fill("Browser redacted source totals independently checked");
-    await replayForm.getByRole("button", { name: "Recheck imported totals" }).click();
+    await replayForm.getByRole("button", { name: "Refresh imported totals" }).click();
     await page.waitForTimeout(500);
     assert.equal(dbScalar(`SELECT count(*) FROM public.ips_cutover_reconciliations;`), "1");
     assert.equal(dbScalar(`SELECT count(*) FROM public.ips_cutover_transitions WHERE to_status='reconciled';`), "1");

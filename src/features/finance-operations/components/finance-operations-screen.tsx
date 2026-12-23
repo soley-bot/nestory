@@ -735,7 +735,7 @@ function ScopedFinanceNavigation({
     {
       active: view === "rent",
       href: tabHref("rent"),
-      label: "Rent & charges",
+      label: "Rent",
     },
     {
       active: view === "expenses",
@@ -878,7 +878,7 @@ function getScreen(
                   })
                 }
               >
-                <Plus size={15} /> Bill tenant
+                <Plus size={15} /> Add charge
               </Button>
             ) : null}
             <div className="flex flex-col items-end gap-1">
@@ -898,7 +898,7 @@ function getScreen(
                 }
                 variant="outline"
               >
-                <WalletCards size={15} /> Record tenant payment
+                <WalletCards size={15} /> Receive payment
               </Button>
               {openInvoices.length === 0 ? (
                 <span
@@ -937,7 +937,7 @@ function getScreen(
       contextHref: "/rent-income",
       title: focusedLease
         ? `Rent and charges · ${focusedLease.tenantLabel}`
-        : "Rent & collections",
+        : "Rent",
       toolbar: undefined,
     };
   }
@@ -956,7 +956,7 @@ function getScreen(
             }
             variant="default"
           >
-            <Plus size={15} /> Record property expense
+            <Plus size={15} /> Add expense
           </Button>
           <CostFileImport
             canPostExpense={props.canPostExpense ?? Boolean(props.canSubmitExpense && props.canReviewExpense && props.canApproveOwnExpense)}
@@ -982,7 +982,7 @@ function getScreen(
               }
               variant="outline"
             >
-              <Plus size={15} /> Record recoverable cost
+              <Plus size={15} /> Add expense the tenant pays back
             </Button>
             {!hasOpenTenantInvoice ? (
               <span
@@ -1029,7 +1029,7 @@ function getScreen(
       ),
       context: `${props.positions.length} properties`,
       contextHref: "/balances",
-      title: "Balances",
+      title: "Owner accounts",
       toolbar: undefined,
     };
   }
@@ -1127,7 +1127,7 @@ function getScreen(
     ),
     context: undefined,
     contextHref: "/finance",
-    title: "Portfolio review",
+    title: "To do",
     toolbar: undefined,
   };
 }
@@ -1724,7 +1724,7 @@ function RentGenerationExceptionRow({
   const billingReady = isLeaseBillingRuleComplete(lease?.billing ?? null);
   const guidance = retiredPolicyException
     ? billingReady
-      ? "Recheck this earlier exception against the current lease billing rules. The next attempt will validate whether rent can be generated."
+      ? "Refresh this earlier exception against the current lease billing rules. The next attempt will validate whether rent can be generated."
       : "Set up the lease billing rules before rechecking this earlier exception. Review the lease rent dates, collection route and billing recipient."
     : exception.message;
 
@@ -1796,13 +1796,13 @@ function RentGenerationRetry({
     <FinancialForm draftGuard={{pending, saved: state.status === "success"}} action={action} className="space-y-1">
       <input name="exceptionId" type="hidden" value={exceptionId} />
       <Button
-        aria-label={`${recheck ? "Recheck and generate" : "Generate"} missing rent for ${monthLabel}`}
+        aria-label={`${recheck ? "Refresh and generate" : "Generate"} missing rent for ${monthLabel}`}
         disabled={pending}
         size="sm"
         type="submit"
         variant={primaryAction ? "default" : "outline"}
       >
-        {pending ? "Generating…" : recheck ? "Recheck rent" : "Generate rent"}
+        {pending ? "Generating…" : recheck ? "Refresh rent" : "Generate rent"}
       </Button>
       {state.message ? (
         <p
@@ -1993,7 +1993,7 @@ function RentView({
                   ? canGenerateRent
                     ? "Use Generate rent invoice to create this month’s rent from the lease terms."
                     : "Only an admin can create rent bills from the lease."
-                  : "Use Bill tenant to create a charge for a lease and billing month."
+                  : "Use Add charge to create a charge for a lease and billing month."
                 : "Clear or change the filters to see more invoices. Only tenant charges appear here; cash already recorded as income is in Transactions and cannot be received again."
             }
             className="flex-1 rounded-xl border border-border/80 bg-card shadow-sm"
@@ -3083,7 +3083,7 @@ function ExpenseDetails({
       />
       {submission.status === "submitted" && submission.reviewRequiresAnotherUser ? (
         <p className="text-sm text-muted-foreground" role="status">
-          You added this cost, so another person must approve or reject it.
+          You added this expense, so another person must approve or reject it.
         </p>
       ) : null}
       <ExpenseLines submission={submission} />
@@ -3367,7 +3367,7 @@ function PropertyAccountView({
         <TableFrame className="p-0">
           <Table
             className="min-w-[760px]"
-            scrollRegionLabel="Property account activity"
+            scrollRegionLabel="Owner account activity"
           >
             <thead className="bg-[var(--table-header-bg)]">
               <tr>
@@ -4171,7 +4171,7 @@ function ManualTenantChargeForm({
         <FinancialFormCancel onClick={onClose} type="button" variant="outline">
           Cancel
         </FinancialFormCancel>
-        <SubmitButton label="Bill tenant" disabled={!invoiceContext.ready || rentBelongsOnRentBill} />
+        <SubmitButton label="Add charge" disabled={!invoiceContext.ready || rentBelongsOnRentBill} />
       </FormFooter>
     </FinancialForm>
   );
@@ -4179,13 +4179,13 @@ function ManualTenantChargeForm({
 
 function getModalTitle(modal: ModalState) {
   if (modal.mode === "expense-cancel") return "Cancel expense";
-  if (modal.mode === "manual-charge") return "Bill tenant";
+  if (modal.mode === "manual-charge") return "Add charge";
   if (modal.mode === "rent-recovery") return "Generate missing rent";
   if (modal.mode === "invoice-details") return "Invoice details";
   if (modal.mode === "expense-details") return "Paid cost details";
   if (modal.mode === "owner-balance-details") return "Owner balance details";
   if (modal.mode === "payment") {
-    if (!modal.invoice || modal.canChooseAnother) return "Record tenant payment";
+    if (!modal.invoice || modal.canChooseAnother) return "Receive payment";
     return modal.invoice.collectionRoute === "through_ips"
       ? "Record payment"
       : "Confirm owner collection";
@@ -4266,8 +4266,8 @@ function getDrawerTitle(drawer: DrawerState) {
   }
   if (drawer.replacement) return "Edit expense";
   return drawer.initialResponsibility === "tenant"
-    ? "Record recoverable cost"
-    : "Record property expense";
+    ? "Add expense the tenant pays back"
+    : "Add expense";
 }
 
 function canReplaceExpense(submission: ExpenseSubmissionSummary, capabilities: Pick<FinanceOperationsScreenProps, "canSubmitExpense" | "canReverseExpense" | "canCorrectExpense" | "canApproveOwnExpense" | "currentUserId">) {

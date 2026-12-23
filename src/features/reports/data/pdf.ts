@@ -1397,7 +1397,7 @@ function buildIncomeExpenseStatementRows(report: TrustedReport) {
 
   rows.push(
     buildStatementTotalRow(
-      "Net operating income",
+      "Profit",
       formatStatementMoney(incomeTotal - expenseTotal, currency),
       rowIndex++,
     ),
@@ -1676,7 +1676,7 @@ function drawIncomeExpenseHeader(
   organizationName: string,
   report: TrustedReport,
 ) {
-  drawText(commands, "Profit and loss details", marginX, 548, {
+  drawText(commands, "Profit & loss details", marginX, 548, {
     color: colors.ink,
     fontSize: 18,
   });

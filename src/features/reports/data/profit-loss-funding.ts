@@ -97,7 +97,7 @@ export function profitLossSummaryRows(lines: UnitProfitLossLine[], funding?: Pro
   const expenses = totals?.expenses ?? lines.filter(line => line.direction === "expense").reduce((sum, line) => sum + line.amountCents, BigInt(0));
   const rows: { label: string; amountCents: bigint | null; isClosingBalance?: boolean }[] = [
     { label: "Total income", amountCents: income }, { label: "Total expenses", amountCents: expenses },
-    { label: "Net operating income", amountCents: income - expenses },
+    { label: "Profit", amountCents: income - expenses },
   ];
   if (!funding) return rows;
   const period = funding.accountPeriod;

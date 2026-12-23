@@ -437,7 +437,7 @@ function displayColumns(report: TrustedReport): DisplayColumn[] {
       {
         align: "right",
         key: "netIncome",
-        label: "Net operating income",
+        label: "Profit",
         type: "value",
       },
     ];

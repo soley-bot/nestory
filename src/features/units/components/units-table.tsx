@@ -96,7 +96,7 @@ export function UnitsTable({
                   active={sort === "net_desc"}
                   align="right"
                   direction="descending"
-                  label="Net"
+                  label="Profit"
                   onClick={() => onSortChange("net_desc")}
                   sortLabel="Sort units by net"
                 />
@@ -267,7 +267,7 @@ function UnitRow({ onSelectUnit, unit }: {
           <dd className="font-semibold tabular-nums [overflow-wrap:anywhere]">{unit.rentDisplay ? formatMoneyWithSymbol(unit.rentDisplay.primary) : unit.rentLabel}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">Net</dt>
+          <dt className="text-xs text-muted-foreground">Profit</dt>
           <dd className="font-semibold tabular-nums [overflow-wrap:anywhere]">{formatMoneyWithSymbol(unit.ledgerNetDisplay.primary)}</dd>
         </div>
       </dl>

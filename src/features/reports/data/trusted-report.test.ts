@@ -11,7 +11,7 @@ import {
 
 type TrustedReportInput = Parameters<typeof buildTrustedReport>[0];
 
-describe("Monthly Unit Profit & Loss", () => {
+describe("Profit & loss", () => {
   it("includes a retained key credit once in property and unit income, with a credit detail and source link", () => {
     const input = reportInput();
     input.ownerProfitLossEvents!.push(event("key", {
@@ -117,7 +117,7 @@ describe("Monthly Unit Profit & Loss", () => {
     expect(report).toMatchObject({
       exportFilenameBase: "unit-profit-loss",
       kind: "unit-profit-loss",
-      title: "Monthly Unit Profit & Loss",
+      title: "Profit & loss",
     });
     expect(report.rows).toHaveLength(2);
     expect(report.rows[0]).toMatchObject({

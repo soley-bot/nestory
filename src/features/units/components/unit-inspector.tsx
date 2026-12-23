@@ -102,7 +102,7 @@ export function UnitInspector({
               <span className="text-lg font-semibold">{unit.rentLabel}</span>
             )}
           </FactCard>
-          <FactCard label="Money in minus out">
+          <FactCard label="Profit (money in minus money out)">
             <MoneyDisplay size="large" value={unit.ledgerNetDisplay} />
           </FactCard>
           <FactCard label="Lease">

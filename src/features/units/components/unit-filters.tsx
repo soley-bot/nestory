@@ -204,7 +204,7 @@ export function UnitFilters({
                           { label: "Unit", value: "unit_asc" },
                           { label: "Occupancy", value: "status_asc" },
                           { label: "Rent", value: "rent_desc" },
-                          { label: "Money in minus out", value: "net_desc" },
+                          { label: "Profit (money in minus money out)", value: "net_desc" },
                         ]}
                         value={selectedQuery.sort}
                       />

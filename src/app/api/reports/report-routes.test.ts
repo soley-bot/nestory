@@ -162,7 +162,7 @@ describe("report export routes", () => {
 
       expect(response.status).toBe(409);
       expect(await response.text()).toBe(
-        "Official Owner Statement artifact is unavailable.",
+        "Owner statement artifact is unavailable.",
       );
       expect(captureUnexpectedServerError).toHaveBeenCalledWith(
         failure,

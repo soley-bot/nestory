@@ -56,7 +56,7 @@ describe("Shared report results table", () => {
 
     const title = screen.getByRole("heading", {
       level: 2,
-      name: "Monthly Unit Profit & Loss",
+      name: "Profit & loss",
     });
     const heading = title.parentElement;
     const rowCount = within(heading!).getByText("1 scope");
@@ -86,7 +86,7 @@ describe("Shared report results table", () => {
     renderReport({ report });
 
     const bodyRows = screen
-      .getByRole("table", { name: "Monthly Unit Profit & Loss" })
+      .getByRole("table", { name: "Profit & loss" })
       .querySelectorAll("tbody > tr");
 
     expect(bodyRows).toHaveLength(2);
@@ -270,7 +270,7 @@ function unitProfitLossReport(): TrustedReport {
         value: "1",
       },
     ],
-    title: "Monthly Unit Profit & Loss",
+    title: "Profit & loss",
     totalsTraceLabel: "Totals trace to 2 unit-linked ledger rows.",
   };
 }

@@ -257,7 +257,7 @@ export async function getRentReport({
 
   if (viewQuery.report === "rent-roll") {
     if (properties.some(property => !property.rental_structure)) {
-      throw new Error("Rental structure is unavailable in the report scope.");
+      throw new Error("We could not tell how a property is rented.");
     }
     const rentalSpaces = [
       ...filteredUnits.map((unit) => ({

@@ -205,7 +205,7 @@ describe("PropertyAccountPage", () => {
     });
 
     expect(screen.queryByRole("heading", { name: "Legacy property account" })).toBeNull();
-    const heading = screen.getByRole("heading", { name: "Property account" });
+    const heading = screen.getByRole("heading", { name: "Owner account" });
     expect(heading).toBeTruthy();
     expect(heading.closest("header")?.className).toContain("px-4");
     expect(heading.closest("header")?.className).toContain("sm:px-6");
@@ -230,7 +230,7 @@ describe("PropertyAccountPage", () => {
     expect(
       within(position).getByText("Owner funds held by IPS Property Management"),
     ).toBeTruthy();
-    expect(within(position).getByText("Available to distribute")).toBeTruthy();
+    expect(within(position).getByText("Ready to pay")).toBeTruthy();
     expect(within(position).getByText("Cash collected by owner")).toBeTruthy();
     expect(within(position).queryByText("Cash currently in Nestory custody")).toBeNull();
     expect(

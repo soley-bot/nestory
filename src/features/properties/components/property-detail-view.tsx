@@ -440,7 +440,7 @@ function PropertyOverviewWorkspace({
         <Detail label="Active lease" value={activeLeaseLabel} />
         <Detail label="Monthly rent" moneyValue={property.monthlyRentDisplay} />
         <Detail
-          label={`NOI / ${property.financialSummary.periodLabel}`}
+          label={`Profit / ${property.financialSummary.periodLabel}`}
           moneyValue={property.financialSummary.noiDisplay}
         />
       </dl>
@@ -936,7 +936,7 @@ function PropertyRentalStructureSetup({ propertyId }: { propertyId: string }) {
       className="mt-5 border-y border-border py-5"
     >
       <input name="propertyId" type="hidden" value={propertyId} />
-      <h2 className="text-base font-semibold">Rental structure</h2>
+      <h2 className="text-base font-semibold">Rented as</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           disabled={pending}

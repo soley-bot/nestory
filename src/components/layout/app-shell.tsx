@@ -96,10 +96,10 @@ const PEOPLE_CHILDREN = [
 ] satisfies readonly GlobalDestinationChild[];
 
 const FINANCE_CHILDREN = [
-  { href: "/finance", label: "Portfolio review", routes: ["/finance"] },
+  { href: "/finance", label: "To do", routes: ["/finance"] },
   {
     href: "/rent-income",
-    label: "Rent & collections",
+    label: "Rent",
     routes: ["/rent-income"],
   },
   { href: "/bills-expenses", label: "Expenses", routes: ["/bills-expenses"] },
@@ -574,14 +574,14 @@ export function AppShell({
                         <SidebarMenuButton
                           asChild
                           className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
-                          tooltip="Quick create"
+                          tooltip="Add"
                         >
                           <Link
                             href="/properties?action=create"
                             prefetch={false}
                           >
                             <PlusCircle />
-                            <span>Quick create</span>
+                            <span>Add</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

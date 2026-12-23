@@ -4,7 +4,7 @@ import type { OwnerCloseBlocker, OwnerCloseData } from "./owner-close.types";
 
 describe("owner month and publication checks", () => {
   it.each([
-    ["financial_month_not_locked", "Lock the company month"],
+    ["financial_month_not_locked", "Close month"],
     ["owner_balance_period_missing", "Calculate month"],
     ["owner_balance_period_not_ready", "Calculate month"],
     ["owner_balance_component_count_invalid", "Calculate month"],

@@ -29,7 +29,7 @@ function explain(message: string) {
   if (/insufficient_authoritative_held_cash|underfund|insufficient.*cash/.test(message))
     return "There was not enough owner money on that date. Check the rent receipt or leave the amount owed to IPS.";
   if (/expense_timing_changed|already_reversed|fingerprint_drift|idempotency/.test(message))
-    return "This deduction has changed. Recheck the statement before editing it.";
+    return "This deduction has changed. Refresh the statement before editing it.";
   if (/expense_timing_closed|month_locked|period_closed/.test(message)) return "This month is closed. Reopen the month first, then try again.";
   if (/expense_timing_prior_cash/.test(message)) return "Match the earlier deductions first. Use this month’s funds if they cover the bill.";
   if (/expense_timing_invalid/.test(message)) return "Choose a valid deduction date. For next month, use the first rent receipt already assigned to the owner.";

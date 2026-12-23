@@ -164,7 +164,7 @@ describe("owner close checked actions", () => {
   it("returns a safe changed-prerequisite message from the real checked command", async () => {
     mocks.rpc.mockResolvedValueOnce({ error: { message: "owner_close_blocked" } });
     const result = await closeReportMonthAction(form({ closeReason: "Reviewed month", currency: "USD", monthStart: "2026-08-01", ownerPersonId: ownerId, propertyId, idempotencyKey: "report-close-stale" }));
-    expect(result).toEqual({ status: "error", message: "The month cannot close yet. Recheck and resolve the remaining preparation checks." });
+    expect(result).toEqual({ status: "error", message: "The month cannot close yet. Refresh and resolve the remaining preparation checks." });
     expect(mocks.requireClose).toHaveBeenCalledOnce();
     expect(mocks.rpc).toHaveBeenCalledOnce();
   });

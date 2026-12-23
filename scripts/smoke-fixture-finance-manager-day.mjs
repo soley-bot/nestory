@@ -377,7 +377,7 @@ async function gotoPath(page, baseUrl, route, stage) {
   });
   await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
   const pathName = new URL(page.url()).pathname;
-  if (!response?.ok() || ["/login", "/no-access"].includes(pathName)) {
+  if (!response?.ok() || ["/login", "/no-access", "/no-permission"].includes(pathName)) {
     throw new Error(formatFinanceManagerDayFailure(stage, "route did not load"));
   }
 }
@@ -511,7 +511,7 @@ async function assertOwnerStatementPublications(page, baseUrl, cwd) {
     "read-owner-statement-publications",
   );
   await requireVisible(
-    page.getByRole("heading", { name: "Official Owner Statements" }),
+    page.getByRole("heading", { name: "Owner statement" }),
     "read-owner-statement-publications",
   );
 }
@@ -785,7 +785,7 @@ async function assertReportExports(page, baseUrl) {
   await globalNavigation.getByRole("link", { name: "Reports", exact: true }).click();
   await page.waitForURL((url) => url.pathname === "/reports", { timeout: 20_000 });
   pass("navigate-to-reports");
-  await page.getByRole("link", { name: /Monthly Unit Profit & Loss/ }).click();
+  await page.getByRole("link", { name: /Profit & loss/ }).click();
   await page.waitForURL((url) => url.pathname === "/reports/unit-profit-loss", {
     timeout: 20_000,
   });
@@ -834,15 +834,15 @@ async function assertReportExpenseCorrection(page, baseUrl) {
 
 async function assertOtherIncomeTenantCharge(page, baseUrl) {
   await gotoPath(page, baseUrl, "/rent-income", "other-income-charge-source");
-  await page.getByRole("button", { name: "Bill tenant" }).click();
-  const dialog = page.getByRole("dialog", { name: "Bill tenant" });
+  await page.getByRole("button", { name: "Add charge" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add charge" });
   await dialog.getByRole("combobox", { name: "Lease" }).click();
   await page.getByRole("option").first().click();
   await dialog.getByRole("combobox", { name: "Category" }).click();
   await page.getByRole("option", { name: /Other income/i }).click();
   await dialog.getByLabel("Amount").fill("12.34");
   await dialog.getByLabel("Description").fill("Pilot other income acceptance");
-  await dialog.getByRole("button", { name: "Bill tenant" }).click();
+  await dialog.getByRole("button", { name: "Add charge" }).click();
   await requireVisible(page.getByText("Charge added.", { exact: true }), "other-income-charge-save");
   await gotoPath(page, baseUrl, "/rent-income?q=Other%20income", "other-income-charge-search");
   await requireVisible(page.getByText(/Other income/).first(), "other-income-charge-category");

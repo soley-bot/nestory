@@ -21,7 +21,7 @@ function mockDownload() {
   return {createObjectURL, revokeObjectURL, downloaded};
 }
 it("retains the report and explains download rejection with recovery controls", async () => {
-  const fetch = vi.fn(async () => new Response("Billing changed. Recheck this report.", {status: 409, headers: {"content-type": "text/plain"}}));
+  const fetch = vi.fn(async () => new Response("Billing changed. Refresh this report.", {status: 409, headers: {"content-type": "text/plain"}}));
   vi.stubGlobal("fetch", fetch);
   render(<><p>Selected property report</p><ReportExportMenu viewQuery={{report: "unit-profit-loss", month: "2026-10", propertyId: "all", unitId: "all", ownerPersonId: "all", status: "all", peopleArchiveState: "active", peopleView: "relationship"} as ReportsViewQuery} /></>);
   const user = userEvent.setup();
@@ -30,7 +30,7 @@ it("retains the report and explains download rejection with recovery controls", 
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", expect.stringContaining("Billing changed"));
   expect(screen.getByText("Selected property report")).toBeTruthy();
   expect(screen.getByRole("button", {name: "Retry download"})).toBeTruthy();
-  expect(screen.getByRole("button", {name: "Recheck report"})).toBeTruthy();
+  expect(screen.getByRole("button", {name: "Refresh report"})).toBeTruthy();
 });
 
 it.each([
@@ -52,7 +52,7 @@ it("rejects a successful response with a different Office MIME type", async () =
   vi.stubGlobal("fetch", vi.fn(async () => new Response("not a workbook", {headers: {"content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}})));
   render(<ReportExportMenu viewQuery={query} />);
   await chooseDownload("Excel workbook");
-  expect((await screen.findByRole("alert")).textContent).toContain("Recheck the report");
+  expect((await screen.findByRole("alert")).textContent).toContain("Refresh the report");
   expect(download.createObjectURL).not.toHaveBeenCalled();
 });
 

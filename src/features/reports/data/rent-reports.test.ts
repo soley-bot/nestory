@@ -150,7 +150,7 @@ describe("rent reporting", () => {
   it("fails closed when rental inventory metadata is unavailable", async () => {
     const scoped = context();
     delete scoped.properties[0].rental_structure;
-    await expect(getRentReport({ organizationId: "org", viewQuery: query({ report: "rent-roll" }), supabase: harness().client, financeContext: scoped })).rejects.toThrow("Rental structure is unavailable");
+    await expect(getRentReport({ organizationId: "org", viewQuery: query({ report: "rent-roll" }), supabase: harness().client, financeContext: scoped })).rejects.toThrow("how a property is rented");
   });
 
   it("enumerates vacant single-space properties without inventing units or leases", async () => {

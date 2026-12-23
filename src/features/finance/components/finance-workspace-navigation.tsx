@@ -20,7 +20,7 @@ const financeDestinations = {
   },
   finance: {
     href: "/finance",
-    label: "Portfolio review",
+    label: "To do",
     route: "/finance",
   },
   accounts: {
@@ -30,7 +30,7 @@ const financeDestinations = {
   },
   rent: {
     href: "/rent-income",
-    label: "Rent & collections",
+    label: "Rent",
     route: "/rent-income",
   },
 } as const;

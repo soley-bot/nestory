@@ -89,7 +89,7 @@ describe("unmounted, disabled local source/client/export integration",()=>{
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");expect(response.headers.get("X-Nestory-Report-Scope")).toBe("deposit-rent-only");
     const sheet=strFromU8(unzipSync(new Uint8Array(await response.arrayBuffer()))["xl/worksheets/sheet1.xml"]!);
     expect(sheet).toContain("Deposit rent settlements");expect(sheet).toContain("Rent settled from deposits");expect(sheet).toContain("USD 300.00");
-    expect(sheet).not.toContain(application);expect(sheet).toContain("No new bank payment");expect(sheet).not.toContain("Net operating income");
+    expect(sheet).not.toContain(application);expect(sheet).toContain("No new bank payment");expect(sheet).not.toMatch(/Net operating income|Profit &amp; loss/);
     expect(h.dependencies.membership).toHaveBeenCalledTimes(2);
     // The file names the property and unit in words, so it still makes sense once downloaded.
     expect(sheet).toContain("P1 Synthetic property, unit 1");expect(sheet).not.toContain(property);

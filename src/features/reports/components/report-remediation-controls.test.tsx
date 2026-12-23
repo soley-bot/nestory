@@ -68,7 +68,7 @@ describe("report remediation", () => {
     await screen.findByText("Enter a reason.");
     expect((screen.getByLabelText("Reason") as HTMLInputElement).value).toBe("draft");
     expect(refresh).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Recheck" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(refresh).toHaveBeenCalledOnce();
   });
 

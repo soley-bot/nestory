@@ -64,7 +64,7 @@ function DepositCustodyContent({ leaseId, accounts, onClose, onSuccess }: {
         <label className="grid gap-1.5 text-sm font-medium">Liability account<SelectControl ariaLabel="Custody liability account" name="account" onValueChange={() => setDirty(true)} required placeholder="Choose the liability account" options={accounts.map(row => ({ value: row.id, label: row.displayName }))}/></label>
         <label className="grid gap-1.5 text-sm font-medium">Verified on<DatePickerField ariaLabel="Custody verification date" name="date" businessDate={options.businessDate} required onValueChange={value => { setDirty(true); setDate(value); }}/></label>
         <label className="grid gap-1.5 text-sm font-medium">Full amount held (USD)<Input name="held" aria-label="Verified deposit held" inputMode="decimal" required pattern="[0-9]{1,12}\.[0-9]{2}" placeholder="0.00"/></label>
-        <label className="grid gap-1.5 text-sm font-medium">Evidence reference<Input name="evidence" aria-label="Custody evidence reference" required minLength={8} maxLength={200}/></label>
+        <label className="grid gap-1.5 text-sm font-medium">Where this number comes from<Input name="evidence" aria-label="Custody evidence reference" required minLength={8} maxLength={200}/></label>
         <Button type="submit" disabled={pending || !date || !custodian || !depositId}>Confirm existing deposit custody</Button>
       </FinancialForm> : <p>All available deposits already have confirmed custody.</p> : null}
       {original ? <div className="space-y-3 text-sm"><p>Original confirmation: USD {original.held}, {original.custodian === "ips" ? "held by IPS" : "held by the selected owner"}, verified on {original.date}. Evidence: {original.evidence}.</p>

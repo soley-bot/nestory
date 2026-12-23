@@ -33,7 +33,7 @@ it.skipIf(!packetPath)("assembles and renders the actual permission-checked repo
   const sheet = strFromU8(unzipSync(workbook)["xl/worksheets/sheet1.xml"]);
   for (const row of packets.snapshot.allocations) expect(sheet).toContain(row.application_id);
   expect(sheet).toContain("new bank receipt 0.00");
-  expect(sheet).not.toContain("Net operating income");
+  expect(sheet).not.toContain("Profit");
   if (process.env.DEPOSIT_EXPORT_OUTPUT_DIR) {
     mkdirSync(process.env.DEPOSIT_EXPORT_OUTPUT_DIR, { recursive: true });
     writeFileSync(join(process.env.DEPOSIT_EXPORT_OUTPUT_DIR, "synthetic-deposit-settlements.pdf"), pdf);

@@ -78,12 +78,12 @@ const leases: PageHelpContent = {
   purpose: "Check the tenant, lease dates, rent, and deposit.",
   steps: ["Search or filter the Leases list and open a lease.", "Review the tenant, unit, dates, and Rent & deposit section.", "Press Terminate lease, or open Rent & deposit."],
   example: "Open a lease and review its rent and deposit before recording new activity.",
-  questions: [{ question: "Where do I record rent payments?", answer: "Use Finance → Rent & collections and open the relevant tenant invoice." }, { question: "Why is an action unavailable?", answer: "The message under the button says why. If it says only an admin can do this, your login does not include it." }],
+  questions: [{ question: "Where do I record rent payments?", answer: "Use Finance → Rent and open the relevant tenant invoice." }, { question: "Why is an action unavailable?", answer: "The message under the button says why. If it says only an admin can do this, your login does not include it." }],
   related: [depositHelp],
 };
 
 const rent: PageHelpContent = {
-  title: "Rent & collections",
+  title: "Rent",
   purpose: "Review tenant invoices and record rent payments.",
   steps: ["Use the invoice filters to find the tenant and rent period.", "Open the invoice and review its outstanding amount.", "Press Record payment, enter the payment details, and save."],
   example: "Find the tenant's September invoice before recording the September payment.",
@@ -99,14 +99,14 @@ const finance: PageHelpContent = {
   title: "Finance",
   purpose: "Review rent, expenses, and owner accounts.",
   steps: ["Choose the finance section for the work you need to review.", "Use its filters and open the relevant source.", "Review details, then use an available action and check the saved result."],
-  example: "Open Rent & collections to find a tenant invoice, or Expenses to review a property cost.",
+  example: "Open Rent to find a tenant invoice, or Expenses to review a property cost.",
   questions: [{ question: "Why don't I see every action?", answer: "The message under the button says why. If it says only an admin can do this, your login does not include it." }, { question: "How do I check a transaction?", answer: "Open the transaction to see its source and history." }],
 };
 
 const expenses: PageHelpContent = {
   title: "Expenses",
   purpose: "Record and review property expenses and recoverable costs.",
-  steps: ["Find the expense with the filters and open it.", "Press Record property expense or Record recoverable cost.", "Complete the cost details, submit, and review the resulting status."],
+  steps: ["Find the expense with the filters and open it.", "Press Add expense or Add expense the tenant pays back.", "Complete the cost details, submit, and review the resulting status."],
   example: "Record a property repair with the correct property and files.",
   questions: [{ question: "Why isn't an expense approved yet?", answer: "Submitted expenses can require review. Check the status and available review action." }, { question: "How do I correct an expense?", answer: "The message under the button says why. If it says only an admin can do this, your login does not include it." }],
   terms: [{ term: "Recoverable cost", meaning: "A cost recorded for recovery from the responsible tenant or owner." }],
