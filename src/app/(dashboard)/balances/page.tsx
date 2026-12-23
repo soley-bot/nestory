@@ -146,6 +146,7 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
           key={`${selectedPropertyId}:${workflowOwner}:${selectedMonth}`}
           returnTo={workflowReturnHref}
           actorUserId={context.userId}
+          canApproveOwnZero={context.organizationId === PILOT_ORGANIZATION_ID}
           canReview={context.capabilities.canReviewOwnerOpeningBalance}
           canSubmitCorrection={context.capabilities.canRequestOwnerOpeningBalanceCorrection}
           canSubmitInitial={context.capabilities.canSubmitOwnerOpeningBalance}

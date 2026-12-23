@@ -49,6 +49,8 @@ const contributionPrefix = "urn:nestory:owner-contribution:";
 type OpeningBalanceScreenProps = {
   organizationName?: string;
   actorUserId: string;
+  /** Pilot only: a first starting balance of 0.00 needs no second person. */
+  canApproveOwnZero?: boolean;
   canReview: boolean;
   canSubmitCorrection: boolean;
   canSubmitInitial: boolean;
@@ -295,6 +297,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
         <OpeningDetailsModal
           organizationName={organizationName}
           actorUserId={props.actorUserId}
+          canApproveOwnZero={props.canApproveOwnZero}
           canReview={props.canReview}
           canSubmitCorrection={props.canSubmitCorrection}
           canSubmitInitial={props.canSubmitInitial}
@@ -335,6 +338,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
       ) : null}
       {setupIntent ? (
         <OwnerAccountSetupModal
+          canApproveZero={props.canReview && Boolean(props.canApproveOwnZero)}
           organizationName={organizationName}
           intent={setupIntent}
           labels={labels}
@@ -404,12 +408,14 @@ function OwnerAccountSetupRow({
 }
 
 function OwnerAccountSetupModal({
+  canApproveZero,
   organizationName,
   intent,
   labels,
   onClose,
   onSuccess,
 }: {
+  canApproveZero: boolean;
   intent: SetupIntent;
   organizationName: string;
   labels: { owners: Map<string, string>; properties: Map<string, string> };
@@ -450,6 +456,7 @@ function OwnerAccountSetupModal({
             const evidenceSha256 = await sha256Hex(
               new TextEncoder().encode(evidenceReference),
             );
+            const requestIds: string[] = [];
             for (const component of OWNER_BALANCE_COMPONENTS) {
               const formData = createFinancialFormData();
               formData.set("amount", isZero ? "0.00" : amounts[component]);
@@ -480,6 +487,27 @@ function OwnerAccountSetupModal({
                 setError(result.message);
                 return;
               }
+              requestIds.push(result.requestId);
+            }
+            if (isZero && canApproveZero) {
+              for (const requestId of requestIds) {
+                const formData = createFinancialFormData();
+                formData.set("decision", "approve");
+                formData.set("idempotencyKey", `owner-opening-zero:${requestId}`);
+                formData.set("requestId", requestId);
+                formData.set("reviewReason", "New owner starts at zero.");
+                const result = await reviewOwnerOpeningBalanceAction({}, formData);
+                if (result.status === "error") {
+                  router.refresh();
+                  onSuccess(
+                    "Starting balances saved, but not approved yet. Open each one and choose Approve.",
+                  );
+                  return;
+                }
+              }
+              router.refresh();
+              onSuccess("Owner account started at zero.");
+              return;
             }
             router.refresh();
             onSuccess("Starting balances submitted for review.");
@@ -490,7 +518,8 @@ function OwnerAccountSetupModal({
           <p className="text-sm leading-6 text-muted-foreground">
             Confirm that this owner account has no prior cash, reimbursements,
             owner debt, or security deposits held. All four starting balances will be
-            set to USD 0.00 and submitted together for review.
+            set to USD 0.00
+            {canApproveZero ? "." : " and submitted together for review."}
           </p>
         ) : (
           <>
@@ -632,6 +661,7 @@ function OpeningRow({
 function OpeningDetailsModal({
   organizationName,
   actorUserId,
+  canApproveOwnZero = false,
   canReview,
   canSubmitCorrection,
   canSubmitInitial,
@@ -643,6 +673,8 @@ function OpeningDetailsModal({
 }: {
   organizationName: string;
   actorUserId: string;
+  /** Pilot only: a first starting balance of 0.00 needs no second person. */
+  canApproveOwnZero?: boolean;
   canReview: boolean;
   canSubmitCorrection: boolean;
   canSubmitInitial: boolean;
@@ -658,6 +690,11 @@ function OpeningDetailsModal({
     currentRequest?.status === "rejected" ? currentRequest : null;
   const currentSubmitted =
     currentRequest?.status === "submitted" ? currentRequest : null;
+  const submittedByActor = currentSubmitted?.submittedBy === actorUserId;
+  const approvesOwnZero =
+    canApproveOwnZero &&
+    currentSubmitted?.requestKind === "initial" &&
+    Number(currentSubmitted.proposedAmount) === 0;
   const canResubmit =
     group.rosterState === "ready" &&
     currentRejected &&
@@ -846,24 +883,26 @@ function OpeningDetailsModal({
               </Button>
             ) : null}
             {currentSubmitted ? (
-              currentSubmitted.submittedBy === actorUserId ? (
+              submittedByActor && !approvesOwnZero ? (
                 <span className="self-center text-xs text-muted-foreground">
                   Independent review required
                 </span>
               ) : canReview ? (
                 <>
-                  <Button
-                    aria-label="Reject starting balance"
-                    onClick={() =>
-                      onReview({
-                        decision: "reject",
-                        request: currentSubmitted,
-                      })
-                    }
-                    variant="outline"
-                  >
-                    Reject
-                  </Button>
+                  {submittedByActor ? null : (
+                    <Button
+                      aria-label="Reject starting balance"
+                      onClick={() =>
+                        onReview({
+                          decision: "reject",
+                          request: currentSubmitted,
+                        })
+                      }
+                      variant="outline"
+                    >
+                      Reject
+                    </Button>
+                  )}
                   <Button
                     aria-label="Approve starting balance"
                     onClick={() =>
@@ -1171,7 +1210,7 @@ function ReviewFormModal({
 
   return (
     <Modal
-      description="Approval checks the evidence, ownership, month status, and independent review."
+      description="Approval checks the evidence, the owner's share, and that the month is open."
       onClose={onClose}
       open
       title={
