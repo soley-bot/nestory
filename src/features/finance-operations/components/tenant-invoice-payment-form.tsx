@@ -110,6 +110,11 @@ function TenantInvoicePaymentFormStateful({
   );
   const [receivingAccountId, setReceivingAccountId] = useState(defaultReceivingAccountId);
 
+  // Rent often arrives a few days before its month. Its own month is the usual choice.
+  const rentMonthStart = `${invoice.billingPeriodStart.slice(0, 7)}-01`;
+  const paidEarly = invoice.collectionRoute === "through_ips" && Boolean(receivedDate) && receivedDate < rentMonthStart;
+  const [keepRealMonth, setKeepRealMonth] = useState(false);
+
   const outstandingLines = invoice.lines.filter((line) => line.balanceDue > 0);
   const settlementDateLabel =
     invoice.collectionRoute === "through_ips"
@@ -245,6 +250,21 @@ function TenantInvoicePaymentFormStateful({
 
             </div>
           </Field>
+        ) : null}
+        {paidEarly ? (
+          <fieldset className="space-y-2 rounded-md border border-warning/40 bg-warning-soft/30 p-3 text-sm sm:col-span-2">
+            <legend className="sr-only">Month for this payment</legend>
+            <p>This bill is for {formatLeaseMonth(rentMonthStart, "long")}, but the money came earlier. Which month is it for?</p>
+            <label className="flex items-center gap-2">
+              <input type="radio" checked={!keepRealMonth} onChange={() => setKeepRealMonth(false)} />
+              {formatLeaseMonth(rentMonthStart, "long")} (usual). Saved on the 1st, with the real day in the note.
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" checked={keepRealMonth} onChange={() => setKeepRealMonth(true)} />
+              {formatLeaseMonth(receivedDate, "long")}. Shows on that month&apos;s owner statement.
+            </label>
+            {keepRealMonth ? null : <input name="saveInRentMonth" type="hidden" value={rentMonthStart} />}
+          </fieldset>
         ) : null}
         <Field label="Reference (optional)">
           <Input

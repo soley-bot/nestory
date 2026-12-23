@@ -321,6 +321,8 @@ export type LeasePaymentResolutionData = {
 };
 
 export type FinanceOperationsActionState = {
+  /** A new cost that probably counts twice. Sending the same text back saves it anyway. */
+  costWarning?: string;
   fieldErrors?: Record<string, string[] | undefined>;
   artifactHref?: string;
   artifactId?: string;

@@ -17,6 +17,7 @@ import type { ExistingCostLine } from "./monthly-file/cost-sheet";
 import type { RentFileBill } from "./monthly-file/rent-sheet";
 
 import { retainExpenseEvidence } from "./retain-expense-evidence";
+import { findCostWarning, readMonthCosts } from "./cost-warnings";
 import { flagEntryNotClear, readNotClearRequest, withNotClearMessage } from "./not-clear";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
@@ -68,7 +69,6 @@ import {
 // The API returns at most 1000 rows for one request, so every read below asks
 // for fewer than that and treats a full page as "too many", never as complete.
 const rentFileBillLimit = 500;
-const costFileLineLimit = 500;
 const fileReadPageLimit = 1000;
 const uuid = z
   .string()
@@ -511,28 +511,21 @@ function bulkRentError(error: DatabaseErrorLike, where: string) {
   return databaseErrorText(error, where, bulkRentRules, bulkRentUnconfirmed);
 }
 
-/** Read-only: cost lines already in the books on one paid date, so a file line is not added twice. */
+/** Read-only: cost lines already in the books in the month of the paid date, so a file line is not added twice. */
 export async function previewCostFileAction(paidDate: string): Promise<{ data: ExistingCostLine[]; revision: number } | { error: string }> {
   const context = await requireFinanceSubmissionContext();
   if (!date.safeParse(paidDate).success) return { error: "Choose a valid date." };
   const supabase = await createSupabaseServerClient();
-  const [posted, waiting, removed, closed] = await Promise.all([
-    supabase.from("finance_expense_items").select("amount, property_id, unit_id")
-      .eq("organization_id", context.organizationId).eq("paid_date", paidDate).is("archived_at", null).limit(costFileLineLimit + 1),
-    supabase.from("expense_submissions").select("internal_cost_amount, property_id, unit_id")
-      .eq("organization_id", context.organizationId).eq("expense_date", paidDate).eq("status", "submitted").limit(costFileLineLimit + 1),
+  const [saved, removed, closed] = await Promise.all([
+    readMonthCosts(supabase, context.organizationId, paidDate),
     supabase.from("finance_expense_items").select("id", { count: "exact", head: true })
       .eq("organization_id", context.organizationId).eq("paid_date", paidDate).not("archived_at", "is", null),
     supabase.from("expense_submissions").select("id", { count: "exact", head: true })
       .eq("organization_id", context.organizationId).eq("expense_date", paidDate).not("status", "in", "(submitted,approved)"),
   ]);
-  if (posted.error || waiting.error || removed.error || closed.error || removed.count === null || closed.count === null) return { error: "The costs in Nestory could not be loaded. Try again." };
-  if (posted.data.length > costFileLineLimit || waiting.data.length > costFileLineLimit) return { error: "This date has too many costs for one file." };
+  if (!saved || removed.error || closed.error || removed.count === null || closed.count === null) return { error: "The costs in Nestory could not be loaded. Try again." };
   return {
-    data: [
-      ...posted.data.map((row) => ({ amount: Number(row.amount), date: paidDate, propertyId: row.property_id, unitId: row.unit_id })),
-      ...waiting.data.map((row) => ({ amount: Number(row.internal_cost_amount), date: paidDate, propertyId: row.property_id, unitId: row.unit_id })),
-    ],
+    data: saved,
     // Grows when a cost on this date is rejected, cancelled or removed, so the same file lines can be sent again.
     revision: removed.count + closed.count,
   };
@@ -772,6 +765,11 @@ export async function setFinanceCategoryArchivedAction(
   };
 }
 
+function withRealPaidDay(reference: string | null | undefined, day: string) {
+  const paid = `(paid ${formatCalendarDate(day)})`;
+  return `${(reference ?? "").trim().slice(0, 159 - paid.length)} ${paid}`.trim();
+}
+
 export async function recordTenantInvoicePaymentAction(
   _state: FinanceOperationsActionState,
   formData: FormData,
@@ -785,15 +783,19 @@ export async function recordTenantInvoicePaymentAction(
   const allocationResult = parseAllocations(formData);
   if (!allocationResult.success) return validationError(allocationResult.error);
   const allocations = allocationResult.data;
+  // Rent paid a few days early belongs to its rent month. The real day stays in the note.
+  const rentMonthStart = formData.get("saveInRentMonth");
+  const early = typeof rentMonthStart === "string" && /^\d{4}-\d{2}-01$/.test(rentMonthStart)
+    && parsed.data.settlementDate < rentMonthStart ? rentMonthStart : null;
   const { data, error } = await supabase.rpc("record_tenant_invoice_payment_with_account", {
     p_allocations: allocations.length > 0 ? (allocations as Json) : null,
     p_amount: parsed.data.amount,
     p_idempotency_key: parsed.data.idempotencyKey,
     p_invoice_id: parsed.data.invoiceId,
     p_organization_id: context.organizationId,
-    p_received_date: parsed.data.settlementDate,
+    p_received_date: early ?? parsed.data.settlementDate,
     p_receiving_account_id: parsed.data.receivingAccountId,
-    p_reference: parsed.data.reference,
+    p_reference: early ? withRealPaidDay(parsed.data.reference, parsed.data.settlementDate) : parsed.data.reference,
   });
   if (error) return databaseActionError(error, "record_tenant_invoice_payment_with_account");
   const paymentId =
@@ -1052,6 +1054,12 @@ export async function submitExpenseAction(
     }
     if (replacement?.success && replacement.data.expectedStatus === "approved") await requireExpenseCorrectionContext();
     const supabase = await createSupabaseServerClient(formData);
+    if (!replacement && parsed.data.responsibility === "owner" && formData.get("costsAlreadyChecked") !== "1") {
+      const warning = await findCostWarning(supabase, context.organizationId, parsed.data.expenseDate, parsed.data.lines);
+      if (warning && formData.get("confirmedCostWarning") !== warning) {
+        return { costWarning: warning, message: "Not saved yet. Read the note above, then tick the box to save.", status: "error" };
+      }
+    }
     let evidenceDocumentId: string | null = null;
     try {
       if (hasEvidence) {

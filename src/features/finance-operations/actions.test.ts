@@ -60,6 +60,8 @@ const {
 
 vi.mock("./retain-expense-evidence", () => ({ retainExpenseEvidence: vi.fn().mockResolvedValue(null) }));
 
+const findCostWarning = vi.hoisted(() => vi.fn());
+vi.mock("./cost-warnings", () => ({ findCostWarning, readMonthCosts: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ unstable_rethrow: unstableRethrow }));
 vi.mock("@/lib/auth/context", () => ({
@@ -688,6 +690,22 @@ describe("tenant commercial document publication actions", () => {
       }
     },
   );
+
+  it("saves early rent on the 1st of its month and keeps the real day in the note", async () => {
+    const form = tenantPaymentForm();
+    form.set("settlementDate", "2026-12-28");
+    form.set("saveInRentMonth", "2027-01-01");
+    form.set("reference", "ABA 12");
+    await recordTenantInvoicePaymentAction({}, form);
+    const saved = rpc.mock.calls.find(([name]) => name === "record_tenant_invoice_payment_with_account")![1];
+    expect(saved.p_received_date).toBe("2027-01-01");
+    expect(saved.p_reference).toMatch(/^ABA 12 \(paid .*28.*\)$/);
+    rpc.mockClear();
+    form.set("settlementDate", "2027-01-03");
+    await recordTenantInvoicePaymentAction({}, form);
+    expect(rpc).toHaveBeenCalledWith("record_tenant_invoice_payment_with_account",
+      expect.objectContaining({ p_received_date: "2027-01-03", p_reference: "ABA 12" }));
+  });
 
   it("keeps explicit allocations as exact decimal strings and ignores only blank inputs", async () => {
     const form = tenantPaymentForm();
@@ -1362,6 +1380,20 @@ describe("expense approval actions", () => {
     expect(requireFinancePostingContext).toHaveBeenCalledWith("owner");
     expect(requireFinanceReversalContext).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledExactlyOnceWith("post_expense_transaction", expect.objectContaining({ p_organization_id: organizationId, p_pay_from_account_id: sourceId, p_responsibility: "owner" }));
+  });
+
+  it("does not save a cost that probably counts twice until staff confirm it", async () => {
+    const warning = "A cost of USD 25.00 for the same unit is already in Nestory.";
+    findCostWarning.mockResolvedValue(warning);
+    rpc.mockResolvedValue({ data: { transaction_id: submissionId }, error: null });
+    const form = directExpenseForm();
+    await expect(submitExpenseAction({}, form)).resolves.toMatchObject({ costWarning: warning, status: "error" });
+    form.set("confirmedCostWarning", "another warning");
+    await expect(submitExpenseAction({}, form)).resolves.toMatchObject({ costWarning: warning, status: "error" });
+    expect(rpc).not.toHaveBeenCalled();
+    form.set("confirmedCostWarning", warning);
+    await expect(submitExpenseAction({}, form)).resolves.toMatchObject({ status: "success" });
+    findCostWarning.mockReset();
   });
 
   it("posts a month-only expense on the 1st and lists it as Not clear", async () => {

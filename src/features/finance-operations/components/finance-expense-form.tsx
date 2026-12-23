@@ -493,6 +493,15 @@ function OwnerExpenseTransactionForm({
           <p className="mt-1">Available owner cash is applied; the remainder is due from the owner.</p>
         </details>}
       </section>
+      {state.costWarning ? (
+        <div className="space-y-2 rounded-md border border-warning/40 bg-warning-soft/30 p-3 text-sm" role="alert">
+          <p>{state.costWarning}</p>
+          <label className="flex items-start gap-2 font-medium">
+            <input key={state.costWarning} type="checkbox" name="confirmedCostWarning" value={state.costWarning} className="mt-1" />
+            This is a different cost. Save it.
+          </label>
+        </div>
+      ) : null}
       <ActionMessage state={state} />
     </RecordForm>
   );

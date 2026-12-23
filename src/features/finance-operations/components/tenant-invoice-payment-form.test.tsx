@@ -144,6 +144,20 @@ describe("TenantInvoicePaymentForm", () => {
     expect(actionMocks.recordTenantInvoicePaymentAction).not.toHaveBeenCalled();
   });
 
+  it("offers the rent month first when the money came before that month", () => {
+    const { container } = renderForm({ invoice: invoice({ billingPeriodStart: "2099-01-01", collectionRoute: "through_ips" }) });
+    expect(screen.getByText(/the money came earlier/)).not.toBeNull();
+    expect(valueOfNamedInput(container, "saveInRentMonth")).toBe("2099-01-01");
+    fireEvent.click(screen.getByRole("radio", { name: /Shows on that month/ }));
+    expect(container.querySelector('[name="saveInRentMonth"]')).toBeNull();
+  });
+
+  it("does not ask about the month for rent paid in its own month or collected by the owner", () => {
+    renderForm({ invoice: invoice({ billingPeriodStart: "2024-01-01", collectionRoute: "through_ips" }) });
+    renderForm({ invoice: invoice({ billingPeriodStart: "2099-01-01", collectionRoute: "direct_to_owner" }) });
+    expect(screen.queryByText(/the money came earlier/)).toBeNull();
+  });
+
   it("submits an IPS payment with the authoritative field names", () => {
     const { container } = renderForm({
       invoice: invoice({ collectionRoute: "through_ips" }),

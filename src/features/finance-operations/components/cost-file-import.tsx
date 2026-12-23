@@ -46,7 +46,7 @@ export function CostFileImport({
   );
   const [confirmedAccount, setConfirmedAccount] = useState(false);
   const [reference, setReference] = useState("");
-  const [skipped, setSkipped] = useState<Set<number>>(new Set());
+  const [choices, setChoices] = useState<Map<number, boolean>>(new Map());
   const [categories, setCategories] = useState<Map<number, string>>(new Map());
   const [results, setResults] = useState<GroupResult[]>([]);
   const [error, setError] = useState("");
@@ -72,7 +72,10 @@ export function CostFileImport({
     : [],
   [categories, date, existing, expenseAccounts, propertyOptions, sheetLines, unitOptions, vendors]);
   const ready = planned.filter((line) => line.status === "ready");
-  const picked = ready.filter((line) => !skipped.has(line.rowNumber));
+  // A line that is maybe already in Nestory is only added when staff tick it.
+  const isPicked = (line: (typeof planned)[number]) => choices.get(line.rowNumber) ?? !line.possibleRepeat;
+  const picked = ready.filter(isPicked);
+  const repeats = ready.filter((line) => line.possibleRepeat);
   const already = planned.filter((line) => line.status === "already");
   const notCosts = planned.filter((line) => line.status === "not_cost");
   const toCheck = planned.filter((line) => line.status === "review");
@@ -84,7 +87,7 @@ export function CostFileImport({
     setError("");
     setSheetLines([]);
     setInBooks(null);
-    setSkipped(new Set());
+    setChoices(new Map());
     setCategories(new Map());
     setFileName("");
     if (!file) return;
@@ -102,6 +105,7 @@ export function CostFileImport({
   }
 
   function chooseDate(value: string) {
+    setChoices(new Map());
     setDate(value);
     setConfirmedAccount(false);
     setError("");
@@ -131,6 +135,7 @@ export function CostFileImport({
           if (canPostExpense) form.set("confirmedPayFromAccountId", payFromAccountId);
           form.set("reference", reference.trim());
           form.set("responsibility", "owner");
+          form.set("costsAlreadyChecked", "1");
           return form;
         };
         let state = await submitExpenseAction({}, buildForm());
@@ -187,15 +192,12 @@ export function CostFileImport({
             <p role="status">
               {ready.length} ready · {already.length} already in Nestory · {notCosts.length} not costs · {toCheck.length} to check
             </p>
+            {repeats.length > 0 && <p role="alert">{repeats.length} {repeats.length === 1 ? "line is" : "lines are"} maybe already in Nestory on another day. {repeats.length === 1 ? "It is" : "They are"} not ticked.</p>}
             {ready.length > 0 && <div className="divide-y rounded-md border" aria-label="Lines ready to add">
               {ready.map((line) => <div key={line.rowNumber} className="grid gap-2 p-3 sm:grid-cols-[auto_1fr_15rem_auto] sm:items-start">
-                <input type="checkbox" className="mt-1" checked={!skipped.has(line.rowNumber)}
+                <input type="checkbox" className="mt-1" checked={isPicked(line)}
                   aria-label={`Add row ${line.rowNumber}: ${line.code} ${line.description}`}
-                  onChange={(event) => setSkipped((current) => {
-                    const next = new Set(current);
-                    if (event.target.checked) next.delete(line.rowNumber); else next.add(line.rowNumber);
-                    return next;
-                  })} />
+                  onChange={(event) => setChoices((current) => new Map(current).set(line.rowNumber, event.target.checked))} />
                 <div className="min-w-0">
                   <strong>{line.code}{line.unitLabel && ` · ${line.unitLabel}`}</strong>
                   <p className="break-words">{line.description}</p>

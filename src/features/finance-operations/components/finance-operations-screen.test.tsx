@@ -4746,7 +4746,7 @@ describe("FinanceOperationsScreen", () => {
     const user = userEvent.setup();
     const input = data();
     input.positions[0].availableWithdrawal = 0;
-    input.accountEntries = [{ id: "composite-row", sourceWithdrawalId: "actual-withdrawal", source: { kind: "distribution", id: "actual-withdrawal", reference: null }, amount: 50, category: "withdrawal", createdAt: "2026-09-01", date: "2026-09-01", label: "Pay owner", note: null, propertyId: "property-1", runningBalance: 0, sourceType: "property_withdrawal" }];
+    input.accountEntries = [{ id: "composite-row", sourceWithdrawalId: "actual-withdrawal", source: { kind: "distribution", id: "actual-withdrawal", reference: null }, amount: 50, category: "withdrawal", createdAt: "2026-09-01", date: "2026-09-01", label: "Owner distribution", note: null, propertyId: "property-1", runningBalance: 0, sourceType: "property_withdrawal" }];
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordOwnerCash: true, canCorrectFinance: true })} organizationName="Sokha Property Services" selectedPropertyId="property-1" view="account" />);
     expect(screen.getByRole("button", { name: "Record owner contribution" })).not.toBeNull();
     await user.click(screen.getByRole("button", { name: /Actions for Owner distribution/ }));
