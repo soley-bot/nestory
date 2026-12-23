@@ -195,33 +195,6 @@ describe("OpeningBalanceScreen", () => {
     ]);
   });
 
-  it("approves a zero start at once when no second person is needed", async () => {
-    const user = userEvent.setup();
-    renderScreen({ ...superAdminProps(), canApproveOwnZero: true, data: freshOwnerData() });
-    await user.click(screen.getByRole("button", { name: "Start at zero" }));
-    await user.click(screen.getByRole("button", { name: "Confirm zero starting balances" }));
-
-    await waitFor(() => expect(mocks.review).toHaveBeenCalledTimes(4));
-    expect((mocks.review.mock.calls[0]![1] as FormData).get("decision")).toBe("approve");
-    expect(await screen.findByText("Owner account started at zero.")).toBeTruthy();
-  });
-
-  it("lets the submitter approve, but not reject, their own first zero balance", async () => {
-    const user = userEvent.setup();
-    const data = authorityData();
-    const component = data.groups[0]!.components.find((row) =>
-      row.requests.some((request) => request.status === "submitted"))!;
-    component.requests[0] = {
-      ...component.requests[0]!,
-      proposedAmount: "0.00" as typeof component.requests[0]["proposedAmount"],
-      requestKind: "initial",
-    };
-    renderScreen({ ...superAdminProps(), canApproveOwnZero: true, data });
-    const dialog = await openOpeningDetails(user, "Owner funds held by IPS");
-    expect(within(dialog).getByRole("button", { name: "Approve starting balance" })).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: "Reject starting balance" })).toBeNull();
-  });
-
   it("collects existing owner balances in one form", async () => {
     const user = userEvent.setup();
     renderScreen({

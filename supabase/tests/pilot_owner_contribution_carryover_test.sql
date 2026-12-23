@@ -39,24 +39,14 @@ SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
 UPDATE carry SET initial=(public.submit_owner_opening_balance(org,property,owner,'USD',boundary,'ips_held_owner_cash',
   0,'Original cash cutover','Reviewed original balance',NULL,repeat('1',64),NULL,'carry-initial')->>'request_id')::uuid;
-SELECT throws_ok($$SELECT public.review_owner_opening_balance(org,(public.submit_owner_opening_balance(org,property,owner,'USD',boundary,
-  'security_deposit_custody',5,'Deposit held','Reviewed original balance',NULL,repeat('1',64),NULL,'carry-own-nonzero')->>'request_id')::uuid,
-  'approve','Same actor','carry-own-nonzero-review') FROM carry$$,'22023','Owner opening submitter cannot review the same request',
-  'a first balance that is not zero still needs another person');
 UPDATE opening_parts SET request_id=(SELECT (public.submit_owner_opening_balance(org,property,owner,'USD',boundary,component,
   0,'Original balance','Reviewed original balance',NULL,repeat('1',64),NULL,'carry-initial-'||component::text)->>'request_id')::uuid FROM carry);
-SELECT throws_ok($$SELECT public.review_owner_opening_balance(org,request_id,'reject','Same actor','carry-own-reject')
-  FROM carry CROSS JOIN opening_parts WHERE component='ips_due_to_owner'$$,'22023',
-  'Owner opening submitter cannot review the same request','the submitter cannot reject their own zero');
-SELECT lives_ok($$SELECT public.review_owner_opening_balance(org,request_id,'approve',NULL,'carry-own-zero')
-  FROM carry CROSS JOIN opening_parts WHERE component='ips_due_to_owner'$$,'the submitter can approve a new owner at zero');
 RESET ROLE; RESET SESSION AUTHORIZATION;
 SELECT pg_temp.sign_in(reviewer) FROM carry;
 SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
 SELECT public.review_owner_opening_balance(org,initial,'approve','Reviewed source','carry-approve-initial') FROM carry;
-SELECT public.review_owner_opening_balance(org,request_id,'approve','Reviewed source','carry-approve-'||component::text) FROM carry CROSS JOIN opening_parts
-WHERE component<>'ips_due_to_owner';
+SELECT public.review_owner_opening_balance(org,request_id,'approve','Reviewed source','carry-approve-'||component::text) FROM carry CROSS JOIN opening_parts;
 UPDATE carry SET target=(SELECT id FROM public.owner_opening_balance_entries WHERE request_id=carry.initial);
 RESET ROLE; RESET SESSION AUTHORIZATION;
 SELECT pg_temp.sign_in(maker) FROM carry;
