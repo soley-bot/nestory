@@ -369,9 +369,9 @@ function getPropertyRecordPanelContent({
 
         {needsWholePropertyLease && onCreateLease ? (
           <div className="mt-5 border-y border-border py-5">
-            <h2 className="text-base font-semibold">Create the property Lease</h2>
+            <h2 className="text-base font-semibold">Add the lease</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              This Lease belongs directly to the Property. No Unit is needed.
+              This property is rented as one whole place, so it needs no unit.
             </p>
             <Button className="mt-4" onClick={onCreateLease}>
               <ScrollText size={14} />

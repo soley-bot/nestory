@@ -24,7 +24,7 @@ export function AddLeasePanel({
   });
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 px-4 py-5 sm:px-5">
       <SearchInput
         aria-label="Search units"
         onChange={(event) => setQuery(event.target.value)}

@@ -11,6 +11,8 @@ type NewLeaseRelationshipInput = {
   recordSource: "imported_explicit" | "operator_confirmed";
   scheduledMoveInDate?: string;
   scheduledMoveOutDate?: string;
+  /** A company signs the lease but does not live there, so nobody is recorded as living there. */
+  tenantIsCompany?: boolean;
   tenantPersonId: string;
 };
 
@@ -121,7 +123,7 @@ function buildActualOccupancyEvidence(input: NewLeaseRelationshipInput) {
   return {
     actualMoveIn,
     actualMoveOut,
-    participants: [
+    participants: input.tenantIsCompany ? [] : [
       {
         endedOn: isCurrent ? openBoundary() : boundary(input.actualMoveOutDate),
         lifecycle:

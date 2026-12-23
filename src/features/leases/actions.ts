@@ -457,6 +457,14 @@ export async function createLeaseAction(
     parsed.data,
     idempotencyKey,
   );
+  const tenant = parsed.data.actualMoveInDate
+    ? await supabase
+        .from("people")
+        .select("party_type")
+        .eq("organization_id", context.organizationId)
+        .eq("id", parsed.data.tenantPersonId)
+        .maybeSingle()
+    : null;
   // The database starts a whole-property lease in two steps: save, then start.
   const startAfterSaving = parsed.data.status === "active" && !parsed.data.unitId;
   const { data: relationshipResult, error } = await supabase.rpc(
@@ -473,6 +481,7 @@ export async function createLeaseAction(
         recordSource: "operator_confirmed",
         scheduledMoveInDate: parsed.data.scheduledMoveInDate || undefined,
         scheduledMoveOutDate: parsed.data.scheduledMoveOutDate || undefined,
+        tenantIsCompany: tenant?.data?.party_type === "company",
         tenantPersonId: parsed.data.tenantPersonId,
       }),
     },

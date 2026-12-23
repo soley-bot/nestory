@@ -1,10 +1,10 @@
-import { z } from "zod";
 import { getLeaseBillingFormConfig } from "@/features/leases/data/leases";
 import { getPersonSelectOptions } from "@/features/people/data/person-options";
 import { getPropertyOwnerOptions } from "@/features/properties/data/properties";
 import type { PropertyFormOptionsResponse } from "@/features/properties/property-form-options.types";
 import { getCurrentUser, getWorkspaceMembershipForUser } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
+import { postgresUuid } from "@/lib/validation/postgres-uuid";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,7 +13,7 @@ const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
 export async function GET(request: Request, { params }: { params: Promise<{ propertyId: string }> }) {
   const { propertyId } = await params;
   const mode = new URL(request.url).searchParams.get("mode");
-  if (!z.uuid().safeParse(propertyId).success || (mode !== "edit" && mode !== "lease")) {
+  if (!postgresUuid("Form unavailable.").safeParse(propertyId).success || (mode !== "edit" && mode !== "lease")) {
     return errorResponse("Form unavailable.", 400);
   }
   try {
