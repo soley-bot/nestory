@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialFormCancel, FinancialForm, FinancialReportBoundary, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 import { DayOrMonthField, NotClearField } from "./not-clear-fields";
@@ -822,12 +823,12 @@ function getScreen(
           return <>
           {props.canRecordPayments ? <>
             <Button onClick={() => openModal({ mode: "manual-charge", transactionScope, transactionMonth: month, lease: leases.length === 1 ? leases[0] : undefined })}>Add charge</Button>
-            <Button variant="outline" disabled={!openInvoices.length} onClick={() => openModal({ mode: "payment", transactionScope, transactionMonth: month, invoice: openInvoices.length === 1 ? openInvoices[0] : undefined, canChooseAnother: true })}>Receive payment</Button>
+            <ReasonButton variant="outline" reason={!openInvoices.length && "No unpaid rent bills"} onClick={() => openModal({ mode: "payment", transactionScope, transactionMonth: month, invoice: openInvoices.length === 1 ? openInvoices[0] : undefined, canChooseAnother: true })}>Receive payment</ReasonButton>
           </> : null}
           {props.canSubmitExpense ? <Button variant="outline" onClick={() => openDrawer({ mode: "expense", initialResponsibility: "owner", fixedScope: transactionScope })}>Add expense</Button> : null}
           {props.canRecordOwnerCash && position?.ownerPersonId ? <>
             <OwnerContributionControl units={props.unitOptions} unitId={effectiveScope.unitId} selectedMonth={month} canRecordOwnerCash propertyId={position.propertyId} ownerPersonId={position.ownerPersonId} ownerLabel={position.ownerLabel} />
-            {!effectiveScope.unitId ? <Button variant="outline" disabled={position.availableWithdrawal <= 0} onClick={() => openModal({ mode: "withdrawal", position })}>Pay owner</Button> : null}
+            {!effectiveScope.unitId ? <ReasonButton variant="outline" reason={position.availableWithdrawal <= 0 && "Nothing to pay the owner now"} onClick={() => openModal({ mode: "withdrawal", position })}>Pay owner</ReasonButton> : null}
           </> : null}
         </>; }}
       />,
@@ -1910,7 +1911,7 @@ function HistoricalRentRecoveryForm({
         <span className="text-xs text-muted-foreground">
           Each lease has one rent invoice per billing month.
         </span>
-        <SubmitButton disabled={!fixedLease && !selectedLeaseId} label="Generate selected month" />
+        <SubmitButton reason={!fixedLease && !selectedLeaseId && "Choose a lease first."} label="Generate selected month" />
       </FormFooter>
     </FinancialForm>
   );
@@ -3694,10 +3695,10 @@ function ExpenseReviewForm({
       <FormFooter>
         <span />
         <SubmitButton
-          disabled={
-            (decision === "reject" && reason.trim().length < 3) ||
-            (decision === "approve" && !fundingSourceConfirmed) ||
-            (needsFundingSource && !payFromAccountId)
+          reason={
+            needsFundingSource && !payFromAccountId ? "Choose the account that paid."
+              : decision === "approve" && !fundingSourceConfirmed ? "Tick the box to confirm the account."
+                : decision === "reject" && reason.trim().length < 3 && "Write why you reject it."
           }
           label={
             decision === "approve" ? "Approve paid cost" : "Reject paid cost"
@@ -3774,7 +3775,7 @@ function ExpenseReversalForm({
       <FormFooter>
         <span />
         <SubmitButton
-          disabled={reason.trim().length < 3}
+          reason={reason.trim().length < 3 && "Write why, at least 3 letters."}
           label="Reverse expense"
         />
       </FormFooter>
@@ -4171,7 +4172,7 @@ function ManualTenantChargeForm({
         <FinancialFormCancel onClick={onClose} type="button" variant="outline">
           Cancel
         </FinancialFormCancel>
-        <SubmitButton label="Add charge" disabled={!invoiceContext.ready || rentBelongsOnRentBill} />
+        <SubmitButton label="Add charge" disabled={rentBelongsOnRentBill} reason={!rentBelongsOnRentBill && !invoiceContext.ready && "Choose a lease first."} />
       </FormFooter>
     </FinancialForm>
   );

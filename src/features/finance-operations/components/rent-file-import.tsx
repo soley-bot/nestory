@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -137,7 +138,7 @@ export function RentFileImport({ payFromAccounts, propertyOptions, unitOptions }
   const withoutReceipt = results.filter((result) => result.receiptMissing);
 
   return <>
-    <Button type="button" variant="outline" disabled={!available} onClick={() => setOpen(true)}>Add rent from Excel</Button>
+    <ReasonButton type="button" variant="outline" reason={!available && "Money entry is paused. Reload the page."} onClick={() => setOpen(true)}>Add rent from Excel</ReasonButton>
     <Modal open={open} size="wide" title={phase === "results" ? "Rent from Excel: result" : "Add rent from Excel"} onClose={close}>
       <div className="space-y-4 p-4 text-sm">
         {phase === "choose" && <>
@@ -187,9 +188,9 @@ export function RentFileImport({ payFromAccounts, propertyOptions, unitOptions }
               </label>}
               <ModalFooter className="-mx-4 -mb-4">
                 <strong aria-live="polite">{picked.length} selected · {formatMoney(Number(costLinesTotal(picked)))}</strong>
-                <Button type="button" disabled={!canSend} onClick={() => void send()}>
+                <ReasonButton type="button" reason={canSend ? null : !available ? "Money entry is paused. Reload the page." : !picked.length ? "Choose at least one row." : !account ? "Choose the account that received the money." : "Tick the box to confirm the account."} onClick={() => void send()}>
                   Record {picked.length} {picked.length === 1 ? "payment" : "payments"}
-                </Button>
+                </ReasonButton>
               </ModalFooter>
             </>}
           </>}

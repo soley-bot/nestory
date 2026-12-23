@@ -55,7 +55,7 @@ function renderImport(canPostExpense: boolean) {
 
 async function openFile() {
   vi.mocked(previewCostFileAction).mockResolvedValue({ data: [{ amount: 18, date: "2026-11-02", propertyId: "p1", unitId: "u1" }], revision: 2 });
-  fireEvent.click(screen.getByRole("button", { name: "Add costs from Excel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add expenses from Excel" }));
   fireEvent.change(screen.getByLabelText("Monthly Excel file"), { target: { files: [monthlyFile()] } });
   await screen.findByText(/November\.xlsx · 4 lines/);
   fireEvent.change(screen.getByLabelText("Paid date for all lines"), { target: { value: "2026-11-02" } });
@@ -111,7 +111,7 @@ it("shows the busy message with the rows of the group that was not saved", async
 it("does not offer to post until it knows what is already in Nestory", async () => {
   vi.mocked(previewCostFileAction).mockResolvedValue({ error: "The costs in Nestory could not be loaded. Try again." });
   renderImport(true);
-  fireEvent.click(screen.getByRole("button", { name: "Add costs from Excel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add expenses from Excel" }));
   fireEvent.change(screen.getByLabelText("Monthly Excel file"), { target: { files: [monthlyFile()] } });
   await screen.findByText(/November\.xlsx · 4 lines/);
   fireEvent.change(screen.getByLabelText("Paid date for all lines"), { target: { value: "2026-12-02" } });

@@ -88,7 +88,7 @@ describe("PropertySetupScreen", () => {
   it.each([1, 2, 3] as const)("keeps existing selection available without creation rights at step %s", (step) => {
     render(<PropertySetupScreen data={data} step={step} />);
     expect(screen.queryByRole("button", { name: /Create new|Add unit/ })).toBeNull();
-    expect(screen.getAllByText("Choose an existing record, or ask a team member with permission to create one.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Choose one from the list. Your login cannot add a new one.").length).toBeGreaterThan(0);
     if (step === 3) {
       fireEvent.click(screen.getByRole("button", { name: "Use existing lease" }));
       expect(navigation.replace.mock.calls[0][0]).toContain("leaseId=lease-1");

@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { blockedControl, reportActionFailure, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialDraftBoundary, FinancialForm, FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 
@@ -813,8 +814,8 @@ function LeaseDepositPanel({
       {canUseForRent || canConfirmCustody ? <section aria-label="Deposit rent settlement" className="space-y-3 border-t border-border pt-4">
         <p className="text-sm text-muted-foreground">Use confirmed deposit money to settle issued rent. The deposit balance and rent due change together; no new bank payment is recorded.</p>
         <div className="flex flex-wrap gap-2">
-          {canUseForRent ? <Button disabled={pending || depositDraftActive} type="button" onClick={onUseForRent}>Use deposit for rent</Button> : null}
-          {canConfirmCustody ? <Button disabled={pending || depositDraftActive} type="button" variant="outline" onClick={onConfirmCustody}>Confirm deposit custody</Button> : null}
+          {canUseForRent ? <ReasonButton disabled={pending} reason={!pending && depositDraftActive && "Save or close the open deposit form first."} type="button" onClick={onUseForRent}>Use deposit for rent</ReasonButton> : null}
+          {canConfirmCustody ? <ReasonButton disabled={pending} reason={!pending && depositDraftActive && "Save or close the open deposit form first."} type="button" variant="outline" onClick={onConfirmCustody}>Confirm deposit custody</ReasonButton> : null}
         </div>
         {depositDraftActive ? <p className="text-sm text-muted-foreground">Save this deposit activity or cancel the draft before opening another deposit action.</p> : null}
       </section> : null}
@@ -1653,7 +1654,7 @@ function HistoricalRentCorrectionPreviewPanel({
             <span className="inline-flex" {...(!previewPending && !applyPending && reason.trim().length < 8
               ? blockedControl(correctedManagementFeeAmount !== undefined ? "management_fee" : "rent_correction", "required_field")
               : {})}>
-            <Button disabled={previewPending || applyPending || reason.trim().length < 8} type="submit" variant={correctedManagementFeeAmount !== undefined ? "default" : "destructive"}>
+            <ReasonButton disabled={previewPending || applyPending} reason={!previewPending && !applyPending && reason.trim().length < 8 && "Write why, at least 8 letters."} type="submit" variant={correctedManagementFeeAmount !== undefined ? "default" : "destructive"}>
               {applyPending
                 ? "Applying..."
                 : correctedManagementFeeAmount !== undefined
@@ -1661,7 +1662,7 @@ function HistoricalRentCorrectionPreviewPanel({
                   : currentMonthOnly
                     ? "Save this month's rent"
                     : "Apply historical correction"}
-            </Button>
+            </ReasonButton>
             </span>
           </div>
         </GuardedFinancialForm>
@@ -2199,9 +2200,9 @@ function LeaseActivationModal({
 
         <div className="flex justify-end gap-2 border-t border-border pt-4">
           <GuardedCancelButton onClose={onClose} />
-          <Button disabled={pending || (outcome === "staying" && expiredTerm && !canRenew)} type="submit">
+          <ReasonButton disabled={pending} reason={!pending && outcome === "staying" && expiredTerm && !canRenew && "Your login cannot renew leases."} type="submit">
             {pending ? "Saving..." : outcome === "completed" ? "Record ended lease" : expiredTerm ? "Renew and activate" : "Activate lease"}
-          </Button>
+          </ReasonButton>
         </div>
       </GuardedFinancialForm>
     </Modal>

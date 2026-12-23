@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { FinancialForm, FinancialReportBoundary, useFinancialFormData } from "@/lib/finance/financial-write-provider";
 import { UploadFileInput } from "@/components/ui/upload-file-input";
 import Link from "next/link";
@@ -1133,9 +1134,9 @@ function OpeningFormModal({
             <Button onClick={onClose} type="button" variant="ghost">
               Cancel
             </Button>
-            <Button disabled={pending || !evidenceHash} type="submit">
+            <ReasonButton disabled={pending} reason={!pending && !evidenceHash && "Add a file, or say where this number comes from."} type="submit">
               {pending ? "Submitting…" : "Send for approval"}
-            </Button>
+            </ReasonButton>
           </div>
         </FinancialForm>
       </div>

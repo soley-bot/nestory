@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { FinancialForm } from "@/lib/finance/financial-write-provider";
 
 import Link from "next/link";
@@ -290,8 +291,9 @@ export function PropertySetupScreen({
                   <ArrowLeft size={14} />
                   Back
                 </Button>
-                <Button
-                  disabled={pending || highestStep <= step}
+                <ReasonButton
+                  disabled={pending}
+                  reason={!pending && highestStep <= step && "Finish this step first."}
                   onClick={() =>
                     navigate(selection, (step + 1) as PropertySetupStep)
                   }
@@ -299,7 +301,7 @@ export function PropertySetupScreen({
                 >
                   Continue
                   <ArrowRight size={14} />
-                </Button>
+                </ReasonButton>
               </footer>
             ) : null}
           </main>
@@ -540,7 +542,7 @@ function TenantLeaseStep({
           </div>
         ) : null}
         <OrCreateButton
-          disabled={!selection.tenantId || Boolean(openLeaseForUnit)}
+          reason={!selection.tenantId ? "Choose the tenant first." : Boolean(openLeaseForUnit) && "This unit already has an open lease."}
           label="Create new lease"
           onClick={onCreateLease}
         />
@@ -731,20 +733,20 @@ function SetupLeaseReview({ leaseId, returnTo }: { leaseId: string; returnTo: st
 }
 
 function OrCreateButton({
-  disabled = false,
   label,
   onClick,
+  reason,
 }: {
-  disabled?: boolean;
+  reason?: string | false;
   label: string;
   onClick?: () => void;
 }) {
-  if (!onClick) return <p className="text-sm text-muted-foreground">Choose an existing record, or ask a team member with permission to create one.</p>;
+  if (!onClick) return <p className="text-sm text-muted-foreground">Choose one from the list. Your login cannot add a new one.</p>;
   return (
-    <Button type="button" disabled={disabled} onClick={onClick} variant="secondary">
+    <ReasonButton type="button" onClick={onClick} reason={reason} variant="secondary">
       <Plus size={14} />
       {label}
-    </Button>
+    </ReasonButton>
   );
 }
 

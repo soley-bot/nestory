@@ -9,8 +9,8 @@ afterEach(cleanup);
 
 describe("popup sizing", () => {
   it("lets a modal grow to the screen height before its body scrolls", () => {
-    render(<Modal onClose={vi.fn()} open title="Add costs from Excel"><p>Lines</p></Modal>);
-    const dialog = screen.getByRole("dialog", { name: "Add costs from Excel" });
+    render(<Modal onClose={vi.fn()} open title="Add expenses from Excel"><p>Lines</p></Modal>);
+    const dialog = screen.getByRole("dialog", { name: "Add expenses from Excel" });
     expect(dialog.className).toContain("max-h-[min(calc(100dvh-2rem),56rem)]");
     expect(dialog.className).not.toContain("82vh");
   });

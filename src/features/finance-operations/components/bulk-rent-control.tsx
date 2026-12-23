@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ReasonButton } from "@/components/ui/reason-button";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -120,7 +121,7 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
   }
 
   return <>
-    <Button type="button" variant="outline" disabled={!available} onClick={() => { setOpen(true); onOpenChange?.(true); void review(initialMonth ?? latest); }}>Generate past rent</Button>
+    <ReasonButton type="button" variant="outline" reason={!available && "Money entry is paused. Reload the page."} onClick={() => { setOpen(true); onOpenChange?.(true); void review(initialMonth ?? latest); }}>Generate past rent</ReasonButton>
     <Modal open={open} size="wide" title={phase === "confirm" ? "Confirm past rent invoices" : phase === "results" ? "Rent generation results" : "Generate past rent"}
       onClose={() => { if (!posting.current) { ++loadId.current; close(); } }}>
       <div className="space-y-4 p-4 text-sm">
@@ -165,7 +166,7 @@ export function BulkRentControl({ property, initialMonth, leaseId, collectorLabe
           <ModalFooter className="-mx-4 -mb-4">
             <div aria-live="polite"><strong>{picked.length} selected · Rent {formatMoney(rent)}{parkingText}</strong>
               <div className="text-xs text-muted-foreground">Owner management fees {formatMoney(fees)}</div></div>
-            <Button type="button" disabled={!available || !picked.length || loading} onClick={() => setPhase("confirm")}>Review selected invoices</Button>
+            <ReasonButton type="button" disabled={loading} reason={!available ? "Money entry is paused. Reload the page." : !picked.length && "Choose at least one lease."} onClick={() => setPhase("confirm")}>Review selected invoices</ReasonButton>
           </ModalFooter>}
         {phase === "confirm" && <div className="rounded-md bg-muted p-3"><strong>Total rent {formatMoney(rent)}{parkingText}</strong>
           <div>Owner management fees {formatMoney(fees)}</div></div>}

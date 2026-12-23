@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -174,8 +175,8 @@ export function CostFileImport({
   const failed = results.filter((result) => !result.ok);
 
   return <>
-    <Button type="button" variant="outline" disabled={!available} onClick={() => setOpen(true)}>Add costs from Excel</Button>
-    <Modal open={open} size="wide" title={phase === "results" ? "Costs from Excel: result" : "Add costs from Excel"} onClose={close}>
+    <ReasonButton type="button" variant="outline" reason={!available && "Money entry is paused. Reload the page."} onClick={() => setOpen(true)}>Add expenses from Excel</ReasonButton>
+    <Modal open={open} size="wide" title={phase === "results" ? "Costs from Excel: result" : "Add expenses from Excel"} onClose={close}>
       <div className="space-y-4 p-4 text-sm">
         {phase === "choose" && <>
           <label className="block space-y-1 font-medium">1. Choose the monthly Excel file
@@ -228,9 +229,9 @@ export function CostFileImport({
               </label>}
               <ModalFooter className="-mx-4 -mb-4">
                 <strong aria-live="polite">{picked.length} selected · {formatMoney(Number(costLinesTotal(picked)))}</strong>
-                <Button type="button" disabled={!canSend} onClick={() => void send()}>
+                <ReasonButton type="button" reason={canSend ? null : !available ? "Money entry is paused. Reload the page." : !loaded ? "Checking the file…" : !picked.length ? "Choose at least one row." : !account ? "Choose the account that paid." : "Tick the box to confirm the account."} onClick={() => void send()}>
                   {canPostExpense ? `Post ${picked.length} ${picked.length === 1 ? "cost" : "costs"}` : `Send ${picked.length} for review`}
-                </Button>
+                </ReasonButton>
               </ModalFooter>
             </>}
           </>}

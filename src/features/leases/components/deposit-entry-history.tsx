@@ -136,6 +136,11 @@ export function DepositEntryHistory({
                   </Button>
                 </span>
               ) : null}
+              {correctable && !isOpen && !monthClosed && open !== null ? (
+                <p className="w-full text-right text-xs text-muted-foreground">
+                  Finish the other entry first.
+                </p>
+              ) : null}
             </div>
             {cancelled ? (
               <p className="mt-1 text-xs text-muted-foreground">
