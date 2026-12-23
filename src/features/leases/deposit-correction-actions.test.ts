@@ -73,7 +73,7 @@ describe("deposit fix and remove actions", () => {
     const result = await removeLeaseDepositEventAction({}, form({ eventId, idempotencyKey: "deposit-remove:1", reason: "Entered twice" }));
     expect(result).toEqual({
       status: "error",
-      message: "That month is closed, so this entry cannot change. Ask a finance admin to reopen the month. Nothing was changed.",
+      message: "That month is closed, so nothing was changed. Reopen the month first, then try again.",
     });
   });
 });
@@ -87,7 +87,7 @@ describe("deposit correction messages", () => {
     ["Deposit receipts exceed the currently unheld obligation", /more than the deposit amount/],
     ["deposit_correction_blocked_by_later_entry", /Remove that later entry first/],
     ["deposit_correction_no_change", /Change the date, amount, type, note or account first/],
-    ["Not authorized", /Only a super admin/],
+    ["Not authorized", /Only an admin/],
     ["something unexpected", /Nothing was changed/],
   ])("explains %s", (message, expected) => {
     expect(depositCorrectionErrorMessage({ message })).toMatch(expected);

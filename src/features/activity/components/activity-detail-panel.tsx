@@ -56,7 +56,7 @@ export function ActivityDetailPanel({ change, onNavigate }: ActivityDetailPanelP
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            The source may have been removed or your access changed. Ask your manager.
+            This record was removed, or your login cannot open it. Go back and refresh the list.
           </p>
         )}
       </section>

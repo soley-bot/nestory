@@ -22,7 +22,7 @@ export async function removeDuplicateParkingAction(
   if (!parsed.success) return { status: "error", message: "Reopen the bill and select the duplicate parking charge." };
   const context = await requireFinanceCorrectionContext();
   if (!context.isSuperAdmin || context.organizationId !== PILOT_ORGANIZATION_ID) {
-    return { status: "error", message: "Only a Pilot Super Admin can correct a duplicate parking charge." };
+    return { status: "error", message: "Only an admin can correct a duplicate parking charge." };
   }
   const { invoiceId, lineId, idempotencyKey } = parsed.data;
   const client = await createSupabaseServerClient(formData);

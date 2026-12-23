@@ -309,7 +309,7 @@ function SavedStatements({ data, compact, periodIsStale }: {
 }
 
 function PublicationStep({ step, canPublish }: { step: Extract<StatementStep, { kind: "publish" | "resume" }>; canPublish: boolean }) {
-  if (!canPublish) return <p>Ask a finance admin to publish this month.</p>;
+  if (!canPublish) return <p>Only an admin can publish this month.</p>;
   if (step.kind === "resume") return (
     <ReportActionForm
       action={resumeReportStatementAction}
@@ -400,7 +400,7 @@ function ReadinessCard({
       <div className="space-y-3 text-sm">
         {step.kind === "prepare" && !(draftPreparation && hasPendingDeductions) && (draftPreparation
           ? <PrepareStatementDraft monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} />
-          : <p>Ask a finance admin to prepare this draft.</p>)}
+          : <p>Only an admin can prepare this draft.</p>)}
         {draftPreparation && hasPendingDeductions && reviewDeductions &&
           <PaymentTimingReview propertyId={propertyId} ownerPersonId={ownerPersonId} monthStart={monthStart}
             earlierMonthPending={earlierMonthPending} offerDraft={step.kind === "prepare"} />}
@@ -409,16 +409,16 @@ function ReadinessCard({
               <p>Starting balances are approved. Calculate the month again.</p>
               <CalculateMonthForm again monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} />
             </>
-          : <p>Ask a finance admin to calculate this month.</p>)}
+          : <p>Only an admin can calculate this month.</p>)}
         {step.kind === "close" && <>
           <p>Review the balances before closing this month.</p>
           <BalanceBreakdown data={data} organizationName={organizationName} open />
-          {children ?? <p>Ask a finance admin to close this month.</p>}
+          {children ?? <p>Only an admin can close this month.</p>}
         </>}
         {(step.kind === "publish" || step.kind === "resume") && <PublicationStep step={step} canPublish={canPublish} />}
         {step.kind === "changedClosed" && (reopenForm
           ? <><p>Reopen this month before calculating it again.</p>{reopenForm}</>
-          : <p>Ask a finance admin to reopen this month.</p>)}
+          : <p>Only an admin can reopen this month.</p>)}
         {step.kind === "closed" && !data.publicationReadiness?.existingPublicationId &&
           !data.publications.some(item => item.revisionId === data.series?.currentClosedRevisionId && !item.supersededByPublicationId) &&
           <><p>Recheck this month before publishing.</p><RecheckReport /></>}
@@ -427,9 +427,9 @@ function ReadinessCard({
           {rentCheck ? (
             <UnitChecks blockers={[...readiness.blockers, ...(data.publicationReadiness?.blockers ?? [])].filter(item => isRentCheck(item.code))} {...{ unitOptions, monthStart, returnTo, recordHref }} />
           ) : blocker.code === "financial_month_not_locked" ? (
-            canLockMonth ? <LockReportMonth month={monthStart.slice(0, 7)} /> : <p>Ask a finance admin to lock this month.</p>
+            canLockMonth ? <LockReportMonth month={monthStart.slice(0, 7)} /> : <p>Only an admin can lock this month.</p>
           ) : isCalculationCheck(blocker.code) ? (
-            canClose ? <CalculateMonthForm again={blocker.code === "owner_balance_period_stale"} monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} /> : <p>Ask a finance admin to calculate this month.</p>
+            canClose ? <CalculateMonthForm again={blocker.code === "owner_balance_period_stale"} monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} /> : <p>Only an admin can calculate this month.</p>
           ) : ["pending_owner_opening_or_correction", "opening_component_unknown"].includes(blocker.code) && openingAuthority ? (
             <ReportRemediation label="Review starting balances">{openingAuthority}</ReportRemediation>
           ) : blocker.code === "source_allocation_incomplete" && sourceAuthority ? (

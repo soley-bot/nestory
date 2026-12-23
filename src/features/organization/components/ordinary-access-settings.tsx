@@ -141,7 +141,7 @@ function OrdinaryAccessSettingsState({
       <p className="mt-1 text-sm text-muted-foreground">
         {enabled
           ? "Staff use their assigned roles and branches. Invitations still require personal acceptance."
-          : "Staff access remains contained until a Super Admin reviews and enables it."}
+          : "Staff cannot sign in yet. An admin must turn on staff access first."}
       </p>
       {readiness && !enabled ? (
         <>

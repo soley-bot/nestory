@@ -49,7 +49,7 @@ export async function activateOrdinaryAccessAction(
         return { kind: "stale", message: "Staff access changed. Review refreshed readiness before activating." };
       }
       if (error.code === "42501") {
-        return { kind: "error", message: "Only a current Super Admin can enable staff access." };
+        return { kind: "error", message: "Only an admin can turn on staff access." };
       }
       return {
         kind: "error",

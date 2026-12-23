@@ -134,7 +134,7 @@ function readManifest(value: FormDataEntryValue | null) {
 }
 
 function cutoverErrorMessage(message: string) {
-  if (message.includes("cutover_not_authorized")) return "Only a Super Admin can manage import plans.";
+  if (message.includes("cutover_not_authorized")) return "Only an admin can manage imports.";
   if (message.includes("cutover_batch_not_ready")) return "Fix all import issues before checking the totals.";
   if (message.includes("Conflicting financial idempotency")) return "This request was already saved with different details. Refresh the import plan before trying again.";
   return "The import plan could not be updated.";

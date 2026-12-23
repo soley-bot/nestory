@@ -120,7 +120,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
           {other.map((row, index) => <div key={row.invoiceId + ":" + index} className="space-y-1 rounded-lg border p-3">
             <h4 className="font-semibold">Check this receipt first</h4>
             <Receipt row={row} back={back} />
-            <p>Saved under Other. If it was rent, open this receipt and choose <strong>Review as monthly rent</strong> if available. Check the fee before confirming. Otherwise ask a finance admin.</p>
+            <p>Saved under Other. If it was rent, open this receipt and choose <strong>Review as monthly rent</strong> if available. Check the fee before confirming.</p>
           </div>)}
           {waiting.map((row, index) => <p key={row.invoiceId + ":" + index}><Receipt row={row} back={back} /> is waiting for assignment.
             {" "}Keep this payment.{!earlierMonthPending && " Prepare the draft to include eligible rent."}</p>)}

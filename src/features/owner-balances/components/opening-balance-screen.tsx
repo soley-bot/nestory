@@ -193,7 +193,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
                 </Link>
               ) : (
                 <span className="font-medium [overflow-wrap:anywhere]">
-                  Ask a Super Admin to correct the ownership facts.
+                  An admin must correct the owner and share on the property first.
                 </span>
               )}
               <AuditDetails
@@ -878,7 +878,7 @@ function OpeningDetailsModal({
                 </>
               ) : (
                 <span className="self-center text-xs text-muted-foreground">
-                  Awaiting Super Admin review
+                  Waiting for another admin to approve
                 </span>
               )
             ) : null}
@@ -1114,7 +1114,7 @@ function OpeningFormModal({
           )}
           </>}
           {carryover ? <><Hidden name="sourceReference" value={sourceReference} />
-            <p className="text-sm text-muted-foreground">A second Super Admin will review the selected contribution and your reason. Approval moves USD {carryover.amount} to the starting balance.</p></> : <Field label="Source reference">
+            <p className="text-sm text-muted-foreground">Another admin will check the selected contribution and your reason. Approval moves USD {carryover.amount} to the starting balance.</p></> : <Field label="Source reference">
             <Input
               maxLength={240}
               minLength={3}

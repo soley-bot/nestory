@@ -139,7 +139,7 @@ describe("property ownership authority inputs", () => {
 
     await expect(createPropertyAction({}, propertyCreateForm())).resolves.toMatchObject({
       fieldErrors: {
-        branchId: ["We couldn't confirm your branch access. Ask your manager."],
+        branchId: ["Your login has no branch yet. An admin can add one in Settings, then Access."],
       },
       status: "error",
     });
@@ -181,7 +181,7 @@ describe("property ownership authority inputs", () => {
 
     await expect(createPropertyAction({}, formData)).resolves.toMatchObject({
       fieldErrors: {
-        branchId: ["We couldn't confirm your branch access. Ask your manager."],
+        branchId: ["Your login has no branch yet. An admin can add one in Settings, then Access."],
       },
       status: "error",
     });

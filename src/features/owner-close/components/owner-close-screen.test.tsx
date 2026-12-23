@@ -117,7 +117,7 @@ describe("OwnerCloseScreen", () => {
       propertyId, ownerPersonId: ownerId, monthStart,
     });
     rerender(workflow(false, true));
-    expect(card.getByText("Ask a finance admin to calculate this month.")).toBeTruthy();
+    expect(card.getByText("Only an admin can calculate this month.")).toBeTruthy();
     expect(card.queryAllByRole("button")).toHaveLength(0);
     rerender(workflow(true, false));
     expect(card.getAllByRole("button")).toEqual([card.getByRole("button", { name: "Review starting balances" })]);
@@ -163,9 +163,9 @@ describe("OwnerCloseScreen", () => {
     expect(Object.fromEntries(fields)).toMatchObject({ monthStart: "2026-08-01", propertyId, ownerPersonId: ownerId });
     rerender(view(false, true));
     expect(buttons()).toHaveLength(0);
-    expect(screen.getByText("Ask a finance admin to prepare this draft.")).toBeTruthy();
+    expect(screen.getByText("Only an admin can prepare this draft.")).toBeTruthy();
     rerender(view(false));
-    expect(screen.getByText("Ask a finance admin to close this month.")).toBeTruthy();
+    expect(screen.getByText("Only an admin can close this month.")).toBeTruthy();
     rerender(view(true));
     expect(buttons().map(button => button.textContent)).toEqual(["Close month"]);
     expect(screen.getByRole("columnheader", { name: "Starting balance" })).toBeTruthy();
@@ -175,10 +175,10 @@ describe("OwnerCloseScreen", () => {
     rerender(view(true));
     expect(buttons().map(button => button.textContent)).toEqual(["Publish"]);
     rerender(view(false));
-    expect(screen.getByText("Ask a finance admin to publish this month.")).toBeTruthy();
+    expect(screen.getByText("Only an admin can publish this month.")).toBeTruthy();
     rerender(view(true, true));
     expect(buttons()).toHaveLength(0);
-    expect(screen.getByText("Ask a finance admin to reopen this month.")).toBeTruthy();
+    expect(screen.getByText("Only an admin can reopen this month.")).toBeTruthy();
     expect(screen.queryByText(/ready/i)).toBeNull();
   });
 
@@ -236,7 +236,7 @@ describe("OwnerCloseScreen", () => {
       expect(new FormData(form).get("ownerPersonId")).toBe(ownerId);
       expect(new FormData(form).get("monthStart")).toBe("2026-08-01");
     } else {
-      expect(container.textContent).toContain("Ask a finance admin to calculate this month.");
+      expect(container.textContent).toContain("Only an admin can calculate this month.");
     }
   });
 
@@ -426,7 +426,7 @@ describe("OwnerCloseScreen", () => {
     expect(screen.getByText("Needs review")).toBeTruthy();
     expect(screen.getByText(/Review it before sharing/)).toBeTruthy();
     const preparation = screen.getByTestId("owner-close-readiness");
-    expect(within(preparation).getByText("Ask a finance admin to reopen this month.")).toBeTruthy();
+    expect(within(preparation).getByText("Only an admin can reopen this month.")).toBeTruthy();
     expect(download.compareDocumentPosition(preparation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("Past versions and details").closest("details")?.open).toBe(false);
     expect(container.querySelector('button[type="submit"]')).toBeNull();

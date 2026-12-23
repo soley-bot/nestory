@@ -40,7 +40,7 @@ export type FinanceErrorRule = {
 export type FinanceErrorResult = { message: string; retryable: boolean; matched: boolean };
 
 export const FINANCE_ERROR_FALLBACK =
-  "This was not saved. Refresh the page and check the details. If it still does not work, ask a finance admin.";
+  "This was not saved. Refresh the page, check the details, then save again.";
 
 export const FINANCE_BUSY_MESSAGE =
   "The system was busy, so this was not saved. Try again in a minute.";
@@ -72,7 +72,7 @@ const GENERIC_RULES: readonly FinanceErrorRule[] = [
   { sqlStates: ["23505"], pattern: /duplicate key|already exists/i,
     message: "This was already saved. Refresh the page to see it before you add it again." },
   { sqlStates: ["42501"], pattern: /permission denied|not authori[sz]ed|forbidden/i,
-    message: "You do not have permission to do this. Ask a finance admin." },
+    message: "Only an admin can do this." },
   { sqlStates: ["PGRST301", "PGRST303"], pattern: /JWT expired|jwt expired/i,
     message: "You were signed out. Sign in again, then try again." },
   { pattern: /fetch failed|ECONNRESET|ETIMEDOUT|network/i,

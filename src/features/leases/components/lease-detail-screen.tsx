@@ -738,7 +738,7 @@ function LeaseDepositPanel({
                 onSavingChange={setCorrectionPending}
               />
               {canManage && !canCorrectDeposits && deposit.events.some((event) => event.reversible) ? (
-                <p className="mt-2 text-xs text-muted-foreground">To fix or remove a deposit entry, ask a super admin.</p>
+                <p className="mt-2 text-xs text-muted-foreground">Only an admin can fix or remove a deposit entry.</p>
               ) : null}
             </div>
 
@@ -797,7 +797,7 @@ function LeaseDepositPanel({
                 {newEventMonthClosed ? (
                   <p className="text-sm text-muted-foreground sm:col-span-2" role="note">{closedMonthMessage(newEventDate)}</p>
                 ) : !defaultDepositAccountId ? (
-                  <p className="text-sm text-muted-foreground sm:col-span-2" role="note">Ask a finance admin to set up the deposit account first.</p>
+                  <p className="text-sm text-muted-foreground sm:col-span-2" role="note">There is no deposit account yet. An admin can add one in Petty cash & accounts.</p>
                 ) : null}
                 <div className="flex justify-end sm:col-span-2">
                   <Button disabled={pending || correctionOpen || newEventMonthClosed || !defaultDepositAccountId} type="submit">
@@ -1693,13 +1693,13 @@ function historicalRentBlockerLabel(code: string, feeOnly = false) {
     return "There is not enough owner money left on the deduction date. Check the owner’s payments and expenses.";
   }
   if (code === "management_fee_held_increase") {
-    return "The owner already paid this fee. You can lower it here. Ask a finance admin to review an increase.";
+    return "The owner already paid this fee. You can lower it here, but not raise it.";
   }
   if (code === "management_fee_held_review") {
-    return "This fee payment needs a finance review before it can be corrected. Ask a finance admin to review the owner balance.";
+    return "The owner already paid this fee. Undo the fee payment first, then correct it.";
   }
   if (code === "management_fee_held_locked") {
-    return "The month is locked. Ask a finance admin to review the closed month or owner statement.";
+    return "This month is closed. Reopen the month first, then try again.";
   }
   if (code === "historical_rent_dependent_owner_cash") {
     return "Collected rent has funded another owner charge or distribution. Reverse that dependent transaction through its correction workflow, then preview again.";
@@ -1721,14 +1721,14 @@ function historicalRentBlockerLabel(code: string, feeOnly = false) {
   }
   if (code === "owner_invoice_settlement_active") {
     return feeOnly
-      ? "This fee payment needs a finance review before it can be corrected. Ask a finance admin to review the owner balance."
+      ? "The owner already paid this fee. Undo the fee payment first, then correct it."
       : "Reverse the management-fee owner settlement first.";
   }
   if (code === "historical_rent_owner_custody_changed") {
     return "The direct-rent owner has changed; preserve custody by resolving that handoff first.";
   }
   if (code === "historical_rent_settlement_owner_effect_missing") {
-    return "A rent payment on this bill is not shared to the owner yet. Ask a finance admin.";
+    return "A rent payment on this bill is not shared to the owner yet. Open the owner account and assign the payment first.";
   }
   return "Resolve the accounting evidence blocker before applying.";
 }

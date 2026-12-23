@@ -61,7 +61,7 @@ describe("role permission preview", () => {
       expect(hint?.textContent).toBe(consequence);
       expect(checkbox.closest("label")?.parentElement).toBe(hint?.parentElement);
     }
-    expect(screen.getByText("Ask your manager to change this setting.")).toBeTruthy();
+    expect(screen.getByText("Only an admin can change this setting.")).toBeTruthy();
     expect(screen.queryByText("Not included in a custom role")).toBeNull();
     expect(onSave).not.toHaveBeenCalled();
   });

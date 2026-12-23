@@ -215,7 +215,7 @@ function UnitDetailScreenContent({
           ) : (
             <div className="mt-2 space-y-1">
               <p>{unit.isArchived ? "This unit is archived. Choose an active unit."
-                : !canCreateLease ? "Ask your manager to add the lease."
+                : !canCreateLease ? "Only an admin or office staff with lease access can add the lease."
                 : unit.activeLease ? "This unit already has a lease."
                 : unit.draftLease ? "This unit has a draft lease. Open it to continue."
                 : unit.readiness.operational === "maintenance" ? "This unit is under repair."

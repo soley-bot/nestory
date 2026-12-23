@@ -15,7 +15,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
     : null;
   const href = legacyHref ?? getSettingsLandingHref(context.role);
 
-  redirect(href ?? "/no-access?reason=capability");
+  redirect(href ?? "/no-permission?area=settings");
 }
 
 function legacySectionHref(value: string | string[] | undefined) {

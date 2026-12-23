@@ -34,7 +34,7 @@ describe("rent bill route", () => {
     ["rent_bill_route_not_correctable", /cannot be changed/],
     ["rent_bill_route_sources_changed", /Refresh and try again/],
     ["privileged_email_step_up_required", /Verify your email/],
-    ["finance_correction_forbidden", /do not have permission/],
+    ["finance_correction_forbidden", /Only an admin/],
     ["something else", /^This was not saved\./],
     [{ code: "57014", message: "canceling statement due to statement timeout" }, /busy/],
   ] as const)("explains %s in plain words", (code, expected) => {

@@ -34,7 +34,7 @@ export async function clearNotClearEntryAction(
       message: error.message.includes("same month")
         ? "The day must be in the same month. To move it to another month, use Fix."
         : error.code === "42501"
-          ? "You can't change this entry. Ask your manager."
+          ? "Only an admin can change this entry."
           : "We could not save this. Try again.",
       status: "error",
     };

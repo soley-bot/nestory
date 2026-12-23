@@ -30,9 +30,9 @@ const removeSchema = z.object({ propertyId: uuid, adjustmentId: uuid, reason, id
 const RULES: readonly FinanceErrorRule[] = [
   { pattern: /owner_balance_target_stale/, message: "The balance changed. Refresh the account and check the new balance before saving." },
   { pattern: /owner_balance_target_invalid/, message: "Check the new balance and try again." },
-  { pattern: /owner_balance_adjustment_forbidden|forbidden|permission/, message: "Only a Super Admin can change an owner balance." },
+  { pattern: /owner_balance_adjustment_forbidden|forbidden|permission/, message: "Only an admin can change an owner balance." },
   { pattern: /date_in_future/, message: "Choose today or an earlier date." },
-  { pattern: /period_closed|financial_month_locked|month_locked|_closed\b/, message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
+  { pattern: /period_closed|financial_month_locked|month_locked|_closed\b/, message: "This month is closed. Choose a date in an open month, or reopen this month first." },
   { pattern: /owner_not_effective|owner_mismatch|roster/, message: "This person was not an owner of the property on this date. Check the date." },
   { pattern: /already_removed/, message: "This adjustment was already removed. Refresh the page." },
   { pattern: /adjustment_unchanged/, message: "Nothing changed. Change the amount, date or reason, or close the form." },

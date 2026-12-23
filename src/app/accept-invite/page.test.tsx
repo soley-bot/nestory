@@ -121,7 +121,7 @@ describe("AcceptInvitePage", () => {
       }),
     );
     expect(html).toContain("Invitation expired");
-    expect(html).toContain("Ask your manager to renew this invitation.");
+    expect(html).toContain("It has expired. An admin can renew it in Settings, then Access.");
     expect(html).toContain("manager@example.com");
     expect(html).not.toContain("<form");
     expect(html).not.toContain("Accept invitation");

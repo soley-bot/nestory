@@ -1,4 +1,3 @@
-import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ from: vi.fn(), redirect: vi.fn() }));
@@ -18,7 +17,6 @@ vi.mock("@/lib/db/server", () => ({
 }));
 
 import { requireFinanceContext, requirePermission, requireWorkspaceContext } from "@/lib/auth/context";
-import NoAccessPage from "@/app/no-access/page";
 
 describe("access denial destination", () => {
   beforeEach(() => {
@@ -50,11 +48,7 @@ describe("access denial destination", () => {
     ["permission", () => requirePermission("finance.view")],
   ])("explains a denied %s without denying existing membership", async (_label, requireAccess) => {
     await expect(requireWorkspaceContext()).resolves.toMatchObject({ organizationId: "org-1" });
-    await expect(requireAccess()).rejects.toThrow("/no-access?reason=capability");
-    const destination = new URL(mocks.redirect.mock.calls[0][0], "https://example.test");
-    const html = renderToStaticMarkup(await NoAccessPage({ searchParams: Promise.resolve(Object.fromEntries(destination.searchParams)) }));
-    expect(html).toContain("Back to your app");
-    expect(html).not.toContain("not linked to this workspace");
+    await expect(requireAccess()).rejects.toThrow("/no-permission?area=money");
   });
 
   it("keeps the membership failure destination distinct", async () => {

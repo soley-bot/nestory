@@ -108,7 +108,7 @@ const transferSchema = z.object({
 
 // Plain messages for the owner money screens. Each one: what is wrong, then one next step.
 const NO_ACCESS_TO_OWNER_MONEY =
-  "You cannot see the money for this property, so this was not saved. Ask a finance admin.";
+  "Your login does not include money for this property, so this was not saved. An admin can add it in Settings, then Access.";
 
 const SHARED_OWNER_RULES: readonly FinanceErrorRule[] = [
   { codes: ["idempotency_key_reused", "allocation_idempotency_key_invalid"],
@@ -122,7 +122,7 @@ const SHARED_OWNER_RULES: readonly FinanceErrorRule[] = [
   { codes: ["owner_allocation_queue_forbidden", "owner_event_allocation_forbidden", "owner_event_queue_forbidden"],
     message: NO_ACCESS_TO_OWNER_MONEY },
   { pattern: /month_locked|period_closed/,
-    message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
+    message: "This month is closed. Choose a date in an open month, or reopen this month first." },
 ];
 
 const OWNER_MONEY_RULES: readonly FinanceErrorRule[] = [
@@ -147,12 +147,12 @@ const deductionShortfall = { codes: ["insufficient_authoritative_held_cash"],
   message: "The owner had too little money on a deduction date. Check the existing receipts and deductions under Review payment timing." };
 const PREPARE_DRAFT_RULES: readonly FinanceErrorRule[] = [
   { codes: ["owner_allocation_queue_forbidden"],
-    message: "You cannot see this owner's money, so the draft was not prepared. Ask a finance admin." },
+    message: "Your login does not include this owner's money, so the draft was not prepared. An admin can add it in Settings, then Access." },
   { codes: ["owner_balance_generation_forbidden"],
-    message: "You do not have permission to prepare this draft. Ask a finance admin." },
+    message: "Only an admin can prepare this draft." },
 ];
 const PREPARE_DRAFT_FALLBACK =
-  "The draft was not prepared. Refresh the page and click Prepare draft again, or ask a finance admin.";
+  "The draft was not prepared. Refresh the page and click Prepare draft again.";
 
 // "Money from owner" form.
 const OWNER_CASH_RULES: readonly FinanceErrorRule[] = [

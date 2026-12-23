@@ -87,8 +87,8 @@ describe("fee payment date actions", () => {
   });
 
   it.each([
-    ["financial_month_locked", "affected by this change is closed"],
-    ["fee_payment_date_owner_period_closed", "affected by this change is closed"],
+    ["financial_month_locked", "in this change is closed"],
+    ["fee_payment_date_owner_period_closed", "in this change is closed"],
     ["fee_payment_date_would_underfund_owner_cash", "without enough money"],
     ["fee_payment_date_in_future", "today or an earlier date"],
     ["fee_payment_date_owner_mismatch", "Check the date"],

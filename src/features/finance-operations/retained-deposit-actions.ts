@@ -64,7 +64,7 @@ export async function applyRetainedDepositCredit(flagId: string, fingerprint: st
     ? "This deposit may already be on the owner statement. Check the statement before retrying."
     : error.code === "40001" ? "The deposit changed. Refresh and preview it again."
     : error.code === "23514" ? "Check the deposit and owner again. Leave the question open."
-    : error.code === "55000" ? "The month is closed. Ask an admin to review it."
+    : error.code === "55000" ? "This month is closed. Reopen the month first, then try again."
     : "We could not apply this deposit. Refresh and try again.") };
   revalidatePath("/finance");
   revalidatePath("/balances", "layout");

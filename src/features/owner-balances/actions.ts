@@ -677,15 +677,15 @@ function unexpectedResponse(): OwnerBalanceActionState {
 // staff only see the message.
 const OPENING_ERROR_MESSAGES: Partial<Record<OwnerBalanceActionErrorCode, string>> = {
   authentication: "You were signed out. Sign in again, then try again.",
-  authorization: "You do not have permission to do this. Ask a finance admin.",
-  financial_month_locked: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it.",
+  authorization: "Only an admin can do this.",
+  financial_month_locked: "This month is closed. Choose a date in an open month, or reopen this month first.",
   evidence: "The file for this Starting balance is missing or was changed. Add the file again, then save.",
   idempotency_conflict: "This form was already sent with other details. Refresh the page and start again.",
   stale_target: "This Starting balance was changed by someone else. Refresh the page to see the current one.",
   ownership_roster: "The owners of this property are not set up for this date. Check the owners and their shares first.",
   not_found: "This Starting balance no longer exists. Refresh the page.",
 };
-const OPENING_FALLBACK = "The Starting balance was not saved. Refresh the page and try again, or ask a finance admin.";
+const OPENING_FALLBACK = "The Starting balance was not saved. Refresh the page and try again.";
 
 function databaseError(error: unknown): OwnerBalanceActionState {
   const details = errorDetails(error);

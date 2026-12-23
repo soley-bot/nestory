@@ -199,7 +199,7 @@ function PropertyDetailScreenContent({
             ) : (
               <div className="mt-2 space-y-1">
                 <p>{property.isArchived ? "This property is archived. Choose an active property."
-                  : !canCreateLease ? "Ask your manager to add the lease."
+                  : !canCreateLease ? "Only an admin or office staff with lease access can add the lease."
                   : property.propertyDraftLease ? "This property has a draft lease. Open it to continue."
                   : "This property already has a lease."}</p>
                 {canCreateLease && !property.isArchived && (property.propertyDraftLease ?? property.activeLeases[0]) ? (
@@ -230,7 +230,7 @@ function PropertyDetailScreenContent({
               >
                 Choose rental type
               </button>
-            ) : <p>Ask your manager.</p>}
+            ) : <p>Only an admin can do this.</p>}
           </div>}
         </div>
       ) : null}

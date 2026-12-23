@@ -984,8 +984,8 @@ describe("LeaseDetailScreen", () => {
   it.each([
     ["management_fee_held_increase", /You can lower it here/],
     ["management_fee_held_insufficient_cash", /not enough owner money left/],
-    ["management_fee_held_review", /needs a finance review/],
-    ["management_fee_held_locked", /month is locked/],
+    ["management_fee_held_review", /already paid this fee/],
+    ["management_fee_held_locked", /month is closed/],
   ])("explains held fee blocker %s without offering apply", async (code, message) => {
     const send = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
     render(<PilotAttemptMonitor />);

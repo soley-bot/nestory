@@ -125,6 +125,7 @@ viewport counts below do not include this route.
 <!-- route-evidence:/accept-invite -->
 | /accept-invite | /accept-invite?invitation=11111111-1111-4111-8111-111111111111 | /accept-invite?invitation=11111111-1111-4111-8111-111111111111 | accessible (expected accessible) | accessible (expected accessible) | accessible (expected accessible) | accessible (expected accessible) | accessible (expected accessible) | draft, saving, success, error, permission-blocked | 4/4 pass | preserved | A valid matching invitation and Supabase-authenticated email session are required for acceptance. |
 <!-- route-evidence:/no-access -->
+<!-- route-evidence:/no-permission -->
 | /no-access | /no-access | /no-access | accessible (expected accessible) | accessible (expected accessible) | accessible (expected accessible) | accessible (expected accessible) | login-required (expected login-required) | permission-blocked | 4/4 pass | not-applicable | Unlinked-account browser presentation is covered by unit and state contracts; the retained local fixtures represent linked roles. |
 <!-- route-evidence:/finance -->
 | /finance | /finance | /finance | accessible (expected accessible) | accessible (expected accessible) | permission-blocked (expected permission-blocked) | permission-blocked (expected permission-blocked) | login-required (expected login-required) | loading, populated, empty, error, permission-blocked, draft, saving, success | 4/4 pass | not-applicable | None |

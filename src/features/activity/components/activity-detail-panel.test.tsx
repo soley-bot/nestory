@@ -58,7 +58,7 @@ describe("ActivityDetailPanel", () => {
 
     expect(
       screen.getByText(
-        "The source may have been removed or your access changed. Ask your manager.",
+        "This record was removed, or your login cannot open it. Go back and refresh the list.",
       ),
     ).toBeVisible();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();

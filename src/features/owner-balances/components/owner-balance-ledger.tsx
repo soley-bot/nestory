@@ -255,7 +255,7 @@ export function OwnerBalanceLedger({
                 <div className="space-y-3 border-y border-border py-4 text-sm">
                   <p>No monthly balance exists for {selectedMonth}.</p>
                   {openingAuthority ? <ReportRemediation key={`${selectedPropertyId}:${selectedOwnerPersonId}:${selectedMonth}`} label="Review opening balances">{openingAuthority}</ReportRemediation> : null}
-                  {generationAuthority ?? <p className="text-muted-foreground">A staff member with Finance close-period permission must calculate this month.</p>}
+                  {generationAuthority ?? <p className="text-muted-foreground">Only an admin can calculate this month.</p>}
                 </div>
               ) : (
                 data.periods.map((period) => (

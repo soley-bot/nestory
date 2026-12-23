@@ -753,10 +753,10 @@ describe("FinanceOperationsScreen", () => {
     const dialog = screen.getByRole("dialog", { name: "Paid cost details" });
     expect(within(dialog).getByText("Operating account")).not.toBeNull();
     if (isMaker) {
-      expect(within(dialog).getByText(/You submitted this expense/)).not.toBeNull();
+      expect(within(dialog).getByText(/You added this cost/)).not.toBeNull();
       expect(within(dialog).queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
     } else {
-      expect(within(dialog).queryByText(/You submitted this expense/)).toBeNull();
+      expect(within(dialog).queryByText(/You added this cost/)).toBeNull();
       await user.click(within(dialog).getByRole("button", { name: "Approve Sokha Repairs" }));
       expect(screen.getByRole("checkbox", { name: /I confirm Operating account/ })).not.toBeNull();
     }
@@ -769,7 +769,7 @@ describe("FinanceOperationsScreen", () => {
     render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canReviewExpense: true })}
       currentUserId="maker" canApproveOwnExpense organizationName="IPS" view="expenses" />);
     await user.click(screen.getByRole("button", { name: "Review Sokha Repairs" }));
-    expect(screen.queryByText(/You submitted this expense/)).toBeNull();
+    expect(screen.queryByText(/You added this cost/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Reject Sokha Repairs" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Approve Sokha Repairs" }));
     const dialog = screen.getByRole("dialog", { name: "Approve paid cost" });
@@ -1539,7 +1539,7 @@ describe("FinanceOperationsScreen", () => {
     if (canViewLeases) expect(screen.getByRole("link", { name: "Review lease" }).getAttribute("href")).toBe("/leases/lease-1");
     else {
       expect(screen.queryByRole("link", { name: "Review lease" })).toBeNull();
-      expect(screen.getByText("Ask a lease administrator to review")).not.toBeNull();
+      expect(screen.getByText("Only an admin can open this lease")).not.toBeNull();
     }
     vi.useRealTimers();
   });
@@ -1858,7 +1858,7 @@ describe("FinanceOperationsScreen", () => {
     expect(new FormData(form).get("__financialGeneration")).toBe("1");
     expect(new FormData(form).get("billingPeriod")).toBe("current");
     expect(within(dialog).queryByRole("button", { name: "Billing month" })).toBeNull();
-    expect(within(dialog).getByText(/A Super Admin can generate earlier months/)).not.toBeNull();
+    expect(within(dialog).getByText(/Only an admin can create rent for earlier months/)).not.toBeNull();
   });
 
   it("pins the first manual rent invoice to the lease from the payment handoff", async () => {

@@ -1,19 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { signOutAction } from "@/features/auth/actions";
 import { AuthPageShell } from "@/features/auth/components/auth-page-shell";
 import { requireUser } from "@/lib/auth/context";
 import { WORKSPACE_ENTRY_PATH } from "@/lib/auth/workspace-entry";
 
 /**
- * Two unrelated conditions land here: an account with no membership at all, and a
- * member who simply lacks a capability. Telling the second group they are "not
- * linked to this workspace" is false, and offering them sign-out as the way
- * forward pushes them out of a product they belong to.
+ * For an account with no membership at all, or a membership that could not be
+ * read. A member who only lacks one page goes to /no-permission instead.
  *
- * `reason` is a presentation hint only — it never grants access. A member who
- * arrives with it and turns out to have no membership is bounced back here by
- * /workspace without it, and reads the membership copy instead.
+ * `reason` is a presentation hint only and never grants access.
  */
 type NoAccessPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -47,36 +44,8 @@ export default async function NoAccessPage({ searchParams }: NoAccessPageProps) 
     );
   }
 
-  if (reason === "capability") {
-    return (
-      <AuthPageShell
-        description="Your account does not include this area of the app."
-        title="You do not have access to this area"
-      >
-        <div className="space-y-4">
-          <p className="text-sm leading-6 text-muted-foreground">
-            Your access level covers a different part of Nestory. Ask your manager if you need this added.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              className="inline-flex h-9 items-center rounded-md border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-              href={WORKSPACE_ENTRY_PATH}
-            >
-              Back to your app
-            </Link>
-            <form action={signOutAction}>
-              <button
-                className="inline-flex h-9 items-center rounded-md px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                type="submit"
-              >
-                Sign out
-              </button>
-            </form>
-          </div>
-        </div>
-      </AuthPageShell>
-    );
-  }
+  // Old links and open tabs: a member who lacks one page now stays inside the app.
+  if (reason === "capability") redirect("/no-permission");
 
   return (
     <AuthPageShell
@@ -85,7 +54,7 @@ export default async function NoAccessPage({ searchParams }: NoAccessPageProps) 
     >
       <div className="space-y-4">
         <p className="text-sm leading-6 text-muted-foreground">
-          Ask your manager to add this email through App access, or sign in with an account that already belongs here.
+          An admin must add this email first, in Settings, then Access. Or sign in with another email.
         </p>
         <div className="flex flex-wrap gap-2">
           <form action={signOutAction}>
@@ -108,4 +77,4 @@ export default async function NoAccessPage({ searchParams }: NoAccessPageProps) 
   );
 }
 
-export const metadata: Metadata = { title: "Access details didn't load. Refresh the page." };
+export const metadata: Metadata = { title: "No app access" };

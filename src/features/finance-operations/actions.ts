@@ -503,7 +503,7 @@ export async function recoverLeaseRentPeriodAction(
 // Messages for "Generate past rent". They win over the shared catalog.
 const bulkRentRules: readonly FinanceErrorRule[] = [
   { pattern: /bulk_rent_choose_past_month/, message: "Choose a month that has ended." },
-  { pattern: /bulk_rent_forbidden/, message: "Only a Super Admin can make past rent bills. Ask a finance admin." },
+  { pattern: /bulk_rent_forbidden/, message: "Only an admin can make past rent bills." },
 ];
 const bulkRentUnconfirmed = "We could not check the rent bills. Review the month again before you try again.";
 
@@ -631,13 +631,13 @@ const paidRentReview = z.object({
 // Messages for "Review as monthly rent". They win over the shared catalog.
 const paidRentReviewRules: readonly FinanceErrorRule[] = [
   { pattern: /Privileged email verification required/, message: privilegedStepUpRequiredActionMessage },
-  { pattern: /paid_rent_closed/, message: "The owner statement for this month is already closed. Ask a finance admin." },
+  { pattern: /paid_rent_closed/, message: "The owner statement for this month is closed. Reopen the month on the owner statement, then try again." },
   { pattern: /paid_rent_changed/, message: "The charge or the lease has changed. Click Review as monthly rent again." },
   { pattern: /paid_rent_lease_mismatch/,
     message: "The amount, tenant or month does not match the lease. Check the rent on the lease first." },
   { pattern: /paid_rent_not_eligible/,
     message: "This only works for one rent charge that is fully paid and has its first receipt." },
-  { pattern: /forbidden/, message: "Only a Super Admin with access to this property can change this charge. Ask a finance admin." },
+  { pattern: /forbidden/, message: "Only an admin can change this charge." },
 ];
 const paidRentUnconfirmed = "We could not check this charge. Refresh the page and review it again.";
 
@@ -1378,13 +1378,13 @@ function isOwnerMoneyShortage(error: Parameters<typeof normalizeFinanceError>[0]
 // Messages for the Pay owner form. They win over the shared catalog.
 const ownerDistributionRules: readonly FinanceErrorRule[] = [
   { codes: ["owner_cash_source_remediation_required"],
-    message: "Older owner money records for this property must be fixed first. Ask a finance admin." },
+    message: "Some older money on this property is not assigned to an owner. Open the owner account and assign it first." },
   { codes: ["insufficient_authoritative_held_cash"],
     message: "There is not enough owner money on this Payment date for this amount. Check the Amount and the Payment date." },
   { codes: ["owner_distribution_exceeds_owner_balance"],
     message: "This is more than the owner's balance on this Payment date. The owner still owes IPS part of this money. Enter a smaller Amount." },
   { codes: ["backdated_owner_cash_consumer"],
-    message: "Later payments already use this owner money. Choose a later Payment date, or ask a finance admin." },
+    message: "Later payments already use this owner money. Choose a later Payment date." },
   { codes: ["owner_roster_missing"],
     message: "No owner is set for this property on this Payment date. Check the owner dates on the property." },
   { codes: ["owner_share_total_not_100"],
@@ -1501,18 +1501,18 @@ const expenseErrorRules: readonly FinanceErrorRule[] = [
   { pattern: /Upload a new receipt for the replacement/,
     message: "Add the receipt again for this change. The old receipt stays in the history." },
   { pattern: /Only the submitter or Super Admin/,
-    message: "Only the person who added this expense can change or cancel it. Ask a finance admin for help." },
+    message: "Only the person who added this cost can change or cancel it. You can reject it instead, and they can add it again." },
   { pattern: /status changed|Conflicting expense|Only a pending expense/,
     message: "This expense has changed. Refresh the page before trying again." },
   { pattern: /The submitter cannot review the same expense transaction/,
-    message: "You added this expense, so another person must approve or reject it. Ask a finance admin." },
+    message: "You added this cost, so another person must approve or reject it." },
   { pattern: /settled|payment allocation|deposit application|active receipt/i,
-    message: "This charge already has a payment or receipt, so it cannot be changed here. Ask a finance admin." },
+    message: "This charge already has a payment, so it cannot be changed here. Undo the payment first." },
   // "financial_writes_frozen" is a session error with its own message, so it is not matched here.
   { pattern: /published statement|(?<!writes_)frozen/i,
-    message: "This expense is in a finished owner statement, so it cannot be changed. Ask a finance admin." },
+    message: "This cost is in a finished owner statement. Reopen that month on the owner statement, then change it." },
   { pattern: /legacy|attribution|original invoice|original property|original unit/i,
-    message: "You cannot change the property, unit or who pays on this expense. Keep them as they were, or ask a finance admin." },
+    message: "You cannot change the property, unit or who pays on this expense. Keep them as they were, or undo this cost and add it again." },
 ];
 
 const reverseExpenseDateRule: FinanceErrorRule = {

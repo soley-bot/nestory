@@ -22,7 +22,7 @@ describe("TimelineInspector source records", () => {
     expect(screen.getByText("Archived source")).toBeVisible();
     expect(screen.getByText("Source missing. Check the history.")).toBeVisible();
     expect(
-      screen.getByText("The source may have been removed or your access changed. Ask your manager."),
+      screen.getByText("This record was removed, or your login cannot open it. Go back and refresh the list."),
     ).toBeVisible();
   });
 

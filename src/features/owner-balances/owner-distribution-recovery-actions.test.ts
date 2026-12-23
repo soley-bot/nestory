@@ -45,7 +45,7 @@ describe("owner distribution recovery actions", () => {
   });
   it("refuses ambiguous active fee payments", async () => {
     mocks.reads[2] = { data: [...allocations, { ...allocations[0], id: otherId }] };
-    expect((await preview({ status: "idle" }, form())).message).toContain("Several"); expect(mocks.rpc).not.toHaveBeenCalled();
+    expect((await preview({ status: "idle" }, form())).message).toContain("More than one early fee payment"); expect(mocks.rpc).not.toHaveBeenCalled();
   });
   it("excludes reversed payments before deciding ambiguity", async () => {
     mocks.reads[2] = { data: [...allocations, { ...allocations[0], id: otherId }] }; mocks.reads[3] = { data: [{ reversal_of_id: otherId }] };
@@ -78,7 +78,7 @@ describe("owner distribution recovery actions", () => {
   it.each([{}, { correctionId: "invalid" }])("does not claim success with malformed confirmation %j", async data => {
     mocks.rpc.mockResolvedValue({ data }); expect(await confirm({ status: "idle" }, form())).toMatchObject({ status: "error" }); expect(mocks.revalidate).not.toHaveBeenCalled();
   });
-  it.each([["preview_stale", "preview"], ["month_locked", "closed"], ["privileged_email_step_up_required", "Check your email"], ["forbidden", "permission"]])("explains confirmation error %s", async (message, expected) => {
+  it.each([["preview_stale", "preview"], ["month_locked", "closed"], ["privileged_email_step_up_required", "Check your email"], ["forbidden", "Only an admin"]])("explains confirmation error %s", async (message, expected) => {
     mocks.rpc.mockResolvedValue({ error: { message } }); expect((await confirm({ status: "idle" }, form())).message).toContain(expected);
   });
   it.each([preview, confirm])("propagates authorization failure before any database access", async action => {

@@ -418,7 +418,7 @@ const OWNER_CLOSE_RULES: readonly FinanceErrorRule[] = [
   { codes: ["insufficient_authoritative_held_cash"],
     message: "The owner's money for this month would go below zero. Check Pay owner and Money from owner for this month." },
   { codes: ["owner_allocation_queue_forbidden", "owner_balance_generation_forbidden", "owner_close_forbidden"],
-    message: "You do not have permission to do this for this owner. Ask a finance admin." },
+    message: "Only an admin can do this for this owner." },
 ];
 
 function ownerCloseError(error: DatabaseErrorLike, where: string) {

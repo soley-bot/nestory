@@ -522,7 +522,7 @@ describe("ordinary finance operation actions", () => {
   });
 
   it.each([
-    ["owner_cash_source_remediation_required", "Older owner money records for this property must be fixed first"],
+    ["owner_cash_source_remediation_required", "Some older money on this property is not assigned to an owner"],
     ["insufficient_authoritative_held_cash", "There is not enough owner money on this Payment date"],
     ["owner_distribution_exceeds_owner_balance", "more than the owner's balance"],
     ["backdated_owner_cash_consumer", "Later payments already use this owner money"],
@@ -1330,7 +1330,7 @@ describe("expense approval actions", () => {
   });
 
   it.each([
-    ["Tenant invoice has an active receipt", "already has a payment or receipt"],
+    ["Tenant invoice has an active receipt", "already has a payment"],
     ["Expense appears in a frozen statement", "finished owner statement"],
     ["Financial period is locked", "This month is closed"],
     ["Financial month is locked", "This month is closed"],
@@ -1830,7 +1830,7 @@ describe("expense approval actions", () => {
     formData.set("transactionId", submissionId);
     await expect(reviewExpenseAction({}, formData)).resolves.toEqual({
       status: "error",
-      message: "You added this expense, so another person must approve or reject it. Ask a finance admin.",
+      message: "You added this cost, so another person must approve or reject it.",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });

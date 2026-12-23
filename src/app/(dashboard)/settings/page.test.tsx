@@ -38,7 +38,7 @@ describe("SettingsPage", () => {
 
     await expect(
       SettingsPage({ searchParams: Promise.resolve({}) }),
-    ).rejects.toThrow("redirect:/no-access?reason=capability");
+    ).rejects.toThrow("redirect:/no-permission?area=settings");
   });
 
   it.each(["operations_manager", "custom"])("explains the Settings capability denial for %s", async (role) => {
@@ -46,6 +46,6 @@ describe("SettingsPage", () => {
 
     await expect(
       SettingsPage({ searchParams: Promise.resolve({}) }),
-    ).rejects.toThrow("redirect:/no-access?reason=capability");
+    ).rejects.toThrow("redirect:/no-permission?area=settings");
   });
 });

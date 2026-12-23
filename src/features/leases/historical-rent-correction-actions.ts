@@ -147,7 +147,7 @@ export async function previewHistoricalRentCorrectionAction(
     });
     if (error) {
       return {
-        message: "A rent payment on this bill could not be shared to the owner, so the rent cannot be changed yet. Ask a finance admin.",
+        message: "A rent payment on this bill could not be shared to the owner, so the rent cannot be changed yet. Open the owner account and assign the payment first.",
         status: "error",
       };
     }

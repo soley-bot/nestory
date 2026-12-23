@@ -361,7 +361,7 @@ describe("OpeningBalanceScreen", () => {
       screen.queryByRole("link", { name: "Resolve ownership" }),
     ).toBeNull();
     expect(
-      screen.getByText("Ask a Super Admin to correct the ownership facts."),
+      screen.getByText("An admin must correct the owner and share on the property first."),
     ).toBeTruthy();
     financeManager.unmount();
 

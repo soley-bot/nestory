@@ -27,13 +27,13 @@ export type OwnerDistributionRecoveryState = { status: "idle" | "error" | "succe
 // Plain messages for "Review related fee dates". Checked before the shared catalog.
 const RECOVERY_RULES: readonly FinanceErrorRule[] = [
   { pattern: /privileged_email_step_up_required/, message: "Check your email to confirm it is you, then review the dates again." },
-  { pattern: /forbidden|permission/, message: "You do not have permission to change these dates. Ask a finance admin." },
-  { pattern: /closed|month_locked/, message: "A month affected by this change is closed. Ask a finance admin to reopen it." },
+  { pattern: /forbidden|permission/, message: "Only an admin can change these dates." },
+  { pattern: /closed|month_locked/, message: "A month in this change is closed. Reopen the month on the owner statement, then try again." },
   { pattern: /underfund|insufficient|held_cash/, message: "There is not enough owner money on these dates. Check the rent payment date and the fee payment date." },
   { pattern: /stale|sources_changed|idempotency/, message: "Something changed after the preview. Refresh the page and preview again." },
   { pattern: /already_reversed|not_correctable/, message: "One of these entries was already corrected. Refresh the page to see the current entries." },
   { pattern: /in_future/, message: "Choose today or an earlier date." },
-  { pattern: /scope_invalid|owner_mismatch/, message: "These dates do not match this owner and fee. Ask a finance admin." },
+  { pattern: /scope_invalid|owner_mismatch/, message: "These dates do not match this owner and fee. Refresh the page and choose the dates again." },
 ];
 const RECOVERY_FALLBACK = "The change could not be confirmed. Refresh the page and check both entries before you try again.";
 
@@ -53,7 +53,7 @@ export async function previewOwnerDistributionRecoveryAction(_state: OwnerDistri
     const withdrawal = await supabase.from("property_withdrawals").select("id,property_id,reversal_of_id").eq("organization_id", context.organizationId).eq("id", input.withdrawalId).maybeSingle();
     if (withdrawal.error || !withdrawal.data || withdrawal.data.reversal_of_id) return { status: "error", message: "The original distribution could not be read. Refresh the account and check your property access." };
     const lines = await supabase.from("owner_invoice_lines").select("id,recognized_on").eq("organization_id", context.organizationId).eq("property_id", withdrawal.data.property_id).eq("source_type", "management_fee").gt("recognized_on", input.distributionDate).limit(501);
-    if (lines.error || !lines.data || lines.data.length > 500) return { status: "error", message: "The related fees could not be read completely. Refresh the account or ask an administrator to review them." };
+    if (lines.error || !lines.data || lines.data.length > 500) return { status: "error", message: "The related fees could not be read completely. Refresh the page and try again." };
     if (!lines.data.length) return { status: "error", message: "No later fee explains this distribution. Review the owner cash and receipt dates." };
     const allocations = await supabase.from("owner_charge_cash_allocations").select("id,owner_invoice_line_id,allocation_date").eq("organization_id", context.organizationId).eq("property_id", withdrawal.data.property_id).in("owner_invoice_line_id", lines.data.map(line => line.id)).is("reversal_of_id", null).limit(501);
     if (allocations.error || !allocations.data || allocations.data.length > 500) return { status: "error", message: "The fee payments could not be read completely. Refresh and review the fee history." };
@@ -67,7 +67,7 @@ export async function previewOwnerDistributionRecoveryAction(_state: OwnerDistri
     if (reversals.error || !reversals.data || reversals.data.length > 500) return { status: "error", message: "The fee correction history could not be read. Refresh before reviewing the dates." };
     const reversed = new Set(reversals.data.map(reversal => reversal.reversal_of_id));
     const active = candidates.filter(candidate => !reversed.has(candidate.id));
-    if (active.length !== 1) return { status: "error", message: active.length ? "Several early fee payments may affect this distribution. Ask an administrator to review the fee history before correcting dates." : "The related fee payments were already corrected. Refresh and review the current transactions." };
+    if (active.length !== 1) return { status: "error", message: active.length ? "More than one early fee payment affects this payout. Correct each fee date on its lease first." : "The related fee payments were already corrected. Refresh and review the current transactions." };
     const result = await supabase.rpc("preview_owner_distribution_fee_recovery", { p_organization_id: context.organizationId, p_allocation_id: active[0].id, p_payment_date: input.feePaymentDate, p_withdrawal_id: input.withdrawalId, p_distribution_date: input.distributionDate });
     if (result.error) return { status: "error", message: recoveryError(result.error) };
     const preview = previewSchema.safeParse(result.data);

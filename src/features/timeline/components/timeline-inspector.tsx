@@ -162,7 +162,7 @@ export function TimelineInspector({
                     </div>
                     <p className="mt-1 font-medium [overflow-wrap:anywhere]">{source.label}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      The source may have been removed or your access changed. Ask your manager.
+                      This record was removed, or your login cannot open it. Go back and refresh the list.
                     </p>
                   </div>
                 ),

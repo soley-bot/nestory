@@ -180,7 +180,7 @@ function MaintenanceCostHandoffPanel({
             <p className="text-xs leading-5 text-muted-foreground">
               Approved history stays unchanged. Update the recorded total in
               Edit, then submit the increase as a new adjustment. A reduction
-              requires Super Admin reversal first.
+              must be undone by an admin first.
             </p>
           ) : null}
           <input name="taskId" type="hidden" value={maintenanceCase.id} />

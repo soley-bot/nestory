@@ -40,7 +40,7 @@ function monthName(date: string) {
 }
 
 export function closedMonthMessage(date: string) {
-  return `${monthName(date)} is closed. Ask a finance admin to reopen it first.`;
+  return `${monthName(date)} is closed. Reopen the month first.`;
 }
 
 /** Signed effect of one entry on the held deposit, in cents. */
@@ -247,7 +247,7 @@ function FixDepositEntryForm({
   const problem = useMemo(() => {
     if (amountCents === null) return "Enter the amount, for example 500 or 500.50.";
     if (!eventDate) return "Choose the date.";
-    if (!accountId) return "Ask a finance admin to set up the deposit account first.";
+    if (!accountId) return "There is no deposit account yet. An admin can add one in Petty cash & accounts.";
     if (closedMonths.includes(eventDate.slice(0, 7))) return closedMonthMessage(eventDate);
     if (!changes.length) return accounts.length > 1
       ? "Change the date, amount, type, note or account first."

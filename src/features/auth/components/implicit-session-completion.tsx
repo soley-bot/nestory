@@ -79,7 +79,7 @@ export function ImplicitSessionCompletion({
         description={error === "unconfirmed"
           ? "We could not confirm sign-in. Return to sign in with your existing account."
           : nextPath.startsWith("/accept-invite?")
-          ? "Ask your manager to send a new invitation, or sign in with your existing account."
+          ? "An admin can send a new invitation in Settings, then Access. Or sign in with the account you already have."
           : "This email link is invalid or has expired. Request a fresh email and try again."}
         title="We could not verify this link"
       >

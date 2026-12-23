@@ -25,23 +25,23 @@ const paymentErrorRules: readonly FinanceErrorRule[] = [
   { pattern: /overpay|exceeds.*(balance|outstanding|remaining|amount)|allocation.*exceed/i,
     message: "The amount is higher than the unpaid balance. Check the bill and enter the amount received." },
   { pattern: /tenant_rent_date_intervening_deduction/,
-    message: "There is an owner deduction or payout before the new date. Ask a finance admin to check its funding." },
+    message: "Money was already taken out or paid to the owner before the new date. Choose an earlier date, or undo that payment first." },
   { pattern: /tenant_rent_date_before_payment_required/,
     message: "This receipt funds an earlier payment. Choose a received date on or before that payment." },
   { pattern: /tenant_rent_date_funding_mismatch/,
-    message: "The funding amounts do not match. Nothing changed. Ask a finance admin to check the receipt." },
+    message: "The amounts on this payment do not match, so nothing was changed. Undo the payment and record it again with the right date." },
   { pattern: /tenant_rent_date_unsupported/,
-    message: "This payment covers other charges. Ask a finance admin to review the split." },
+    message: "This payment also covers other charges, so its date cannot be changed here. Undo it and record it again with the right date." },
   { pattern: /tenant_rent_date_fee_changed/,
-    message: "This would change an owner deduction. Ask a finance admin to check the fee first." },
+    message: "This would change a management fee already taken from the owner. Correct the fee date first." },
   { pattern: /tenant_rent_date_owner_period_closed/,
-    message: "An owner statement is closed. Ask a finance admin to review it before editing this payment." },
+    message: "The owner statement for this month is closed. Reopen the month, then change this payment." },
   { pattern: /dependent_owner_cash|tenant_rent_date_dependent_cash|insufficient_authoritative_held_cash/,
-    message: "This receipt already funds another payment. Ask a finance admin to check that payment first." },
+    message: "This money was already used for another payment. Undo that payment first, then try again." },
   { pattern: /tenant_rent_date_owner_roster_changed|tenant_rent_date_owner_assignment_required/,
     message: "The owner could not be matched on both dates. Check the owner record before trying again." },
   { pattern: /tenant_rent_date_account_review/,
-    message: "The original receiving account is unavailable. Ask a finance admin to check it." },
+    message: "The account that received this money is closed. Open the account again, then try again." },
   { pattern: /tenant_rent_date_source_changed|tenant_rent_date_idempotency_conflict/,
     message: "This payment changed. Refresh the invoice and check its payment history." },
   { pattern: /tenant_rent_date_inputs_invalid/,
@@ -74,7 +74,7 @@ async function afterSave(paymentId: string, formData: FormData, throughIps: bool
     }
     if (result.receiptRequiresReview) {
       return { status: "success", paymentId, publicationStatus: "failed", receiptRequiresReview: true,
-        message: `${saved} Ask a finance admin to review the receipt history.` };
+        message: `${saved} Refresh the page and check the payment history.` };
     }
   } catch (error) {
     unstable_rethrow(error);

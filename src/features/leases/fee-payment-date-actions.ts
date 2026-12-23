@@ -37,7 +37,7 @@ export type FeePaymentDateActionState = {
 // Plain messages for "Correct fee payment date". Checked before the shared catalog.
 const FEE_DATE_RULES: readonly FinanceErrorRule[] = [
   { pattern: /privileged_email_step_up_required|privileged email verification required/i, message: "Check your email to confirm it is you, then try again." },
-  { pattern: /closed|financial_month_locked|locked.*period|period.*locked/i, message: "A month affected by this change is closed. Ask a finance admin to reopen it." },
+  { pattern: /closed|financial_month_locked|locked.*period|period.*locked/i, message: "A month in this change is closed. Reopen the month on the owner statement, then try again." },
   { pattern: /stale|sources_changed|preview.*changed|preview.*mismatch/i, message: "Something changed after the preview. Preview the correction again." },
   { pattern: /payout|underfund_owner_cash|insufficient|negative/i, message: "This date would leave the owner without enough money on a day. Check later Pay owner entries, or choose another date." },
   { pattern: /in_future|future_date/i, message: "Choose today or an earlier date." },
@@ -46,7 +46,7 @@ const FEE_DATE_RULES: readonly FinanceErrorRule[] = [
   { pattern: /idempotency_conflict/i, message: "This form was already sent with other details. Reload the lease and preview again." },
   { pattern: /inputs_invalid/i, message: "Check the payment date and reason, then preview the correction again." },
   { pattern: /source|conflict|reversed|already.*correct|eligible|not_correctable|not_found/i, message: "This fee payment can no longer be changed. Reload the lease and choose another one." },
-  { pattern: /permission|forbidden|authorized/i, message: "You do not have permission to change fee payment dates. Ask a finance admin." },
+  { pattern: /permission|forbidden|authorized/i, message: "Only an admin can change fee payment dates." },
 ];
 const FEE_DATE_FALLBACK = "The fee payment date was not changed. Refresh the preview and try again.";
 

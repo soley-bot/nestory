@@ -25,8 +25,8 @@ const DEPOSIT_REQUIREMENT_RULES: readonly FinanceErrorRule[] = [
   { pattern: /deposit_requirement_below_held/, message: "The required deposit cannot be less than the deposit you hold now. Record any agreed refund first, then change it." },
   { pattern: /deposit_requirement_busy/, message: "Someone else is changing this lease. Try saving again in a minute.", retryable: true },
   { pattern: /deposit_requirement_changed|deposit_requirement_active_lease_required/, message: "This lease was changed. Close this form, refresh the lease and try again." },
-  { pattern: /deposit_requirement_ambiguous|deposit_requirement_legacy_evidence/, message: "This deposit has old historical records that must be checked first. Ask a finance admin." },
-  { sqlStates: ["42501"], message: "You do not have permission to change the required deposit. Ask a finance admin." },
+  { pattern: /deposit_requirement_ambiguous|deposit_requirement_legacy_evidence/, message: "This deposit has older entries that must be fixed first. Check the deposit entries on this lease." },
+  { sqlStates: ["42501"], message: "Only an admin can change the required deposit." },
 ];
 const DEPOSIT_REQUIREMENT_FALLBACK = "The required deposit was not changed. Refresh the lease and try again.";
 

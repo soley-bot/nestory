@@ -302,7 +302,7 @@ describe("TimelineScreen workspace contract", () => {
     const source = within(screen.getByRole("dialog", { name: "Change detail" }))
       .getByRole("region", { name: "Source" });
     expect(within(source).queryByRole("link")).toBeNull();
-    expect(within(source).getByText("The source may have been removed or your access changed. Ask your manager.")).not.toBeNull();
+    expect(within(source).getByText("This record was removed, or your login cannot open it. Go back and refresh the list.")).not.toBeNull();
   });
 
   it("selects a canonical event link without auto-opening compact Preview", () => {

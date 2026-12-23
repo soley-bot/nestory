@@ -73,13 +73,13 @@ describe("fix tenant payment", () => {
     it.each([
       ["financial_month_locked", "closed"],
       ["financial_generation_stale", "earlier financial session"],
-      ["tenant_rent_date_dependent_cash", "funds another payment"],
+      ["tenant_rent_date_dependent_cash", "used for another payment"],
       ["tenant_rent_date_owner_roster_changed", "owner record"],
       ["tenant_rent_date_source_changed", "payment changed"],
-      ["tenant_rent_date_account_review", "receiving account"],
+      ["tenant_rent_date_account_review", "account that received"],
       ["tenant_rent_date_unsupported", "other charges"],
-      ["tenant_rent_date_owner_period_closed", "owner statement is closed"],
-      ["tenant_rent_date_fee_changed", "owner deduction"],
+      ["tenant_rent_date_owner_period_closed", "owner statement for this month is closed"],
+      ["tenant_rent_date_fee_changed", "management fee already taken"],
       ["tenant_rent_date_intervening_deduction", "before the new date"],
     ])("does not fall back to cancel and re-enter on %s", async (message, operatorText) => {
       mocks.rpc.mockResolvedValue({ data: null, error: { message } });
@@ -149,13 +149,13 @@ describe("fix tenant payment", () => {
     ["payment_correction_exceeds_paid_lines", "original charges"],
     ["payment_correction_funding_review", "later charge"],
     ["payment_correction_unsupported", "between charges"],
-    ["tenant_rent_date_account_review", "receiving account"],
+    ["tenant_rent_date_account_review", "account that received"],
     ["tenant_rent_date_owner_roster_changed", "owner record"],
     ["financial_generation_stale", "earlier financial session"],
     ["tenant_rent_date_owner_period_closed", "closed"],
     ["tenant_rent_date_before_payment_required", "on or before"],
-    ["tenant_rent_date_funding_mismatch", "Nothing changed"],
-    ["dependent_owner_cash", "funds another payment"],
+    ["tenant_rent_date_funding_mismatch", "nothing was changed"],
+    ["dependent_owner_cash", "used for another payment"],
   ])("never falls back to separate cancellation or recording on %s", async (message, text) => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message } });
     const result = await fixTenantPaymentAction({}, form({ amount: "475" }));

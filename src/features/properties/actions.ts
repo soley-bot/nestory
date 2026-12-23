@@ -276,7 +276,7 @@ export async function createPropertyAction(
         branchId: [
           context.isSuperAdmin
             ? "Choose a branch."
-            : "We couldn't confirm your branch access. Ask your manager.",
+            : "Your login has no branch yet. An admin can add one in Settings, then Access.",
         ],
       },
       status: "error",

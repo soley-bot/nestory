@@ -9,8 +9,7 @@ describe("NoAccessPage", () => {
   it("directs an unlinked account to Workspace Access", async () => {
     const html = renderToStaticMarkup(await NoAccessPage({}));
 
-    expect(html).toContain("Ask your manager");
-    expect(html).toContain("App access");
+    expect(html).toContain("An admin must add this email first");
     expect(html).not.toContain("Users &amp; Roles");
   });
 
@@ -23,23 +22,10 @@ describe("NoAccessPage", () => {
     expect(html).toContain("Use another account");
   });
 
-  it("tells a member who lacks a capability that only this area is closed", async () => {
-    const html = renderToStaticMarkup(
-      await NoAccessPage({ searchParams: Promise.resolve({ reason: "capability" }) }),
-    );
-
-    expect(html).toContain("do not have access to this area");
-    expect(html).not.toContain("not linked to this app");
-    expect(html).not.toContain("Use another account");
-  });
-
-  it("offers a member a route back into the workspace", async () => {
-    const html = renderToStaticMarkup(
-      await NoAccessPage({ searchParams: Promise.resolve({ reason: "capability" }) }),
-    );
-
-    expect(html).toContain('href="/workspace"');
-    expect(html).toContain("Back to your app");
+  it("sends a member who only lacks one page back inside the app", async () => {
+    await expect(
+      NoAccessPage({ searchParams: Promise.resolve({ reason: "capability" }) }),
+    ).rejects.toThrow("NEXT_REDIRECT");
   });
 
   it("ignores an unrecognized reason rather than trusting it", async () => {

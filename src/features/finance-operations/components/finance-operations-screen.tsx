@@ -1454,7 +1454,7 @@ function FinanceWorkView({
                               </Button>
                             ) : (
                               <span className="text-xs text-muted-foreground">
-                                Super Admin setup
+                                Set up
                               </span>
                             )}
                           </Td>
@@ -1749,14 +1749,14 @@ function RentGenerationExceptionRow({
             <Button asChild size="sm" variant="outline">
               <Link href={buildLeaseRecordHref({ leaseId: exception.leaseId, returnTo: propertyReviewHref })}>Review lease</Link>
             </Button>
-          ) : <span className="text-xs text-muted-foreground">Ask a lease administrator to review</span>
+          ) : <span className="text-xs text-muted-foreground">Only an admin can open this lease</span>
         ) : retiredPolicyException || (exception.code === "billing_setup_missing" && !billingReady) ? (
           <div className="flex flex-wrap justify-end gap-2">
             {canViewLeases ? (
               <Button asChild size="sm" variant="outline">
                 <Link href={buildLeaseRecordHref({ leaseId: exception.leaseId, section: "rent", returnTo: propertyReviewHref })}>Review lease billing</Link>
               </Button>
-            ) : <span className="text-xs text-muted-foreground">Ask a lease administrator to review billing</span>}
+            ) : <span className="text-xs text-muted-foreground">Only an admin can open this lease</span>}
             {canRecover && billingReady ? <RentGenerationRetry exceptionId={exception.id} monthLabel={monthLabel} primaryAction={primaryAction} recheck /> : null}
           </div>
         ) : canRecover ? (
@@ -1767,7 +1767,7 @@ function RentGenerationExceptionRow({
           />
         ) : (
           <span className="text-xs text-muted-foreground">
-            Super Admin retry
+            Try again
           </span>
         )}
       </Td>
@@ -1895,7 +1895,7 @@ function HistoricalRentRecoveryForm({
           <input type="checkbox" checked={chooseEarlierMonth} onChange={event => setChooseEarlierMonth(event.target.checked)} />
           Choose an earlier month
         </label> : null}
-        {currentBillingMonth ? <><input type="hidden" name="billingPeriod" value="current" /><p className="text-sm">Current billing month for the selected lease.{!canRecoverHistorical ? " A Super Admin can generate earlier months." : ""}</p></> :
+        {currentBillingMonth ? <><input type="hidden" name="billingPeriod" value="current" /><p className="text-sm">Current billing month for the selected lease.{!canRecoverHistorical ? " Only an admin can create rent for earlier months." : ""}</p></> :
         <MonthPickerField
           ariaLabel={manualRent ? "Billing month" : "Missed rent month"}
           defaultValue={latestHistoricalMonth}
@@ -1992,7 +1992,7 @@ function RentView({
                 ? manualRent
                   ? canGenerateRent
                     ? "Use Generate rent invoice to create this month’s rent from the lease terms."
-                    : "A finance administrator can generate rent invoices from the lease terms."
+                    : "Only an admin can create rent bills from the lease."
                   : "Use Bill tenant to create a charge for a lease and billing month."
                 : "Clear or change the filters to see more invoices. Only tenant charges appear here; cash already recorded as income is in Transactions and cannot be received again."
             }
@@ -3083,7 +3083,7 @@ function ExpenseDetails({
       />
       {submission.status === "submitted" && submission.reviewRequiresAnotherUser ? (
         <p className="text-sm text-muted-foreground" role="status">
-          You submitted this expense. Ask another authorized reviewer to approve or reject it.
+          You added this cost, so another person must approve or reject it.
         </p>
       ) : null}
       <ExpenseLines submission={submission} />

@@ -319,13 +319,13 @@ describe("owner money errors staff see", () => {
   it("Prepare draft: unknown database text gives the draft fallback", async () => {
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "XX000", message: "unexpected_internal_state: relation x" } });
     expect(await shown(prepareOwnerStatementDraftAction(form(draft)))).toBe(
-      "The draft was not prepared. Refresh the page and click Prepare draft again, or ask a finance admin.");
+      "The draft was not prepared. Refresh the page and click Prepare draft again.");
   });
 
   it("Assign to owner balance: no finance access is explained", async () => {
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "owner_allocation_queue_forbidden" } });
     expect(await shown(allocateOwnerEventAction(form(allocate)))).toBe(
-      "You cannot see the money for this property, so this was not saved. Ask a finance admin.");
+      "Your login does not include money for this property, so this was not saved. An admin can add it in Settings, then Access.");
   });
 
   it("unknown errors use the shared fallback and busy errors ask to try again", async () => {

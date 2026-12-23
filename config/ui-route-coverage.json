@@ -3272,6 +3272,39 @@
     }
   },
   {
+    "route": "/no-permission",
+    "source": "src/app/(dashboard)/no-permission/page.tsx",
+    "phase": 6,
+    "surface": "workspace",
+    "roles": ["super_admin", "finance_manager", "finance_member", "operations_manager", "operations_member"],
+    "states": ["permission-blocked"],
+    "evidence": {
+      "permission-blocked": [
+        "src/app/(dashboard)/no-permission/page.tsx",
+        "src/components/ui/status-notice.tsx"
+      ]
+    },
+    "smoke": {
+      "path": "/no-permission",
+      "expectedAccess": {
+        "super_admin": "accessible",
+        "finance_manager": "accessible",
+        "finance_member": "accessible",
+        "operations_manager": "accessible",
+        "operations_member": "accessible",
+        "anonymous": "login-required"
+      },
+      "queryContract": "not-applicable",
+      "workflowEvidence": [
+        "src/app/(dashboard)/no-permission/page.tsx",
+        "src/components/ui/status-notice.tsx"
+      ],
+      "limitations": [
+        "The area name comes from the address and is checked against a fixed list in the page test."
+      ]
+    }
+  },
+  {
     "route": "/finance",
     "source": "src/app/(dashboard)/finance/page.tsx",
     "phase": 3,
