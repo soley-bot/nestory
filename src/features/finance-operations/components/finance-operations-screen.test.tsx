@@ -5398,16 +5398,12 @@ function data(): FinanceOperationsData {
       {
         availableWithdrawal: 502,
         cashHeldByIps: 502,
-        managementFeeExpense: 78,
-        ownerExpense: 200,
         ownerLabel: "Sokha Owner",
         ownerOwesIps: 0,
         ownerPersonId: "person-owner",
         propertyId: "property-1",
         propertyLabel: "HOME — Riverside Home",
-        rentIncome: 780,
         runningBalance: 502,
-        withdrawals: 0,
       },
     ],
     payFromAccounts: [

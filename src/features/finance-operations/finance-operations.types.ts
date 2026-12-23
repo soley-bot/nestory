@@ -238,16 +238,12 @@ export type PropertyFinancePosition = {
   ownerSearchLabels?: string[];
   availableWithdrawal: number;
   cashHeldByIps: number;
-  managementFeeExpense: number;
-  ownerExpense: number;
   ownerLabel: string;
   ownerOwesIps: number;
   ownerPersonId: string | null;
   propertyId: string;
   propertyLabel: string;
-  rentIncome: number;
   runningBalance: number;
-  withdrawals: number;
 };
 
 export type PropertyAccountEntry = {

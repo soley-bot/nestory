@@ -71,8 +71,9 @@ type TenantInvoiceLineBalanceRow = Pick<
 >;
 type OwnerInvoiceBalanceRow =
   Database["public"]["Views"]["owner_invoice_balances"]["Row"];
-type PositionRow =
-  Database["public"]["Views"]["property_finance_positions"]["Row"];
+const positionColumns = "property_id, property_code, property_name, owner_person_id, running_balance, cash_held_by_ips, owner_owes_ips, available_withdrawal";
+type PositionRow = Pick<Database["public"]["Views"]["property_finance_positions"]["Row"],
+  "property_id" | "property_code" | "property_name" | "owner_person_id" | "running_balance" | "cash_held_by_ips" | "owner_owes_ips" | "available_withdrawal">;
 type AccountEntryRow =
   Database["public"]["Views"]["property_account_entries"]["Row"];
 type ExpenseSubmissionRow =
@@ -409,7 +410,7 @@ async function loadFinanceOperationsData(
     () => options.rentInvoiceQuery || expenseList ? emptyRows<OwnerInvoiceBalanceRow>() : getOwnerInvoiceBalanceRows(supabase, organizationId, propertyId),
     () => !includeExpenses || options.accountActivityOnly ? emptyRows<ExpenseSubmissionRow>() : getExpenseSubmissionRows(supabase, organizationId, propertyId, options.expenseMonth),
     () => workList || pagedRentOnly ? emptyRows<PositionRow>() : fetchAllActionableRows(async (from, to) => {
-      let query = supabase.from("property_finance_positions").select("*").eq("organization_id", organizationId);
+      let query = supabase.from("property_finance_positions").select(positionColumns).eq("organization_id", organizationId);
       // Multi-property expense lines retain their authorized held-cash hints.
       if (propertyId && (!includeExpenses || options.accountActivityOnly || options.rentInvoiceQuery)) query = query.eq("property_id", propertyId);
       return query.order("property_code").order("property_id").range(from, to);
@@ -2015,8 +2016,6 @@ function toPosition(
     {
       availableWithdrawal: Number(row.available_withdrawal ?? 0),
       cashHeldByIps: Number(row.cash_held_by_ips ?? 0),
-      managementFeeExpense: Number(row.management_fee_expense ?? 0),
-      ownerExpense: Number(row.owner_expense ?? 0),
       ownerLabel: row.owner_person_id
         ? (people.get(row.owner_person_id) ?? "Unknown owner")
         : "Owner needed",
@@ -2027,9 +2026,7 @@ function toPosition(
         code: row.property_code,
         name: row.property_name,
       }),
-      rentIncome: Number(row.rent_income ?? 0),
       runningBalance: Number(row.running_balance ?? 0),
-      withdrawals: Number(row.withdrawals ?? 0),
     },
   ];
 }

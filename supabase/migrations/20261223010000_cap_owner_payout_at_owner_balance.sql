@@ -345,7 +345,8 @@ GRANT EXECUTE ON FUNCTION public.get_first_owner_payout_date(uuid,uuid,uuid,publ
 
 -- Finance pages: the Pilot balance is held cash less what is owed, as on the
 -- statement. Rent the owner collected directly is not money IPS holds, and
--- balance adjustments count.
+-- balance adjustments count. The rent total reads the whole account activity,
+-- which made the Finance page time out, so it is only worked out when asked for.
 CREATE OR REPLACE VIEW public.property_finance_positions WITH (security_invoker=true) AS
  WITH owner_funding AS (
          SELECT funding.organization_id,
@@ -380,13 +381,6 @@ CREATE OR REPLACE VIEW public.property_finance_positions WITH (security_invoker=
             owner_link.person_id AS owner_person_id
            FROM property_owners owner_link
           WHERE owner_link.is_primary AND owner_link.archived_at IS NULL AND (owner_link.started_on IS NULL OR owner_link.started_on <= CURRENT_DATE) AND (owner_link.ended_on IS NULL OR owner_link.ended_on >= CURRENT_DATE)
-        ), rent_income AS (
-         SELECT entry.organization_id,
-            entry.property_id,
-            sum(entry.amount)::numeric(14,2) AS amount
-           FROM property_account_entries entry
-          WHERE entry.category = 'rent_income'::text
-          GROUP BY entry.organization_id, entry.property_id
         ), fee_expense AS (
          SELECT fee.organization_id,
             fee.property_id,
@@ -467,19 +461,22 @@ CREATE OR REPLACE VIEW public.property_finance_positions WITH (security_invoker=
     property.name AS property_name,
     current_owner.owner_person_id,
     'USD'::currency_code AS currency,
-    COALESCE(rent_income.amount, 0::numeric)::numeric(14,2) AS rent_income,
+    COALESCE(( SELECT sum(entry.amount) FROM property_account_entries entry
+                  WHERE entry.organization_id = property.organization_id AND entry.property_id = property.id
+                    AND entry.category = 'rent_income'::text), 0::numeric)::numeric(14,2) AS rent_income,
     COALESCE(fee_expense.amount, 0::numeric)::numeric(14,2) AS management_fee_expense,
     COALESCE(owner_expense.amount, 0::numeric)::numeric(14,2) AS owner_expense,
     COALESCE(withdrawal_total.amount, 0::numeric)::numeric(14,2) AS withdrawals,
     CASE WHEN property.organization_id = '752a87b8-bd04-4a45-9cb8-00687af66e73'::uuid THEN position_parts.cash - position_parts.owed
-        ELSE (COALESCE(rent_income.amount, 0::numeric) - COALESCE(fee_expense.amount, 0::numeric) - COALESCE(owner_expense.amount, 0::numeric) + COALESCE(owner_funding.amount, 0::numeric) - COALESCE(withdrawal_total.amount, 0::numeric)) END::numeric(14,2) AS running_balance,
+        ELSE (COALESCE(( SELECT sum(entry.amount) FROM property_account_entries entry
+                  WHERE entry.organization_id = property.organization_id AND entry.property_id = property.id
+                    AND entry.category = 'rent_income'::text), 0::numeric) - COALESCE(fee_expense.amount, 0::numeric) - COALESCE(owner_expense.amount, 0::numeric) + COALESCE(owner_funding.amount, 0::numeric) - COALESCE(withdrawal_total.amount, 0::numeric)) END::numeric(14,2) AS running_balance,
     GREATEST(position_parts.cash, 0::numeric)::numeric(14,2) AS cash_held_by_ips,
     GREATEST(position_parts.owed, 0::numeric)::numeric(14,2) AS owner_owes_ips,
     CASE WHEN property.organization_id = '752a87b8-bd04-4a45-9cb8-00687af66e73'::uuid THEN GREATEST(LEAST(position_parts.cash, position_parts.cash - position_parts.owed), 0::numeric)
         ELSE GREATEST(COALESCE(ips_rent_cash.amount, 0::numeric) - COALESCE(charge_cash.amount, 0::numeric) + COALESCE(owner_funding.amount, 0::numeric) - COALESCE(withdrawal_total.amount, 0::numeric), 0::numeric) END::numeric(14,2) AS available_withdrawal
    FROM properties property
      LEFT JOIN current_owner ON current_owner.organization_id = property.organization_id AND current_owner.property_id = property.id
-     LEFT JOIN rent_income ON rent_income.organization_id = property.organization_id AND rent_income.property_id = property.id
      LEFT JOIN fee_expense ON fee_expense.organization_id = property.organization_id AND fee_expense.property_id = property.id
      LEFT JOIN owner_expense ON owner_expense.organization_id = property.organization_id AND owner_expense.property_id = property.id
      LEFT JOIN withdrawal_total ON withdrawal_total.organization_id = property.organization_id AND withdrawal_total.property_id = property.id
