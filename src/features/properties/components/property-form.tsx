@@ -57,6 +57,11 @@ const propertyTypeOptions = [
   { label: "House/Villa", value: "House/Villa" },
 ];
 
+const rentalStructureOptions = [
+  { example: "One lease for a house, villa or condo.", label: "One whole place", value: "single_space" },
+  { example: "Each room or apartment has its own lease.", label: "Separate units", value: "multi_unit" },
+];
+
 type PhotoPreview = {
   name: string;
   url: string;
@@ -322,11 +327,40 @@ export function PropertyForm({
               defaultValue={defaults.code}
               maxLength={24}
               name="code"
-              required={isEditMode}
               type="text"
             />
+            {isEditMode ? <input name="currentCode" type="hidden" value={defaults.code} /> : null}
           </RecordField>
         </div>
+
+        {!isEditMode ? (
+          <fieldset
+            aria-describedby={state.fieldErrors?.rentalStructure ? "rental-structure-error" : undefined}
+          >
+            <legend className="text-sm font-medium">
+              Is this rented as one whole place, or as separate units?
+            </legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {rentalStructureOptions.map((option) => (
+                <label
+                  className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border px-3 py-2.5 text-sm transition-colors hover:bg-muted has-checked:border-primary has-checked:bg-primary/5"
+                  key={option.value}
+                >
+                  <input className="mt-0.5 accent-primary" name="rentalStructure" required type="radio" value={option.value} />
+                  <span>
+                    <span className="block font-medium">{option.label}</span>
+                    <span className="block text-xs text-muted-foreground">{option.example}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {state.fieldErrors?.rentalStructure?.[0] ? (
+              <p className="mt-1.5 text-xs text-danger" id="rental-structure-error" role="alert">
+                {state.fieldErrors.rentalStructure[0]}
+              </p>
+            ) : null}
+          </fieldset>
+        ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <RecordField

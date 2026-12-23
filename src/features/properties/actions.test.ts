@@ -65,6 +65,7 @@ describe("property ownership authority inputs", () => {
     formData.set("name", "Riverside House");
     formData.set("propertyType", "House");
     formData.set("registeredDate", "2026-08-17");
+    formData.set("rentalStructure", "multi_unit");
 
     await expect(createPropertyAction({}, formData)).resolves.toMatchObject({
       propertyId,
@@ -160,6 +161,7 @@ describe("property ownership authority inputs", () => {
     formData.set("name", "Riverside House");
     formData.set("propertyType", "House");
     formData.set("registeredDate", "2026-08-17");
+    formData.set("rentalStructure", "multi_unit");
 
     await createPropertyAction({}, formData);
 
@@ -200,6 +202,7 @@ describe("property ownership authority inputs", () => {
     formData.set("ownershipPercent", ownershipPercent);
     formData.set("propertyType", "House");
     formData.set("registeredDate", "2026-08-17");
+    formData.set("rentalStructure", "multi_unit");
 
     await expect(createPropertyAction({}, formData)).resolves.toMatchObject({
       propertyId,
@@ -244,6 +247,7 @@ describe("property ownership authority inputs", () => {
     formData.set("ownerPersonId", ownerPersonId);
     formData.set("propertyType", "House");
     formData.set("registeredDate", "2026-08-17");
+    formData.set("rentalStructure", "multi_unit");
 
     await expect(createPropertyAction({}, formData)).resolves.toMatchObject({
       fieldErrors: {
@@ -548,5 +552,6 @@ function propertyCreateForm() {
   formData.set("name", "Riverside House");
   formData.set("propertyType", "House");
   formData.set("registeredDate", "2026-08-17");
+  formData.set("rentalStructure", "multi_unit");
   return formData;
 }

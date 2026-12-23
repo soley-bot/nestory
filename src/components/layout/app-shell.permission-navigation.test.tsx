@@ -91,7 +91,7 @@ describe("permission-first AppShell navigation", () => {
     expect(screen.queryByRole("link", { name: /Properties/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /People/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Settings/ })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Add" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
     expect(screen.getByText("Finance Contributor")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Petty cash & accounts" }).getAttribute("href")).toBe("/finance/advanced");
   });

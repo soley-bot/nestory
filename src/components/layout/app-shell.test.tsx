@@ -51,9 +51,14 @@ describe("AppShell Shadcn dashboard block", () => {
 
   it("uses the dashboard block quick-create action", () => {
     render(<AppShell role="super_admin"><div>Workspace content</div></AppShell>);
-    expect(screen.getByRole("link", { name: "Add" }).getAttribute("href")).toBe(
-      "/properties?action=create",
-    );
+    fireEvent.keyDown(screen.getByRole("button", { name: "Add" }), { key: "Enter" });
+    expect(screen.getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("href")])).toEqual([
+      ["New rental", "/properties/setup"],
+      ["Owner", "/owners?action=create"],
+      ["Property", "/properties?action=create"],
+      ["Unit", "/units?action=create"],
+      ["Lease", "/leases?action=create"],
+    ]);
   });
 
   it("exposes deep Finance, Maintenance, and Records destinations from desktop domain groups", () => {
@@ -313,7 +318,7 @@ describe("AppShell Shadcn dashboard block", () => {
       );
       expect(screen.queryByRole("link", { name: /Maintenance/ })).toBeNull();
       expect(screen.queryByRole("link", { name: /Settings/ })).toBeNull();
-      expect(screen.queryByRole("link", { name: "Add" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
     },
   );
 

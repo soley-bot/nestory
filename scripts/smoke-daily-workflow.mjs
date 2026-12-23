@@ -141,7 +141,6 @@ try {
   await form.getByRole("button", { name: "Next", exact: true }).click();
   await setHiddenControlValue(form, "leaseStartDate", dates.month);
   await setHiddenControlValue(form, "leaseEndDate", dates.end);
-  await select(form, "Move-in status", "Tenant moved in on the lease start date");
   await form.getByRole("button", { name: "Next", exact: true }).click();
   await form.locator('input[name="monthlyRentAmount"]').fill("120");
   await form.locator('input[name="rentDueDay"]').fill("1");
@@ -151,7 +150,7 @@ try {
   await select(form, "Who collects rent?", /^Collected by (?!owner$)/);
   await select(form, "Management fee", "Percentage");
   await form.locator('input[name="managementFeeValue"]').fill("8");
-  await form.getByRole("button", { name: "Save tenant and lease", exact: true }).click();
+  await form.getByRole("button", { name: "Save and start lease", exact: true }).click();
   await waitSql(`SELECT count(*) FROM public.current_leases WHERE unit_id='${unit}' AND primary_tenant_person_id='${tenant}' AND status='active';`, "1", "active lease");
   leaseId = sql(`SELECT id FROM public.current_leases WHERE unit_id='${unit}' AND primary_tenant_person_id='${tenant}' AND status='active';`);
   assert.match(leaseId, /^[a-f0-9-]{36}$/);

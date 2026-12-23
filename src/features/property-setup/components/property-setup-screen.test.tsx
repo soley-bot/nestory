@@ -131,8 +131,6 @@ describe("PropertySetupScreen", () => {
       if (!(input instanceof HTMLInputElement)) throw new Error(`Expected input ${name}`);
       fireEvent.input(input, { target: { value } });
     }
-    await user.click(within(form).getByRole("combobox", { name: /^Move-in status(?:\s*\(required\))?$/ }));
-    await user.click(screen.getByRole("option", { name: "Tenant moved in on the lease start date" }));
     await user.click(within(form).getByRole("button", { name: "Next" }));
     for (const [name, value] of [["monthlyRentAmount", "120"], ["rentDueDay", "1"], ["depositAmount", "0"]]) {
       const input = form.elements.namedItem(name!);
@@ -148,7 +146,7 @@ describe("PropertySetupScreen", () => {
     const managementFeeValue = form.elements.namedItem("managementFeeValue");
     if (!(managementFeeValue instanceof HTMLInputElement)) throw new Error("Expected management fee input");
     fireEvent.change(managementFeeValue, { target: { value: "8" } });
-    await user.click(within(form).getByRole("button", { name: "Save tenant and lease" }));
+    await user.click(within(form).getByRole("button", { name: "Save and start lease" }));
     await waitFor(() => expect(navigation.createLease).toHaveBeenCalledTimes(1));
     const payload = navigation.createLease.mock.calls[0]![1] as FormData;
     for (const [name, value] of Object.entries({ status: "active", actualMoveInDate: "2026-10-01", leaseStartDate: "2026-10-01", leaseEndDate: "2027-04-01", monthlyRentAmount: "120", rentDueDay: "1", depositAmount: "0", collectionRoute: "through_ips", managementFeeMode: "percentage", managementFeeValue: "8" })) {
@@ -208,11 +206,11 @@ describe("PropertySetupScreen", () => {
     const journey = render(<PropertySetupScreen canCreatePeople canCreateProperties canPrepareLease data={creationData} step={3} />);
     await user.click(screen.getByRole("button", { name: "Create new lease" }));
     await fillSetupLease(user);
-    await user.click(screen.getByRole("button", { name: "Save tenant and lease" }));
+    await user.click(screen.getByRole("button", { name: "Save and start lease" }));
     await screen.findByText("This unit is already reserved for those dates.");
     expect(screen.getByRole("dialog", { name: "Create lease" })).toBeTruthy();
     expect(navigation.replace).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Save tenant and lease" }));
+    await user.click(screen.getByRole("button", { name: "Save and start lease" }));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledTimes(1));
     for (const key of ["propertyId", "unitId", "tenantPersonId", "idempotencyKey"]) {
       expect(navigation.createLease.mock.calls[1]![1].get(key)).toBe(navigation.createLease.mock.calls[0]![1].get(key));
@@ -257,12 +255,12 @@ describe("PropertySetupScreen", () => {
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(
-      screen.getByRole("heading", { level: 1, name: "Set up property" }),
+      screen.getByRole("heading", { level: 1, name: "New rental" }),
     ).toBeTruthy();
     expect(
       screen.getByRole("heading", {
         level: 2,
-        name: "Connect the tenant through a lease",
+        name: "Choose the tenant and add the lease",
       }),
     ).toBeTruthy();
 
@@ -339,7 +337,7 @@ describe("PropertySetupScreen", () => {
     expect(screen.getByText("Billing terms")).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: "Complete Billing terms" })
+        .getByRole("link", { name: "Set how rent is collected" })
         .getAttribute("href"),
     ).toBe("/rent-income?leaseId=lease-1&action=billing");
     expect(screen.queryByText("2 readiness checks")).toBeNull();
@@ -378,7 +376,7 @@ describe("PropertySetupScreen", () => {
     );
 
     expect(
-      screen.getByRole("heading", { level: 2, name: "Rental setup complete" }),
+      screen.getByRole("heading", { level: 2, name: "The rental is ready" }),
     ).toBeTruthy();
     expect(screen.getByText("Whole property")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Unit" })).toBeNull();

@@ -62,7 +62,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
       activeLeases: state === "active" ? [lease] : [],
       propertyDraftLease: state === "draft" ? lease : undefined,
     } });
-    expect(screen.queryByRole("button", { name: "Create lease for this property" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add lease for this property" })).toBeNull();
   });
   it.each(["frozen", "open"] as const)("preserves the property identity and navigation for a %s stale payload", (status) => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
@@ -132,7 +132,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Add unit/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Create lease/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add lease/i })).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "Files" }));
     expect(screen.queryByRole("button", { name: "Add property photo" })).toBeNull();
@@ -210,10 +210,10 @@ describe("PropertyDetailScreen task-first detail contract", () => {
         tenantOptions={tenantOptions}
       />,
     );
-    const createLease = screen.getByRole("button", { name: "Create lease" });
+    const createLease = screen.getByRole("button", { name: "Add lease" });
     fireEvent.click(createLease);
 
-    const drawer = screen.getByRole("dialog", { name: "Create lease" });
+    const drawer = screen.getByRole("dialog", { name: "Add lease" });
     const form = within(drawer).getByRole("form", { name: "Add lease form" });
     expect(within(drawer).getByText("Riverside House")).toBeTruthy();
     expect(within(drawer).getByText("Whole property")).toBeTruthy();
@@ -265,7 +265,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     expect(continueDraft.getAttribute("href")).toBe(
       "/leases/draft-lease-whole-property",
     );
-    expect(within(overview).queryByRole("button", { name: "Create lease" })).toBeNull();
+    expect(within(overview).queryByRole("button", { name: "Add lease" })).toBeNull();
     expect(within(overview).queryByRole("link", { name: "Add lease" })).toBeNull();
   });
 

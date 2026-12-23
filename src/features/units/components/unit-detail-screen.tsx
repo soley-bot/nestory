@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Archive, History, MoreHorizontal, Pencil, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageBreadcrumb } from "@/components/layout/page-breadcrumb";
@@ -36,6 +36,7 @@ import type { UnitRecordSection } from "@/features/units/unit-detail-route";
 import type { UnitDetail } from "@/features/units/unit.types";
 import { formatPropertyOptionLabel } from "@/lib/entity-option-labels";
 import { buildHref } from "@/lib/url/href";
+import { removeQueryParam } from "@/lib/url/remove-query-param";
 import { formatDate } from "@/lib/dates/format";
 import { formatUnitLeaseReadiness, formatUnitOperationalReadiness } from "@/features/units/data/unit-summary";
 
@@ -63,6 +64,9 @@ type UnitDetailScreenProps = {
   canCreateLease: boolean;
   canCreateMaintenanceCase: boolean;
   canRecordDepositReceipt: boolean;
+  canStartLease?: boolean;
+  /** The page was opened from "Add lease": show the lease form straight away. */
+  openLeaseForm?: boolean;
   canWrite: boolean;
   sourceTaskId?: string;
   unit: UnitDetail;
@@ -97,14 +101,25 @@ function UnitDetailScreenContent({
   canCreateLease,
   canCreateMaintenanceCase,
   canRecordDepositReceipt,
+  canStartLease,
   canWrite,
+  openLeaseForm = false,
   sourceTaskId,
   unit,
 }: UnitDetailScreenProps) {
-  const [drawer, setDrawer] = useState<DrawerState | null>(null);
+  const [drawer, setDrawer] = useState<DrawerState | null>(() =>
+    openLeaseForm && canCreateLease && !unit.isArchived && unit.readiness.canStartLease
+      ? { mode: "create-lease", unit }
+      : null,
+  );
   const [confirmation, setConfirmation] = useState<ConfirmationState | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const confirmationTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    // Reloading the page later should not open the form again.
+    if (openLeaseForm) removeQueryParam("action");
+  }, [openLeaseForm]);
 
   const closeConfirmation = () => {
     setConfirmation(null);
@@ -211,7 +226,7 @@ function UnitDetailScreenContent({
         <div className="mx-4 mt-4 rounded-md border border-accent/30 bg-accent/10 p-4 text-sm sm:mx-6">
           <p className="font-medium">Create a lease for this tenant in Unit {unit.unitNumber}</p>
           {canCreateLease && !unit.isArchived && unit.readiness.canStartLease ? (
-            <Button className="mt-3" onClick={() => setDrawer({ mode: "create-lease", unit })}>Create lease</Button>
+            <Button className="mt-3" onClick={() => setDrawer({ mode: "create-lease", unit })}>Add lease</Button>
           ) : (
             <div className="mt-2 space-y-1">
               <p>{unit.isArchived ? "This unit is archived. Choose an active unit."
@@ -324,6 +339,7 @@ function UnitDetailScreenContent({
                   returnTo={`/units/${unit.id}?section=${activeSection}`}
                   billingFormConfig={options.billingFormConfig}
                   canRecordDepositReceipt={canRecordDepositReceipt}
+                  canStart={canStartLease}
                   createContext={{
                     propertyId: drawer.unit.propertyId,
                     propertyLabel: drawer.unit.propertyName,
@@ -447,7 +463,7 @@ function getUnitDrawerTitle(drawer: Exclude<DrawerState, { mode: "edit" }>) {
   }
 
   if (drawer.mode === "create-lease") {
-    return "Create lease";
+    return "Add lease";
   }
 
   if (drawer.mode === "lease-detail") {

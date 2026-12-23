@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { leaseActionErrorMessage } from "@/features/leases/lease-action-error";
 import { requirePermission } from "@/lib/auth/context";
 import { getBusinessDateValue } from "@/lib/dates/business-date";
 import { createSupabaseServerClient } from "@/lib/db/server";
@@ -20,14 +21,14 @@ export async function activateSetupLeaseAction(
     leaseId: formData.get("leaseId"),
   });
   if (!parsed.success) {
-    return { message: "Choose the lease to activate.", status: "error" };
+    return { message: "Choose the lease to start.", status: "error" };
   }
 
   const context = await requirePermission("leases.activate");
   const supabase = await createSupabaseServerClient(formData);
   const leaseResult = await supabase
     .from("current_leases")
-    .select("status")
+    .select("status, lease_start_date")
     .eq("organization_id", context.organizationId)
     .eq("id", parsed.data.leaseId)
     .is("archived_at", null)
@@ -47,6 +48,16 @@ export async function activateSetupLeaseAction(
   }
 
   if (leaseResult.data.status === "draft") {
+    const today = getBusinessDateValue(new Date(), context.operationalTimezone);
+    const requestedMoveIn = formData.get("moveInDate");
+    const moveInDate = typeof requestedMoveIn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(requestedMoveIn)
+      ? requestedMoveIn
+      : leaseResult.data.lease_start_date && leaseResult.data.lease_start_date < today
+        ? leaseResult.data.lease_start_date
+        : today;
+    if (moveInDate > today) {
+      return { message: "The move-in date is still to come. Start the lease on that day.", status: "error" };
+    }
     const occupancyResult = await supabase
       .from("lease_occupancies")
       .select("id")
@@ -65,7 +76,7 @@ export async function activateSetupLeaseAction(
     }
 
     const transitionResult = await supabase.rpc("transition_lease_lifecycle", {
-      p_effective_date: getBusinessDateValue(new Date(), context.operationalTimezone),
+      p_effective_date: moveInDate,
       p_expected_occupancy_id: occupancyResult.data.id,
       p_expected_status: "draft",
       p_idempotency_key: `property-setup-activate-${crypto.randomUUID()}`,
@@ -79,7 +90,7 @@ export async function activateSetupLeaseAction(
 
     if (transitionResult.error) {
       return {
-        message: "The lease could not be activated. Try again.",
+        message: leaseActionErrorMessage(transitionResult.error),
         status: "error",
       };
     }
@@ -90,7 +101,7 @@ export async function activateSetupLeaseAction(
   revalidatePath(`/leases/${parsed.data.leaseId}`);
   revalidatePath("/rent-income");
   return {
-    message: "Lease activated and move-in confirmed.",
+    message: "Lease started and move-in recorded.",
     status: "success",
   };
 }

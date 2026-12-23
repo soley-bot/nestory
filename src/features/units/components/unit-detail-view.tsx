@@ -276,7 +276,7 @@ function UnitOverviewPanel({
         <section aria-label="Unit attention" id="unit-attention">
           <SectionTitle
             actions={
-              unit.repairAction.label === "Create draft lease" ? onCreateLease ? (
+              unit.repairAction.label === "Add lease" ? onCreateLease ? (
                 <Button onClick={onCreateLease} size="sm" variant="outline">
                   {unit.repairAction.label}
                 </Button>
@@ -334,8 +334,8 @@ function UnitLeasePanel({
   unit: UnitDetail;
 }) {
   const setupAction =
-    unit.repairAction.label === "Create draft lease" ? onCreateLease ? (
-      <Button onClick={onCreateLease} size="sm">Create draft lease</Button>
+    unit.repairAction.label === "Add lease" ? onCreateLease ? (
+      <Button onClick={onCreateLease} size="sm">Add lease</Button>
     ) : null : (
       <Link
         className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-xs font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

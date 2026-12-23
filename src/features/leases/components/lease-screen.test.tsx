@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LeaseScreen } from "@/features/leases/components/lease-screen";
 import { FinancialWriteProvider } from "@/lib/finance/financial-write-provider";
 import { buildLeaseSummary } from "@/features/leases/data/lease-summary";
+import type { LeaseStartPlace } from "@/features/leases/data/lease-start-places";
 import type {
   LeaseUnitOption,
   LeaseViewQuery,
@@ -254,10 +255,10 @@ describe("LeaseScreen redesign contract", () => {
     expect(screen.getByText(/this page did not include the focused lease/)).not.toBeNull();
   });
 
-  it("lets the contextual-create redirect win over a found legacy focus", () => {
+  it("stays on Add lease instead of opening a lease from an old link", () => {
     navigation.searchParams = new URLSearchParams("action=create&leaseId=lease-1");
     renderLeases({ initialLeaseId: "lease-1" });
-    expect(navigation.replace).toHaveBeenCalledExactlyOnceWith("/properties?notice=choose-lease-context", { scroll: false });
+    expect(navigation.replace).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -327,8 +328,8 @@ describe("LeaseScreen redesign contract", () => {
     ).toBe(true);
   });
 
-  it("keeps the global Lease register secondary and read-only for creation", () => {
-    const { container } = renderLeases();
+  it("keeps the lease list free of buttons this login cannot use", () => {
+    const { container } = renderLeases({ canPrepare: false });
 
     expect(
       container.querySelector('[data-slot="workspace-page"]'),
@@ -339,10 +340,8 @@ describe("LeaseScreen redesign contract", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Leases" }),
     ).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Add lease" })).toBeNull();
-    expect(
-      screen.getByText("Create leases from a Property or Unit record."),
-    ).not.toBeNull();
+    expect(screen.queryByRole("link", { name: "Add lease" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "New rental" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Lease summary" })).toBeNull();
     expect(screen.queryByText("This page")).toBeNull();
     expect(screen.queryByRole("button", { name: "Generate rent" })).toBeNull();
@@ -538,18 +537,26 @@ describe("LeaseScreen redesign contract", () => {
     },
   );
 
-  it("redirects stale global create intents to the Property workspace", () => {
-    navigation.searchParams = new URLSearchParams(
-      "action=create&propertyId=property-1&unitId=unit-1",
-    );
+  it("adds a lease by choosing a free unit first", () => {
+    navigation.searchParams = new URLSearchParams("sort=end_asc&action=create&tenantPersonId=tenant-1");
+    renderLeases({
+      canAddRental: true,
+      canPrepare: true,
+      leaseStartPlaces: [
+        { href: "/units/unit-2", id: "unit-2", label: "A2", propertyName: "Riverside House" },
+        { href: "/properties/property-3", id: "property-3", label: "Palm Villa", propertyName: "Whole property" },
+      ],
+    });
 
-    renderLeases();
-
-    expect(navigation.replace).toHaveBeenCalledWith(
-      "/properties?notice=choose-lease-context",
-      { scroll: false },
-    );
-    expect(screen.queryByRole("dialog", { name: "Add lease" })).toBeNull();
+    const drawer = screen.getByRole("dialog", { name: "Add lease: choose the unit" });
+    expect(within(drawer).getByRole("link", { name: /A2/ }).getAttribute("href"))
+      .toBe("/units/unit-2?action=create-lease&tenantPersonId=tenant-1");
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "Search units" }), { target: { value: "palm" } });
+    expect(within(drawer).queryByRole("link", { name: /A2/ })).toBeNull();
+    expect(within(drawer).getByRole("link", { name: /Palm Villa/ }).getAttribute("href"))
+      .toBe("/properties/property-3?action=create-lease&tenantPersonId=tenant-1");
+    fireEvent.click(within(drawer).getByRole("button", { name: /^Close/ }));
+    expect(navigation.replace).toHaveBeenCalledWith(expect.stringMatching(/\?sort=end_asc$/), { scroll: false });
   });
 
   it("links the inspector next action and related Property and Unit destinations", () => {
@@ -693,7 +700,7 @@ describe("LeaseScreen redesign contract", () => {
 
     expect(screen.queryByRole("region", { name: "Lease summary" })).toBeNull();
     expect(screen.queryByText("This page")).toBeNull();
-    expect(screen.getAllByText("121 records")).not.toHaveLength(0);
+    expect(screen.getAllByText("121 leases")).not.toHaveLength(0);
     expect(
       screen.getByText(
         (_, element) =>
@@ -705,7 +712,9 @@ describe("LeaseScreen redesign contract", () => {
 });
 
 function renderLeases({
+  canAddRental,
   canPrepare = true,
+  leaseStartPlaces,
   initialLeaseId,
   leases: nextLeases = leases,
   pagination,
@@ -713,7 +722,9 @@ function renderLeases({
   unitOptions,
   viewQuery = defaultViewQuery,
 }: {
+  canAddRental?: boolean;
   canPrepare?: boolean;
+  leaseStartPlaces?: LeaseStartPlace[];
   initialLeaseId?: string;
   leases?: typeof leases;
   pagination?: {
@@ -730,7 +741,9 @@ function renderLeases({
 } = {}) {
   return render(
     <LeaseScreen
+      canAddRental={canAddRental}
       canPrepare={canPrepare}
+      leaseStartPlaces={leaseStartPlaces}
       initialLeaseId={initialLeaseId}
       leases={nextLeases}
       pagination={

@@ -681,8 +681,8 @@ describe("Lease occupancy evidence input", () => {
   });
 
   it.each([
-    ["lease_activation_outside_term", "Choose an activation date within the lease term. If the term has ended, confirm whether the tenant moved out or needs a renewal."],
-    ["lease_activation_billing_rules_required", "Complete the billing setup for the selected activation date, then try again."],
+    ["lease_activation_outside_term", "Choose a date between the lease start and end dates. If the lease has already ended, renew it or record it as a past lease."],
+    ["lease_activation_billing_rules_required", "Set how rent is collected for that date first, then start the lease."],
     ["lease_activation_stale_occupancy", "This lease changed after the page loaded. Refresh it before trying again."],
   ])("explains activation failure %s", async (details, message) => {
     const formData = new FormData();

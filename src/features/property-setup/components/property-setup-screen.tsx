@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { WorkspacePage } from "@/components/layout/workspace-page";
 import { Button } from "@/components/ui/button";
+import { DatePickerField } from "@/components/ui/date-picker-field";
 import { Modal } from "@/components/ui/modal";
 import { SelectControl } from "@/components/ui/select-control";
 import { PersonForm } from "@/features/people/components/person-form";
@@ -163,7 +164,7 @@ export function PropertySetupScreen({
       breadcrumbItems={[{ href: "/properties", label: "Properties" }]}
       context={`Step ${step} of 5`}
       contextHref="/properties/setup"
-      title="Set up property"
+      title="New rental"
     >
       <div className="workspace-gutter-x py-4">
         <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
@@ -337,7 +338,7 @@ function SetupRail({
 }) {
   return (
     <nav
-      aria-label="Property setup steps"
+      aria-label="New rental steps"
       className="rounded-lg border border-border bg-card p-2 shadow-sm lg:self-start"
     >
       <ol className="grid gap-1 sm:grid-cols-5 lg:grid-cols-1">
@@ -402,7 +403,7 @@ function OwnerStep({
         Existing owner
         <PersonSelect
           className="mt-2"
-          context="Property setup owner"
+          context="New rental owner"
           onValueChange={onSelect}
           name="ownerId"
           options={options}
@@ -495,7 +496,7 @@ function TenantLeaseStep({
       <section className="space-y-3 rounded-md border border-border p-3 sm:p-4">
         <h2 className="text-sm font-semibold">Tenant</h2>
         <PersonSelect
-          context="Property setup tenant"
+          context="New rental tenant"
           name="tenantId"
           onValueChange={onTenantSelect}
           options={tenantOptions}
@@ -620,9 +621,15 @@ function RentSetupStep({
           </h4>
           <p className="mt-1 text-sm text-muted-foreground">
             {lease.status === "draft"
-              ? "Activate the lease and confirm that the tenant has moved in today."
+              ? "Check the move-in date, then start the lease. A past date is fine."
               : "The lease is active. Refresh its completed move-in status and continue."}
           </p>
+          {lease.status === "draft" ? (
+            <label className="mt-3 block max-w-56 text-sm font-medium">
+              Move-in date
+              <DatePickerField ariaLabel="Move-in date" className="mt-2" defaultValue={lease.startDate} name="moveInDate" />
+            </label>
+          ) : null}
           {activationState.status === "error" ? (
             <p className="mt-2 text-sm text-destructive" role="alert">
               {activationState.message}
@@ -632,7 +639,7 @@ function RentSetupStep({
             {activationPending
               ? "Updating…"
               : lease.status === "draft"
-                ? "Activate lease and confirm move-in"
+                ? "Start lease"
                 : "Refresh move-in status"}
           </Button>
         </FinancialForm>
@@ -655,7 +662,7 @@ function RentSetupStep({
                   className="shrink-0 text-sm font-medium text-foreground underline underline-offset-4"
                   href={item.repairHref}
                 >
-                  Complete {item.label}
+                  {setupTaskLabel(item)}
                 </Link>
               </li>
             ))}
@@ -664,6 +671,19 @@ function RentSetupStep({
       ) : null}
     </section>
   );
+}
+
+/** The checklist item as something to do, not as the name of a record. */
+function setupTaskLabel(item: { code: string; label: string }) {
+  return {
+    billing: "Set how rent is collected",
+    lease: "Open the lease",
+    occupancy: "Record the move-in",
+    property: "Open the property",
+    unit: "Open the unit",
+    owner_roster: "Add the owner's share",
+    rent_policy: "Check the rent and its dates",
+  }[item.code] ?? "Open";
 }
 
 function DoneStep({
@@ -851,7 +871,7 @@ function CreateRecordModal({
           onClose={onClose}
           onSuccess={(_message, id) => onLeaseCreated(id)}
           properties={data.properties}
-          setupMode
+          canStart
           tenants={data.tenants}
           units={data.units}
         />
@@ -862,24 +882,24 @@ function CreateRecordModal({
 
 function stepTitle(step: PropertySetupStep, requiresUnit = true) {
   return [
-    "Choose the responsible owner",
+    "Who owns it?",
     requiresUnit
       ? "Choose the property and unit"
       : "Choose the property",
-    "Connect the tenant through a lease",
+    "Choose the tenant and add the lease",
     "Finish rent setup",
-    "Rental setup complete",
+    "The rental is ready",
   ][step - 1];
 }
 
 function stepDescription(step: PropertySetupStep, requiresUnit = true) {
   return [
-    "Select an active Owner record or create one here.",
+    "Choose the owner, or add a new one here.",
     requiresUnit
       ? "Choose the property, then the exact space that will be rented."
       : "This property is rented as one whole space, so no separate unit is required.",
-    "Choose or create the tenant, then save the lease, rent, move-in, and deposit details together.",
-    "Complete only the operational details still needed before the first rent charge.",
-    "The records are connected and rent operations can begin.",
+    "Choose or add the tenant, then save the lease with its rent, move-in date and deposit.",
+    "Finish what is still missing before the first rent.",
+    "Everything is saved. You can create the first rent.",
   ][step - 1];
 }

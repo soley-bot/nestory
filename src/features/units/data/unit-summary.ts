@@ -766,7 +766,7 @@ function buildUnitRepairAction({
           ? `Unit ${unitNumber} is marked occupied, but no current or draft Lease is linked.`
           : `Unit ${unitNumber} is available and has no current or draft Lease.`,
       href: hrefs.addLease,
-      label: "Create draft lease",
+      label: "Add lease",
       tone: statusValue === "occupied" ? "danger" : "warning",
     };
   }

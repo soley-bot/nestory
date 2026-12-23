@@ -364,7 +364,7 @@ function getUnitSummaryAction(unit: UnitSummary) {
   if (unit.readiness.canStartLease) {
     return {
       href: getCreateLeaseHref(unit),
-      label: "Create draft lease",
+      label: "Add lease",
       tone: "warning" as const,
     };
   }

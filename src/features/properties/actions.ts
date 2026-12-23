@@ -127,6 +127,9 @@ const propertyCreateSchema = z
     .refine((value) => value === "" || /^\d{4}-\d{2}-\d{2}$/.test(value), {
       message: "Enter a valid registered date.",
     }),
+  rentalStructure: z.enum(["single_space", "multi_unit"], {
+    error: "Choose one whole place or separate units.",
+  }),
   })
   .superRefine(ownershipTrioRefinement);
 
@@ -142,7 +145,6 @@ const propertyMutationSchema = z
   code: z
     .string()
     .trim()
-    .min(1, "Enter a property code.")
     .max(24, "Keep the code under 24 characters."),
   name: z
     .string()
@@ -182,7 +184,8 @@ function readPropertyMutationInput(formData: FormData) {
   return {
     acquisitionDate: readString(formData, "acquisitionDate"),
     address: readString(formData, "address"),
-    code: readString(formData, "code"),
+    // An empty code keeps the one the property already has.
+    code: readString(formData, "code").trim() || readString(formData, "currentCode"),
     name: readString(formData, "name"),
     notes: readString(formData, "notes"),
     owner: readString(formData, "owner"),
@@ -206,6 +209,7 @@ function readPropertyCreateInput(formData: FormData) {
     ownershipPercent: readString(formData, "ownershipPercent"),
     propertyType: readString(formData, "propertyType"),
     registeredDate: readString(formData, "registeredDate"),
+    rentalStructure: readString(formData, "rentalStructure"),
   };
 }
 
@@ -320,11 +324,26 @@ export async function createPropertyAction(
     };
   }
 
+  const { error: structureError } = await supabase.rpc("set_property_rental_structure", {
+    p_organization_id: context.organizationId,
+    p_property_id: propertyId,
+    p_rental_structure: parsed.data.rentalStructure,
+  });
+
   const photoState = await uploadInlinePropertyPhoto({
     formData,
     isCover: true,
     propertyId,
   });
+
+  if (structureError) {
+    revalidatePropertyPaths(propertyId);
+    return {
+      message: "Property added. Open it and choose if it is rented as one whole place or as separate units.",
+      propertyId,
+      status: "success",
+    };
+  }
 
   if (photoState?.status === "error") {
     return {

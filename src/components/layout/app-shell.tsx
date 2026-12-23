@@ -481,6 +481,18 @@ function DomainDestinationMenuItem({
   );
 }
 
+/** What this login can add from the sidebar. */
+function getAddChoices(permissionKeys: ReadonlySet<PermissionKey>) {
+  const canSeeProperties = permissionKeys.has("properties.view");
+  return [
+    { href: "/properties/setup", label: "New rental", show: canSeeProperties && permissionKeys.has("leases.prepare") && permissionKeys.has("leases.activate") },
+    { href: "/owners?action=create", label: "Owner", show: permissionKeys.has("people.view") && permissionKeys.has("people.write") },
+    { href: "/properties?action=create", label: "Property", show: canSeeProperties && permissionKeys.has("properties.write") },
+    { href: "/units?action=create", label: "Unit", show: canSeeProperties && permissionKeys.has("properties.write") },
+    { href: "/leases?action=create", label: "Lease", show: canSeeProperties && permissionKeys.has("leases.view") && permissionKeys.has("leases.prepare") },
+  ].filter((choice) => choice.show);
+}
+
 export function AppShell({
   children,
   defaultSidebarOpen = true,
@@ -512,6 +524,7 @@ export function AppShell({
     isSuperAdmin,
     permissionKeys: resolvedPermissionKeys,
   });
+  const addChoices = getAddChoices(resolvedPermissionKeys);
   const primaryDestinations = destinations.filter(
     (destination) =>
       destination.id !== "reports" && destination.id !== "settings",
@@ -568,22 +581,27 @@ export function AppShell({
               <SidebarGroup>
                 <SidebarGroupLabel>Navigation</SidebarGroupLabel>
                 <SidebarGroupContent className="flex flex-col gap-2">
-                  {isSuperAdmin || resolvedPermissionKeys.has("properties.write") ? (
+                  {addChoices.length > 0 ? (
                     <SidebarMenu>
                       <SidebarMenuItem>
-                        <SidebarMenuButton
-                          asChild
-                          className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
-                          tooltip="Add"
-                        >
-                          <Link
-                            href="/properties?action=create"
-                            prefetch={false}
-                          >
-                            <PlusCircle />
-                            <span>Add</span>
-                          </Link>
-                        </SidebarMenuButton>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <SidebarMenuButton
+                              className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground data-[state=open]:bg-primary/90 data-[state=open]:text-primary-foreground data-[state=open]:hover:bg-primary/90 data-[state=open]:hover:text-primary-foreground"
+                              tooltip="Add"
+                            >
+                              <PlusCircle />
+                              <span>Add</span>
+                            </SidebarMenuButton>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="min-w-48">
+                            {addChoices.map((choice) => (
+                              <DropdownMenuItem asChild key={choice.href}>
+                                <Link href={choice.href} prefetch={false}>{choice.label}</Link>
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </SidebarMenuItem>
                     </SidebarMenu>
                   ) : null}

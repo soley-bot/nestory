@@ -42,7 +42,7 @@ const properties: PageHelpContent = {
 };
 
 const propertySetup: PageHelpContent = {
-  title: "Property setup",
+  title: "New rental",
   purpose: "Work through the setup steps to connect an owner, property, tenant and lease.",
   steps: [
     "Choose the owner, property, and space or unit.",

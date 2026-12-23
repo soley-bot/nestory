@@ -24,6 +24,8 @@ type DraftActionBarProps = {
   focusOnError?: boolean;
   onDiscard: () => void;
   onSave: () => void;
+  /** A second way to save, shown before the main button. The main button's reason does not block it. */
+  secondarySave?: { label: string; onSave: () => void };
   saveLabel?: string;
   showSave?: boolean;
   status: DraftStatus;
@@ -85,6 +87,7 @@ export function DraftActionBar({
   focusOnError = false,
   onDiscard,
   onSave,
+  secondarySave,
   saveLabel = "Save changes",
   showSave = true,
   status,
@@ -269,6 +272,16 @@ export function DraftActionBar({
             >
               {discardLabel}
             </Button>
+            {showSave && secondarySave ? (
+              <Button
+                disabled={isPending || (!isDiscardActionable && !allowSaveWhenClean)}
+                onClick={secondarySave.onSave}
+                type="button"
+                variant="outline"
+              >
+                {secondarySave.label}
+              </Button>
+            ) : null}
             {showSave ? (
               <Button
                 aria-describedby={saveDescribedBy}

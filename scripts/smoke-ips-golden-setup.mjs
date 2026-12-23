@@ -53,7 +53,7 @@ try {
 
 async function createSetupRecords(page, origin) {
   await gotoOk(page, `${origin}/properties/setup`);
-  await page.getByRole("heading", { name: "Set up property" }).waitFor();
+  await page.getByRole("heading", { name: "New rental" }).waitFor();
 
   await page.getByRole("button", { name: "Create new owner" }).click();
   let dialog = page.getByRole("dialog", { name: "Create owner" });
@@ -90,7 +90,7 @@ async function createSetupRecords(page, origin) {
   const tenantId = getRequiredSearchParam(page, "tenantId");
 
   await page.getByRole("button", { name: "Create new lease" }).click();
-  dialog = page.getByRole("dialog", { name: "Create lease" });
+  dialog = page.getByRole("dialog", { name: "Add lease" });
   await selectOption(page, dialog, "Status", "Active");
   await selectOption(page, dialog, "Payment frequency", "Monthly");
   await selectOption(page, dialog, "Term status", "Active now");

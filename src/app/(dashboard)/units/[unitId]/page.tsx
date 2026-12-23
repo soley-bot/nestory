@@ -40,10 +40,12 @@ export default async function UnitPage({ params, searchParams }: UnitPageProps) 
       activeSection={section}
       canArchive={context.permissionKeys.has("properties.archive")}
       canCreateLease={context.permissionKeys.has("leases.prepare")}
+      canStartLease={context.permissionKeys.has("leases.activate")}
       canCreateMaintenanceCase={context.permissionKeys.has("maintenance.view") && maintenanceCapabilities.canCreateCase}
       canRecordDepositReceipt={context.permissionKeys.has("leases.change_terms")}
       canWrite={context.permissionKeys.has("properties.write")}
       key={scopeKey}
+      openLeaseForm={rawSearchParams.action === "create-lease"}
       sourceTaskId={sourceTaskId}
       tenantPersonId={typeof rawSearchParams.tenantPersonId === "string" ? rawSearchParams.tenantPersonId : undefined}
       unit={unit}

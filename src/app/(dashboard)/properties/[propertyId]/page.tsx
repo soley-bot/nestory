@@ -7,7 +7,7 @@ import { ReportReturnNavigation } from "@/features/reports/components/report-ret
 
 type PropertyPageProps = {
   params: Promise<{ propertyId: string }>;
-  searchParams?: Promise<{ section?: string; returnTo?: string; tenantPersonId?: string }>;
+  searchParams?: Promise<{ action?: string; section?: string; returnTo?: string; tenantPersonId?: string }>;
 };
 
 export default async function PropertyPage({
@@ -15,7 +15,7 @@ export default async function PropertyPage({
   searchParams = Promise.resolve({}),
 }: PropertyPageProps) {
   const { propertyId } = await params;
-  const { section, returnTo, tenantPersonId } = await searchParams;
+  const { action, section, returnTo, tenantPersonId } = await searchParams;
   const context = await requirePermission("properties.view");
   const property = await getPropertyDetail(context.organizationId, propertyId, { operationalTimezone: context.operationalTimezone });
 
@@ -31,6 +31,8 @@ export default async function PropertyPage({
       returnTo={returnTo}
       canArchive={context.permissionKeys.has("properties.archive")}
       canCreateLease={context.permissionKeys.has("leases.prepare")}
+      canStartLease={context.permissionKeys.has("leases.activate")}
+      openLeaseForm={action === "create-lease"}
       canRecordDepositReceipt={context.permissionKeys.has("leases.change_terms")}
       canWrite={context.permissionKeys.has("properties.write")}
       initialSection={getInitialPropertySection(section)}

@@ -49,7 +49,7 @@ beforeEach(() => {
     const serializedArguments = Object.keys(JSON.parse(JSON.stringify(payload))).sort();
     const matches = name === "create_property_minimal"
       && JSON.stringify(serializedArguments) === JSON.stringify(requiredArguments);
-    return matches
+    return matches || name === "set_property_rental_structure"
       ? { data: propertyId, error: null }
       : { data: null, error: { code: "PGRST202", message: "No matching RPC signature" } };
   });
@@ -86,11 +86,12 @@ describe("ownerless property form to branch-aware RPC contract", () => {
       fireEvent.click(screen.getByRole("combobox", { name: /Property type/ }));
       fireEvent.click(screen.getByRole("option", { name: "House/Villa" }));
       const form = screen.getByRole<HTMLFormElement>("form", { name: "Add property form" });
+      fireEvent.click(screen.getByRole("radio", { name: /One whole place/ }));
       const savedKey = new FormData(form).get("idempotencyKey");
       fireEvent.submit(form);
 
       await waitFor(() => expect(screen.getByText("Property added.")).toBeTruthy());
-      expect(rpc).toHaveBeenCalledExactlyOnceWith("create_property_minimal", {
+      expect(rpc).toHaveBeenNthCalledWith(1, "create_property_minimal", {
         p_address: null,
         p_branch_id: branchId,
         p_code: null,
@@ -102,6 +103,11 @@ describe("ownerless property form to branch-aware RPC contract", () => {
         p_owner_started_on: null,
         p_property_type: "House/Villa",
         p_registered_date: null,
+      });
+      expect(rpc).toHaveBeenNthCalledWith(2, "set_property_rental_structure", {
+        p_organization_id: organizationId,
+        p_property_id: propertyId,
+        p_rental_structure: "single_space",
       });
       expect(requirePermission).toHaveBeenCalledExactlyOnceWith("properties.write");
       expect(createAssetPhotoAction).not.toHaveBeenCalled();

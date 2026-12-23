@@ -431,7 +431,7 @@ describe("buildUnitDetail next action", () => {
       }).repairAction,
     ).toMatchObject({
       href: "/leases?action=create&propertyId=property-1&source=vacancy&unitId=unit-1",
-      label: "Create draft lease",
+      label: "Add lease",
       tone: "danger",
     });
   });

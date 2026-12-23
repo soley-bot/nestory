@@ -375,7 +375,7 @@ function getPropertyRecordPanelContent({
             </p>
             <Button className="mt-4" onClick={onCreateLease}>
               <ScrollText size={14} />
-              Create lease
+              Add lease
             </Button>
           </div>
         ) : null}

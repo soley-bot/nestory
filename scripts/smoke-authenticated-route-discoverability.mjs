@@ -250,26 +250,9 @@ async function openContextJourney(page, journey, chain) {
       openInvoiceFinance(page, chain, journey.route, "Open Unit finance"),
     "property-setup": async () => {
       await fromGlobal(page, chain, "/properties", "Properties");
-      const setupLink = page.getByRole("link", { name: "Set up property" });
-      if (await setupLink.isVisible()) {
-        await clickAndWait(page, setupLink, journey.route);
-        chain.push("Set up property");
-        return;
-      }
-
-      // The setup wizard is intentionally only promoted for an empty portfolio.
-      // The shared fixture has existing Properties, so exercise the guarded route
-      // directly while the static contract verifies its conditional entry point.
-      await page.goto(new URL(journey.route, baseUrl).toString(), {
-        timeout: 30_000,
-        waitUntil: "domcontentloaded",
-      });
-      await page.waitForURL(
-        (url) => matchesContractPath(url.pathname, journey.route),
-        { timeout: 30_000 },
-      );
-      await assertSettledAuthorizedDestination(page, journey.route);
-      chain.push("Set up property (empty-state entry)");
+      const setupLink = page.getByRole("link", { name: "New rental" });
+      await clickAndWait(page, setupLink, journey.route);
+      chain.push("New rental");
     },
     "property-detail": async () => {
       await fromGlobal(page, chain, "/properties", "Properties");
