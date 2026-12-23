@@ -40,6 +40,7 @@ export async function clearNotClearEntryAction(
     };
   }
   revalidatePath("/finance");
+  revalidatePath("/today");
   revalidatePath("/balances", "layout");
   return {
     message: parsed.data.actualDate ? "Day saved. The entry is clear now." : "Marked as clear.",

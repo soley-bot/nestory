@@ -1475,6 +1475,7 @@ function revalidateFinance() {
   revalidatePath("/units/[unitId]/finance", "page");
   for (const path of [
     "/finance",
+    "/today",
     "/rent-income",
     "/bills-expenses",
     "/balances",

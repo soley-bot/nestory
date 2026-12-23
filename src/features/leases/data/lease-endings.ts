@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { getBusinessDateValue } from "@/lib/dates/business-date";
 import { createSupabaseServerClient } from "@/lib/db/server";
 
@@ -84,6 +85,17 @@ export function billsAfterLeaseEnd(
 }
 
 export async function getLeasesNeedingRenewal(organizationId: string, propertyId?: string) {
+  try {
+    return await loadLeasesNeedingRenewal(organizationId, propertyId);
+  } catch (error) {
+    unstable_rethrow(error);
+    // A reminder must never stop the rent page from opening.
+    return [];
+  }
+}
+
+/** Same list, but a failed read is an error instead of an empty list. */
+export async function loadLeasesNeedingRenewal(organizationId: string, propertyId?: string) {
   const supabase = await createSupabaseServerClient();
   let query = supabase
     .from("leases")
@@ -93,7 +105,6 @@ export async function getLeasesNeedingRenewal(organizationId: string, propertyId
     .is("archived_at", null);
   if (propertyId) query = query.eq("property_id", propertyId);
   const { data, error } = await query;
-  // A reminder must never stop the rent page from opening.
-  if (error) return [];
+  if (error) throw new Error(`Could not load leases ending soon: ${error.message}`);
   return leasesNeedingRenewal(data as unknown as LeaseRow[], getBusinessDateValue());
 }

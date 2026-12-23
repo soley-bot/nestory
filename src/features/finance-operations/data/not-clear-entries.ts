@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { ownerCashActivityHref } from "@/features/owner-balances/owner-account-view";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
@@ -37,13 +38,26 @@ export async function getNotClearEntries(
   organizationId: string,
   filter: { monthStart?: string; propertyId?: string } = {},
 ): Promise<NotClearEntry[]> {
+  try {
+    return await loadNotClearEntries(organizationId, filter);
+  } catch (error) {
+    unstable_rethrow(error);
+    return [];
+  }
+}
+
+/** Same list, but a failed read is an error instead of an empty list. */
+export async function loadNotClearEntries(
+  organizationId: string,
+  filter: { monthStart?: string; propertyId?: string } = {},
+): Promise<NotClearEntry[]> {
   const client = await createSupabaseServerClient();
   const { data, error } = await client.rpc("list_open_finance_entry_flags", {
     p_organization_id: organizationId,
     ...(filter.propertyId ? { p_property_id: filter.propertyId } : {}),
     ...(filter.monthStart ? { p_month_start: filter.monthStart } : {}),
   });
-  if (error || !Array.isArray(data)) return [];
+  if (error || !Array.isArray(data)) throw new Error("Could not load the Not clear entries.");
   return data.flatMap((row) => {
     const question = NOT_CLEAR_REVIEW_SOURCE_TYPES.find((type) => type === row.source_type);
     const sourceType = question ?? NOT_CLEAR_SOURCE_TYPES.find((type) => type === row.source_type);

@@ -1,7 +1,7 @@
 import { safeLoginNextPath } from "@/lib/auth/login-redirect";
 import { reportReturnHref } from "@/features/reports/report-return";
 
-const workflowPath = /^\/(?:finance|rent-income|bills-expenses|leases|properties|units)(?:\/[a-zA-Z0-9_-]+)*$/;
+const workflowPath = /^\/(?:today|finance|rent-income|bills-expenses|leases|properties|units)(?:\/[a-zA-Z0-9_-]+)*$/;
 const contextKeys = new Set(["view", "section", "page", "q", "due", "overdueDays", "status", "sort", "property", "expenseMonth", "month", "propertyId", "unitId", "ownerPersonId", "archiveState", "tenantPersonId", "leaseId"]);
 const setupContextKeys = new Set(["step", "ownerId", "tenantId"]);
 const propertyRegisterContextKeys = new Set(["query", "ownerStatus", "leaseStatus", "netStatus", "review", "pageSize"]);

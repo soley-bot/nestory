@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Building2,
+  CalendarCheck,
   ChevronRight,
   FileChartColumn,
   History,
@@ -146,6 +147,13 @@ const RECORDS_CHILDREN = [
 
 const ADMIN_GLOBAL_DESTINATIONS = [
   {
+    id: "today",
+    href: "/today",
+    icon: CalendarCheck,
+    label: "Today",
+    routes: ["/today"],
+  },
+  {
     id: "overview",
     href: "/overview",
     icon: LayoutDashboard,
@@ -263,7 +271,7 @@ function getGlobalDestinations({
 
   if (has("properties.view") || has("leases.view")) {
     destinations.push({
-      ...ADMIN_GLOBAL_DESTINATIONS[1],
+      ...ADMIN_GLOBAL_DESTINATIONS[2],
       href: has("properties.view") ? "/properties" : "/leases",
       children: PROPERTIES_CHILDREN.filter((child) =>
         child.href === "/leases" ? has("leases.view") : has("properties.view"),
@@ -272,12 +280,12 @@ function getGlobalDestinations({
   }
 
   if (has("people.view")) {
-    destinations.push(ADMIN_GLOBAL_DESTINATIONS[2]);
+    destinations.push(ADMIN_GLOBAL_DESTINATIONS[3]);
   }
 
   if (has("finance.view")) {
     destinations.push({
-      ...ADMIN_GLOBAL_DESTINATIONS[3],
+      ...ADMIN_GLOBAL_DESTINATIONS[4],
       children: FINANCE_CHILDREN.filter((child) => {
         if (child.href === "/bills-expenses") {
           return (
@@ -295,7 +303,7 @@ function getGlobalDestinations({
     const canManage =
       has("maintenance.create_assign") || has("maintenance.review");
     destinations.push({
-      ...ADMIN_GLOBAL_DESTINATIONS[4],
+      ...ADMIN_GLOBAL_DESTINATIONS[5],
       children: MAINTENANCE_CHILDREN.filter((child) => {
         if (child.href === "/maintenance") return true;
         if (child.href === "/tasks") return has("maintenance.complete");
@@ -319,7 +327,7 @@ function getGlobalDestinations({
   });
   if (recordsChildren.length > 0) {
     destinations.push({
-      ...ADMIN_GLOBAL_DESTINATIONS[5],
+      ...ADMIN_GLOBAL_DESTINATIONS[6],
       href: recordsChildren[0].href,
       children: recordsChildren,
       routes: recordsChildren.flatMap((child) => child.routes),
@@ -327,7 +335,7 @@ function getGlobalDestinations({
   }
 
   if (has("finance.publish")) {
-    destinations.push(ADMIN_GLOBAL_DESTINATIONS[6]);
+    destinations.push(ADMIN_GLOBAL_DESTINATIONS[7]);
   }
 
   return destinations;

@@ -29,6 +29,7 @@ const ADMIN_SCOPES = [
 ] satisfies readonly WorkspaceSearchScope[];
 
 const ADMIN_ACTIONS = [
+  action("today", "Today", "/today", ["rent due", "deposits", "leases ending"]),
   action("overview", "Overview", "/overview", ["overview", "home"]),
   ...propertyActions(),
   ...peopleActions(),
