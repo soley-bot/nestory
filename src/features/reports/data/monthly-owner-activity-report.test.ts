@@ -13,7 +13,7 @@ describe("owner activity report", () => {
       properties: [{ id: "property-1", code: "P1", name: "Unit building" }], viewQuery: query(),
     });
     expect(report.rows[0].cells).toMatchObject({ propertyCosts: "USD 85.00", netChange: "USD 545.00" });
-    expect(report.rows[0].sourceLinks.map(source => source.label).sort()).toEqual(["Management fee", "Property cost", "Rent"]);
+    expect(report.rows[0].sourceLinks.map(source => source.label).sort()).toEqual(["Management fee", "Property cost", "Rent and parking"]);
     expect(JSON.stringify(report)).not.toMatch(/Wrong vendor|expense_customer_adjustment|Expense reversal/);
   });
   it("mirrors the property account categories operators use", () => {

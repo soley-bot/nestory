@@ -24,9 +24,10 @@ BEGIN
       $new$CASE WHEN (l.line_type = 'rent'::text) THEN 'rent_paid_to_owner'::text ELSE 'parking_paid_to_owner'::text END$new$),
     ('public.money_moves', $old$WHERE ((l.line_type = 'rent'::text)$old$,
       'WHERE (((l.line_type = ''rent''::text) OR ' || parking || ')'),
+    -- The property account keeps it with the rent, under its own name.
     ('public.property_account_entries', $old$WHEN 'rent_received'::text THEN 'rent_income'::text$old$,
-      $new$WHEN 'rent_received'::text THEN 'rent_income'::text WHEN 'parking_received'::text THEN 'parking_income'::text
-      WHEN 'parking_paid_to_owner'::text THEN 'parking_income'::text$new$),
+      $new$WHEN 'rent_received'::text THEN 'rent_income'::text WHEN 'parking_received'::text THEN 'rent_income'::text
+      WHEN 'parking_paid_to_owner'::text THEN 'rent_income'::text$new$),
     ('public.property_account_entries', $old$ELSE 'Retained deposit credit'::text$old$,
       $new$WHEN 'parking_received'::text THEN CASE WHEN m.corrects_source_id IS NULL THEN 'Parking' ELSE 'Parking reversal' END
       WHEN 'parking_paid_to_owner'::text THEN CASE WHEN m.corrects_source_id IS NULL THEN 'Parking' ELSE 'Parking reversal' END
