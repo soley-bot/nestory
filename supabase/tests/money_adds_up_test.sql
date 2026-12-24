@@ -87,19 +87,6 @@ CREATE FUNCTION pg_temp.deposit_held() RETURNS numeric LANGUAGE sql AS $$
   CROSS JOIN LATERAL public.get_owner_balance_ledger(org,property,owner,'USD',m,m) l
   WHERE route='through_ips' AND l.component='security_deposit_custody' $$;
 
--- Known differences today, pinned so they cannot grow unseen. All of them become
--- 0 when every screen reads one calculation (phase 2 of the fix plan):
---  * a typed starting balance is missing from the finance page and the property
---    account list (in live, no property has one other than 0 on 23 Dec 2026);
---  * the property account list counts rent the tenant paid straight to the owner,
---    and leaves out balance adjustments.
-CREATE TEMP TABLE known_gap (route text, place text, amount numeric, PRIMARY KEY(route,place));
-INSERT INTO known_gap VALUES ('through_ips','finance page',0),('through_ips','property account',0),
-  ('direct_to_owner','finance page',0),('direct_to_owner','property account',0);
-GRANT ALL ON known_gap TO authenticated;
-CREATE FUNCTION pg_temp.gap(which text, in_place text, change numeric) RETURNS void LANGUAGE sql AS $$
-  UPDATE known_gap SET amount=amount+change WHERE route=which AND place=in_place $$;
-
 -- After each entry: prepare the statement like staff do, then compare.
 CREATE FUNCTION pg_temp.expect(step text, which text, expected numeric) RETURNS SETOF text LANGUAGE plpgsql AS $$
 DECLARE prepared jsonb;
@@ -108,9 +95,7 @@ BEGIN
   FROM home,money WHERE route=which;
   RETURN NEXT is(prepared->>'status','ready',format('%s, %s: the statement can be prepared',which,step));
   RETURN QUERY SELECT is(pg_temp.balance(which,p),expected,format('%s, %s: %s shows %s',which,step,p,expected))
-    FROM unnest(ARRAY['pay owner','owner statement']) p;
-  RETURN QUERY SELECT is(pg_temp.balance(which,g.place)-expected,g.amount,format('%s, %s: %s differs by %s',which,step,g.place,g.amount))
-    FROM known_gap g WHERE g.route=which ORDER BY g.place;
+    FROM unnest(ARRAY['pay owner','owner statement','finance page','property account']) p;
 END $$;
 
 SET LOCAL ROLE authenticated;
@@ -123,7 +108,6 @@ FROM home,money,unnest(ARRAY['ips_held_owner_cash','owner_due_to_ips','ips_due_t
 SELECT set_config('request.jwt.claim.sub',reviewer::text,true) FROM money;
 SELECT public.review_owner_opening_balance(org,id,'approve','Checked','money-start-ok-'||name) FROM saved,money WHERE name LIKE 'start-%';
 SELECT set_config('request.jwt.claim.sub',admin::text,true) FROM money;
-SELECT pg_temp.gap('through_ips',p,-100) FROM unnest(ARRAY['finance page','property account']) p;
 SELECT pg_temp.expect('starting balance','through_ips',100.00);
 SELECT pg_temp.expect('starting balance','direct_to_owner',0.00);
 
@@ -144,7 +128,6 @@ INSERT INTO saved SELECT 'rent',public.record_tenant_invoice_payment_with_accoun
 FROM home,money WHERE route='through_ips';
 INSERT INTO saved SELECT 'direct rent',public.confirm_owner_collected_rent(org,bill,450,m+4,'Rent',pg_temp.lines(bill),'money-direct-rent')
 FROM home,money WHERE route='direct_to_owner';
-SELECT pg_temp.gap('direct_to_owner','property account',450);
 SELECT pg_temp.expect('rent received','through_ips',505.00);
 SELECT pg_temp.expect('rent received','direct_to_owner',-45.00);
 
@@ -180,7 +163,6 @@ SELECT pg_temp.expect('payout','through_ips',324.90);
 -- Balance adjustment.
 INSERT INTO saved SELECT 'adjustment-'||route,(public.record_owner_balance_adjustment(org,property,owner,m+21,-7.35,'Match the old file','money-adjust-'||route)->>'adjustment_id')::uuid
 FROM home,money;
-SELECT pg_temp.gap(route,'property account',7.35) FROM home;
 SELECT pg_temp.expect('adjustment','through_ips',317.55);
 SELECT pg_temp.expect('adjustment','direct_to_owner',-32.45);
 
@@ -190,6 +172,18 @@ INSERT INTO saved SELECT 'deposit',public.record_lease_deposit_event_idempotent(
   'received',m,450,'Deposit','money-deposit') FROM home,money WHERE route='through_ips';
 SELECT pg_temp.expect('deposit','through_ips',317.55);
 SELECT is(pg_temp.deposit_held(),450.00::numeric,'the deposit is kept apart from the owner''s money');
+SELECT is((SELECT sum(m.deposit_effect) FROM public.money_moves m WHERE m.property_id=property),450.00::numeric,'the money list holds the same deposit')
+FROM home WHERE route='through_ips';
+
+-- The money list: one row per entry, each naming its owner and who typed it.
+SELECT is((SELECT count(*) FROM (SELECT FROM public.money_moves GROUP BY source_type,source_id HAVING count(*)>1) twice),0::bigint,'no entry is in the money list twice');
+SELECT is((SELECT count(*) FROM public.money_moves m JOIN home h ON h.property=m.property_id
+  WHERE m.owner_person_id IS DISTINCT FROM h.owner OR m.typed_by IS NULL OR m.typed_at IS NULL),0::bigint,'every row names its owner and who typed it');
+SELECT results_eq($$SELECT m.kind,m.amount,m.owner_effect FROM public.money_moves m JOIN home h ON h.property=m.property_id
+  WHERE h.route='direct_to_owner' AND m.kind='rent_paid_to_owner'$$,$$VALUES ('rent_paid_to_owner'::text,450.00::numeric(14,2),0.00::numeric(14,2))$$,
+  'rent paid straight to the owner is listed and does not change the balance');
+SELECT ok(NOT has_table_privilege('anon','public.money_moves','SELECT')
+  AND NOT has_table_privilege('authenticated','public.money_moves','INSERT,UPDATE,DELETE'),'the money list is read-only and needs a sign-in');
 
 -- The month adds up exactly to what was recorded.
 SELECT is(pg_temp.profit('through_ips','owner_income'),475.00::numeric,'P&L income is the rent and parking billed');
@@ -205,7 +199,6 @@ SELECT is(0-pg_temp.profit('direct_to_owner','owner_expense')+80-7.35,pg_temp.ba
 
 -- Undo every entry, newest first. Each step must give back exactly its amount.
 SELECT public.remove_owner_balance_adjustment(org,id,'Entered by mistake','money-undo-adjust') FROM saved,money WHERE name='adjustment-through_ips';
-SELECT pg_temp.gap('through_ips','property account',-7.35);
 SELECT pg_temp.expect('undo adjustment','through_ips',324.90);
 SELECT public.reverse_property_withdrawal(org,id,m+19,'Entered by mistake','money-undo-payout') FROM saved,money WHERE name='payout';
 SELECT pg_temp.expect('undo payout','through_ips',524.90);

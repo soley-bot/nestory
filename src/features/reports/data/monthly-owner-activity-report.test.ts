@@ -162,6 +162,26 @@ describe("owner activity report", () => {
     expect(report.rows).toEqual([]);
     expect(report.emptyTitle).toBe("No owner activity this month");
   });
+
+  it("lists rent paid straight to the owner without counting it in Rent", () => {
+    const report = buildMonthlyOwnerActivityReport({
+      entries: [entry("rent_income", 700, 700, "through-ips"), entry("rent_income", 450, 0, "straight-to-owner")],
+      ownerAssignments: new Map(), period: { start: "2026-08-01", end: "2026-08-31" },
+      properties: [{ id: "property-1", code: "P1", name: "Unit building" }], viewQuery: query(),
+    });
+    expect(report.rows[0].cells).toMatchObject({ rent: "USD 700.00", netChange: "USD 700.00" });
+    expect(report.rows[0].sourceLinks).toHaveLength(2);
+  });
+
+  it("names a balance adjustment and counts it in the net change", () => {
+    const report = buildMonthlyOwnerActivityReport({
+      entries: [{ ...entry("owner_balance_adjustment", 25, -25), label: null }],
+      ownerAssignments: new Map(), period: { start: "2026-08-01", end: "2026-08-31" },
+      properties: [{ id: "property-1", code: "P1", name: "Unit building" }], viewQuery: query(),
+    });
+    expect(report.rows[0].cells).toMatchObject({ netChange: "-USD 25.00" });
+    expect(JSON.stringify(report.rows[0].sourceLinks)).toContain("Balance adjustment");
+  });
 });
 
 function entry(

@@ -11150,6 +11150,31 @@ export type Database = {
           },
         ]
       }
+      money_moves: {
+        Row: {
+          amount: number | null
+          corrects_source_id: string | null
+          currency: Database["public"]["Enums"]["currency_code"] | null
+          deposit_effect: number | null
+          happened_on: string | null
+          kind: string | null
+          lease_id: string | null
+          not_clear: boolean | null
+          not_clear_note: string | null
+          note: string | null
+          organization_id: string | null
+          owner_effect: number | null
+          owner_person_id: string | null
+          payee: string | null
+          property_id: string | null
+          source_id: string | null
+          source_type: string | null
+          typed_at: string | null
+          typed_by: string | null
+          unit_id: string | null
+        }
+        Relationships: []
+      }
       owner_invoice_balances: {
         Row: {
           balance_due: number | null

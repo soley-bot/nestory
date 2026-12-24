@@ -172,7 +172,7 @@ export function buildMonthlyOwnerActivityReport({
   const rows = visibleProperties.flatMap((property) => {
     const propertyEntries = entriesByProperty.get(property.id) ?? [];
     if (propertyEntries.length === 0) return [];
-    const rent = categoryTotal(propertyEntries, "rent_income");
+    const rent = rentReceivedTotal(propertyEntries);
     const fees = categoryTotal(propertyEntries, "management_fee_expense");
     const costs = categoryTotal(propertyEntries, [
       "owner_expense",
@@ -227,7 +227,7 @@ export function buildMonthlyOwnerActivityReport({
     ];
   });
 
-  const totalRent = categoryTotal(visibleEntries, "rent_income");
+  const totalRent = rentReceivedTotal(visibleEntries);
   const totalFees = categoryTotal(visibleEntries, "management_fee_expense");
   const totalCosts = categoryTotal(visibleEntries, [
     "owner_expense",
@@ -321,6 +321,13 @@ function balanceEffectTotal(entries: AccountEntry[]) {
     ? total : total + parseExactMoneyToCents(entry.balance_effect ?? 0), BigInt(0));
 }
 
+// Rent the tenant paid straight to the owner is listed, but it never reached the
+// owner's balance, so it is not part of the total.
+function rentReceivedTotal(entries: AccountEntry[]) {
+  return entries.reduce((sum, entry) => entry.category === "rent_income"
+    ? sum + parseExactMoneyToCents(entry.balance_effect ?? 0) : sum, BigInt(0));
+}
+
 function categoryTotal(
   entries: AccountEntry[],
   category: string | readonly string[],
@@ -359,7 +366,7 @@ function metric(
 
 function activityFilter(category: string | null) {
   if (category === "rent_income") return "rent";
-  if (category === "withdrawal" || category === "owner_contribution" || category === "owner_opening_balance") return "owner_cash";
+  if (["withdrawal", "owner_contribution", "owner_opening_balance", "owner_balance_adjustment"].includes(category ?? "")) return "owner_cash";
   if (category === "owner_expense_reversal") return "corrections";
   return "costs";
 }
@@ -388,6 +395,7 @@ function categoryLabel(category: string | null) {
   if (category === "withdrawal") return "Owner distribution";
   if (category === "owner_contribution") return "Owner funding";
   if (category === "owner_opening_balance") return "Opening balance";
+  if (category === "owner_balance_adjustment") return "Balance adjustment";
   return "Owner account entry";
 }
 
