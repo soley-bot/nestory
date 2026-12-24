@@ -197,6 +197,17 @@ SELECT is(100+pg_temp.profit('through_ips','owner_income')-pg_temp.profit('throu
 SELECT is(0-pg_temp.profit('direct_to_owner','owner_expense')+80-7.35,pg_temp.balance('direct_to_owner','owner statement'),
   'the same sum holds when the owner collects the rent');
 
+-- The owner's month, as four lines between the balance before and after.
+SELECT results_eq($$SELECT s.opening_balance,s.rent_collected,s.costs,s.management_fee,s.paid_to_owner,s.other_changes,s.closing_balance
+  FROM money CROSS JOIN LATERAL public.get_owner_statement_months(org,m) s JOIN home h ON h.property=s.property_id WHERE h.route='through_ips'$$,
+  $$VALUES (100::numeric,450::numeric,60.10::numeric,45::numeric,200::numeric,72.65::numeric,317.55::numeric)$$,
+  'the month''s lines add up to the owner''s balance');
+SELECT results_eq($$SELECT s.rent_collected,s.rent_paid_to_owner,s.closing_balance
+  FROM money CROSS JOIN LATERAL public.get_owner_statement_months(org,m) s JOIN home h ON h.property=s.property_id WHERE h.route='direct_to_owner'$$,
+  $$VALUES (0::numeric,450::numeric,-32.45::numeric)$$,'rent paid straight to the owner is shown apart');
+SELECT is((SELECT s.opening_balance FROM money CROSS JOIN LATERAL public.get_owner_statement_months(org,(m+interval '1 month')::date) s
+  JOIN home h ON h.property=s.property_id WHERE h.route='through_ips'),317.55::numeric,'the next month starts from that balance');
+
 -- Undo every entry, newest first. Each step must give back exactly its amount.
 SELECT public.remove_owner_balance_adjustment(org,id,'Entered by mistake','money-undo-adjust') FROM saved,money WHERE name='adjustment-through_ips';
 SELECT pg_temp.expect('undo adjustment','through_ips',324.90);
@@ -213,5 +224,27 @@ SELECT throws_like($$SELECT public.reverse_rent_payment(org,'through_ips',id,m+4
 SELECT is(pg_temp.profit('through_ips','owner_expense'),45.00::numeric,'only the fee is left on the P&L');
 SELECT is(pg_temp.deposit_held(),450.00::numeric,'undoing owner entries never touches the deposit');
 
+-- A finished month never changes. What is typed afterwards goes to the next month.
+RESET ROLE;
+SET LOCAL session_replication_role=replica;
+CREATE TEMP TABLE finished AS SELECT gen_random_uuid() AS series, gen_random_uuid() AS revision;
+INSERT INTO public.owner_close_series(id,organization_id,property_id,owner_person_id,currency,month_start,state,
+  active_revision_id,current_closed_revision_id,created_by,state_changed_by)
+SELECT series,org,property,owner,'USD',m,'closed',revision,revision,admin,admin FROM finished,money,home WHERE route='through_ips';
+INSERT INTO public.owner_close_revisions(id,owner_close_series_id,organization_id,property_id,owner_person_id,currency,month_start,
+  revision_number,status,prepared_by,input_watermark,input_canonical,input_hash,content_hash,closed_at,closed_by,close_reason)
+SELECT revision,series,org,property,owner,'USD',m,1,'closed',admin,'test','test',repeat('a',64),repeat('b',64),now()+interval '1 hour',admin,'Month finished'
+FROM finished,money,home WHERE route='through_ips';
+-- One more adjustment for the finished month, typed after it was finished.
+INSERT INTO public.owner_balance_adjustments(organization_id,property_id,owner_person_id,currency,adjustment_date,signed_amount,reason,created_by,created_at,idempotency_key,payload_hash)
+SELECT org,property,owner,'USD',m+2,-10,'Forgotten key copy',admin,now()+interval '2 hours','money-late-entry',repeat('c',64) FROM money,home WHERE route='through_ips';
+SET LOCAL session_replication_role=origin;
+SET LOCAL ROLE authenticated;
+SELECT results_eq($$SELECT s.closing_balance,s.carried_forward_count,s.finished_at IS NOT NULL
+  FROM money CROSS JOIN LATERAL public.get_owner_statement_months(org,m) s JOIN home h ON h.property=s.property_id WHERE h.route='through_ips'$$,
+  $$VALUES (505.00::numeric,0::bigint,true)$$,'a finished month keeps its closing balance');
+SELECT results_eq($$SELECT s.opening_balance,s.other_changes,s.closing_balance,s.carried_forward_count
+  FROM money CROSS JOIN LATERAL public.get_owner_statement_months(org,(m+interval '1 month')::date) s JOIN home h ON h.property=s.property_id WHERE h.route='through_ips'$$,
+  $$VALUES (505.00::numeric,-10::numeric,495.00::numeric,1::bigint)$$,'the late entry is its own line in the next month');
 SELECT * FROM finish();
 ROLLBACK;

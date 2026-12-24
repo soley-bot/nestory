@@ -11275,6 +11275,33 @@ export type Database = {
           },
         ]
       }
+      owner_statement_moves: {
+        Row: {
+          amount: number | null
+          carried_forward: boolean | null
+          corrects_source_id: string | null
+          currency: Database["public"]["Enums"]["currency_code"] | null
+          deposit_effect: number | null
+          happened_on: string | null
+          kind: string | null
+          lease_id: string | null
+          not_clear: boolean | null
+          not_clear_note: string | null
+          note: string | null
+          organization_id: string | null
+          owner_effect: number | null
+          owner_person_id: string | null
+          payee: string | null
+          property_id: string | null
+          source_id: string | null
+          source_type: string | null
+          statement_month: string | null
+          typed_at: string | null
+          typed_by: string | null
+          unit_id: string | null
+        }
+        Relationships: []
+      }
       pilot_owner_opening_activity: {
         Row: {
           amount: number | null
@@ -13184,6 +13211,29 @@ export type Database = {
           p_storage_path: string
         }
         Returns: Json
+      }
+      get_owner_statement_months: {
+        Args: { p_month: string; p_organization_id: string }
+        Returns: {
+          carried_forward_count: number
+          closing_balance: number
+          costs: number
+          entry_count: number
+          finished_at: string
+          management_fee: number
+          not_clear_count: number
+          opening_balance: number
+          other_changes: number
+          owner_name: string
+          owner_person_id: string
+          paid_to_owner: number
+          property_id: string
+          property_label: string
+          published_at: string
+          rent_collected: number
+          rent_paid_to_owner: number
+          unit_label: string
+        }[]
       }
       get_owner_statement_publication: {
         Args: { p_organization_id: string; p_publication_id: string }
