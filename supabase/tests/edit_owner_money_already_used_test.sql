@@ -86,6 +86,12 @@ BEGIN
         AND NOT EXISTS (SELECT FROM public.owner_component_movements r WHERE r.reversal_of_movement_id=u.consumer_movement_id)
       GROUP BY s.id,s.signed_amount HAVING sum(u.consumed_amount)>s.signed_amount),
     step||': no money is used twice');
+  RETURN NEXT ok(NOT EXISTS (SELECT FROM public.owner_component_movements d
+      WHERE d.property_id=h.property AND d.component='ips_held_owner_cash' AND d.signed_amount<0 AND d.reversal_of_movement_id IS NULL
+        AND NOT EXISTS (SELECT FROM public.owner_component_movements r WHERE r.reversal_of_movement_id=d.id)
+        AND -d.signed_amount<>coalesce((SELECT sum(u.consumed_amount) FROM public.owner_cash_source_consumptions u WHERE u.consumer_movement_id=d.id
+          AND NOT EXISTS (SELECT FROM public.owner_component_movements r WHERE r.reversal_of_movement_id=u.source_movement_id)),0)),
+    step||': every payment out holds exactly its own amount');
 END $$;
 CREATE FUNCTION pg_temp.payouts() RETURNS text LANGUAGE sql AS $$
   SELECT string_agg(to_char(w.amount,'FM990.00')||' on day '||(w.withdrawal_date-m+1),',' ORDER BY w.withdrawal_date) FROM public.property_withdrawals w,home,money
@@ -172,6 +178,11 @@ SELECT pg_temp.expect('higher rent',140);
 SELECT is((SELECT array_agg(p.received_date-m+1) FROM public.tenant_invoice_payments p,home,money WHERE p.invoice_id=bill
   AND p.reversal_of_id IS NULL AND NOT EXISTS (SELECT FROM public.tenant_invoice_payments r WHERE r.reversal_of_id=p.id)),
   ARRAY[5],'the payment keeps the day it was received');
+SELECT lives_ok($$SELECT pg_temp.fix_bill(480)$$,'the same bill can be corrected a second time');
+SELECT pg_temp.expect('second bill correction',142);
+SELECT lives_ok($$SELECT pg_temp.fix_bill(460)$$,'the same bill can be corrected a third time');
+SELECT pg_temp.expect('third bill correction',144);
+SELECT is(pg_temp.payouts(),'200.00 on day 20','the payout keeps its amount and date after three corrections');
 ROLLBACK TO used;
 SELECT ok(NOT (public.preview_historical_rent_correction(org,bill,400,5)->>'canApply')::boolean,'rent below the money received asks to fix the payment first') FROM home,money;
 SELECT pg_temp.fix_rent(5,400);
@@ -207,6 +218,14 @@ SELECT lives_ok($$SELECT public.void_owner_contribution(org,id,'Entered by mista
   'used owner money can be removed while rent still covers the payouts');
 SELECT pg_temp.expect('removed top-up',-55);
 SELECT is(pg_temp.payouts(),'200.00 on day 20,200.00 on day 23','both payouts stay');
+-- The second payout now holds the same rent in two parts. In real use both parts
+-- move at one time, so use the time of the save here.
+RESET ROLE;
+ALTER TABLE public.owner_cash_source_consumptions ALTER COLUMN created_at SET DEFAULT now();
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($$SELECT public.change_tenant_rent_receipt_date(org,bill,id,m+4,m+2,'edit-rent-earlier') FROM saved,home,money WHERE name='rent'$$,
+  'rent used in two parts by one payout can move to an earlier day');
+SELECT pg_temp.expect('earlier rent after two parts',-55);
 
 SELECT * FROM finish();
 ROLLBACK;
