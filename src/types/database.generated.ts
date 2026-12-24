@@ -7762,6 +7762,148 @@ export type Database = {
           },
         ]
       }
+      owner_month_statement_lines: {
+        Row: {
+          amount: number
+          carried_forward: boolean
+          corrects_source_id: string | null
+          deposit_effect: number
+          happened_on: string
+          id: string
+          kind: string
+          lease_id: string | null
+          note: string | null
+          organization_id: string
+          owner_effect: number
+          payee: string | null
+          source_id: string
+          source_type: string
+          statement_id: string
+          typed_at: string | null
+          typed_by: string | null
+          unit_id: string | null
+        }
+        Insert: {
+          amount: number
+          carried_forward: boolean
+          corrects_source_id?: string | null
+          deposit_effect: number
+          happened_on: string
+          id?: string
+          kind: string
+          lease_id?: string | null
+          note?: string | null
+          organization_id: string
+          owner_effect: number
+          payee?: string | null
+          source_id: string
+          source_type: string
+          statement_id: string
+          typed_at?: string | null
+          typed_by?: string | null
+          unit_id?: string | null
+        }
+        Update: {
+          amount?: number
+          carried_forward?: boolean
+          corrects_source_id?: string | null
+          deposit_effect?: number
+          happened_on?: string
+          id?: string
+          kind?: string
+          lease_id?: string | null
+          note?: string | null
+          organization_id?: string
+          owner_effect?: number
+          payee?: string | null
+          source_id?: string
+          source_type?: string
+          statement_id?: string
+          typed_at?: string | null
+          typed_by?: string | null
+          unit_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_month_statement_lines_statement_fk"
+            columns: ["organization_id", "statement_id"]
+            isOneToOne: false
+            referencedRelation: "owner_month_statements"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      owner_month_statements: {
+        Row: {
+          closing_balance: number
+          currency: Database["public"]["Enums"]["currency_code"]
+          financial_generation: number
+          id: string
+          month_start: string
+          opening_balance: number
+          organization_id: string
+          owner_person_id: string
+          property_id: string
+          published_at: string
+          published_by: string
+        }
+        Insert: {
+          closing_balance: number
+          currency: Database["public"]["Enums"]["currency_code"]
+          financial_generation?: number
+          id?: string
+          month_start: string
+          opening_balance: number
+          organization_id: string
+          owner_person_id: string
+          property_id: string
+          published_at?: string
+          published_by: string
+        }
+        Update: {
+          closing_balance?: number
+          currency?: Database["public"]["Enums"]["currency_code"]
+          financial_generation?: number
+          id?: string
+          month_start?: string
+          opening_balance?: number
+          organization_id?: string
+          owner_person_id?: string
+          property_id?: string
+          published_at?: string
+          published_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_month_statements_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "owner_month_statements_owner_fk"
+            columns: ["organization_id", "owner_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "owner_month_statements_property_fk"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "owner_month_statements_property_fk"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "property_finance_positions"
+            referencedColumns: ["organization_id", "property_id"]
+          },
+        ]
+      }
       owner_opening_balance_entries: {
         Row: {
           component: Database["public"]["Enums"]["owner_balance_component"]
@@ -13218,14 +13360,15 @@ export type Database = {
           carried_forward_count: number
           closing_balance: number
           costs: number
+          earlier_open_month: string
           entry_count: number
-          finished_at: string
           management_fee: number
           not_clear_count: number
           opening_balance: number
           other_changes: number
           owner_name: string
           owner_person_id: string
+          paid_later: number
           paid_to_owner: number
           property_id: string
           property_label: string
@@ -13703,6 +13846,16 @@ export type Database = {
           organization_name: string
           workspace_slug: string
         }[]
+      }
+      publish_owner_month_statement: {
+        Args: {
+          p_expected_closing: number
+          p_month: string
+          p_organization_id: string
+          p_owner_person_id: string
+          p_property_id: string
+        }
+        Returns: string
       }
       publish_owner_statement: {
         Args: {

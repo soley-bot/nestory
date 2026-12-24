@@ -1478,6 +1478,7 @@ function revalidateFinance() {
     "/rent-income",
     "/bills-expenses",
     "/balances",
+    "/owner-statements",
     "/reports/monthly-owner-activity",
     "/reports/unit-profit-loss",
     "/reports/transactions",

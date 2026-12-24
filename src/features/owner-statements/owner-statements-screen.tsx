@@ -8,17 +8,20 @@ import { MonthPickerField } from "@/components/ui/month-picker-field";
 import { formatCalendarDate, formatLeaseMonth } from "@/lib/dates/format";
 import { formatMoney } from "@/lib/money/format";
 import type { OwnerStatementEntry } from "./data";
-import { ownerStatementStatus, type OwnerStatementMonth } from "./owner-statement-months";
+import { PayOwnerControl, PublishStatementControl } from "./owner-statement-controls";
+import { ownerStatementStatus, stillToPay, type OwnerStatementMonth } from "./owner-statement-months";
 
 type OwnerStatementsScreenProps = {
+  canPayOwner: boolean;
+  canPublish: boolean;
   canReadReports: boolean;
   currentMonth: string;
-  detail?: { entries: OwnerStatementEntry[]; more: boolean; row: OwnerStatementMonth };
+  detail?: { entries: OwnerStatementEntry[]; more: boolean; payLimit: number; row: OwnerStatementMonth };
   month: string;
   rows: OwnerStatementMonth[];
 };
 
-export function OwnerStatementsScreen({ canReadReports, currentMonth, detail, month, rows }: OwnerStatementsScreenProps) {
+export function OwnerStatementsScreen({ canPayOwner, canPublish, canReadReports, currentMonth, detail, month, rows }: OwnerStatementsScreenProps) {
   const listHref = `/owner-statements?month=${month}`;
   if (detail) {
     return (
@@ -27,7 +30,7 @@ export function OwnerStatementsScreen({ canReadReports, currentMonth, detail, mo
         breadcrumbItems={[{ href: listHref, label: "Owner statements" }]}
         title="Owner statements"
       >
-        <StatementDetail {...detail} canReadReports={canReadReports} currentMonth={currentMonth} month={month} />
+        <StatementDetail {...detail} canPayOwner={canPayOwner} canPublish={canPublish} canReadReports={canReadReports} currentMonth={currentMonth} month={month} />
       </WorkspacePage>
     );
   }
@@ -92,11 +95,13 @@ export function OwnerStatementsScreen({ canReadReports, currentMonth, detail, mo
   );
 }
 
-function StatementDetail({ canReadReports, currentMonth, entries, month, more, row }: NonNullable<OwnerStatementsScreenProps["detail"]> & {
-  canReadReports: boolean; currentMonth: string; month: string;
+function StatementDetail({ canPayOwner, canPublish, canReadReports, currentMonth, entries, month, more, payLimit, row }: NonNullable<OwnerStatementsScreenProps["detail"]> & {
+  canPayOwner: boolean; canPublish: boolean; canReadReports: boolean; currentMonth: string; month: string;
 }) {
   const status = ownerStatementStatus(row, month, currentMonth);
   const scope = new URLSearchParams({ month, ownerPersonId: row.ownerPersonId, propertyId: row.propertyId });
+  const target = { month, ownerName: row.ownerName, ownerPersonId: row.ownerPersonId, place: placeLabel(row), propertyId: row.propertyId };
+  const due = stillToPay(row);
   const late = entries.filter((entry) => entry.carriedForward);
   const own = entries.filter((entry) => !entry.carriedForward);
   return (
@@ -112,7 +117,8 @@ function StatementDetail({ canReadReports, currentMonth, entries, month, more, r
           {canReadReports ? (
             <Button asChild size="sm" variant="outline"><Link href={`/reports/unit-profit-loss?${scope}`}>Profit &amp; loss</Link></Button>
           ) : null}
-          <Button asChild size="sm"><Link href={`/balances?view=summary&${scope}`}>Pay owner</Link></Button>
+          {canPublish && status.label === "Ready to check" ? <PublishStatementControl {...target} closingBalance={row.closingBalance} /> : null}
+          {canPayOwner && status.label === "Ready to pay" ? <PayOwnerControl {...target} due={due} limit={payLimit} /> : null}
         </div>
       </div>
 
@@ -125,6 +131,11 @@ function StatementDetail({ canReadReports, currentMonth, entries, month, more, r
         {row.otherChanges !== 0 ? <SummaryLine label="Other changes" value={row.otherChanges} /> : null}
         <SummaryLine label={row.closingBalance < 0 ? "Owner owes IPS" : "Balance at month end"} strong value={Math.abs(row.closingBalance)} />
       </dl>
+      {row.published && row.paidLater > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Paid after this month: {formatMoney(row.paidLater)}. {due > 0 ? `Left to pay: ${formatMoney(due)}.` : "Nothing is left to pay for this month."}
+        </p>
+      ) : null}
       {row.rentPaidToOwner !== 0 ? (
         <p className="text-sm text-muted-foreground">
           The tenant also paid {formatMoney(row.rentPaidToOwner)} straight to the owner. It is not part of the balance.
@@ -133,7 +144,7 @@ function StatementDetail({ canReadReports, currentMonth, entries, month, more, r
 
       <EntryTable entries={own} title="Entries this month" />
       {late.length > 0 ? (
-        <EntryTable entries={late} note="These belong to a month that was already finished, so they are counted here." title="Corrections from earlier months" />
+        <EntryTable entries={late} note="These belong to a month that was already published, so they are counted here." title="Corrections from earlier months" />
       ) : null}
       {more ? <p className="text-sm" role="status">Only the first {entries.length} entries are shown. The totals above count all of them.</p> : null}
     </div>

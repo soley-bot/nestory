@@ -1,15 +1,20 @@
+import { formatLeaseMonth } from "@/lib/dates/format";
+
 export type OwnerStatementMonth = {
   carriedForwardCount: number;
   closingBalance: number;
   costs: number;
+  /** An earlier month with entries that is not published yet, as YYYY-MM. */
+  earlierOpenMonth: string | null;
   entryCount: number;
-  finished: boolean;
   managementFee: number;
   notClearCount: number;
   openingBalance: number;
   otherChanges: number;
   ownerName: string;
   ownerPersonId: string;
+  /** Paid to the owner after this month ended. */
+  paidLater: number;
   paidToOwner: number;
   propertyId: string;
   propertyLabel: string;
@@ -28,8 +33,8 @@ export type OwnerStatementStatus = {
 /** What staff do next for one owner and month. The first thing in the way wins. */
 export function ownerStatementStatus(row: OwnerStatementMonth, month: string, currentMonth: string): OwnerStatementStatus {
   if (row.published) {
-    if (row.closingBalance > 0) return { label: "Ready to pay", reason: "The statement is published. Pay the owner.", tone: "accent" };
-    if (row.paidToOwner > 0) return { label: "Paid", reason: "The owner has been paid.", tone: "success" };
+    if (stillToPay(row) > 0) return { label: "Ready to pay", reason: "The statement is published. Pay the owner.", tone: "accent" };
+    if (row.paidToOwner > 0 || row.paidLater > 0) return { label: "Paid", reason: "The owner has been paid.", tone: "success" };
     return { label: "Nothing to pay", reason: "The statement is published and no money is due to the owner.", tone: "neutral" };
   }
   if (row.notClearCount > 0) {
@@ -40,8 +45,15 @@ export function ownerStatementStatus(row: OwnerStatementMonth, month: string, cu
     };
   }
   if (month >= currentMonth) return { label: "Not ready", reason: "This month has not ended yet.", tone: "neutral" };
-  if (row.finished) return { label: "Ready to check", reason: "The month is finished. Publish the statement.", tone: "accent" };
+  if (row.earlierOpenMonth) {
+    return { label: "Not ready", reason: `Publish ${formatLeaseMonth(row.earlierOpenMonth, "long")} first.`, tone: "neutral" };
+  }
   return { label: "Ready to check", reason: "Check the entries, then publish the statement.", tone: "accent" };
+}
+
+/** What is left of the month's balance after payments made since. */
+export function stillToPay(row: OwnerStatementMonth) {
+  return Math.max(0, Math.round((row.closingBalance - row.paidLater) * 100) / 100);
 }
 
 const moveLabels: Record<string, string> = {

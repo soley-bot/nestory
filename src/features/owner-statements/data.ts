@@ -27,14 +27,15 @@ export async function getOwnerStatementMonths(organizationId: string, month: str
     carriedForwardCount: row.carried_forward_count,
     closingBalance: Number(row.closing_balance),
     costs: Number(row.costs),
+    earlierOpenMonth: row.earlier_open_month?.slice(0, 7) ?? null,
     entryCount: row.entry_count,
-    finished: Boolean(row.finished_at),
     managementFee: Number(row.management_fee),
     notClearCount: row.not_clear_count,
     openingBalance: Number(row.opening_balance),
     otherChanges: Number(row.other_changes),
     ownerName: row.owner_name ?? "Owner",
     ownerPersonId: row.owner_person_id,
+    paidLater: Number(row.paid_later),
     paidToOwner: Number(row.paid_to_owner),
     propertyId: row.property_id,
     propertyLabel: row.property_label,
@@ -77,4 +78,23 @@ export async function getOwnerStatementEntries(
     })),
     more: (data ?? []).length > MAX_ENTRIES,
   };
+}
+
+/** The most that can be paid to this owner today. */
+export async function getOwnerPayLimit(
+  organizationId: string,
+  scope: { ownerPersonId: string; propertyId: string; today: string },
+): Promise<number> {
+  const client = await createSupabaseServerClient();
+  const { data, error } = await client.rpc("get_owner_available_withdrawal", {
+    p_as_of_date: scope.today,
+    p_currency: "USD",
+    p_organization_id: organizationId,
+    p_owner_person_id: scope.ownerPersonId,
+    p_property_id: scope.propertyId,
+  });
+  // No amount means nothing can be paid now.
+  const available = data && typeof data === "object" && !Array.isArray(data) ? Number(data.available_withdrawal ?? 0) : Number.NaN;
+  if (error || !Number.isFinite(available)) throw new Error("The amount that can be paid to this owner could not be loaded.");
+  return available;
 }
