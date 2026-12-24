@@ -12,7 +12,7 @@ generated.privateKey.fill(0);
 const input = {operationId,publicKeyArmored,publicKeySha256:hash(publicKeyArmored)};
 test('fixed export preserves complete row images and separates credential witnesses', async () => {
   assert.equal(LOCAL_CAPTURE_POLICY.length,164);
-  assert.equal(LOCAL_CAPTURE_POLICY.filter(p=>p.capture==='full-row-image').length,150);
+  assert.equal(LOCAL_CAPTURE_POLICY.filter(p=>p.capture==='full-row-image').length,152);
   const sql = await buildPilotCiphertextCaptureSql(input);
   assert.match(sql,/BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/);
   assert.match(sql,/SET LOCAL search_path=pg_catalog,public/);
