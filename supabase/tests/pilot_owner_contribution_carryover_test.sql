@@ -56,7 +56,7 @@ UPDATE carry SET original=(public.record_owner_contribution(org,property,owner,'
   'Prior month balance','carry-record-original',unit)->>'owner_cash_event_id')::uuid;
 SELECT public.record_owner_distribution(org,property,owner,'USD',230,boundary+14,'Synthetic paid settlement','carry-used') FROM carry;
 SELECT throws_like($$SELECT public.void_owner_contribution(org,original,'Ordinary cancellation','carry-ordinary-void') FROM carry$$,
-  'dependent_owner_cash:%','already used cash cannot be cancelled');
+  'owner_money_already_paid_out','already used cash cannot be cancelled');
 SELECT public.record_owner_contribution(org,property,owner,'USD',boundary+1,600,
   'Separate funding after cutover','carry-later-funding',unit) FROM carry;
 RESET ROLE; RESET SESSION AUTHORIZATION;
