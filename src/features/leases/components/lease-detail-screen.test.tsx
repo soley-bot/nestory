@@ -1013,9 +1013,10 @@ describe("LeaseDetailScreen", () => {
     expect(await within(dialog).findByText(message)).not.toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Save fee" })).toBeNull();
     const reason = code.endsWith("_locked") ? "period_locked" : code.endsWith("_cash") ? "insufficient_funds" : "dependent_entry";
-    expect(send).toHaveBeenCalledWith("/api/workspace/blocked-attempt", expect.objectContaining({
+    // The report is sent from an effect, which can run just after the message shows.
+    await waitFor(() => expect(send).toHaveBeenCalledWith("/api/workspace/blocked-attempt", expect.objectContaining({
       body: JSON.stringify({ operation: "management_fee", reason, stage: "preview" }),
-    }));
+    })));
   });
 
   it("offers Activate today or a scheduled date without asking for an explanation", async () => {
