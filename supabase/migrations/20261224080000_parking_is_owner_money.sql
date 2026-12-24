@@ -18,6 +18,19 @@ $$;
 REVOKE ALL ON FUNCTION app_private.is_owner_parking_line(uuid,text,uuid,uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION app_private.is_owner_parking_line(uuid,text,uuid,uuid) TO authenticated,service_role;
 
+-- Parking received before this rule has no owner share. If it is removed first, the
+-- payment and its removal cancel out and neither needs a share.
+CREATE FUNCTION app_private.is_removed_unassigned_receipt(p_organization_id uuid, p_allocation_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+  SELECT EXISTS (SELECT 1 FROM public.tenant_invoice_payment_allocations removal
+      WHERE removal.organization_id=p_organization_id AND removal.reversal_of_allocation_id=p_allocation_id)
+    AND NOT EXISTS (SELECT 1 FROM public.owner_event_allocation_sets assigned
+      WHERE assigned.organization_id=p_organization_id AND assigned.source_type='tenant_rent_receipt'
+        AND assigned.source_line_id=p_allocation_id);
+$$;
+REVOKE ALL ON FUNCTION app_private.is_removed_unassigned_receipt(uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION app_private.is_removed_unassigned_receipt(uuid,uuid) TO authenticated,service_role;
+
 DO $patch$
 DECLARE
   target record;
@@ -30,7 +43,6 @@ BEGIN
     ('app_private.get_owner_event_allocation_queue_baseline(uuid,uuid,public.currency_code,date,date)','line','line.line_type = ''rent''',1),
     ('app_private.financial_reset_scoped_queue_baseline(uuid,uuid,uuid,public.currency_code,date,date)','line','line.line_type = ''rent''',1),
     ('app_private.resolve_owner_event_source_before_deposit_rent(uuid,text,uuid)','line','line.line_type = ''rent''',1),
-    ('app_private.reverse_tenant_invoice_payment_after_date_validation(uuid,uuid,date,text,text)','invoice_line','invoice_line.line_type = ''rent''',2),
     ('app_private.assign_waiting_owner_money(uuid,uuid,public.currency_code)','l','l.line_type=''rent''',1),
     ('app_private.run_deferred_owner_cash(timestamptz)','l','l.line_type=''rent''',1),
     ('app_private.rent_payment_lines(uuid,text,uuid)','l','l.line_type=''rent''',2)
@@ -44,6 +56,29 @@ BEGIN
       '(%1$s OR app_private.is_owner_parking_line(%2$s.organization_id,%2$s.line_type,%2$s.finance_category_id,%2$s.reversal_of_id))',
       target.anchor,target.alias));
   END LOOP;
+
+  -- A removed payment that never had an owner share is not waiting for one.
+  FOR target IN SELECT * FROM (VALUES
+    ('app_private.get_owner_event_allocation_queue_baseline(uuid,uuid,public.currency_code,date,date)'),
+    ('app_private.financial_reset_scoped_queue_baseline(uuid,uuid,uuid,public.currency_code,date,date)')
+  ) AS t(signature) LOOP
+    d := pg_get_functiondef(target.signature::regprocedure);
+    EXECUTE replace(d,'line.reversal_of_id))','line.reversal_of_id)
+      AND NOT app_private.is_removed_unassigned_receipt(allocation.organization_id,coalesce(allocation.reversal_of_allocation_id,allocation.id)))');
+  END LOOP;
+
+  -- Removing a payment: rent still needs its owner share first. Parking without one
+  -- can be removed as it is, and only parking with one gets a matching removal.
+  d := replace(pg_get_functiondef('app_private.reverse_tenant_invoice_payment_after_date_validation(uuid,uuid,date,text,text)'::regprocedure),chr(13),'');
+  IF (length(d)-length(replace(d,$a$      AND reversal.reversal_of_allocation_id IS NOT NULL
+      AND invoice_line.line_type = 'rent'$a$,'')))=0 THEN
+    RAISE EXCEPTION 'parking_reversal_predecessor_changed';
+  END IF;
+  EXECUTE replace(d,$a$      AND reversal.reversal_of_allocation_id IS NOT NULL
+      AND invoice_line.line_type = 'rent'$a$,$b$      AND reversal.reversal_of_allocation_id IS NOT NULL
+      AND (invoice_line.line_type = 'rent' OR (
+        app_private.is_owner_parking_line(invoice_line.organization_id,invoice_line.line_type,invoice_line.finance_category_id,invoice_line.reversal_of_id)
+        AND NOT app_private.is_removed_unassigned_receipt(reversal.organization_id,reversal.reversal_of_allocation_id)))$b$);
 
   -- Changing the rent on a bill replays its payments, so paid parking needs its
   -- owner share first, the same as paid rent.

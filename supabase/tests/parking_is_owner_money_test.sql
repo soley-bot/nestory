@@ -125,9 +125,34 @@ SELECT public.correct_historical_rent(org,bill,500,5,'Correct the monthly bill',
 SELECT pg_temp.expect('rent 500, fee 50',425.00);
 ROLLBACK TO paid;
 
--- The owner can be paid the parking, and it cannot then be removed.
+-- The owner can be paid the parking.
 SELECT public.record_owner_distribution(org,property,owner,'USD',430,m+10,'Payout','parking-payout') FROM home,money;
 SELECT pg_temp.expect('paid out',0.00);
+ROLLBACK TO paid;
+
+-- A second parking payment, removed before and after it has an owner share.
+INSERT INTO saved SELECT 'extra-line',(public.create_manual_tenant_charge_with_account(org,lease,
+  (SELECT a.id FROM public.finance_accounts a WHERE a.organization_id=org AND a.normalized_name='parking'),
+  m,m+5,25,'Second parking','parking-extra')->>'lineId')::uuid FROM home,money;
+INSERT INTO saved SELECT 'extra',public.record_tenant_invoice_payment_with_account(org,l.invoice_id,25,m+5,bank,'Second parking',
+  jsonb_build_array(jsonb_build_object('lineId',l.id,'amount',25)),'parking-extra-paid')
+FROM public.tenant_invoice_lines l JOIN saved s ON s.id=l.id AND s.name='extra-line',home,money;
+SELECT is((SELECT count(*) FROM public.tenant_invoice_payment_allocations a JOIN public.owner_event_allocation_sets o ON o.source_line_id=a.id
+  JOIN saved s ON s.id=a.payment_id AND s.name='extra'),0::bigint,'the second parking payment has no owner share yet');
+SAVEPOINT extra;
+SELECT lives_ok($$SELECT public.reverse_tenant_invoice_payment(org,id,m+5,'Entered twice','parking-extra-gone') FROM saved,money WHERE name='extra'$$,
+  'parking without an owner share can be removed');
+SELECT pg_temp.expect('second parking removed first',430.00);
+SELECT is((SELECT running_balance FROM public.property_finance_positions f,home WHERE f.property_id=property),430.00::numeric,'the Finance page agrees after the removal');
+ROLLBACK TO extra;
+SELECT lives_ok($$SELECT public.reverse_rent_payment(org,'through_ips',id,m+5,'Entered twice','parking-extra-gone') FROM saved,money WHERE name='extra'$$,
+  'the payment screen can remove it too');
+SELECT pg_temp.expect('second parking removed on the payment screen',430.00);
+ROLLBACK TO extra;
+SELECT pg_temp.expect('second parking kept',455.00);
+SELECT lives_ok($$SELECT public.reverse_tenant_invoice_payment(org,id,m+5,'Entered twice','parking-extra-gone') FROM saved,money WHERE name='extra'$$,
+  'parking with an owner share can be removed');
+SELECT pg_temp.expect('second parking removed later',430.00);
 ROLLBACK TO paid;
 
 -- A utilities charge is not the owner's money.
