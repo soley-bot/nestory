@@ -267,7 +267,7 @@ export function buildMonthlyOwnerActivityReport({
       viewQuery,
     }),
     summary: [
-      metric("Rent", totalRent, visibleEntries, "rent_income"),
+      metric("Rent and parking", totalRent, visibleEntries, ["rent_income", "parking_income"]),
       metric(
         "Management fee",
         totalFees,
@@ -324,7 +324,7 @@ function balanceEffectTotal(entries: AccountEntry[]) {
 // Rent the tenant paid straight to the owner is listed, but it never reached the
 // owner's balance, so it is not part of the total.
 function rentReceivedTotal(entries: AccountEntry[]) {
-  return entries.reduce((sum, entry) => entry.category === "rent_income"
+  return entries.reduce((sum, entry) => entry.category === "rent_income" || entry.category === "parking_income"
     ? sum + parseExactMoneyToCents(entry.balance_effect ?? 0) : sum, BigInt(0));
 }
 
@@ -365,7 +365,7 @@ function metric(
 }
 
 function activityFilter(category: string | null) {
-  if (category === "rent_income") return "rent";
+  if (category === "rent_income" || category === "parking_income") return "rent";
   if (["withdrawal", "owner_contribution", "owner_opening_balance", "owner_balance_adjustment"].includes(category ?? "")) return "owner_cash";
   if (category === "owner_expense_reversal") return "corrections";
   return "costs";
@@ -389,6 +389,7 @@ function buildPropertyAccountHref({
 
 function categoryLabel(category: string | null) {
   if (category === "rent_income") return "Rent";
+  if (category === "parking_income") return "Parking";
   if (category === "management_fee_expense") return "Management fee";
   if (category === "owner_expense") return "Property cost";
   if (category === "owner_expense_reversal") return "Expense reversal";

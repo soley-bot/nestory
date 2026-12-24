@@ -19,6 +19,7 @@ export type OwnerStatementMonth = {
   propertyId: string;
   propertyLabel: string;
   published: boolean;
+  /** Rent and parking the company received. */
   rentCollected: number;
   rentPaidToOwner: number;
   unitLabel: string | null;
@@ -67,6 +68,7 @@ const moveLabels: Record<string, string> = {
   owner_paid_bill: "Paid by the owner",
   owner_repaid: "Repaid to the owner",
   paid_to_owner: "Paid to the owner",
+  parking_received: "Parking received",
   rent_paid_to_owner: "Rent paid straight to the owner",
   rent_received: "Rent received",
   starting_balance: "Starting balance",

@@ -36,7 +36,7 @@ describe("owner activity report", () => {
 
     expect(report.kind).toBe("monthly-owner-activity");
     expect(report.summary.map(({ label, value }) => [label, value])).toEqual([
-      ["Rent", "USD 800.00"],
+      ["Rent and parking", "USD 800.00"],
       ["Management fee", "USD 80.00"],
       ["Property costs", "USD 120.00"],
       ["Owner distributions", "USD 200.00"],

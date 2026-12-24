@@ -57,7 +57,7 @@ export function OwnerStatementsScreen({ canPayOwner, canPublish, canReadReports,
                   <th className="px-4 py-2.5" scope="col">Unit</th>
                   <th className="px-3 py-2.5" scope="col">Owner</th>
                   <th className="px-3 py-2.5" scope="col">Status</th>
-                  <th className="px-3 py-2.5 text-right" scope="col">Rent collected</th>
+                  <th className="px-3 py-2.5 text-right" scope="col">Rent and parking</th>
                   <th className="px-3 py-2.5 text-right" scope="col">Costs</th>
                   <th className="px-3 py-2.5 text-right" scope="col">Management fee</th>
                   <th className="px-3 py-2.5 text-right" scope="col">Paid to owner</th>
@@ -124,7 +124,7 @@ function StatementDetail({ canPayOwner, canPublish, canReadReports, currentMonth
 
       <dl className="max-w-md rounded-lg border border-border bg-card px-4 py-3 text-sm">
         <SummaryLine label="Balance before this month" value={row.openingBalance} />
-        <SummaryLine label="Rent collected" value={row.rentCollected} />
+        <SummaryLine label="Rent and parking" value={row.rentCollected} />
         <SummaryLine label="Costs" value={-row.costs} />
         <SummaryLine label="Management fee" value={-row.managementFee} />
         <SummaryLine label="Paid to owner" value={-row.paidToOwner} />
