@@ -217,10 +217,8 @@ SELECT public.void_owner_contribution(org,id,'Entered by mistake','money-undo-to
 SELECT pg_temp.expect('undo top-up','through_ips',444.90);
 SELECT public.reverse_expense_transaction(org,id,m+9,'Entered by mistake','money-undo-cost') FROM saved,money WHERE name='cost-through_ips';
 SELECT pg_temp.expect('undo cost','through_ips',505.00);
--- Known refusal today: the removed adjustment still counts as having used the
--- rent, so the rent can no longer be undone. This goes away with cost-to-cash matching.
-SELECT throws_like($$SELECT public.reverse_rent_payment(org,'through_ips',id,m+4,'Entered by mistake','money-undo-rent-late')
-  FROM saved,money WHERE name='rent'$$,'dependent_owner_cash:%','rent used by a removed adjustment cannot be undone (known refusal)');
+SELECT lives_ok($$SELECT public.reverse_rent_payment(org,'through_ips',id,m+4,'Entered by mistake','money-undo-rent-late')
+  FROM saved,money WHERE name='rent'$$,'rent used by a removed adjustment can still be undone');
 SELECT is(pg_temp.profit('through_ips','owner_expense'),45.00::numeric,'only the fee is left on the P&L');
 SELECT is(pg_temp.deposit_held(),450.00::numeric,'undoing owner entries never touches the deposit');
 

@@ -23,6 +23,7 @@ export type HistoricalRentCorrectionPreview = {
     correctedAmount: number;
     ownerBalanceIncrease: number;
     paymentDate: string;
+    leftOwed?: boolean;
   };
   blockers: HistoricalRentCorrectionBlocker[];
   canApply: boolean;
@@ -255,7 +256,8 @@ function isHistoricalRentCorrectionPreview(
         typeof held.ownerBalanceIncrease !== "number" || !Number.isFinite(held.ownerBalanceIncrease) ||
         Math.round(held.ownerBalanceIncrease * 100) !==
           Math.round(held.previousAmount * 100) - Math.round(held.correctedAmount * 100) ||
-        typeof held.paymentDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(held.paymentDate)) return false;
+        typeof held.paymentDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(held.paymentDate) ||
+        (held.leftOwed !== undefined && typeof held.leftOwed !== "boolean")) return false;
   }
   return (
     Array.isArray(preview.blockers) &&

@@ -105,6 +105,7 @@ describe("delete financial transaction", () => {
   );
 
   it.each([
+    ["owner_money_already_paid_out", "Remove that payment to owner first"],
     ["dependent_owner_cash:test", "already used by a later payment"],
     ["financial_date_before_start", "financial start date"],
     ["Financial month is locked", "month is closed"],

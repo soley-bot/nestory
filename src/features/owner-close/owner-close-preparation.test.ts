@@ -61,10 +61,27 @@ describe("Pilot draft preparation", () => {
   it("keeps other checks and the lock as their own steps", () => {
     expect(ownerStatementStep(month([{ code: "financial_month_not_locked" }]), false, true))
       .toEqual({ kind: "check", blocker: { code: "financial_month_not_locked" } });
-    expect(ownerStatementStep(month([pending, { code: "monthly_rent_invoice_missing" }]), false, true).kind).toBe("check");
+    expect(ownerStatementStep(month([pending, { code: "pending_owner_opening_or_correction" }]), false, true).kind).toBe("check");
+    expect(ownerStatementStep(month([pending, { code: "prior_period_missing" }]), false, true).kind).toBe("check");
     expect(ownerStatementStep(month([{ code: "source_allocation_incomplete", sources: [{ state: "needs_review" }] }]), false, true))
       .toMatchObject({ kind: "check", blocker: { code: "source_allocation_incomplete" } });
     expect(ownerStatementStep(month([]), false, true).kind).toBe("close");
+  });
+
+  it("prepares a later month after an old payout changed the months before it", () => {
+    const november = [{ code: "owner_balance_period_stale" }, { code: "prior_period_not_closed" }, { code: "financial_month_not_locked" }];
+    expect(ownerStatementStep(month(november), true, true).kind).toBe("prepare");
+    expect(ownerStatementStep(month([...november, { code: "earlier_dependent_period_stale" }]), true, true).kind).toBe("prepare");
+    expect(ownerStatementStep(month([{ code: "earlier_dependent_period_stale" }, { code: "prior_period_not_closed" }]), false, true).kind).toBe("prepare");
+    // Nothing changed: the earlier month still has to be closed first.
+    expect(ownerStatementStep(month([{ code: "prior_period_not_closed" }]), false, true))
+      .toEqual({ kind: "check", blocker: { code: "prior_period_not_closed" } });
+  });
+
+  it("prepares a month with a missing rent bill, then asks for the bill before closing", () => {
+    expect(ownerStatementStep(month([pending, { code: "monthly_rent_invoice_missing" }]), false, true).kind).toBe("prepare");
+    expect(ownerStatementStep(month([{ code: "monthly_rent_invoice_missing" }]), false, true))
+      .toEqual({ kind: "check", blocker: { code: "monthly_rent_invoice_missing" } });
   });
 
   it("prepares a month where a fee payment only waits for its fee to be assigned", () => {

@@ -391,8 +391,12 @@ INSERT INTO public.owner_charge_cash_allocations(organization_id,property_id,own
 SELECT is((SELECT count(*) FROM public.owner_charge_cash_allocations WHERE reversal_of_id IS NULL),1::bigint,'the unpaid tenant invoice has a fee settled from held owner funds');
 SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
-SELECT throws_ok($$SELECT public.void_tenant_invoice_checked(org,invoice_id,issue_date,lines,'Premature void attempt','departure-not-closed') FROM departure$$,
-  '23514','owner_invoice_settlement_active','held cash is protected while the lease is active');
+SAVEPOINT active_lease_void;
+SELECT lives_ok($$SELECT public.void_tenant_invoice_checked(org,invoice_id,issue_date,lines,'Rent bill entered by mistake','active-lease-void') FROM departure$$,
+  'an unpaid bill can be deleted while the lease is active');
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m JOIN departure d ON d.property_id=m.property_id
+  WHERE m.component='ips_held_owner_cash'),100::numeric,'its fee goes back to the owner once');
+ROLLBACK TO SAVEPOINT active_lease_void;
 SELECT public.transition_lease_lifecycle(org,lease_id,'active',occupancy,'end',(month+interval '1 month - 1 day')::date,NULL,
   'Confirmed final occupancy date','departure-confirm-moveout') FROM departure;
 SELECT lives_ok($$SELECT public.void_tenant_invoice_checked(org,invoice_id,issue_date,lines,'Rent billed after confirmed move-out','departure-void-rent') FROM departure$$,

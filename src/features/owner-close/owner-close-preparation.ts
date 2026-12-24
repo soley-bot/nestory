@@ -53,11 +53,17 @@ export function ownerStatementStep(
 // "Prepare draft" assigns every pending transaction and calculates the month in
 // one database command. It is the right step whenever the month only needs that
 // work, including months that were calculated before and have since changed.
-// Anything else (missing rent, starting balances, earlier months) stays a check.
+// The same command first updates earlier open months that changed. A draft shows
+// the money recorded so far, so a missing rent bill or an earlier month that is
+// not closed does not stop it. Both still stop the month from being closed.
+// Anything else (starting balances, a missing earlier month) stays a check.
+const DRAFT_CAN_WAIT = ["financial_month_not_locked", "prior_period_not_closed", "prior_period_not_ready", "earlier_dependent_period_stale"];
+
 function canPrepareDraft(checks: OwnerCloseBlocker[]): boolean {
   const draftWork = (code: string) => isCalculationCheck(code) || code === "source_allocation_incomplete";
-  return checks.some(item => draftWork(item.code)) &&
-    checks.every(item => draftWork(item.code) || item.code === "financial_month_not_locked") &&
+  return checks.some(item => draftWork(item.code) || item.code === "earlier_dependent_period_stale") &&
+    checks.every(item => draftWork(item.code) || isRentCheck(item.code) ||
+      DRAFT_CAN_WAIT.includes(item.code)) &&
     checks.every(item => item.code !== "source_allocation_incomplete" || hasOnlyPendingSources(item));
 }
 
@@ -87,6 +93,12 @@ function hasOnlyPendingSources(blocker: OwnerCloseBlocker): boolean {
 export function isEarlierMonthCheck(code: string): boolean {
   return ["prior_period_not_closed", "prior_period_not_ready", "prior_period_missing",
     "prior_period_continuity_broken", "earlier_dependent_period_stale"].includes(code);
+}
+
+// The opening balance can still change only while the earlier month needs work,
+// not while it is calculated and waiting to be closed.
+export function isEarlierMonthUnsettled(code: string): boolean {
+  return isEarlierMonthCheck(code) && code !== "prior_period_not_closed";
 }
 
 export function isCalculationCheck(code: string): boolean {

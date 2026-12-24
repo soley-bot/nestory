@@ -49,7 +49,7 @@ describe("OwnerCloseScreen", () => {
     data.series = null;
     data.publications = [];
     data.readiness = { ...data.readiness!, seriesState: null, blockers: [
-      { code: "prior_period_not_ready", expected_month_start: "2026-10-01" },
+      { code: "prior_period_missing", expected_month_start: "2026-10-01" },
       { code: "source_allocation_incomplete" },
     ] };
     render(<OwnerCloseScreen data={data} monthStart="2026-11-01" canClose canReopen={false}
@@ -148,7 +148,7 @@ describe("OwnerCloseScreen", () => {
     data.readiness = { ...data.readiness, blockers: [{ code: "source_allocation_incomplete", sources: [{ state: "needs_review" }] }] };
     rerender(view(true));
     expect(screen.getAllByText("Review unassigned transactions").length).toBeGreaterThan(0);
-    data.readiness = { ...data.readiness, blockers: [{ code: "monthly_rent_invoice_missing", lease_id: "lease" }, { code: "source_allocation_incomplete" }] };
+    data.readiness = { ...data.readiness, blockers: [{ code: "monthly_rent_invoice_missing", lease_id: "lease" }, { code: "financial_month_not_locked" }] };
     rerender(view(true));
     expect(screen.getAllByText("Review missing rent").length).toBeGreaterThan(0);
     data.readiness = { ...data.readiness, blockers: [{ code: "financial_month_not_locked" }] };

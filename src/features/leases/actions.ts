@@ -1386,7 +1386,7 @@ function leaseActionErrorMessage(error: {
   }
   if (errorMessage.includes("rent_change_requires_linked_review") || errorMessage.includes("historical_rent_correction_blocked")) {
     const detail = error.details ?? "";
-    if (detail.includes("historical_rent_tenant_credit_unsupported")) return "The new rent is below the amount already collected. Resolve the excess payment before reducing this month's rent.";
+    if (detail.includes("historical_rent_tenant_credit_unsupported")) return "The new rent is lower than the money already received. Correct the payment amount first, then change the rent.";
     if (detail.includes("historical_rent_dependent_owner_cash")) return "This rent was already used for an expense or Pay owner. Check those entries before you change the rent.";
     if (detail.includes("owner_close") || detail.includes("financial_month_locked")) return "This month is closed, so the rent was not changed. Ask a finance admin to reopen it.";
     return "A linked payment needs review before this rent can change. Open the issued rent correction preview for details. Nothing was changed.";
