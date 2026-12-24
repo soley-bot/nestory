@@ -1123,6 +1123,10 @@ function renderUnitProfitLossPage({
   return commands.join("\n");
 }
 
+function periodWithWarning(report: TrustedReport) {
+  return report.billingWarning ? `${report.periodLabel}. ${report.billingWarning}` : report.periodLabel;
+}
+
 function drawUnitProfitLossHeader(commands: string[], organizationName: string, report: TrustedReport, firstPage: boolean, logo?: ReportLogo) {
   if (logo) {
     const fitted = fitImage(logo, 100, 49);
@@ -1131,7 +1135,7 @@ function drawUnitProfitLossHeader(commands: string[], organizationName: string, 
     drawLine(commands, marginX, 529, marginX + unitStatementContentWidth, 529, ipsRuleColor, 0.7);
     const scope = wrapText(report.scopeLabel, unitStatementContentWidth, 10, 3);
     scope.forEach((line, index) => drawText(commands, line, marginX, 514 - index * 12, { bold: true, fontSize: 10, width: unitStatementContentWidth }));
-    drawText(commands, report.periodLabel, marginX, 475, { fontSize: 9, color: colors.muted, width: 500 });
+    drawText(commands, periodWithWarning(report), marginX, 475, { fontSize: 9, color: colors.muted, width: 500 });
     drawText(commands, "Amounts in USD", marginX + 620, 475, { fontSize: 9, align: "right", width: 150 });
     return;
   }
@@ -1140,7 +1144,7 @@ function drawUnitProfitLossHeader(commands: string[], organizationName: string, 
   drawLine(commands, marginX, 546, marginX + unitStatementContentWidth, 546, colors.accent, 1);
   const scopeLines = wrapText(report.scopeLabel, unitStatementContentWidth, 10, 3);
   scopeLines.forEach((line, index) => drawText(commands, line, marginX, 530 - index * 12, { bold: true, fontSize: 10, width: unitStatementContentWidth }));
-  drawText(commands, report.periodLabel, marginX, 489, { fontSize: 9, color: colors.muted, width: 500 });
+  drawText(commands, periodWithWarning(report), marginX, 489, { fontSize: 9, color: colors.muted, width: 500 });
   drawText(commands, "Amounts in USD", marginX + 620, 489, { fontSize: 9, align: "right", width: 150 });
   drawText(commands, report.unitProfitLossBasisNote ?? profitLossBasisNote, marginX, 473, { fontSize: 8, color: colors.muted, width: unitStatementContentWidth });
 }

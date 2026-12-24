@@ -21,6 +21,7 @@ import type {
   ReportsScreenData,
   ReportsViewQuery,
   TrustedReport,
+  TrustedReportRow,
 } from "@/features/reports/reports.types";
 import { formatDate } from "@/lib/dates/format";
 import {
@@ -169,16 +170,18 @@ export function prepareTrustedReportForScreen(
 }
 
 function makeReportRecordsFinanceSafe(report: TrustedReport): TrustedReport {
+  const safe = (row: TrustedReportRow) => ({
+    ...row,
+    href: toFinanceSafeRecordHref(row.href),
+    sourceLinks: row.sourceLinks.map((source) => ({
+      ...source,
+      href: toFinanceSafeRecordHref(source.href),
+    })),
+  });
   return {
     ...report,
-    rows: report.rows.map((row) => ({
-      ...row,
-      href: toFinanceSafeRecordHref(row.href),
-      sourceLinks: row.sourceLinks.map((source) => ({
-        ...source,
-        href: toFinanceSafeRecordHref(source.href),
-      })),
-    })),
+    rows: report.rows.map(safe),
+    ...(report.billingGaps ? { billingGaps: report.billingGaps.map(safe) } : {}),
   };
 }
 

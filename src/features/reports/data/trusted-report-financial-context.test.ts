@@ -66,6 +66,20 @@ describe.each(["monthly-owner-activity", "unit-profit-loss"])("%s actual-period 
     expect(rpc.mock.calls.filter(([name]) => name === "get_financial_report_context")).toHaveLength(2);
   });
 
+  it.each([
+    [["missing-rent:a"], "Rent bill missing. Totals may be incomplete."],
+    [["duplicate-rent:a"], "More than one rent bill. Totals may be too high."],
+    [["missing-rent:a", "duplicate-rent:b"], "Some rent bills are missing or repeated. Totals may be wrong."],
+  ])("still builds the report with a warning when billing has gaps %j", async (ids, warning) => {
+    const rows = ids.map(id => ({ id }));
+    gaps.mockResolvedValue(rows);
+    const result = await report(kind);
+    expect(result).toMatchObject({ billingGaps: rows, billingWarning: warning });
+    expect(result.exportValidation).toBeUndefined();
+    expect(result.title).not.toBe("Monthly billing needs review");
+    expect(result.description.startsWith(warning)).toBe(true);
+  });
+
   it("does not bypass a frozen workspace when unrelated date fields are malformed", async () => {
     rpc.mockImplementation(async name => ({ data: name === "get_financial_write_context" ? lifecycle
       : { ...open, context: { ...lifecycle, status: "frozen" } }, error: null }));

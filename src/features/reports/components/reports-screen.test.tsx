@@ -124,15 +124,15 @@ describe("Reports screen", () => {
     expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
   });
 
-  it("links incomplete unit billing to the lease without showing misleading zero totals", () => {
+  it("shows the totals and export with a warning that links a missing rent bill to its lease", () => {
     const report = unitProfitLossReport();
-    report.exportValidation = { code: "monthly_rent_incomplete", status: 409, message: "Monthly rent billing is incomplete." };
-    report.rows = [{ ...report.rows[0], title: "Example Tenant", cells: { issue: "Monthly rent invoice is missing." }, href: "/leases/lease-1?section=rent" }];
+    report.billingWarning = "Rent bill missing. Totals may be incomplete.";
+    report.billingGaps = [{ ...report.rows[0], title: "Example Tenant", cells: { issue: "Monthly rent invoice is missing." }, href: "/leases/lease-1?section=rent" }];
     renderReport({ report });
     expect(screen.getByRole("link", { name: "Review billing for Example Tenant" }).getAttribute("href")).toContain("/leases/lease-1?section=rent");
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
-    expect(screen.queryByText("Net operating income")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("Rent bill missing. Totals may be incomplete.");
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
   });
 
   it("offers clearly named PDF and Excel exports through one menu", async () => {

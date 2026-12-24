@@ -17,7 +17,7 @@ import { SelectControl } from "@/components/ui/select-control";
 import { formatDate } from "@/lib/dates/format";
 import { PrepareStatementDraft } from "./prepare-statement-draft";
 import { PaymentTimingReview } from "@/features/owner-balances/components/payment-timing-review";
-import { isCalculationCheck, isEarlierMonthCheck, isRentCheck, ownerStatementStep, preparationTask, statementStepTitle, type StatementStep } from "@/features/owner-close/owner-close-preparation";
+import { isCalculationCheck, isEarlierMonthCheck, isEarlierMonthUnsettled, isRentCheck, ownerStatementStep, preparationTask, statementStepTitle, type StatementStep } from "@/features/owner-close/owner-close-preparation";
 import {
   closeReportMonthAction,
   publishReportStatementAction,
@@ -382,7 +382,7 @@ function ReadinessCard({
   const rentCheck = blocker && isRentCheck(blocker.code);
   const recordHref = withReportReturn(`/balances?${new URLSearchParams({ view: "summary", month: monthStart.slice(0, 7), propertyId, ownerPersonId })}`, returnTo);
   const previousMonth = blocker ? earlierMonthHref(blocker, monthStart, propertyId, ownerPersonId) : undefined;
-  const earlierMonthPending = readiness.blockers.some(item => isEarlierMonthCheck(item.code));
+  const earlierMonthPending = readiness.blockers.some(item => isEarlierMonthUnsettled(item.code));
   const openMonth = !data.series?.currentClosedRevisionId &&
     ![data.series?.state, readiness.seriesState].some(state => state === "closed" || state === "stale");
   const reviewDeductions = openMonth && (step.kind === "prepare" || (blocker && (rentCheck ||

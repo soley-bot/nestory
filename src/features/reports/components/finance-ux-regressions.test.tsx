@@ -31,21 +31,14 @@ const report: TrustedReport = {
   exportValidation: { code: 'monthly_rent_incomplete', message: 'Monthly rent billing is incomplete. Review the linked leases and generate the missing invoices before using this report.', status: 409 },
 };
 
-it('FIN-01 keeps incomplete P&L unavailable and exposes remediation links', () => {
-  render(<ReportBuilderScreen canReadFinance organizationName="Synthetic audit" ownerOptions={[]} propertyOptions={[]} unitOptions={[{id: query.unitId, label: 'Example unit', propertyId: 'synthetic-property'}]} trustedReport={report} viewQuery={query} />);
-  expect(screen.getByText('Report unavailable')).toBeTruthy();
-  expect(screen.queryByRole('row', { name: 'Income USD 0.00' })).toBeNull();
-  expect(screen.queryByRole('row', { name: 'Operating expenses USD 0.00' })).toBeNull();
-  expect(screen.queryByRole('row', { name: 'Net operating income USD 0.00' })).toBeNull();
-  expect(screen.queryByText('No income in this period.')).toBeNull();
+it('FIN-01 lists the bills to review above an owner activity report without hiding it', () => {
+  const activity: TrustedReport = { ...report, kind: 'monthly-owner-activity', title: 'Owner activity', exportValidation: undefined,
+    rows: [], billingGaps: report.rows, billingWarning: 'Rent bill missing. Totals may be incomplete.',
+    summary: [{ label: 'Cash received', value: 'USD 500.00', sourceCount: 1, sourceLinks: [], sourceSummary: '' } as unknown as TrustedReport['summary'][number]] };
+  render(<ReportBuilderScreen organizationName="Synthetic audit" ownerOptions={[]} propertyOptions={[]} unitOptions={[]} trustedReport={activity} viewQuery={{ ...query, report: 'monthly-owner-activity' }} />);
+  expect(screen.getByText('Rent bill missing. Totals may be incomplete.')).toBeTruthy();
+  expect(screen.getByText('USD 500.00')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Review billing for Synthetic tenant' }).getAttribute('href')).toContain('/leases/synthetic-lease?section=rent');
-  const cash = new URL(screen.getByRole('link', { name: 'View property owner cash for October 2026' }).getAttribute('href')!, 'http://localhost');
-  expect(cash.pathname).toBe('/properties/synthetic-property/account');
-  expect(cash.searchParams.get('month')).toBe('2026-10');
-  expect(cash.searchParams.get('activity')).toBe('owner_cash');
-  expect(cash.searchParams.get('returnTo')).toContain('/reports/unit-profit-loss');
-  expect(screen.getAllByText('Synthetic tenant').length).toBeGreaterThan(0);
-  expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
 });
 
 it('FIN-02 keeps every owner activity row and count through repeated preparation', () => {

@@ -16,7 +16,7 @@ describe("statement report read authority",()=>{
  it("flags an unfinished opening balance even if another task is first", async () => {
    mocks.context.mockResolvedValue({ organizationId: PILOT_ORGANIZATION_ID, organizationSlug: "pilot" });
    mocks.close.mockResolvedValue({ publications: [], series: null, readiness: { blockers: [
-     { code: "source_allocation_incomplete" }, { code: "prior_period_not_closed" },
+     { code: "source_allocation_incomplete" }, { code: "prior_period_missing" },
    ] } });
    mocks.balance.mockResolvedValue({ periods: [], sources: [],
      queue: [{ sourceType: "owner_invoice_payment", allocationState: "pending" }] });
