@@ -54,7 +54,7 @@ describe("owner statements page", () => {
   });
 
   it("shows late corrections apart from the month's own entries", () => {
-    const entry = { amount: 450, balanceEffect: 450, carriedForward: false, date: "2026-10-03", id: "a", label: "Rent received", notClear: false, note: null };
+    const entry = { amount: 450, balanceEffect: 450, carriedForward: false, date: "2026-10-03", id: "a", kind: "rent_received", payee: null, printedLabel: "Rent received", unitLabel: "A1", label: "Rent received", notClear: false, note: null };
     render(<OwnerStatementsScreen canPayOwner canPublish canReadReports={false} currentMonth="2026-12" month="2026-10" rows={[row]}
       detail={{ row, more: false, payLimit: 0, entries: [entry, { ...entry, amount: 10, balanceEffect: -10, carriedForward: true, date: "2026-09-02", id: "b", label: "Cost" }] }} />);
     expect(within(screen.getByRole("table", { name: "Entries this month" })).queryByText("Cost")).toBeNull();

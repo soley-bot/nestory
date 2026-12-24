@@ -7,9 +7,14 @@ export type OwnerStatementEntry = {
   carriedForward: boolean;
   date: string;
   id: string;
+  kind: string;
   label: string;
   notClear: boolean;
   note: string | null;
+  payee: string | null;
+  /** What the owner reads. A cost shows its own name; reasons staff type stay inside. */
+  printedLabel: string;
+  unitLabel: string | null;
 };
 
 const MAX_ENTRIES = 500;
@@ -53,7 +58,7 @@ export async function getOwnerStatementEntries(
   const client = await createSupabaseServerClient();
   const { data, error } = await client
     .from("owner_statement_moves")
-    .select("source_type, source_id, kind, happened_on, amount, owner_effect, note, payee, corrects_source_id, carried_forward, not_clear")
+    .select("unit_id, source_type, source_id, kind, happened_on, amount, owner_effect, note, payee, corrects_source_id, carried_forward, not_clear")
     .eq("organization_id", organizationId)
     .eq("property_id", scope.propertyId)
     .eq("owner_person_id", scope.ownerPersonId)
@@ -65,6 +70,12 @@ export async function getOwnerStatementEntries(
     .order("source_id")
     .limit(MAX_ENTRIES + 1);
   if (error) throw new Error("The entries of this statement could not be loaded.");
+  const unitIds = [...new Set((data ?? []).flatMap((row) => row.unit_id ?? []))];
+  const units = unitIds.length > 0
+    ? await client.from("units").select("id, unit_number").eq("organization_id", organizationId).in("id", unitIds)
+    : { data: [], error: null };
+  if (units.error) throw new Error("The units of this statement could not be loaded.");
+  const unitLabels = new Map((units.data ?? []).map((unit) => [unit.id, unit.unit_number]));
   return {
     entries: (data ?? []).slice(0, MAX_ENTRIES).map((row) => ({
       amount: Number(row.amount),
@@ -72,9 +83,13 @@ export async function getOwnerStatementEntries(
       carriedForward: Boolean(row.carried_forward),
       date: row.happened_on ?? "",
       id: `${row.source_type}:${row.source_id}:${row.kind}`,
+      kind: row.kind ?? "",
       label: moneyMoveLabel(row.kind ?? "", Boolean(row.corrects_source_id)),
       notClear: Boolean(row.not_clear),
       note: [row.note, row.payee].filter(Boolean).join(" · ") || null,
+      payee: row.payee,
+      printedLabel: (row.kind === "cost" && row.source_type !== "expense_customer_adjustment" && row.note) || moneyMoveLabel(row.kind ?? "", Boolean(row.corrects_source_id)),
+      unitLabel: unitLabels.get(row.unit_id ?? "") ?? null,
     })),
     more: (data ?? []).length > MAX_ENTRIES,
   };

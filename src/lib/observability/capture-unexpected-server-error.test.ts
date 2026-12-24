@@ -10,6 +10,7 @@ describe("unexpected handled server errors", () => {
 
   it.each([
     ["report_pdf_artifact_download", "/api/reports/pdf", "report_artifact_download"],
+    ["owner_month_statement_download", "/api/reports/owner-month-statement", "report_artifact_download"],
     ["report_excel_artifact_download", "/api/reports/excel", "report_artifact_download"],
     ["maintenance_automation", "/api/cron/maintenance", "maintenance_automation"],
   ] as const)("captures %s with allowlisted structural tags", (context, route, operation) => {

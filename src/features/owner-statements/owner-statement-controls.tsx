@@ -11,7 +11,7 @@ import { recordWithdrawalAction } from "@/features/finance-operations/actions";
 import type { FinanceOperationsActionState } from "@/features/finance-operations/finance-operations.types";
 import { useBusinessDate } from "@/lib/dates/business-date-provider";
 import { formatLeaseMonth } from "@/lib/dates/format";
-import { FinancialForm, FinancialFormCancel } from "@/lib/finance/financial-write-provider";
+import { FinancialForm, FinancialFormCancel, FinancialReportLink } from "@/lib/finance/financial-write-provider";
 import { formatMoney } from "@/lib/money/format";
 import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { publishOwnerMonthAction, type PublishOwnerMonthState } from "./actions";
@@ -33,6 +33,14 @@ export function PayOwnerControl(props: Scope & { due: number; limit: number }) {
       {(form) => <PayOwnerForm {...props} {...form} />}
     </SavingDialog>
   );
+}
+
+export function StatementDownloads({ query }: { query: string }) {
+  return ([["pdf", "Download PDF"], ["xlsx", "Download Excel"]] as const).map(([format, label]) => (
+    <Button asChild key={format} size="sm" variant="outline">
+      <FinancialReportLink download href={`/api/reports/owner-month-statement?${query}&format=${format}`}>{label}</FinancialReportLink>
+    </Button>
+  ));
 }
 
 function SavingDialog({ children, label, title }: { children: (form: FormProps) => React.ReactNode; label: string; title: string }) {

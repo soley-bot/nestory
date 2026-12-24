@@ -8,7 +8,7 @@ import { MonthPickerField } from "@/components/ui/month-picker-field";
 import { formatCalendarDate, formatLeaseMonth } from "@/lib/dates/format";
 import { formatMoney } from "@/lib/money/format";
 import type { OwnerStatementEntry } from "./data";
-import { PayOwnerControl, PublishStatementControl } from "./owner-statement-controls";
+import { PayOwnerControl, PublishStatementControl, StatementDownloads } from "./owner-statement-controls";
 import { ownerStatementStatus, stillToPay, type OwnerStatementMonth } from "./owner-statement-months";
 
 type OwnerStatementsScreenProps = {
@@ -113,7 +113,7 @@ function StatementDetail({ canPayOwner, canPublish, canReadReports, currentMonth
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm"><Badge tone={status.tone}>{status.label}</Badge>{status.reason}</p>
         </div>
         <div className="flex flex-wrap gap-2 sm:ml-auto">
-          <Button asChild size="sm" variant="outline"><Link href={`/balances?view=statements&${scope}`}>Open statement</Link></Button>
+          <StatementDownloads query={scope.toString()} />
           {canReadReports ? (
             <Button asChild size="sm" variant="outline"><Link href={`/reports/unit-profit-loss?${scope}`}>Profit &amp; loss</Link></Button>
           ) : null}

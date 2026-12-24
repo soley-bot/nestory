@@ -18,6 +18,11 @@ const handledErrorContexts = {
     operation: "report_artifact_download",
     route: "/api/reports/pdf",
   },
+  owner_month_statement_download: {
+    errorCode: "report_artifact_download_failed",
+    operation: "report_artifact_download",
+    route: "/api/reports/owner-month-statement",
+  },
 } as const;
 
 export type UnexpectedHandledErrorContext = keyof typeof handledErrorContexts;
