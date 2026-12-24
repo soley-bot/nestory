@@ -177,7 +177,7 @@ describe("AccessSettingsScreen protected access rows", () => {
   };
 
   async function chooseBranch(user: ReturnType<typeof userEvent.setup>, member: HTMLElement, target: typeof branch) {
-    await user.click(within(member).getByRole("combobox", { name: "Access scope" }));
+    await user.click(within(member).getByRole("combobox", { name: "What they can see" }));
     await user.click(screen.getByRole("option", { name: `${target.code} - ${target.name}` }));
   }
 
@@ -284,7 +284,7 @@ describe("AccessSettingsScreen protected access rows", () => {
     const sibling = { ...branch, id: "88888888-8888-4888-8888-888888888888", name: "Chiang Mai" };
     renderScreen({ branches: [branch, sibling], members: [admin, operator] });
     const member = getExpandedMember(operator.id);
-    await user.click(within(member).getByRole("combobox", { name: "Access scope" }));
+    await user.click(within(member).getByRole("combobox", { name: "What they can see" }));
     await user.click(screen.getByRole("option", { name: `${sibling.code} - ${sibling.name}` }));
     const panel = within(member).getByRole("region", { name: "Proposed assignment" });
     expect(within(panel).getByText("Chiang Mai only")).toBeTruthy();

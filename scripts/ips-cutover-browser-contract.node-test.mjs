@@ -13,7 +13,7 @@ test("Track 9 browser acceptance retains the complete role and database lifecycl
     "Stage import plan",
     "Cutover import run not reconciled",
     "Confirm imported totals",
-    "Recheck imported totals",
+    "Refresh imported totals",
     "ips_cutover_reconciliations",
     "2026-06-01",
     "Finance Manager",

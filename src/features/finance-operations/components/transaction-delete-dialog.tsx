@@ -98,11 +98,11 @@ function reasonOptions(kind: TransactionDeleteEntry["kind"]) {
 function transactionDeleteCopy(kind: TransactionDeleteEntry["kind"]): TransactionDeleteCopy {
   if (kind === "tenant-invoice") {
     return {
-      description: "Voiding removes this invoice from current balances and Rent & collections. The lease controls future rent. For Pilot rent billed after move-out, voiding also returns any fee paid from held funds to the owner.",
+      description: "Voiding removes this invoice from current balances and Rent. The lease controls future rent. For Pilot rent billed after move-out, voiding also returns any fee paid from held funds to the owner.",
       pendingLabel: "Voiding…",
       reasonLabel: "Why void it?",
       submitLabel: "Void invoice",
-      successMessage: "Invoice voided and removed from Rent & collections. Review the lease to prevent future charges.",
+      successMessage: "Invoice voided and removed from Rent. Review the lease to prevent future charges.",
       title: "Void invoice",
     };
   }

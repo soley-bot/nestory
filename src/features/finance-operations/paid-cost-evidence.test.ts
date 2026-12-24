@@ -47,7 +47,7 @@ describe("receipt upload errors", () => {
     expect(validatePaidCostEvidenceFile(file)).toContain("4 MB");
   });
   it("explains an unsupported file without suggesting an identical retry", () => {
-    expect(paidCostEvidenceActionMessage(new Error("Receipt evidence content does not match its file type.")))
+    expect(paidCostEvidenceActionMessage(new Error("This file is damaged or has the wrong type. Choose another receipt file.")))
       .toBe("This receipt file cannot be verified. Choose another PDF or a JPG, PNG, or WebP image, or remove the receipt to submit without it.");
   });
   it("preserves the session verification recovery action", () => {
@@ -56,7 +56,7 @@ describe("receipt upload errors", () => {
   });
   it("does not expose backend details", () => {
     expect(paidCostEvidenceActionMessage(new Error("private database details")))
-      .toBe("Receipt evidence could not be verified. Try another file, or remove the receipt to submit without it.");
+      .toBe("The receipt could not be checked. Try another file, or remove the receipt and save without it.");
   });
 });
 
@@ -299,7 +299,7 @@ describe("verified paid-cost evidence", () => {
         ...input(),
         file: invalidPdfFile("receipt-42.pdf"),
       }),
-    ).rejects.toThrow("Receipt evidence content does not match its file type.");
+    ).rejects.toThrow("This file is damaged or has the wrong type. Choose another receipt file.");
 
     expect(mocks.from).not.toHaveBeenCalled();
     expect(mocks.upload).not.toHaveBeenCalled();

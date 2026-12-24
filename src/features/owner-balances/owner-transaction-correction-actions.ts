@@ -1,5 +1,6 @@
 "use server";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
+import { isNothingChanged, NOTHING_CHANGED_MESSAGE } from "@/lib/finance/nothing-changed";
 import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 import { revalidatePath } from "next/cache";
@@ -26,7 +27,7 @@ const resultSchema = z.object({
 // Plain messages for the "Correct" dialog on payments to owner. Checked before the shared catalog.
 const CORRECTION_RULES: readonly FinanceErrorRule[] = [
   { pattern: /privileged_email_step_up_required/, message: "Check your email to confirm it is you, then try again." },
-  { pattern: /_closed\b|closed|month_locked/, message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
+  { pattern: /_closed\b|closed|month_locked/, message: "This month is closed. Choose a date in an open month, or reopen this month first." },
   { pattern: /already_reversed|already_corrected/, message: "This entry was already corrected or reversed. Refresh the page to see the new entry." },
   { pattern: /unchanged/, message: "Nothing changed. Change the Date, Amount or Reference before you save." },
   { pattern: /dependent_owner_cash/, message: "This money was already used by a later payment. Correct or reverse that payment first." },
@@ -34,7 +35,7 @@ const CORRECTION_RULES: readonly FinanceErrorRule[] = [
   { pattern: /in_future/, message: "Choose today or an earlier date." },
   { pattern: /owner_mismatch|owner.*assignment|not_in_effective_roster/, message: "This person was not an owner of the property on this date. Check the date." },
   { pattern: /sources_changed|idempotency/, message: "This entry changed while you were working. Refresh the page and check it again." },
-  { pattern: /forbidden|permission/, message: "You do not have permission to change this entry. Ask a finance admin." },
+  { pattern: /forbidden|permission/, message: "Only an admin can change this entry." },
 ];
 const CORRECTION_FALLBACK = "The change was not saved. Refresh the page and check the entry before you try again.";
 
@@ -63,6 +64,7 @@ export async function correctOwnerTransactionAction(_previous: OwnerCashActionSt
       : await supabase.rpc("correct_owner_contribution", {
           ...common, p_cash_event_id: input.originalId, p_event_date: input.date,
         });
+    if (isNothingChanged(result.error)) return { status: "success", message: NOTHING_CHANGED_MESSAGE };
     if (result.error) return { status: "error", message: correctionError(result.error) };
     const receipt = resultSchema.safeParse(result.data);
     if (!receipt.success || receipt.data.originalId !== input.originalId || receipt.data.newDate !== input.date

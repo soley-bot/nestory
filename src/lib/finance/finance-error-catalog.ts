@@ -7,7 +7,8 @@ import type { FinanceErrorRule } from "@/lib/finance/finance-error-message";
  * Writing rules: two short sentences at most. Say what is wrong, then one next
  * step. Use the words on the screen (the field label, the button name). No codes,
  * no snake_case, no words like "allocation", "authoritative", "idempotency",
- * "reconcile", "ledger", "settlement". Ask for help with "Ask a finance admin".
+ * "reconcile", "ledger", "settlement". Never end with "ask someone": say what
+ * to do next, or "Only an admin can ...".
  *
  * Errors that only mean "the database is broken" (definition drift, contract
  * changed, invariants) are left out on purpose. They fall back to the safe
@@ -15,9 +16,9 @@ import type { FinanceErrorRule } from "@/lib/finance/finance-error-message";
  */
 
 export const FINANCE_MONTH_CLOSED_MESSAGE =
-  "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it.";
+  "This month is closed. Choose a date in an open month, or reopen this month first.";
 const MONTH_CLOSED_FOR_OWNER =
-  "This month is closed for this owner. Choose a date in an open month, or ask a finance admin to reopen it.";
+  "This month is closed for this owner. Choose a date in an open month, or reopen this month first.";
 const CHANGED_SINCE_OPENED =
   "Something changed after you opened this page. Refresh the page and try again.";
 const ALREADY_REVERSED =
@@ -91,11 +92,11 @@ export const FINANCE_ERROR_CATALOG: readonly FinanceErrorRule[] = [
   { pattern: /Financial month is already locked/i,
     message: "This month is already closed. Refresh the page to see it." },
   { pattern: /Finance Manager can lock only the current operational month|Choose the current operational month/i,
-    message: "You can only close the current month. Ask a finance admin to close an earlier month." },
+    message: "You can only close the current month. Only an admin can close an earlier month." },
   { pattern: /Enter a reason to lock this month/i,
     message: "Enter a Reason, then lock the month again." },
   { codes: ["owner_close_reopen_required", "preparing_owner_revision_already_frozen"],
-    message: "This month is already closed. Ask a finance admin to reopen it if it needs changes." },
+    message: "This month is already closed. Reopen it on the owner statement if it needs changes." },
   { codes: ["owner_close_series_not_closed"],
     message: "This month is not closed, so it cannot be reopened. Refresh the page to see its status." },
   { codes: ["owner_close_correction_month_not_locked", "owner_close_correction_requires_preparing_revision"],
@@ -107,7 +108,7 @@ export const FINANCE_ERROR_CATALOG: readonly FinanceErrorRule[] = [
   { codes: ["owner_statement_draft_earlier_month_unresolved"],
     message: "An earlier month is not finished. Prepare and close the earlier month first." },
   { codes: ["owner_statement_draft_source_unresolved"],
-    message: "Some money in this month is not linked to an owner yet. Ask a finance admin to check it." },
+    message: "Some money in this month is not assigned to an owner yet. Open the owner account and assign it first." },
   { codes: ["owner_statement_draft_month_invalid"],
     message: "This month is in the future or before your Starting balance month. Choose another month." },
   { codes: ["owner_statement_revision_already_published"],
@@ -185,7 +186,7 @@ export const FINANCE_ERROR_CATALOG: readonly FinanceErrorRule[] = [
     message: "Owner shares must add up to 100%. Check the Ownership share (%) of each owner." },
   { codes: ["owner_allocation_queue_forbidden", "owner_event_allocation_forbidden", "owner_balance_generation_forbidden",
     "owner_distribution_forbidden", "owner_cash_event_forbidden", "owner_contribution_forbidden"],
-    message: "You do not have access to owner money for this property. Ask a finance admin." },
+    message: "Your login does not include owner money for this property. An admin can add it in Settings, then Access." },
 
   // ---------------------------------------------------------------- Rent and lease billing
   { pattern: /Complete (?:the )?Lease billing setup before generating rent|Resolve the Lease billing rules before (?:adding a charge|generating rent)|Approve a complete monthly rent policy before generating rent|Complete the (?:mid-period rent-change policy|rent due-day configuration) before generating rent|\blease_activation_billing_rules_required\b/i,
@@ -206,9 +207,9 @@ export const FINANCE_ERROR_CATALOG: readonly FinanceErrorRule[] = [
 
   // ---------------------------------------------------------------- Expenses
   { pattern: /The submitter cannot review the same expense|Owner opening submitter cannot review the same request/i,
-    message: "You added this, so you cannot approve it. Ask your manager to review it." },
+    message: "You added this, so another person must approve it." },
   { pattern: /Only the submitter or (?:Super Admin|an authorized Finance Manager) can (?:edit|cancel)/i,
-    message: "Only the person who added this expense or a manager can change it. Ask your manager." },
+    message: "Only the person who added this expense, or an admin, can change it." },
   { pattern: /Only an approved (?:legacy )?expense(?: transaction)? can be (?:reversed|corrected)/i,
     message: "Only an approved expense can be reversed or corrected. Refresh the page to see its status." },
   { pattern: /Only a submitted expense(?: transaction)? can be (?:reviewed|approved)|Only a pending expense(?: transaction)? can be cancelled|Expense status changed; refresh|Expense submission changed during (?:review|reversal)/i,

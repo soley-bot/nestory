@@ -93,7 +93,7 @@ export function OwnerCloseScreen({
   const reopenForm = canReopenClosed ? (
     <ReportActionForm
       action={reopenReportMonthAction}
-      successMessage="Month reopened for correction. Rechecking readiness."
+      successMessage="Month reopened for correction. Refreshing."
       className="grid gap-3 rounded-lg border border-warning/30 bg-warning-soft/50 p-4 md:grid-cols-[1fr_auto]"
     >
       <input name="seriesId" type="hidden" value={data.series!.id} />
@@ -129,7 +129,7 @@ export function OwnerCloseScreen({
         </h2>
         {presentation === "close" ? (
           <p className="text-sm text-muted-foreground">
-            Close the selected owner month only after every balance and source check passes.
+            Close the month after every check passes.
           </p>
         ) : null}
       </header>}
@@ -138,7 +138,7 @@ export function OwnerCloseScreen({
         preserveDraft={!!(draftPreparation && hasPendingDeductions)}>
       {!hasExactScope || !step ? (
         <div className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
-          Select an exact property and owner assignment to inspect close readiness.
+          Choose a property and owner to see what is left to do.
         </div>
       ) : (
         <>
@@ -147,7 +147,7 @@ export function OwnerCloseScreen({
           <NotClearList
             canApplyRetainedDeposit={canApplyRetainedDeposit}
             canCorrectMoveOut={canCorrectMoveOut}
-            description="Check each item before publishing. Mark as clear only closes the question."
+            description="Check each item before publishing. Mark as checked only closes the question."
             entries={notClearEntries}
             title="Check before publishing"
           />
@@ -159,7 +159,7 @@ export function OwnerCloseScreen({
             {step.kind === "close" && canClose ? (
               <ReportActionForm
                 action={closeReportMonthAction}
-                successMessage="Owner month closed. Rechecking statement readiness."
+                successMessage="Owner month closed. Refreshing the statement."
                 className="grid gap-3 md:grid-cols-[1fr_auto]"
               >
                 <input name="currency" type="hidden" value="USD" />
@@ -309,7 +309,7 @@ function SavedStatements({ data, compact, periodIsStale }: {
 }
 
 function PublicationStep({ step, canPublish }: { step: Extract<StatementStep, { kind: "publish" | "resume" }>; canPublish: boolean }) {
-  if (!canPublish) return <p>Ask a finance admin to publish this month.</p>;
+  if (!canPublish) return <p>Only an admin can publish this month.</p>;
   if (step.kind === "resume") return (
     <ReportActionForm
       action={resumeReportStatementAction}
@@ -400,7 +400,7 @@ function ReadinessCard({
       <div className="space-y-3 text-sm">
         {step.kind === "prepare" && !(draftPreparation && hasPendingDeductions) && (draftPreparation
           ? <PrepareStatementDraft monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} />
-          : <p>Ask a finance admin to prepare this draft.</p>)}
+          : <p>Only an admin can prepare this draft.</p>)}
         {draftPreparation && hasPendingDeductions && reviewDeductions &&
           <PaymentTimingReview propertyId={propertyId} ownerPersonId={ownerPersonId} monthStart={monthStart}
             earlierMonthPending={earlierMonthPending} offerDraft={step.kind === "prepare"} />}
@@ -409,27 +409,27 @@ function ReadinessCard({
               <p>Starting balances are approved. Calculate the month again.</p>
               <CalculateMonthForm again monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} />
             </>
-          : <p>Ask a finance admin to calculate this month.</p>)}
+          : <p>Only an admin can calculate this month.</p>)}
         {step.kind === "close" && <>
           <p>Review the balances before closing this month.</p>
           <BalanceBreakdown data={data} organizationName={organizationName} open />
-          {children ?? <p>Ask a finance admin to close this month.</p>}
+          {children ?? <p>Only an admin can close this month.</p>}
         </>}
         {(step.kind === "publish" || step.kind === "resume") && <PublicationStep step={step} canPublish={canPublish} />}
         {step.kind === "changedClosed" && (reopenForm
           ? <><p>Reopen this month before calculating it again.</p>{reopenForm}</>
-          : <p>Ask a finance admin to reopen this month.</p>)}
+          : <p>Only an admin can reopen this month.</p>)}
         {step.kind === "closed" && !data.publicationReadiness?.existingPublicationId &&
           !data.publications.some(item => item.revisionId === data.series?.currentClosedRevisionId && !item.supersededByPublicationId) &&
-          <><p>Recheck this month before publishing.</p><RecheckReport /></>}
+          <><p>Refresh this month before publishing.</p><RecheckReport /></>}
         {blocker && <>
           {task && !rentCheck && <p className="max-w-prose text-muted-foreground">{task.description}</p>}
           {rentCheck ? (
             <UnitChecks blockers={[...readiness.blockers, ...(data.publicationReadiness?.blockers ?? [])].filter(item => isRentCheck(item.code))} {...{ unitOptions, monthStart, returnTo, recordHref }} />
           ) : blocker.code === "financial_month_not_locked" ? (
-            canLockMonth ? <LockReportMonth month={monthStart.slice(0, 7)} /> : <p>Ask a finance admin to lock this month.</p>
+            canLockMonth ? <LockReportMonth month={monthStart.slice(0, 7)} /> : <p>Only an admin can lock this month.</p>
           ) : isCalculationCheck(blocker.code) ? (
-            canClose ? <CalculateMonthForm again={blocker.code === "owner_balance_period_stale"} monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} /> : <p>Ask a finance admin to calculate this month.</p>
+            canClose ? <CalculateMonthForm again={blocker.code === "owner_balance_period_stale"} monthStart={monthStart} propertyId={propertyId} ownerPersonId={ownerPersonId} /> : <p>Only an admin can calculate this month.</p>
           ) : ["pending_owner_opening_or_correction", "opening_component_unknown"].includes(blocker.code) && openingAuthority ? (
             <ReportRemediation label="Review starting balances">{openingAuthority}</ReportRemediation>
           ) : blocker.code === "source_allocation_incomplete" && sourceAuthority ? (
@@ -520,7 +520,7 @@ function BalanceBreakdown({ data, organizationName, open = false }: { data: Owne
 }
 
 function CalculateMonthForm({ monthStart, propertyId, ownerPersonId, again }: { monthStart: string; propertyId: string; ownerPersonId: string; again: boolean }) {
-  return <ReportActionForm action={calculateReportMonthAction} newCommandLabel="Start a new calculation" successMessage="Calculation finished. Rechecking the next step.">
+  return <ReportActionForm action={calculateReportMonthAction} newCommandLabel="Start a new calculation" successMessage="Calculation finished. Refreshing the next step.">
     <input type="hidden" name="propertyId" value={propertyId} />
     <input type="hidden" name="ownerPersonId" value={ownerPersonId} />
     <input type="hidden" name="monthStart" value={monthStart} />
@@ -565,7 +565,7 @@ function CorrectionForm({
       <div className="md:col-span-2 xl:col-span-4">
         <h3 className="font-semibold">Record close correction</h3>
         <p className="text-sm text-muted-foreground">
-          Adds an evidence-backed balance change without editing the prior close.
+          Adds a balance change. The closed month stays the same.
         </p>
       </div>
       <label className="grid gap-1 text-sm font-medium">
@@ -601,7 +601,7 @@ function CorrectionForm({
         />
       </label>
       <label className="grid gap-1 text-sm font-medium">
-        Source reference
+        Where this number comes from
         <Input className="h-10" minLength={3} name="sourceReference" required />
       </label>
       <label className="grid gap-1 text-sm font-medium md:col-span-2">
@@ -626,12 +626,12 @@ function RevisionHistory({ data, organizationName }: { data: OwnerCloseData; org
       <div>
         <h3 className="font-semibold" id="owner-close-history-heading">Past versions</h3>
         <p className="text-sm text-muted-foreground">
-          Closed revisions remain unchanged after a reopen or correction.
+          Closed versions stay the same after a reopen or correction.
         </p>
       </div>
       {data.revisions.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-        No close owner month record exists for this scope yet.
+        This month has not been closed yet.
         </p>
       ) : data.revisions.map((revision) => (
         <article
@@ -659,7 +659,7 @@ function RevisionHistory({ data, organizationName }: { data: OwnerCloseData; org
           </div>
           {revision.lines.length === 0 ? (
             <p className="px-4 py-3 text-sm text-muted-foreground">
-              This preparing revision has not been frozen by close.
+              This version is not closed yet.
             </p>
           ) : (
             <div className="divide-y divide-border/60">
@@ -678,7 +678,7 @@ function RevisionHistory({ data, organizationName }: { data: OwnerCloseData; org
                   {correction.effectiveDate} - {ownerComponentLabel(correction.component, organizationName)} - {formatExactMoney(correction.signedAmount)}
                 </p>
                 <p>{correction.reason} - {correction.sourceReference}</p>
-                <AuditDetails entries={[{ label: "Evidence fingerprint", value: correction.evidenceSha256 }]} />
+                <AuditDetails entries={[{ label: "File check code", value: correction.evidenceSha256 }]} />
               </li>
             ))}
           </ul>
@@ -706,8 +706,8 @@ function FrozenLine({ line, organizationName }: { line: OwnerCloseLine; organiza
             <p className="font-medium">{sourceTypeLabel(source.sourceType)}</p>
             <AuditDetails
               entries={[
-                { label: "Source line", value: source.sourceLineId },
-                { label: "Source fingerprint", value: source.sourceFingerprint },
+                { label: "Entry line", value: source.sourceLineId },
+                { label: "Check code", value: source.sourceFingerprint },
               ]}
             />
           </li>

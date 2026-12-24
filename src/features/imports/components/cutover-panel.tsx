@@ -183,7 +183,7 @@ export function CutoverPanel({
               {committing
                 ? "Checking…"
                 : detail?.status === "reconciled"
-                  ? "Recheck imported totals"
+                  ? "Refresh imported totals"
                   : "Confirm imported totals"}
             </Button>
             <p className="text-xs text-muted-foreground">

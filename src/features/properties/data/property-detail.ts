@@ -660,7 +660,7 @@ function buildPropertyFinancialSummary({
     maintenanceExpenseDisplay: formatPositiveLedgerDisplay(maintenanceExpenseEntries),
     maintenanceExpenseUsd,
     marginLabel:
-      incomeUsd > 0 ? `${formatPercent(noiUsd / incomeUsd)} NOI margin` : "No income",
+      incomeUsd > 0 ? `${formatPercent(noiUsd / incomeUsd)} profit margin` : "No income",
     noiDisplay: formatMoneyDisplay(noiUsd),
     noiUsd,
     periodLabel: "Trailing 12 months",
@@ -996,14 +996,14 @@ function buildPropertyHealthIndicators({
     indicators.push({
       description: "Property expenses exceed income in the trailing 12-month ledger.",
       id: "noi",
-      label: "Negative NOI",
+      label: "Losing money",
       tone: "danger",
     });
   } else {
     indicators.push({
       description: "Property income covers recorded expenses in the trailing 12 months.",
       id: "noi",
-      label: "NOI positive",
+      label: "Making a profit",
       tone: "success",
     });
   }
@@ -1122,7 +1122,7 @@ function buildPropertyNextAction({
 
   if (financialSummary.noiUsd < 0) {
     return {
-      description: "Review income and expense rows because trailing NOI is negative.",
+      description: "Review income and expense rows because recent profit is below zero.",
       href: hrefs.ledger,
       label: "Review ledger",
       tone: "danger",

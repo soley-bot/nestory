@@ -47,7 +47,7 @@ describe("update required deposit", () => {
     ["deposit_requirement_below_held", "Record any agreed refund first"],
     ["deposit_requirement_busy", "Try saving again"],
     ["deposit_requirement_changed", "refresh the lease"],
-    ["deposit_requirement_legacy_evidence", "historical records"],
+    ["deposit_requirement_legacy_evidence", "older entries"],
   ])("explains the %s rejection", async (message, expected) => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message } });
     expect(await updateDepositRequirementAction({}, form())).toMatchObject({ status: "error", message: expect.stringContaining(expected) });

@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { FinancialForm } from "@/lib/finance/financial-write-provider";
 import { UploadFileInput } from "@/components/ui/upload-file-input";
 import { useActionState, useEffect, useMemo } from "react";
@@ -180,7 +181,7 @@ function MaintenanceCostHandoffPanel({
             <p className="text-xs leading-5 text-muted-foreground">
               Approved history stays unchanged. Update the recorded total in
               Edit, then submit the increase as a new adjustment. A reduction
-              requires Super Admin reversal first.
+              must be undone by an admin first.
             </p>
           ) : null}
           <input name="taskId" type="hidden" value={maintenanceCase.id} />
@@ -243,12 +244,11 @@ function MaintenanceCostHandoffPanel({
               {state.message}
             </p>
           ) : null}
-          <Button
-            disabled={
-              pending ||
-              maintenanceCase.actualCostAmount <= 0 ||
-              !maintenanceCase.vendorPersonId
-            }
+          <ReasonButton
+            disabled={pending}
+            reason={!pending && (maintenanceCase.actualCostAmount <= 0
+              ? "Enter the job cost first."
+              : !maintenanceCase.vendorPersonId && "Choose the vendor first.")}
             type="submit"
             variant="default"
           >
@@ -256,7 +256,7 @@ function MaintenanceCostHandoffPanel({
             {isApprovedAdjustment
               ? "Submit cost adjustment"
               : "Submit cost to Finance"}
-          </Button>
+          </ReasonButton>
         </FinancialForm>
       )}
     </div>
@@ -469,9 +469,9 @@ function MemberExecutionPanel({
               <input name="checklistItemId" type="hidden" value={item.id} />
               <input name="checklistCompleted" type="hidden" value={String(!item.completed)} />
               <span className={item.completed ? "text-sm text-muted-foreground line-through" : "text-sm"}>{item.label}</span>
-              <Button disabled={pending || maintenanceCase.status === "blocked"} type="submit">
+              <ReasonButton disabled={pending} reason={!pending && maintenanceCase.status === "blocked" && "Resume work first."} type="submit">
                 {item.completed ? "Reopen" : "Mark done"}
-              </Button>
+              </ReasonButton>
             </FinancialForm>
           ))}
         </div>
@@ -497,7 +497,7 @@ function MemberExecutionPanel({
             title="Send to manager"
           >
             <ExecutionButton action={action} actionName="submit_for_review" disabled={pending} taskId={maintenanceCase.id} primary>
-              <Send size={14} /> Submit for review
+              <Send size={14} /> Send for approval
             </ExecutionButton>
           </ActionConsequence>
         </>

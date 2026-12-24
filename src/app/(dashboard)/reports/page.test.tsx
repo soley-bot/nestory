@@ -50,7 +50,7 @@ describe("ReportsPage", () => {
       screen.getByRole("link", { name: /Owner activity/ }).getAttribute("href"),
     ).toBe("/reports/monthly-owner-activity");
     expect(
-      screen.getByRole("link", { name: /Monthly Unit Profit & Loss/ }).getAttribute(
+      screen.getByRole("link", { name: /Profit & loss/ }).getAttribute(
         "href",
       ),
     ).toBe("/reports/unit-profit-loss");

@@ -108,7 +108,7 @@ export function assembleTimelineSourceReferences(
       return {
         availability: "unavailable",
         entityType: candidate.entityType,
-        label: "Source missing. Check the history.",
+        label: "The original record is gone. Check the history.",
         moduleLabel: target.entityLabel,
       };
     }
@@ -428,7 +428,7 @@ function unavailable(
   return {
     availability: "unavailable",
     entityType,
-    label: "Source missing. Check the history.",
+    label: "The original record is gone. Check the history.",
     moduleLabel,
   };
 }

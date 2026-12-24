@@ -89,16 +89,16 @@ describe("people insights", () => {
       totalCount: 2,
     });
 
-    expect(report.title).toBe("Tenant Readiness");
+    expect(report.title).toBe("Tenants: missing details");
     expect(report.rows).toHaveLength(1);
     expect(report.rows[0]?.sourceLinks[0]?.recordType).toBe("person");
     expect(report.rows[0]?.cells.linked).toBe("1 active lease");
   });
 
   it.each([
-    ["relationship-readiness", 5, "Relationship Readiness"],
-    ["tenant-readiness", 1, "Tenant Readiness"],
-    ["owner-readiness", 1, "Owner Readiness"],
+    ["relationship-readiness", 5, "Missing details"],
+    ["tenant-readiness", 1, "Tenants: missing details"],
+    ["owner-readiness", 1, "Owners: missing details"],
     ["vendor-activity", 1, "Vendor Activity"],
     ["staff-access", 1, "Staff Access"],
   ] as const)(

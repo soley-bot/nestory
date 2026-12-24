@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { UploadFileInput } from "@/components/ui/upload-file-input";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -77,15 +78,17 @@ export function FormFooter({ children }: { children: ReactNode }) {
 export function SubmitButton({
   disabled,
   label,
+  reason,
 }: {
   disabled?: boolean;
   label: string;
+  reason?: string | false | null;
 }) {
   const { pending } = useFormStatus();
   return (
-    <Button disabled={disabled || pending} type="submit" variant="default">
+    <ReasonButton disabled={disabled || pending} reason={!pending && reason} type="submit" variant="default">
       {pending ? "Saving…" : label}
-    </Button>
+    </ReasonButton>
   );
 }
 export function ActionMessage({ state }: { state: FinanceOperationsActionState }) {

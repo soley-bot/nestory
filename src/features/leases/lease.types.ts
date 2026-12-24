@@ -16,7 +16,8 @@ export type LeaseSortKey =
   | "end_asc"
   | "rent_desc"
   | "start_desc"
-  | "tenant_asc";
+  | "tenant_asc"
+  | "unit_asc";
 
 export type LeaseStatusValue =
   | "active"

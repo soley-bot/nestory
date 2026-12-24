@@ -13,7 +13,7 @@ const preview = { allocationId: "a", oldDate: candidate.paymentDate, newDate: "2
 async function prepare() {
   await screen.findByLabelText("Actual payment date");
   fireEvent.change(screen.getByLabelText("Actual payment date"), { target: { value: preview.newDate } });
-  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Actual bank transfer date" } });
+  fireEvent.change(screen.getByLabelText("Reason (optional)"), { target: { value: "Actual bank transfer date" } });
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Preview correction" }));
   });
@@ -49,7 +49,7 @@ describe("fee payment date modal", () => {
     await prepare();
     fireEvent.click(screen.getByRole("button", { name: "Confirm payment date correction" }));
     await screen.findByText(/Retry with the same details/);
-    expect((screen.getByLabelText("Reason") as HTMLInputElement).value).toBe("Actual bank transfer date");
+    expect((screen.getByLabelText("Reason (optional)") as HTMLInputElement).value).toBe("Actual bank transfer date");
     fireEvent.click(screen.getByRole("button", { name: "Confirm payment date correction" }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith("Corrected"));
     expect(mocks.correct.mock.calls[0][0].idempotencyKey).toBe(mocks.correct.mock.calls[1][0].idempotencyKey);
@@ -99,7 +99,7 @@ describe("fee correction dismissal", () => {
     await waitFor(() => expect((screen.getByRole("button", {name:"Cancel"}) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", {name:"Close modal"}));
     expect(screen.getByRole("alertdialog", {name:"Discard unsaved changes?"})).toBeTruthy();
-    expect((screen.getByLabelText("Reason") as HTMLInputElement).value).toBe("Actual bank transfer date");
+    expect((screen.getByLabelText("Reason (optional)") as HTMLInputElement).value).toBe("Actual bank transfer date");
     fireEvent.click(screen.getByRole("button", {name:"Discard changes"}));
     expect(close).toHaveBeenCalledOnce();
   });

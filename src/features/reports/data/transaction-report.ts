@@ -83,7 +83,7 @@ export function assertTransactionRpcPage(result: PageResult<unknown>, cursorPage
         || result.count < result.data.length || (result.data.length === 0 && result.count !== 0))
   ) {
     throw new Error(
-      "Transaction event source is incomplete; narrow the scope.",
+      "Transaction event source is incomplete; choose one property or a shorter period.",
     );
   }
 }
@@ -147,7 +147,7 @@ export async function getTransactionReport({
   );
   if (properties.length > 100)
     throw new Error(
-      "Transaction report exceeds 100 properties; narrow the scope.",
+      "Transaction report exceeds 100 properties; choose one property or a shorter period.",
     );
   if (viewQuery.propertyId !== "all" && !properties.length)
     throw new Error(
@@ -167,7 +167,7 @@ export async function getTransactionReport({
     entries.push(entry);
     if (entries.length > MAX_ROWS)
       throw new Error(
-        `Transaction report exceeds ${MAX_ROWS.toLocaleString()} rows; narrow the scope.`,
+        `Transaction report exceeds ${MAX_ROWS.toLocaleString()} rows; choose one property or a shorter period.`,
       );
   };
   const selectedType =
@@ -715,7 +715,7 @@ async function* iterateRecognizedTransactionEvents(
     for (const event of page.rows) {
       if (++scanned > 100_000)
         throw new Error(
-          "Recognized transaction source exceeds 100,000 scanned events; narrow the scope.",
+          "Recognized transaction source exceeds 100,000 scanned events; choose one property or a shorter period.",
         );
       // Cursor and exhaustion use the complete page, including unrelated events.
       cursor = {
@@ -731,7 +731,7 @@ async function* iterateRecognizedTransactionEvents(
         throw new Error("Duplicate recognized transaction source.");
       matched.add(event.eventKey);
       if (matched.size > MAX_ROWS)
-        throw new Error(`Recognized transactions exceed ${MAX_ROWS.toLocaleString()} rows; narrow the scope.`);
+        throw new Error(`Recognized transactions exceed ${MAX_ROWS.toLocaleString()} rows; choose one property or a shorter period.`);
       yield event;
     }
     if (page.rows.length === 0) return;
@@ -750,7 +750,7 @@ async function* iteratePaidCostEvents(
     for (const event of page.rows) {
       if (++scanned > 100_000)
         throw new Error(
-          "Paid cost source exceeds 100,000 scanned events; narrow the scope.",
+          "Paid cost source exceeds 100,000 scanned events; choose one property or a shorter period.",
         );
       cursor = {
         eventDate: event.eventDate,
@@ -770,7 +770,7 @@ async function* iteratePaidCostEvents(
         throw new Error("Duplicate paid cost source.");
       matched.add(event.eventKey);
       if (matched.size > MAX_ROWS)
-        throw new Error(`Paid costs exceed ${MAX_ROWS.toLocaleString()} rows; narrow the scope.`);
+        throw new Error(`Paid costs exceed ${MAX_ROWS.toLocaleString()} rows; choose one property or a shorter period.`);
       yield event;
     }
     if (page.rows.length === 0) return;

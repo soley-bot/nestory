@@ -27,9 +27,9 @@ export const rentBillRouteRules: readonly FinanceErrorRule[] = [
   { pattern: /privileged_email_step_up_required/, message: "Verify your email first, then try again." },
   { pattern: /rent_bill_route_already_collected/, message: "Money is already recorded on this bill. Reverse it first, then change who collects." },
   { pattern: /rent_bill_route_month_closed|closed|month_locked|month is locked/i,
-    message: "This month is closed. Ask a finance admin to reopen it before you change this rent bill." },
+    message: "This month is closed. Reopen the month on the owner statement, then change this rent bill." },
   { pattern: /rent_bill_route_not_correctable/, message: "This bill cannot be changed. It is void or is not a lease rent bill." },
-  { pattern: /forbidden|permission|not authorized/i, message: "You do not have permission to change this rent bill. Ask a finance admin." },
+  { pattern: /forbidden|permission|not authorized/i, message: "Only an admin can change this rent bill." },
   { pattern: /idempotency|sources_changed|serialization/i, message: "The rent bill changed while you were working. Refresh and try again." },
 ];
 

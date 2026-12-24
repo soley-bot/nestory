@@ -18,7 +18,7 @@ export const depositHelp: PageHelpContent = {
   ],
   example: "To record money returned to a tenant, choose Deposit refunded and enter the amount actually returned.",
   questions: [
-    { question: "Why are some activities missing?", answer: "The message under the button says why. If it says Ask a finance admin, you don't have access." },
+    { question: "Why are some activities missing?", answer: "The message under the button says why. If it says only an admin can do this, your login does not include it." },
     { question: "Does recording a refund send money?", answer: "No. Saving a refund only adds it to the deposit history." },
   ],
   terms: [{ term: "Held balance", meaning: "The deposit amount still held after recorded receipts, returns, and other deposit activity." }],
@@ -27,7 +27,7 @@ export const depositHelp: PageHelpContent = {
 const dashboard: PageHelpContent = {
   title: "Overview",
   purpose: "Get a portfolio overview and find work that needs attention.",
-  steps: ["Review the portfolio metrics and Attention items.", "Choose a property and month for the cash-flow view.", "Open a linked item to review its sources."],
+  steps: ["Review the portfolio metrics and Attention items.", "Choose a property and month for the cash-flow view.", "Open a linked item to see where it came from."],
   example: "Choose one property and September to review its recorded cash flow for that month.",
   questions: [{ question: "Where do I start?", answer: "Start by adding a property, then add or import units, people, and leases." }, { question: "What does Actual cash flow include?", answer: "It shows recorded ledger activity. It does not include unrecorded expected payments." }],
   terms: [{ term: "Ledger activity", meaning: "Recorded financial entries used to build the cash-flow view." }],
@@ -42,7 +42,7 @@ const properties: PageHelpContent = {
 };
 
 const propertySetup: PageHelpContent = {
-  title: "Property setup",
+  title: "New rental",
   purpose: "Work through the setup steps to connect an owner, property, tenant and lease.",
   steps: [
     "Choose the owner, property, and space or unit.",
@@ -69,7 +69,7 @@ const people: PageHelpContent = {
   purpose: "Find and manage tenant, owner, vendor, and staff profiles.",
   steps: ["Choose the relevant people list and use its search or filters.", "Open a person to check their contact details and roles.", "Press Add or Edit, then save."],
   example: "Find an existing tenant before creating a lease for that tenant.",
-  questions: [{ question: "Does a staff profile grant sign-in access?", answer: "App access is managed separately in Settings → Access." }, { question: "Why can't I add a person?", answer: "The message under the button says why. If it says Ask a finance admin, you don't have access." }],
+  questions: [{ question: "Does a staff profile grant sign-in access?", answer: "App access is managed separately in Settings → Access." }, { question: "Why can't I add a person?", answer: "The message under the button says why. If it says only an admin can do this, your login does not include it." }],
   terms: [{ term: "People roles", meaning: "A person's relationship to the app, such as tenant, owner, vendor, or staff. These are separate from sign-in permissions." }],
 };
 
@@ -78,18 +78,18 @@ const leases: PageHelpContent = {
   purpose: "Check the tenant, lease dates, rent, and deposit.",
   steps: ["Search or filter the Leases list and open a lease.", "Review the tenant, unit, dates, and Rent & deposit section.", "Press Terminate lease, or open Rent & deposit."],
   example: "Open a lease and review its rent and deposit before recording new activity.",
-  questions: [{ question: "Where do I record rent payments?", answer: "Use Finance → Rent & collections and open the relevant tenant invoice." }, { question: "Why is an action unavailable?", answer: "The message under the button says why. If it says Ask a finance admin, you don't have access." }],
+  questions: [{ question: "Where do I record rent payments?", answer: "Use Finance → Rent and open the relevant tenant invoice." }, { question: "Why is an action unavailable?", answer: "The message under the button says why. If it says only an admin can do this, your login does not include it." }],
   related: [depositHelp],
 };
 
 const rent: PageHelpContent = {
-  title: "Rent & collections",
+  title: "Rent",
   purpose: "Review tenant invoices and record rent payments.",
   steps: ["Use the invoice filters to find the tenant and rent period.", "Open the invoice and review its outstanding amount.", "Press Record payment, enter the payment details, and save."],
   example: "Find the tenant's September invoice before recording the September payment.",
   questions: [
     { question: "Why is rent missing?", answer: "Check the filters and lease billing setup. Rent generation issues appear in finance work when available." },
-    { question: "How can I bill a past month in Pilot?", answer: "A Pilot Super Admin can press Generate past rent, select the rental month, then review the rent and management fee for each lease. Select the leases to bill and confirm. Prorated leases can be selected individually." },
+    { question: "How can I bill a past month in Pilot?", answer: "An admin can press Generate past rent, select the rental month, then review the rent and management fee for each lease. Select the leases to bill and confirm. Prorated leases can be selected individually." },
     { question: "Can I correct an existing payment?", answer: "Only available correction actions can be used. Review the visible consequences and any blocker before confirming." },
   ],
   terms: [{ term: "Outstanding amount", meaning: "The amount still due on the invoice after recorded payments and adjustments." }],
@@ -98,17 +98,17 @@ const rent: PageHelpContent = {
 const finance: PageHelpContent = {
   title: "Finance",
   purpose: "Review rent, expenses, and owner accounts.",
-  steps: ["Choose the finance section for the work you need to review.", "Use its filters and open the relevant source.", "Review details, then use an available action and check the saved result."],
-  example: "Open Rent & collections to find a tenant invoice, or Expenses to review a property cost.",
-  questions: [{ question: "Why don't I see every action?", answer: "The message under the button says why. If it says Ask a finance admin, you don't have access." }, { question: "How do I check a transaction?", answer: "Open the transaction to see its source and history." }],
+  steps: ["Choose the finance section for the work you need to review.", "Use its filters and open the record you need.", "Review details, then use an available action and check the saved result."],
+  example: "Open Rent to find a tenant invoice, or Expenses to review a property cost.",
+  questions: [{ question: "Why don't I see every action?", answer: "The message under the button says why. If it says only an admin can do this, your login does not include it." }, { question: "How do I check a transaction?", answer: "Open the transaction to see where it came from and its history." }],
 };
 
 const expenses: PageHelpContent = {
   title: "Expenses",
   purpose: "Record and review property expenses and recoverable costs.",
-  steps: ["Find the expense with the filters and open it.", "Press Record property expense or Record recoverable cost.", "Complete the cost details, submit, and review the resulting status."],
+  steps: ["Find the expense with the filters and open it.", "Press Add expense or Add expense the tenant pays back.", "Complete the cost details, submit, and review the resulting status."],
   example: "Record a property repair with the correct property and files.",
-  questions: [{ question: "Why isn't an expense approved yet?", answer: "Submitted expenses can require review. Check the status and available review action." }, { question: "How do I correct an expense?", answer: "The message under the button says why. If it says Ask a finance admin, you don't have access." }],
+  questions: [{ question: "Why isn't an expense approved yet?", answer: "Submitted expenses can require review. Check the status and available review action." }, { question: "How do I correct an expense?", answer: "The message under the button says why. If it says only an admin can do this, your login does not include it." }],
   terms: [{ term: "Recoverable cost", meaning: "A cost recorded for recovery from the responsible tenant or owner." }],
 };
 
@@ -141,7 +141,7 @@ const account: PageHelpContent = {
   purpose: "Review your linked staff profile, sign-in identity, and app access.",
   steps: ["Review the profile details and sign-in email.", "Check your role, access, and linked staff profile.", "Use Set or change password if you need email-based password recovery."],
   example: "Check Your access to see whether your account is limited to a branch or assigned work.",
-  questions: [{ question: "Can I edit my profile here?", answer: "This page displays your profile. Ask your manager to update or link the staff profile if needed." }, { question: "Why are there two emails?", answer: "Your staff email is saved on your staff profile. Your sign-in email is used to access Nestory." }],
+  questions: [{ question: "Can I edit my profile here?", answer: "This page displays your profile. An admin can change it in People, then Staff." }, { question: "Why are there two emails?", answer: "Your staff email is saved on your staff profile. Your sign-in email is used to access Nestory." }],
 };
 
 const imports: PageHelpContent = {

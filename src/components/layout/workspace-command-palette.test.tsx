@@ -259,49 +259,17 @@ describe("Workspace command palette access", () => {
 });
 
 describe("Workspace command palette results", () => {
-  it("explains the minimum search length before showing an empty result", () => {
-    renderPalette("operations_member");
-    openPalette();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search or jump" }), {
-      target: { value: "x" },
-    });
-    expect(screen.getByRole("status").textContent).toBe("Type at least 2 letters.");
-    expect(screen.queryByText("No results")).toBeNull();
-  });
-
-  it("keeps one-character queries nonterminal and does not fetch records", async () => {
-    const fetchMock = vi.fn();
+  it("searches from one character, so a unit named 5 can be found", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ results: [] }));
     vi.stubGlobal("fetch", fetchMock);
     renderPalette("operations_member");
     openPalette();
     fireEvent.change(screen.getByRole("combobox", { name: "Search or jump" }), {
-      target: { value: "x" },
+      target: { value: "5" },
     });
     await advanceSearch();
 
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.getByRole("status").textContent).toBe(
-      "Type at least 2 letters.",
-    );
-    expect(screen.queryByText("No results")).toBeNull();
-  });
-
-  it("does not flood short queries with page matches", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    renderPalette("operations_member");
-    openPalette();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search or jump" }), {
-      target: { value: "t" },
-    });
-    await advanceSearch();
-
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.queryByRole("option", { name: /My jobs/ })).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe(
-      "Type at least 2 letters.",
-    );
-    expect(screen.queryByText("No results")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("shows only immediate navigation actions visible to the current role", () => {

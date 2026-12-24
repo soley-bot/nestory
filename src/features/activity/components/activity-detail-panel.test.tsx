@@ -47,7 +47,7 @@ describe("ActivityDetailPanel", () => {
         change={buildChange({
           href: undefined,
           target: {
-            actionLabel: "Source missing. Check the history.",
+            actionLabel: "The original record is gone. Check the history.",
             entityLabel: "Unknown",
             focusMode: "unavailable",
             recordLabel: "Retained audit detail",
@@ -58,7 +58,7 @@ describe("ActivityDetailPanel", () => {
 
     expect(
       screen.getByText(
-        "The source may have been removed or your access changed. Ask your manager.",
+        "This record was removed, or your login cannot open it. Go back and refresh the list.",
       ),
     ).toBeVisible();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();

@@ -111,7 +111,7 @@ describe("page help coverage", () => {
     const user = userEvent.setup();
     render(<PageHeader title="Set up property" />);
     await user.click(screen.getByRole("button", { name: "Help with this page" }));
-    const dialog = screen.getByRole("dialog", { name: "Property setup" });
+    const dialog = screen.getByRole("dialog", { name: "New rental" });
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
     expect(within(dialog).getByText(/Choose the owner, property, and space or unit/)).toBeTruthy();
     expect(within(dialog).queryByText(/Use the search and filters/)).toBeNull();

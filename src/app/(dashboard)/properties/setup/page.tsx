@@ -58,4 +58,4 @@ export default async function PropertySetupPage({ searchParams }: PropertySetupP
   );
 }
 
-export const metadata: Metadata = { title: "Property setup" };
+export const metadata: Metadata = { title: "New rental" };

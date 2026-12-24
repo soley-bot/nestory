@@ -116,7 +116,7 @@ describe("ordinary staff access actions", () => {
     rpc.mockResolvedValue({ data: null, error: { ...error, message: "private implementation detail" } });
     await expect(activateOrdinaryAccessAction(request)).resolves.toEqual({
       kind: "error",
-      message: "Staff access could not be activated. Refresh readiness and review any remaining requirements.",
+      message: "Staff access could not be activated. Refresh the check and finish what is left.",
     });
     expect(rpc).toHaveBeenCalledOnce();
     expect(revalidatePath).not.toHaveBeenCalled();

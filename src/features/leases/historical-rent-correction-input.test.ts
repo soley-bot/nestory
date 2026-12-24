@@ -32,7 +32,7 @@ describe("historical rent correction input", () => {
     ["correctedRentAmount", "0", "Enter a rent amount greater than zero."],
     ["correctedRentAmount", "1.001", "Use no more than two decimal places."],
     ["correctedDueDay", "32", "Enter a due day from 1 to 31."],
-    ["reason", "short", "Explain the correction in at least 8 characters."],
+    ["reason", "a".repeat(501), "Keep the reason under 500 characters."],
     ["previewHash", "", "Preview this correction again before applying it."],
   ] as const)("rejects invalid %s", (field, value, message) => {
     const result = parseHistoricalRentCorrectionInput({
@@ -51,12 +51,12 @@ describe("historical rent correction input", () => {
     ["historical_rent_dependent_owner_cash", "already used for an owner charge"],
     ["historical_rent_tenant_credit_unsupported", "lower than the money already received"],
     ["historical_rent_payment_account_unavailable", "account that received this payment"],
-    ["historical_rent_owner_roster_changed", "owners of this property changed"],
+    ["historical_rent_owner_roster_changed", "owner of this property changed"],
     ["privileged_email_step_up_required", "Check your email"],
     ["financial_month_locked", "This month is closed"],
     ["historical_rent_owner_close_reopen_required", "owner statement for this month is closed"],
     ["historical_rent_settlement_owner_effect_missing", "not shared to the owner yet"],
-    ["historical_rent_lineage_unsupported", "cannot be changed again here"],
+    ["historical_rent_lineage_unsupported", "cannot be corrected again here"],
     ["insufficient_authoritative_held_cash", "would make the owner's money for this month go below zero"],
     ["management_fee_held_insufficient_cash", "not enough owner money left"],
   ] as const)("maps %s to operator copy", (databaseMessage, expected) => {

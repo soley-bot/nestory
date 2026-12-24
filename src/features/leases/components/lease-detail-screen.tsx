@@ -1,6 +1,7 @@
 "use client";
 
-import { blockedControl, reportActionFailure, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
+import { ReasonButton } from "@/components/ui/reason-button";
+import { reportActionFailure, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialDraftBoundary, FinancialForm, FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 
 import dynamic from "next/dynamic";
@@ -738,7 +739,7 @@ function LeaseDepositPanel({
                 onSavingChange={setCorrectionPending}
               />
               {canManage && !canCorrectDeposits && deposit.events.some((event) => event.reversible) ? (
-                <p className="mt-2 text-xs text-muted-foreground">To fix or remove a deposit entry, ask a super admin.</p>
+                <p className="mt-2 text-xs text-muted-foreground">Only an admin can fix or remove a deposit entry.</p>
               ) : null}
             </div>
 
@@ -797,7 +798,7 @@ function LeaseDepositPanel({
                 {newEventMonthClosed ? (
                   <p className="text-sm text-muted-foreground sm:col-span-2" role="note">{closedMonthMessage(newEventDate)}</p>
                 ) : !defaultDepositAccountId ? (
-                  <p className="text-sm text-muted-foreground sm:col-span-2" role="note">Ask a finance admin to set up the deposit account first.</p>
+                  <p className="text-sm text-muted-foreground sm:col-span-2" role="note">There is no deposit account yet. An admin can add one in Petty cash & accounts.</p>
                 ) : null}
                 <div className="flex justify-end sm:col-span-2">
                   <Button disabled={pending || correctionOpen || newEventMonthClosed || !defaultDepositAccountId} type="submit">
@@ -813,8 +814,8 @@ function LeaseDepositPanel({
       {canUseForRent || canConfirmCustody ? <section aria-label="Deposit rent settlement" className="space-y-3 border-t border-border pt-4">
         <p className="text-sm text-muted-foreground">Use confirmed deposit money to settle issued rent. The deposit balance and rent due change together; no new bank payment is recorded.</p>
         <div className="flex flex-wrap gap-2">
-          {canUseForRent ? <Button disabled={pending || depositDraftActive} type="button" onClick={onUseForRent}>Use deposit for rent</Button> : null}
-          {canConfirmCustody ? <Button disabled={pending || depositDraftActive} type="button" variant="outline" onClick={onConfirmCustody}>Confirm deposit custody</Button> : null}
+          {canUseForRent ? <ReasonButton disabled={pending} reason={!pending && depositDraftActive && "Save or close the open deposit form first."} type="button" onClick={onUseForRent}>Use deposit for rent</ReasonButton> : null}
+          {canConfirmCustody ? <ReasonButton disabled={pending} reason={!pending && depositDraftActive && "Save or close the open deposit form first."} type="button" variant="outline" onClick={onConfirmCustody}>Confirm deposit custody</ReasonButton> : null}
         </div>
         {depositDraftActive ? <p className="text-sm text-muted-foreground">Save this deposit activity or cancel the draft before opening another deposit action.</p> : null}
       </section> : null}
@@ -1169,7 +1170,9 @@ function LeaseBillingRulesForm({
           ? `Editing scheduled billing rules: ${editableRule.effectiveFrom}–${editableRule.effectiveTo}. These rules apply from ${editableRule.effectiveFrom}; saving is allowed only while the scheduled rule remains unused.`
           : lease.statusValue === "draft"
             ? "Billing setup applies when this draft Lease is activated."
-            : "Starts after this month and any already issued months. The start date is confirmed when saved."}
+            : lease.billingRules.length === 0
+              ? "These rules cover the whole lease, from its start date. Rent can be created after you save."
+              : "Starts after this month and any already issued months. The start date is confirmed when saved."}
         companyOptions={billingFormConfig?.companyOptions}
         defaults={editableRule}
         fieldErrors={state.fieldErrors}
@@ -1327,7 +1330,7 @@ function HistoricalRentCorrectionModal({
     if (applyState.status !== "success") return;
     onSuccess(
       applyState.message ??
-        "Historical rent corrected. Issued evidence was retained.",
+        "Past rent corrected. The old bill is kept in the history.",
     );
     router.refresh();
   }, [applyState.message, applyState.status, onSuccess, router]);
@@ -1460,14 +1463,12 @@ function HistoricalRentCorrectionModal({
               </div>
             </div> : null}
             <label className="grid gap-1.5 text-sm font-medium">
-              Reason
+              Reason (optional)
               <Input
                 maxLength={500}
-                minLength={8}
                 name="reason"
                 onChange={(event) => setReason(event.target.value)}
-                placeholder={feeOnly ? "Why is the fee changing? (8 characters minimum)" : "Why is this charge changing?"}
-                required
+                placeholder={feeOnly ? "Why is the fee changing?" : "Why is this charge changing?"}
                 value={reason}
               />
             </label>
@@ -1650,10 +1651,7 @@ function HistoricalRentCorrectionPreviewPanel({
           ) : null}
           <div className="flex justify-end gap-2">
             {correctedManagementFeeAmount !== undefined ? <GuardedCancelButton onClose={onClose} /> : null}
-            <span className="inline-flex" {...(!previewPending && !applyPending && reason.trim().length < 8
-              ? blockedControl(correctedManagementFeeAmount !== undefined ? "management_fee" : "rent_correction", "required_field")
-              : {})}>
-            <Button disabled={previewPending || applyPending || reason.trim().length < 8} type="submit" variant={correctedManagementFeeAmount !== undefined ? "default" : "destructive"}>
+            <Button disabled={previewPending || applyPending} type="submit" variant={correctedManagementFeeAmount !== undefined ? "default" : "destructive"}>
               {applyPending
                 ? "Applying..."
                 : correctedManagementFeeAmount !== undefined
@@ -1662,7 +1660,6 @@ function HistoricalRentCorrectionPreviewPanel({
                     ? "Save this month's rent"
                     : "Apply historical correction"}
             </Button>
-            </span>
           </div>
         </GuardedFinancialForm>
       )}
@@ -1693,44 +1690,44 @@ function historicalRentBlockerLabel(code: string, feeOnly = false) {
     return "There is not enough owner money left on the deduction date. Check the owner’s payments and expenses.";
   }
   if (code === "management_fee_held_increase") {
-    return "The owner already paid this fee. You can lower it here. Ask a finance admin to review an increase.";
+    return "The owner already paid this fee. You can lower it here, but not raise it.";
   }
   if (code === "management_fee_held_review") {
-    return "This fee payment needs a finance review before it can be corrected. Ask a finance admin to review the owner balance.";
+    return "The owner already paid this fee. Undo the fee payment first, then correct it.";
   }
   if (code === "management_fee_held_locked") {
-    return "The month is locked. Ask a finance admin to review the closed month or owner statement.";
+    return "This month is closed. Reopen the month first, then try again.";
   }
   if (code === "historical_rent_dependent_owner_cash") {
-    return "Collected rent has funded another owner charge or distribution. Reverse that dependent transaction through its correction workflow, then preview again.";
+    return "This rent was already used for an expense or a payment to the owner. Undo that one first, then preview again.";
   }
   if (code === "historical_rent_owner_roster_changed") {
-    return "Owner shares have changed since collection. Resolve the ownership handoff before replaying this period.";
+    return "The owner shares changed after this rent was paid. Check the owner dates on the property first.";
   }
   if (code === "historical_rent_tenant_credit_unsupported") {
-    return "Rent cannot be reduced below money already collected until tenant-credit accounting is available. No refund has been recorded.";
+    return "The new rent is lower than the money already received. Undo the payment first. No refund was recorded.";
   }
   if (code === "historical_rent_payment_account_unavailable") {
-    return "Restore the original payment account or resolve its missing account history, then preview again.";
+    return "The account that received this payment is closed. Open the account again, then preview again.";
   }
   if (code === "financial_month_locked") {
-    return "Unlock the current financial month before settlement replay.";
+    return "This month is closed. Unlock the month first, then try again.";
   }
   if (code === "historical_rent_owner_close_reopen_required") {
-    return "Reopen the affected Owner Close month; prior statements remain immutable.";
+    return "This month is closed for the owner. Reopen the month first. Old statements stay the same.";
   }
   if (code === "owner_invoice_settlement_active") {
     return feeOnly
-      ? "This fee payment needs a finance review before it can be corrected. Ask a finance admin to review the owner balance."
-      : "Reverse the management-fee owner settlement first.";
+      ? "The owner already paid this fee. Undo the fee payment first, then correct it."
+      : "The owner already paid this fee. Undo the fee payment first.";
   }
   if (code === "historical_rent_owner_custody_changed") {
-    return "The direct-rent owner has changed; preserve custody by resolving that handoff first.";
+    return "The owner who collects this rent changed. Check the owner dates on the property first.";
   }
   if (code === "historical_rent_settlement_owner_effect_missing") {
-    return "A rent payment on this bill is not shared to the owner yet. Ask a finance admin.";
+    return "A rent payment on this bill is not shared to the owner yet. Open the owner account and assign the payment first.";
   }
-  return "Resolve the accounting evidence blocker before applying.";
+  return "This rent bill cannot be corrected here yet. Check its payments first.";
 }
 
 function formatCorrectionMoney(amount: number, currency: string) {
@@ -1782,6 +1779,10 @@ function LeaseTermModal({
           title: "Change rent",
         };
 
+  const [startDate, setStartDate] = useState(defaults.startDate);
+  const renewalGap = mode === "renewal" && !monthToMonth && term.endDate !== "infinity"
+    && startDate > addDaysIso(term.endDate, 1);
+
   useEffect(() => {
     if (state.status !== "success") return;
     onSuccess(state.message ?? copy.successMessage);
@@ -1821,6 +1822,7 @@ function LeaseTermModal({
               ariaLabel={copy.startDateLabel}
               defaultValue={defaults.startDate}
               name="startDate"
+              onValueChange={setStartDate}
               required
             />
           </label>
@@ -1870,6 +1872,7 @@ function LeaseTermModal({
           </label>
         </div>}
 
+        {renewalGap ? <p className="text-sm text-warning" role="status">The old lease period ends on {formatCalendarDate(term.endDate)}, so there is a gap. No rent is created for the days in between. You can still save.</p> : null}
         {mode === "renewal" && !monthToMonth ? <p className="text-sm text-muted-foreground">{continuationRule ? "The collection route, billing recipient and recurring management fees carry forward. One-time proration amounts stay with the earlier period." : "Review the missing billing rule before renewing this lease."}</p> : null}
         {mode !== "renewal" ? <p className="text-sm text-muted-foreground">Choose the first day of the month to change its rent, including the current or a past month within this active term. For an earlier term, use Correct historical rent. Issued rent and the ongoing schedule update together. Previous amounts remain in history.</p> : null}
 
@@ -1966,12 +1969,11 @@ function LeaseTransitionModal({
         )}
 
         <label className="grid gap-1.5 text-sm font-medium">
-          Reason or note
+          Reason or note (optional)
           <textarea
             aria-label="Reason or note"
             className="min-h-24 resize-y rounded-md border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
             name="reason"
-            required
           />
           <FieldError errors={state.fieldErrors?.reason} />
         </label>
@@ -2147,7 +2149,7 @@ function LeaseActivationModal({
           <input name="activationDate" type="hidden" value={today} />
         )}
 
-        {outcome === "staying" && expiredTerm && !canRenew ? <p className="text-sm text-muted-foreground">Ask a colleague with permission to change lease terms to confirm the renewal.</p> : null}
+        {outcome === "staying" && expiredTerm && !canRenew ? <p className="text-sm text-muted-foreground">Only an admin can renew this lease.</p> : null}
         {outcome === "staying" && expiredTerm ? (
           <>
             <div className="grid gap-1.5 text-sm font-medium">
@@ -2177,8 +2179,8 @@ function LeaseActivationModal({
               <DatePickerField ariaLabel="Actual move-out date" name="moveOutDate" defaultValue={lease.formValues.leaseEndDate} required />
             </div>
             <label className="grid gap-1.5 text-sm font-medium">
-              Note
-              <Input name="reason" required minLength={8} placeholder="Explain the historical entry" />
+              Note (optional)
+              <Input name="reason" placeholder="Explain the historical entry" />
             </label>
             <div className="rounded border border-border p-3 text-sm">
               <p className="font-medium">Rent preview</p>
@@ -2199,9 +2201,9 @@ function LeaseActivationModal({
 
         <div className="flex justify-end gap-2 border-t border-border pt-4">
           <GuardedCancelButton onClose={onClose} />
-          <Button disabled={pending || (outcome === "staying" && expiredTerm && !canRenew)} type="submit">
+          <ReasonButton disabled={pending} reason={!pending && outcome === "staying" && expiredTerm && !canRenew && "Your login cannot renew leases."} type="submit">
             {pending ? "Saving..." : outcome === "completed" ? "Record ended lease" : expiredTerm ? "Renew and activate" : "Activate lease"}
-          </Button>
+          </ReasonButton>
         </div>
       </GuardedFinancialForm>
     </Modal>

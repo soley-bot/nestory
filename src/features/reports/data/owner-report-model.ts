@@ -86,7 +86,7 @@ export function buildOwnerReportModel({ basis, scope, facts, sourceRead }: {
     for (const section of ["income", "expenses"] as const) if (sourceRead.sections[section] !== "complete") {
       coverageIssues.push({ code: "source_incomplete", sourceKey: null, affects: section, message: `The ${section} source records are not certified complete. This total is unavailable.` });
     }
-  } else if (!sourceRead.complete) coverageIssues.push({ code: "source_incomplete", sourceKey: null, affects: "both", message: "Source records are incomplete. Profit totals are unavailable." });
+  } else if (!sourceRead.complete) coverageIssues.push({ code: "source_incomplete", sourceKey: null, affects: "both", message: "Records are incomplete. Profit totals are unavailable." });
   if (sourceRead.consistency !== "verified") coverageIssues.push({ code: "source_consistency_unverified", sourceKey: null, affects: "both", message: "Source consistency could not be verified. Refresh before sharing this report." });
   const properties = new Set(scope.propertyIds);
   const seen = new Set<string>();

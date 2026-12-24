@@ -22,15 +22,15 @@ const receipt = z.object({
   replacementId: z.uuid().nullable(), date: z.iso.date().nullable(),
 });
 const uncertain = "Reload the statement to check whether this was saved before trying again.";
-const forbidden = "Ask a finance admin for help with this deduction.";
+const forbidden = "Only an admin can take this money from the owner.";
 function explain(message: string) {
   const session = financialWriteError(message);
   if (session) return session;
   if (/insufficient_authoritative_held_cash|underfund|insufficient.*cash/.test(message))
     return "There was not enough owner money on that date. Check the rent receipt or leave the amount owed to IPS.";
   if (/expense_timing_changed|already_reversed|fingerprint_drift|idempotency/.test(message))
-    return "This deduction has changed. Recheck the statement before editing it.";
-  if (/expense_timing_closed|month_locked|period_closed/.test(message)) return "This month is locked. Ask a finance admin to review it.";
+    return "This deduction has changed. Refresh the statement before editing it.";
+  if (/expense_timing_closed|month_locked|period_closed/.test(message)) return "This month is closed. Reopen the month first, then try again.";
   if (/expense_timing_prior_cash/.test(message)) return "Match the earlier deductions first. Use this month’s funds if they cover the bill.";
   if (/expense_timing_invalid/.test(message)) return "Choose a valid deduction date. For next month, use the first rent receipt already assigned to the owner.";
   if (/owner_changed|owner_roster|owner_ambiguous/.test(message)) return "Check who owned the property on both dates.";

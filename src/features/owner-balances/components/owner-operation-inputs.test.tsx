@@ -23,7 +23,7 @@ it("keeps the latest selected file's fingerprint when an earlier digest finishes
   const finish: ((value: ArrayBuffer) => void)[] = [];
   vi.stubGlobal("crypto", {subtle: {digest: vi.fn(() => new Promise<ArrayBuffer>(resolve => {finish.push(resolve);} ))}});
   const {container} = render(<form><EvidenceFileField /></form>);
-  const input = screen.getByLabelText("Evidence file") as HTMLInputElement;
+  const input = screen.getByLabelText("File") as HTMLInputElement;
   for (const name of ["earlier.txt", "current.txt"]) {
     const file = new File([name], name);
     Object.defineProperty(file, "arrayBuffer", {value: async () => new ArrayBuffer(1)});
@@ -41,7 +41,7 @@ it("keeps the latest selected file's fingerprint when an earlier digest finishes
 it("clears a previous fingerprint and blocks submission when its replacement cannot be read", async () => {
   vi.stubGlobal("crypto", {subtle: {digest: vi.fn(async () => new Uint8Array(32).fill(3).buffer)}});
   const {container} = render(<form><EvidenceFileField /></form>);
-  const input = screen.getByLabelText("Evidence file") as HTMLInputElement;
+  const input = screen.getByLabelText("File") as HTMLInputElement;
   const readable = new File(["valid"], "readable.txt");
   Object.defineProperty(readable, "arrayBuffer", {value: async () => new ArrayBuffer(1)});
   fireEvent.change(input, {target: {files: [readable]}});
@@ -49,7 +49,7 @@ it("clears a previous fingerprint and blocks submission when its replacement can
   const unreadable = new File(["unavailable"], "unreadable.txt");
   Object.defineProperty(unreadable, "arrayBuffer", {value: async () => {throw new Error("Unreadable");}});
   fireEvent.change(input, {target: {files: [unreadable]}});
-  await waitFor(() => expect(input.validationMessage).toContain("readable evidence file"));
+  await waitFor(() => expect(input.validationMessage).toContain("could not be read"));
   expect(new FormData(container.querySelector("form")!).get("evidenceSha256")).toBe("");
   expect(screen.getByRole("status").textContent).toContain("Could not read");
 });
@@ -59,7 +59,7 @@ it("calculates evidence fingerprint and blocks submission while hashing", async 
   const {container} = render(<form><EvidenceFileField /></form>);
   const file = new File(["synthetic evidence"], "evidence.txt");
   Object.defineProperty(file, "arrayBuffer", {value: async () => new ArrayBuffer(1)});
-  const input = screen.getByLabelText("Evidence file") as HTMLInputElement;
+  const input = screen.getByLabelText("File") as HTMLInputElement;
   fireEvent.change(input, {target: {files: [file]}});
   await waitFor(() => expect(finish).toBeTypeOf("function"));
   expect(input.validationMessage).toContain("Wait");

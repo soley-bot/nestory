@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FinancialForm, FinancialFormCancel } from "@/lib/finance/financial-write-provider";
@@ -120,7 +121,7 @@ function AdjustmentForm({ scope, propertyId, existing, onClose, onSuccess }: {
     </div>
     <div className="flex flex-wrap justify-end gap-2 border-t px-4 py-3">
       <FinancialFormCancel variant="outline" onClick={onClose} disabled={pending}>Cancel</FinancialFormCancel>
-      <Button type="submit" disabled={pending || !adjustmentDate || (target && !preview)}>{pending ? "Saving…" : existing ? "Save changes" : "Save adjustment"}</Button>
+      <ReasonButton type="submit" disabled={pending} reason={!pending && (!adjustmentDate ? "Choose a date." : target && !preview && "Enter the new balance.")}>{pending ? "Saving…" : existing ? "Save changes" : "Save adjustment"}</ReasonButton>
     </div>
   </FinancialForm>;
 }

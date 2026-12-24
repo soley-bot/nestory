@@ -15,7 +15,7 @@ export function getImportRunPresentation(run: ImportRunSummary) {
     return {
       label: "Saving rows",
       summary,
-      guidance: "The result is not final yet. Reconcile checks this run's status; wait for the result before uploading the file again.",
+      guidance: "The result is not final yet. Check the status again and wait for the result before uploading the file again.",
     };
   }
   return {

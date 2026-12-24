@@ -47,7 +47,7 @@ export default async function RentIncomePage({
       {leaseReturn}
       <ReportReturnNavigation returnTo={reportReturnHref(query.returnTo)} />
       <section className="workspace-gutter-x space-y-3 py-6">
-        <h1 className="text-xl font-semibold">Rent income</h1>
+        <h1 className="text-xl font-semibold">Rent</h1>
         <p role="alert">This property is unavailable for your current access.</p>
         <Link className="text-sm underline" href={`/rent-income${remaining.size ? `?${remaining}` : ""}`}>Clear property filter</Link>
       </section>
@@ -101,4 +101,4 @@ export default async function RentIncomePage({
   );
 }
 
-export const metadata: Metadata = { title: "Rent income" };
+export const metadata: Metadata = { title: "Rent" };

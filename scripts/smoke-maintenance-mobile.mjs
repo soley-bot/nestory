@@ -376,7 +376,7 @@ async function verifyMaintenanceListInteractions() {
   const filtersButton = page.getByRole("button", { name: /^Filters/ });
 
   await filtersButton.click();
-  await page.getByLabel("Maintenance scope").waitFor();
+  await page.getByLabel("Repair jobs shown").waitFor();
   const filtersOpen = await measureLayout("filters-open-390", { primary });
   measurements.push(filtersOpen);
   failures.push(...getDocumentOverflowFailures(filtersOpen));

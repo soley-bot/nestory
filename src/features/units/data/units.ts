@@ -1,3 +1,4 @@
+import { compareUnitNames } from "@/lib/unit-order";
 import { loadPortfolioSearch } from "@/lib/search/portfolio.server";
 import { getMaintenanceCaseCounts } from "@/features/properties/data/property-detail-counts";
 import { getBusinessDateValue } from "@/lib/dates/business-date";
@@ -230,10 +231,28 @@ async function getPagedUnitRows({
   viewQuery: UnitViewQuery;
 }): Promise<PagedUnitRowsResult> {
   const range = getRange(page, pageSize);
-  let unitsQuery = buildUnitBaseQuery(supabase, organizationId);
 
-  unitsQuery = applyUnitBaseFilters(unitsQuery, viewQuery);
-  unitsQuery = applyUnitBaseSort(unitsQuery, viewQuery);
+  if (viewQuery.sort === "unit_asc") {
+    // The database would put 1002 before 802, so sort the names here.
+    const allRows = await readCompleteRows<UnitRowWithProperty>({
+      context: "Could not load units",
+      getRowId: row => row.id,
+      compareRows: (previous, current) => previous.id.localeCompare(current.id),
+      readPage: (from, to) => applyUnitBaseFilters(buildUnitBaseQuery(supabase, organizationId), viewQuery)
+        .order("id", { ascending: true }).range(from, to),
+    }) as UnitRowWithProperty[];
+    const propertyOf = (row: UnitRowWithProperty) => Array.isArray(row.property) ? row.property[0] : row.property;
+    const sorted = allRows.toSorted((left, right) =>
+      Number(Boolean(left.archived_at)) - Number(Boolean(right.archived_at)) ||
+      compareUnitNames(left.unit_number, right.unit_number) ||
+      compareUnitNames(propertyOf(left)?.code, propertyOf(right)?.code) || left.id.localeCompare(right.id));
+    return { ...splitUnitRowsAndProperties(sorted.slice(range.from, range.to + 1)), totalCount: sorted.length };
+  }
+
+  const unitsQuery = applyUnitBaseSort(
+    applyUnitBaseFilters(buildUnitBaseQuery(supabase, organizationId), viewQuery),
+    viewQuery,
+  );
 
   const unitsResult = await unitsQuery.order("id", { ascending: true }).range(range.from, range.to);
 
@@ -292,13 +311,6 @@ function applyUnitBaseSort(
       ascending: true,
       nullsFirst: true,
     });
-  }
-
-  if (viewQuery.sort === "unit_asc") {
-    return sortedQuery
-      .order("unit_number", { ascending: true })
-      .order("property(code)", { ascending: true })
-      .order("property(name)", { ascending: true });
   }
 
   if (viewQuery.sort === "status_asc") {

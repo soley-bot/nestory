@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { FinancialForm, FinancialReportBoundary, useFinancialFormData } from "@/lib/finance/financial-write-provider";
 import { UploadFileInput } from "@/components/ui/upload-file-input";
 import Link from "next/link";
@@ -193,7 +194,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
                 </Link>
               ) : (
                 <span className="font-medium [overflow-wrap:anywhere]">
-                  Ask a Super Admin to correct the ownership facts.
+                  An admin must correct the owner and share on the property first.
                 </span>
               )}
               <AuditDetails
@@ -285,7 +286,7 @@ export function OpeningBalanceScreen(props: OpeningBalanceScreenProps) {
             <div className="px-4 py-8 text-center text-sm text-muted-foreground sm:px-6">
               {blockers.length > 0
                 ? "Resolve the ownership details before submitting the starting balance."
-                : "No effective property-owner assignments match this month and filter scope."}
+                : "No properties with an owner match this month and these filters."}
             </div>
           ) : null}
         </div>
@@ -515,7 +516,7 @@ function OwnerAccountSetupModal({
                 </Field>
               ))}
             </div>
-            <Field label="Evidence reference">
+            <Field label="Where this number comes from">
               <Input
                 maxLength={240}
                 minLength={3}
@@ -763,7 +764,7 @@ function OpeningDetailsModal({
                   value: currentRequest.ownershipRosterHash,
                 },
                 {
-                  label: "Evidence fingerprint",
+                  label: "File check code",
                   value: evidence?.contentSha256,
                 },
               ]}
@@ -878,7 +879,7 @@ function OpeningDetailsModal({
                 </>
               ) : (
                 <span className="self-center text-xs text-muted-foreground">
-                  Awaiting Super Admin review
+                  Waiting for another admin to approve
                 </span>
               )
             ) : null}
@@ -1040,9 +1041,9 @@ function OpeningFormModal({
               value={reasonValue}
             />
           </Field>
-          {!carryover && <><Field label="Existing eligible evidence">
+          {!carryover && <><Field label="Files already saved">
             <select
-              aria-label="Existing eligible evidence"
+              aria-label="Files already saved"
               className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
               onChange={(event) => {
                 setEvidence(
@@ -1055,7 +1056,7 @@ function OpeningFormModal({
               }}
               value={evidence?.id ?? ""}
             >
-              <option value="">Use an evidence file or reference</option>
+              <option value="">Add a file or say where this number comes from</option>
               {eligibleEvidence.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.fileName}
@@ -1064,7 +1065,7 @@ function OpeningFormModal({
             </select>
           </Field>
           {isSuperAdmin ? (
-            <Field label="Evidence file">
+            <Field label="File">
               <UploadFileInput
                 accept="application/pdf,image/jpeg,image/png,image/webp"
                 onChange={async (event) => {
@@ -1086,10 +1087,10 @@ function OpeningFormModal({
           {!evidence ? (
             <details>
               <summary className="w-fit cursor-pointer text-sm font-medium">
-                Audit evidence
+                Proof
               </summary>
               <div className="mt-3">
-                <Field label="Evidence file fingerprint">
+                <Field label="File check code">
                   <Input
                     maxLength={64}
                     minLength={64}
@@ -1104,7 +1105,7 @@ function OpeningFormModal({
           ) : null}
           {evidenceHash ? (
             <AuditDetails
-              entries={[{ label: "Evidence fingerprint", value: evidenceHash }]}
+              entries={[{ label: "File check code", value: evidenceHash }]}
             />
           ) : (
             <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
@@ -1114,7 +1115,7 @@ function OpeningFormModal({
           )}
           </>}
           {carryover ? <><Hidden name="sourceReference" value={sourceReference} />
-            <p className="text-sm text-muted-foreground">A second Super Admin will review the selected contribution and your reason. Approval moves USD {carryover.amount} to the starting balance.</p></> : <Field label="Source reference">
+            <p className="text-sm text-muted-foreground">Another admin will check the selected contribution and your reason. Approval moves USD {carryover.amount} to the starting balance.</p></> : <Field label="Where this number comes from">
             <Input
               maxLength={240}
               minLength={3}
@@ -1133,9 +1134,9 @@ function OpeningFormModal({
             <Button onClick={onClose} type="button" variant="ghost">
               Cancel
             </Button>
-            <Button disabled={pending || !evidenceHash} type="submit">
-              {pending ? "Submitting…" : "Submit for review"}
-            </Button>
+            <ReasonButton disabled={pending} reason={!pending && !evidenceHash && "Add a file, or say where this number comes from."} type="submit">
+              {pending ? "Submitting…" : "Send for approval"}
+            </ReasonButton>
           </div>
         </FinancialForm>
       </div>
@@ -1171,7 +1172,7 @@ function ReviewFormModal({
 
   return (
     <Modal
-      description="Approval checks the evidence, ownership, month status, and independent review."
+      description="Before approving, check the file, the owner and the month. Another person must approve."
       onClose={onClose}
       open
       title={

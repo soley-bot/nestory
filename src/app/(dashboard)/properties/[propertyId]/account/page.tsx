@@ -106,4 +106,4 @@ function positiveInteger(value: string | undefined) {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
 }
 
-export const metadata: Metadata = { title: "Property account" };
+export const metadata: Metadata = { title: "Owner account" };

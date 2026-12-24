@@ -77,7 +77,7 @@ export function LeasingPropertyPreviewList({
               ))}
             </div>
             <section className="border-t border-border px-4 py-3">
-              <h3 className="text-sm font-semibold">Attention and readiness</h3>
+              <h3 className="text-sm font-semibold">To check</h3>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
                 {selectedRow.unoccupiedUnits > 0
                   ? `${selectedRow.unoccupiedUnits} ${unitWord(selectedRow.unoccupiedUnits)} need occupancy or lease follow-up.`

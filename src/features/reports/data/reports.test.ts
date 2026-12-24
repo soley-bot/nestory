@@ -9,7 +9,7 @@ describe("report screen preparation", () => {
     expect(selected.totalRowCount).toBe(76);
   });
 
-  it("keeps every Unit P&L row available for pagination and search", () => {
+  it("keeps every Profit & loss row available for pagination and search", () => {
     const report = reportWithRows(89);
     report.kind = "unit-profit-loss";
     const selected = prepareTrustedReportForScreen(report);
@@ -17,7 +17,7 @@ describe("report screen preparation", () => {
     expect(selected.totalRowCount).toBe(89);
   });
 
-  it("bounds Unit P&L source links without changing the source count", () => {
+  it("bounds Profit & loss source links without changing the source count", () => {
     const report = reportWithRows(1);
     report.kind = "unit-profit-loss";
     report.rows[0]!.sourceCount = 7;
@@ -92,6 +92,6 @@ function reportWithRows(rowCount: number): TrustedReport {
     scopeLabel: "All properties",
     summary: [],
     title: "Owner activity",
-    totalsTraceLabel: "Property account rows",
+    totalsTraceLabel: "Owner account rows",
   };
 }

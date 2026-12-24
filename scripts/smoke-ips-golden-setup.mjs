@@ -53,7 +53,7 @@ try {
 
 async function createSetupRecords(page, origin) {
   await gotoOk(page, `${origin}/properties/setup`);
-  await page.getByRole("heading", { name: "Set up property" }).waitFor();
+  await page.getByRole("heading", { name: "New rental" }).waitFor();
 
   await page.getByRole("button", { name: "Create new owner" }).click();
   let dialog = page.getByRole("dialog", { name: "Create owner" });
@@ -90,7 +90,7 @@ async function createSetupRecords(page, origin) {
   const tenantId = getRequiredSearchParam(page, "tenantId");
 
   await page.getByRole("button", { name: "Create new lease" }).click();
-  dialog = page.getByRole("dialog", { name: "Create lease" });
+  dialog = page.getByRole("dialog", { name: "Add lease" });
   await selectOption(page, dialog, "Status", "Active");
   await selectOption(page, dialog, "Payment frequency", "Monthly");
   await selectOption(page, dialog, "Term status", "Active now");
@@ -154,10 +154,10 @@ async function submitOpeningBalances(page, origin, propertyId) {
     const dialog = page.getByRole("dialog", { name: "Submit starting balance" });
     await dialog.getByLabel("Starting balance").fill("0");
     await dialog.getByLabel("Reason").fill("Golden setup known-zero cutover");
-    await dialog.getByText("Audit evidence", { exact: true }).click();
-    await dialog.getByLabel("Evidence file fingerprint").fill(fingerprint);
-    await dialog.getByLabel("Source reference").fill(`${names.propertyCode}-OPENING-${index + 1}`);
-    await dialog.getByRole("button", { name: "Submit for review" }).click();
+    await dialog.getByText("Proof", { exact: true }).click();
+    await dialog.getByLabel("File check code").fill(fingerprint);
+    await dialog.getByLabel("Where this number comes from").fill(`${names.propertyCode}-OPENING-${index + 1}`);
+    await dialog.getByRole("button", { name: "Send for approval" }).click();
     await dialog.waitFor({ state: "detached" });
     await page.getByRole("status").filter({ hasText: /submitted for review/i }).waitFor();
   }
@@ -305,7 +305,7 @@ async function gotoOk(page, url) {
     new URL(url).origin,
     "Route redirected away from the approved local origin",
   );
-  assert.ok(!["/login", "/no-access"].includes(new URL(page.url()).pathname));
+  assert.ok(!["/login", "/no-access", "/no-permission"].includes(new URL(page.url()).pathname));
 }
 
 async function attestLocalApp(baseUrl) {

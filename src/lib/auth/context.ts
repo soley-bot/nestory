@@ -9,6 +9,7 @@ import {
   type WorkspaceCapabilities,
   type WorkspaceRoleKind,
 } from "@/lib/auth/capabilities";
+import { capabilityArea, noPermissionPath, permissionArea } from "@/lib/auth/no-permission";
 import { PERMISSION_KEYS, type PermissionKey } from "@/lib/auth/permission-catalog";
 import {
   buildWorkspacePermissionContext,
@@ -357,7 +358,7 @@ async function requireCapability(
   const context = await requireWorkspaceContext();
 
   if (!context.capabilities[capability]) {
-    redirect("/no-access?reason=capability");
+    redirect(noPermissionPath(capabilityArea(capability)));
   }
 
   return context;
@@ -367,7 +368,7 @@ export async function requirePermission(permission: PermissionKey) {
   const context = await requireWorkspaceContext();
 
   if (!hasPermission(context.permissionContext, permission)) {
-    redirect("/no-access?reason=capability");
+    redirect(noPermissionPath(permissionArea(permission)));
   }
 
   return context;

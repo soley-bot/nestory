@@ -57,15 +57,15 @@ describe("UnitDetailScreen focused operating record", () => {
     const header = screen.getByRole("heading", { name: "Unit 12A", level: 1 }).closest("header")!;
     expect(within(header).getByText(status === "maintenance" ? "Maintenance" : "Inactive")).toBeTruthy();
     expect(screen.queryByText("Available", { exact: true })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Create lease" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add lease" })).toBeNull();
   });
 
   it("shows operational and lease state separately and retains the tenant for lease creation", async () => {
     renderUnitDetail({ tenantPersonId: "person-tenant", unit: availableUnitDetail });
     expect(screen.getByText("In service")).toBeTruthy();
     expect(screen.getByText("No lease")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Create lease" }));
-    const drawer = await screen.findByRole("dialog", { name: "Create lease" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Add lease" })[0]!);
+    const drawer = await screen.findByRole("dialog", { name: "Add lease" });
     expect((within(drawer).getByRole("combobox", { name: /Tenant/ }) as HTMLInputElement).value).toBe("Dara Tenant");
   });
   it("keeps the tenant while switching unit sections or choosing another property", () => {
@@ -127,9 +127,9 @@ describe("UnitDetailScreen focused operating record", () => {
 
   it("hides unavailable lease and maintenance actions without requesting form options", () => {
     renderUnitDetail({ canCreateLease: false, canCreateMaintenanceCase: false, unit: availableUnitDetail });
-    expect(screen.queryByRole("button", { name: "Create draft lease" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add lease" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Lease" }));
-    expect(screen.queryByRole("button", { name: "Create draft lease" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add lease" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Maintenance" }));
     expect(screen.queryByRole("button", { name: "New job" })).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
@@ -153,7 +153,7 @@ describe("UnitDetailScreen focused operating record", () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
     renderUnitDetail({ initialSection: "lease", unit: availableUnitDetail });
     expect(fetchMock).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Create draft lease" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add lease" }));
     expect(screen.getByRole("status").textContent).toBe("Loading form…");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const signal = fetchMock.mock.calls[0][1]?.signal;
@@ -169,7 +169,7 @@ describe("UnitDetailScreen focused operating record", () => {
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "More" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Unit next action" })).toBeNull();
-    expect(screen.queryByText("Operational readiness: Available")).toBeNull();
+    expect(screen.queryByText("To check: Available")).toBeNull();
     expect(screen.queryByText("Lease state: Occupied")).toBeNull();
     expect(screen.getByText(/Occupied.*Lease ends/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
@@ -194,7 +194,7 @@ describe("UnitDetailScreen focused operating record", () => {
     expect(within(summary).getAllByRole("term")).toHaveLength(3);
     expect(within(summary).getByText("Tenant")).toBeTruthy();
     expect(within(summary).getByText("Monthly rent")).toBeTruthy();
-    expect(within(summary).getByText("Money in minus out")).toBeTruthy();
+    expect(within(summary).getByText("Profit (money in minus money out)")).toBeTruthy();
     expect(within(panel).getByRole("region", { name: "Unit attention" })).toBeTruthy();
     expect(within(panel).queryByText("Status needs review")).toBeNull();
     expect(within(panel).queryByText(/unit status is not occupied/i)).toBeNull();
@@ -319,9 +319,9 @@ describe("UnitDetailScreen focused operating record", () => {
     const panel = screen.getByRole("tabpanel", { name: "Lease" });
     expect(within(panel).queryByRole("link", { name: "Add lease" })).toBeNull();
     expect(within(panel).getByText("No current lease.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Create draft lease" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add lease" }));
 
-    const drawer = screen.getByRole("dialog", { name: "Create lease" });
+    const drawer = screen.getByRole("dialog", { name: "Add lease" });
     const form = await within(drawer).findByRole("form", { name: "Add lease form" });
     expect(within(drawer).getByText("Central Residence")).toBeTruthy();
     expect(within(drawer).getByText("Unit 12A")).toBeTruthy();

@@ -150,7 +150,7 @@ describe("rent reporting", () => {
   it("fails closed when rental inventory metadata is unavailable", async () => {
     const scoped = context();
     delete scoped.properties[0].rental_structure;
-    await expect(getRentReport({ organizationId: "org", viewQuery: query({ report: "rent-roll" }), supabase: harness().client, financeContext: scoped })).rejects.toThrow("Rental structure is unavailable");
+    await expect(getRentReport({ organizationId: "org", viewQuery: query({ report: "rent-roll" }), supabase: harness().client, financeContext: scoped })).rejects.toThrow("how a property is rented");
   });
 
   it("enumerates vacant single-space properties without inventing units or leases", async () => {
@@ -267,14 +267,14 @@ describe("rent reporting", () => {
         viewQuery: query({ unitId: "other-branch-unit" }),
         supabase: h.client,
       }),
-    ).rejects.toThrow("selected unit is unavailable");
+    ).rejects.toThrow("selected unit is not in this report");
     await expect(
       getRentReport({
         organizationId: "org",
         viewQuery: query({ propertyId: "other-branch-property" }),
         supabase: h.client,
       }),
-    ).rejects.toThrow("selected property is unavailable");
+    ).rejects.toThrow("selected property is not in this report");
     const ambiguous = context();
     ambiguous.terms.push({ ...ambiguous.terms[0] });
     await expect(

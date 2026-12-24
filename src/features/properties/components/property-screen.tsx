@@ -154,7 +154,7 @@ function PropertyScreenContent({
     openPropertyAction({ mode: "create" });
   };
   const showSetupAction =
-    canCreate && canSetUp && properties.length === 0 && !hasFilters;
+    canCreate && canSetUp;
   const workspaceActions = (
     <>
       {canCreate ? (
@@ -165,7 +165,7 @@ function PropertyScreenContent({
               href="/properties/setup"
             >
               <ListChecks size={15} />
-              Set up property
+              New rental
             </Link>
           ) : null}
           <Button onClick={openCreateProperty} variant="default">

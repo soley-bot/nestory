@@ -322,8 +322,8 @@ function getPeopleFeedback(
         }
       : handoffRole === "tenant"
         ? {
-            href: `/properties?notice=choose-lease-context&tenantPersonId=${encodeURIComponent(personId)}`,
-            label: "Choose lease property",
+            href: `/leases?action=create&tenantPersonId=${encodeURIComponent(personId)}`,
+            label: "Add lease",
           }
         : handoffRole === "staff"
           ? {

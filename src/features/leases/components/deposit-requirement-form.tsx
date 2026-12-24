@@ -44,8 +44,8 @@ export function DepositRequirementForm({ lease, onClose, onSuccess }: {
         value={amount} onChange={event => setAmount(event.target.value)} />
     </RecordField>
     <p className="text-sm text-muted-foreground">Held balance: {deposit?.heldBalanceDisplay.primary ?? "USD 0.00"}. Receipts, refunds and the held balance stay unchanged.</p>
-    <RecordField label="Reason for change" name="reason" required>
-      <Input name="reason" minLength={8} maxLength={500} required value={reason}
+    <RecordField label="Reason (optional)" name="reason">
+      <Input name="reason" maxLength={500} value={reason}
         onChange={event => setReason(event.target.value)} />
     </RecordField>
   </RecordForm>;

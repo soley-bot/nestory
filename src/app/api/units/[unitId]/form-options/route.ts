@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { getLeaseBillingFormConfig } from "@/features/leases/data/leases";
 import { getMaintenanceCreateFormOptions } from "@/features/maintenance/data/maintenance";
 import { getMaintenanceCapabilities } from "@/features/maintenance/maintenance.capabilities";
@@ -9,6 +8,7 @@ import {
   getWorkspaceMembershipForUser,
 } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
+import { postgresUuid } from "@/lib/validation/postgres-uuid";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,7 +22,7 @@ export async function GET(
   const { unitId } = await params;
   const mode = new URL(request.url).searchParams.get("mode");
   if (
-    !z.uuid().safeParse(unitId).success ||
+    !postgresUuid("Form unavailable.").safeParse(unitId).success ||
     (mode !== "lease" && mode !== "maintenance")
   ) {
     return errorResponse("Form unavailable.", 400);

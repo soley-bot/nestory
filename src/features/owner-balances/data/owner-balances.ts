@@ -1,3 +1,4 @@
+import { compareUnitNames, summarizeUnitNames } from "@/lib/unit-order";
 import { requireOwnerBalanceReadContext } from "@/lib/auth/context";
 import { retainedDepositStatementDetail, type RetainedDepositStatementClient } from "@/features/reports/data/retained-deposit-statement-detail";
 import { createSupabaseServerClient } from "@/lib/db/server";
@@ -138,6 +139,12 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
   const ownerLabels = new Map(
     ownerOptions.map((option) => [option.id, option.label]),
   );
+  const unitNames = new Map<string, string[]>();
+  for (const unit of readContext.units ?? []) {
+    if (unit.archived_at) continue;
+    unitNames.set(unit.property_id, [...(unitNames.get(unit.property_id) ?? []), unit.unit_number]);
+  }
+  const accountUnitLabels = new Map([...unitNames].map(([propertyId, names]) => [propertyId, summarizeUnitNames(names)]));
   const accountAssignments = uniqueAccountAssignments(
     assignments.filter(
       (assignment) =>
@@ -151,6 +158,7 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
     ),
   ).sort(
     (left, right) =>
+      compareUnitNames(accountUnitLabels.get(left.property_id), accountUnitLabels.get(right.property_id)) ||
       ownerLabels.get(left.person_id)!.localeCompare(
         ownerLabels.get(right.person_id)!,
       ) ||
@@ -194,6 +202,7 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
       periodStart: scope.periodStart,
       propertyLabels,
       supabase,
+      unitLabels: accountUnitLabels,
     });
     return {
       accountPage,
@@ -436,6 +445,7 @@ async function loadOwnerAccountRegister({
   periodStart,
   propertyLabels,
   supabase,
+  unitLabels,
 }: {
   assignments: OwnerAssignment[];
   currency: "USD";
@@ -445,6 +455,7 @@ async function loadOwnerAccountRegister({
   periodStart: string;
   propertyLabels: Map<string, string>;
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
+  unitLabels: Map<string, string>;
 }): Promise<OwnerAccountRegisterRecord[]> {
   const asOfDate = endOfMonth(periodEnd);
   const propertyIds = Array.from(
@@ -472,7 +483,8 @@ async function loadOwnerAccountRegister({
   );
   const queueByProperty = new Map(queueEntries);
 
-  const accounts = await mapWithConcurrency(
+  // The caller already put these in unit order.
+  return mapWithConcurrency(
     assignments,
     Math.max(1, Math.floor(OWNER_ACCOUNT_REGISTER_RPC_CONCURRENCY / 2)),
     async (assignment) => {
@@ -540,15 +552,10 @@ async function loadOwnerAccountRegister({
         propertyId: assignment.property_id,
         propertyLabel: propertyLabels.get(assignment.property_id)!,
         remediationPath,
+        unitLabel: unitLabels.get(assignment.property_id) ?? "",
         withdrawalStatus: capacity.status,
       } satisfies OwnerAccountRegisterRecord;
     },
-  );
-
-  return accounts.sort(
-    (left, right) =>
-      left.ownerLabel.localeCompare(right.ownerLabel) ||
-      left.propertyLabel.localeCompare(right.propertyLabel),
   );
 }
 

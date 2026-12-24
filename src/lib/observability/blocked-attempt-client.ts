@@ -53,13 +53,13 @@ export function reportBlockedAttempt(attempt: BlockedAttempt) {
 export function failureReason(message?: string): Reason {
   const text = typeof message === "string" ? message : "";
   if (/could(?:n.t| not) (?:be )?confirm|whether .*saved|may (?:already |not )?(?:have|be saved)|check .*history (?:first|before)|connection dropped/i.test(text)) return "save_unconfirmed";
-  if (/permission|not allowed|access denied|verification required|finance admin only/i.test(text)) return "permission";
+  if (/permission|not allowed|access denied|verification required|finance admin only|only an admin|your login does not include/i.test(text)) return "permission";
   if (/signed out|session|reload the (?:page|statement)|older version|workspace.*changed/i.test(text)) return "session_changed";
   if (/\blocked\b|closed (?:period|month)|(?:statement|period|month) (?:is )?closed|already published|open month/i.test(text)) return "period_locked";
   if (/owner could not be matched|who owned|owner shares have changed/i.test(text)) return "owner_mismatch";
   if (/not enough|insufficient|available (?:balance|cash)|below zero|negative balance/i.test(text)) return "insufficient_funds";
   if (/duplicate|already (?:exists|recorded|applied|posted)|count.*twice/i.test(text)) return "duplicate_risk";
-  if (/reverse .*first|linked|settlement|allocation|assigned|dependent|distribution|already paid this fee|fee payment needs a finance review|funds another|owner deduction|covers other charges|move money between/i.test(text)) return "dependent_entry";
+  if (/reverse .*first|linked|settlement|allocation|assigned|dependent|distribution|already paid this fee|fee payment needs a finance review|funds another|undo (?:the|that|this)|used for another|not assigned|already used for|fee already taken|owner deduction|covers other charges|move money between/i.test(text)) return "dependent_entry";
   if (/busy|timed? out|timeout|try again in a minute/i.test(text)) return "busy";
   if (/\bchanged\b|out of date|stale/i.test(text)) return "stale_record";
   if (/future|today or (?:an )?earlier|on or before today/i.test(text)) return "future_date";

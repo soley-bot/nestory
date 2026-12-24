@@ -25,7 +25,7 @@ const report: TrustedReport = {
     href: '/leases/synthetic-lease?section=rent', nextActionHref: '/leases/synthetic-lease?section=rent',
     sourceCount: 1, sourceLinks: [{ id: 'synthetic-lease', label: 'Review lease rent and billing', href: '/leases/synthetic-lease?section=rent', recordType: 'lease' }],
     sourceSummary: 'Lease has no issued rent invoice.', cells: { property: 'Synthetic property', tenant: 'Synthetic tenant', issue: 'Monthly rent invoice is missing.' } }],
-  summary: [], generatedAt: '2026-11-07T00:00:00Z', periodLabel: '2026-10', scopeLabel: 'Selected scope',
+  summary: [], generatedAt: '2026-11-07T00:00:00Z', periodLabel: '2026-10', scopeLabel: 'What you selected',
   exportFilenameBase: 'unit-profit-loss', totalsTraceLabel: 'Totals unavailable until billing complete.',
   emptyTitle: 'Monthly billing needs review', emptyDescription: 'Billing is incomplete.',
   exportValidation: { code: 'monthly_rent_incomplete', message: 'Monthly rent billing is incomplete. Review the linked leases and generate the missing invoices before using this report.', status: 409 },
@@ -36,7 +36,7 @@ it('FIN-01 keeps incomplete P&L unavailable and exposes remediation links', () =
   expect(screen.getByText('Report unavailable')).toBeTruthy();
   expect(screen.queryByRole('row', { name: 'Income USD 0.00' })).toBeNull();
   expect(screen.queryByRole('row', { name: 'Operating expenses USD 0.00' })).toBeNull();
-  expect(screen.queryByRole('row', { name: 'Net operating income USD 0.00' })).toBeNull();
+  expect(screen.queryByRole('row', { name: 'Profit USD 0.00' })).toBeNull();
   expect(screen.queryByText('No income in this period.')).toBeNull();
   expect(screen.getByRole('link', { name: 'Review billing for Synthetic tenant' }).getAttribute('href')).toContain('/leases/synthetic-lease?section=rent');
   const cash = new URL(screen.getByRole('link', { name: 'View property owner cash for October 2026' }).getAttribute('href')!, 'http://localhost');

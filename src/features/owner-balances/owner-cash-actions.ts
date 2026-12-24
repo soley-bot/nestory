@@ -1,5 +1,6 @@
 "use server";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
+import { isNothingChanged, NOTHING_CHANGED_MESSAGE } from "@/lib/finance/nothing-changed";
 import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 import { revalidatePath } from "next/cache";
@@ -26,13 +27,12 @@ const OWNER_CASH_RULES: readonly FinanceErrorRule[] = [
   { pattern: /unit_mismatch/, message: "This unit is not part of this property. Choose another unit." },
   { pattern: /idempotency_key_reused/, message: "This form was already sent with other details. Close it and start again." },
   { pattern: /privileged_email_step_up_required/, message: "Check your email to confirm it is you, then try again." },
-  { pattern: /financial_month_locked|month_locked|period_closed|_closed\b/, message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
+  { pattern: /financial_month_locked|month_locked|period_closed|_closed\b/, message: "This month is closed. Choose a date in an open month, or reopen this month first." },
   { pattern: /insufficient|underfund|held_cash/, message: "There is not enough owner money on this date. Check the amount and the date." },
   { pattern: /owner_mismatch|owner.*assignment|not_in_effective_roster/, message: "This person was not an owner of the property on this date. Check the date." },
   { pattern: /already_reversed/, message: "This payment has already been reversed. Refresh the page to see the new entry." },
-  { pattern: /date_unchanged/, message: "Choose a date different from the old date." },
   { pattern: /in_future/, message: "Choose today or an earlier date." },
-  { pattern: /forbidden|permission/, message: "You do not have permission to do this. Ask a finance admin." },
+  { pattern: /forbidden|permission/, message: "Only an admin can do this." },
 ];
 const OWNER_CASH_FALLBACK = "This was not saved. Refresh the page, check the date and the owner, then try again.";
 
@@ -100,6 +100,7 @@ export async function correctOwnerDistributionDateAction(_previous: OwnerCashAct
       p_distribution_date: input.distributionDate, p_reason: input.reason,
       p_idempotency_key: input.idempotencyKey,
     });
+    if (isNothingChanged(result.error)) return { status: "success", message: NOTHING_CHANGED_MESSAGE };
     if (result.error) return { status: "error", message: commandError(result.error, "correctOwnerDistributionDate") };
     const receipt = correctionResultSchema.safeParse(result.data);
     if (!receipt.success || receipt.data.newDate !== input.distributionDate) return { status: "error", message: "We could not confirm the new date. Refresh the page and check it before you try again." };

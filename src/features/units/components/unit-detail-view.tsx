@@ -268,7 +268,7 @@ function UnitOverviewPanel({
             moneyValue={unit.rentDisplay}
             value={unit.rentLabel}
           />
-          <Detail label="Money in minus out" moneyValue={unit.ledgerNetDisplay} />
+          <Detail label="Profit (money in minus money out)" moneyValue={unit.ledgerNetDisplay} />
         </dl>
       </section>
 
@@ -276,7 +276,7 @@ function UnitOverviewPanel({
         <section aria-label="Unit attention" id="unit-attention">
           <SectionTitle
             actions={
-              unit.repairAction.label === "Create draft lease" ? onCreateLease ? (
+              unit.repairAction.label === "Add lease" ? onCreateLease ? (
                 <Button onClick={onCreateLease} size="sm" variant="outline">
                   {unit.repairAction.label}
                 </Button>
@@ -334,8 +334,8 @@ function UnitLeasePanel({
   unit: UnitDetail;
 }) {
   const setupAction =
-    unit.repairAction.label === "Create draft lease" ? onCreateLease ? (
-      <Button onClick={onCreateLease} size="sm">Create draft lease</Button>
+    unit.repairAction.label === "Add lease" ? onCreateLease ? (
+      <Button onClick={onCreateLease} size="sm">Add lease</Button>
     ) : null : (
       <Link
         className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-xs font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -446,7 +446,7 @@ function UnitFinancePanel({
           className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
           href={`/units/${unit.id}/finance?view=rent`}
         >
-          Rent & charges
+          Rent
         </Link>
         <Link
           className="inline-flex h-8 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted"
@@ -488,7 +488,7 @@ function UnitFinancePanel({
             value={unit.financialSummary.expenseDisplay}
           />
           <Metric
-            label="NOI"
+            label="Profit"
             note={unit.financialSummary.marginLabel}
             tone={unit.financialSummary.noiUsd >= 0 ? "success" : "danger"}
             value={unit.financialSummary.noiDisplay}

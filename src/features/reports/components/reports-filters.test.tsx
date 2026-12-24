@@ -9,7 +9,7 @@ import type { ReportsViewQuery } from "@/features/reports/reports.types";
 afterEach(cleanup);
 
 describe("ReportsFilters", () => {
-  it("keeps property, month, and unit in one Unit P&L filter row", () => {
+  it("keeps property, month, and unit in one Profit & loss filter row", () => {
     renderFilters(query());
 
     const filters = screen.getByRole("region", { name: "Report filters" });

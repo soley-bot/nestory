@@ -245,4 +245,4 @@ function positiveInteger(value: string | undefined) {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
 }
 
-export const metadata: Metadata = { title: "Balances" };
+export const metadata: Metadata = { title: "Owner accounts" };

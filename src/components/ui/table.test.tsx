@@ -10,7 +10,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe("Table scroll region", () => {
   it("exposes an opt-in named keyboard-focusable scroll region", () => {
     render(
-      <Table scrollRegionLabel="Property account activity">
+      <Table scrollRegionLabel="Owner account activity">
         <tbody>
           <tr>
             <td>Rent</td>
@@ -20,7 +20,7 @@ describe("Table scroll region", () => {
     );
 
     const region = screen.getByRole("region", {
-      name: "Property account activity",
+      name: "Owner account activity",
     });
     expect(region.getAttribute("tabindex")).toBe("0");
     expect(region.querySelector("table")).not.toBeNull();

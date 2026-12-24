@@ -45,8 +45,11 @@ type RecordFormProps = {
   onCancel: () => void;
   onSave?: (form: HTMLFormElement) => void;
   pending: boolean;
+  saveDisabledReason?: string;
   saveLabel: string;
   savingLabel?: string;
+  /** A second way to save the same form. */
+  secondarySave?: { label: string; onSave: (form: HTMLFormElement) => void };
   state: RecordFormActionState;
 };
 
@@ -78,8 +81,10 @@ export function RecordForm({
   onCancel,
   onSave,
   pending,
+  saveDisabledReason,
   saveLabel,
   savingLabel = "Saving changes",
+  secondarySave,
   state,
 }: RecordFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -242,6 +247,7 @@ export function RecordForm({
         }}
         onSubmit={(event) => {
           event.preventDefault();
+          if (saveDisabledReason) return;
 
           if (onSave) {
             onSave(event.currentTarget);
@@ -281,6 +287,7 @@ export function RecordForm({
           allowDiscardWhenClean
           allowSaveWhenClean={allowSaveWhenClean}
           confirmDiscard={false}
+          disabledReason={saveDisabledReason}
           discardLabel={hideSaveOnSuccess && status === "saved" ? "Close" : "Cancel"}
           onDiscard={requestClose}
           onSave={() => {
@@ -293,6 +300,12 @@ export function RecordForm({
             requestSubmitWithAttempt(form);
           }}
           saveLabel={saveLabel}
+          secondarySave={secondarySave ? {
+            label: secondarySave.label,
+            onSave: () => {
+              if (formRef.current) secondarySave.onSave(formRef.current);
+            },
+          } : undefined}
           showSave={!(hideSaveOnSuccess && status === "saved")}
           status={status}
           statusMessage={pending ? savingLabel : undefined}

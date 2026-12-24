@@ -64,7 +64,7 @@ describe("deposit settlement report route", () => {
   });
   it("denies finance-only access before reading sources", async () => {
     requirePermission.mockResolvedValue({ ...context, permissionKeys: new Set(["finance.view"]) });
-    await expect(render()).rejects.toThrow("redirect:/no-access?reason=capability");
+    await expect(render()).rejects.toThrow("redirect:/no-permission?area=leases");
     expect(finance).not.toHaveBeenCalled();
   });
   it("does not read another property and presents a scope error", async () => {

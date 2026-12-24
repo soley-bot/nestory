@@ -73,8 +73,8 @@ export default async function AcceptInvitePage({
         <div className="space-y-4 text-sm leading-6 text-muted-foreground">
           <InvitationSummary invitation={invitation} />
           <p>{invitation.state === "expired"
-            ? "Ask your manager to renew this invitation."
-            : "Ask your manager to send a new invitation."}</p>
+            ? "It has expired. An admin can renew it in Settings, then Access."
+            : "An admin can send a new one in Settings, then Access."}</p>
         </div>
       ) : null}
     </AuthPageShell>

@@ -509,12 +509,12 @@ function FocusedRecordContext({
         <p className="text-sm font-medium">
           {isAvailable
             ? "Focused from activity history"
-            : "Source record unavailable"}
+            : "Record not found"}
         </p>
         <p className="text-xs text-muted-foreground">
           {isAvailable
             ? isArchived
-              ? "Archived source record"
+              ? "Archived record"
               : "The exact Petty Cash row is open for review."
             : "The record does not exist or you no longer have access."}
         </p>
@@ -952,7 +952,7 @@ function PettyCashInspector({
           </div>
         ) : (
           <div className="rounded-md border border-border px-3 py-2.5 text-sm text-muted-foreground">
-            This row stays in petty cash reconciliation and does not post to
+            This row stays in the petty cash check and does not post to
             financial reports.
           </div>
         )}
@@ -1232,7 +1232,7 @@ function PettyCashEntryForm({
             context={
               entryKind === "expense"
                 ? "Petty cash recipient"
-                : "Petty cash source"
+                : "From petty cash"
             }
             externalDescription="Record a transaction-time name without linking a Person"
             externalLabel="External party"
@@ -1292,7 +1292,7 @@ function PettyCashEntryForm({
           open={Boolean(entry)}
         >
           <summary className="cursor-pointer list-none px-3 py-2.5 text-sm font-semibold outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring">
-            Receipt and reconciliation
+            Receipt and check
           </summary>
           <div className="space-y-4 border-t border-border p-3">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -1589,7 +1589,7 @@ function OpenNextPeriodPanel({
       <input name="periodId" type="hidden" value={period.id} />
       <div className="flex-1 space-y-4 px-4 py-5 sm:px-5">
         <OperationSummary
-          ariaLabel="Reconciliation consequence"
+          ariaLabel="What happens next"
           rows={[
             { label: "Closing month", value: formatDate(period.periodStart) },
             { label: "Carried balance", value: summary.balance.primary },

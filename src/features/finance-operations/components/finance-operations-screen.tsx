@@ -1,5 +1,7 @@
 "use client";
 
+import { compareUnitNames, summarizeUnitNames } from "@/lib/unit-order";
+import { ReasonButton } from "@/components/ui/reason-button";
 import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialFormCancel, FinancialForm, FinancialReportBoundary, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
 import { DayOrMonthField, NotClearField } from "./not-clear-fields";
@@ -735,7 +737,7 @@ function ScopedFinanceNavigation({
     {
       active: view === "rent",
       href: tabHref("rent"),
-      label: "Rent & charges",
+      label: "Rent",
     },
     {
       active: view === "expenses",
@@ -822,7 +824,7 @@ function getScreen(
           return <>
           {props.canRecordPayments ? <>
             <Button onClick={() => openModal({ mode: "manual-charge", transactionScope, transactionMonth: month, lease: leases.length === 1 ? leases[0] : undefined })}>Add charge</Button>
-            <Button variant="outline" disabled={!openInvoices.length} onClick={() => openModal({ mode: "payment", transactionScope, transactionMonth: month, invoice: openInvoices.length === 1 ? openInvoices[0] : undefined, canChooseAnother: true })}>Receive payment</Button>
+            <ReasonButton variant="outline" reason={!openInvoices.length && "No unpaid rent bills"} onClick={() => openModal({ mode: "payment", transactionScope, transactionMonth: month, invoice: openInvoices.length === 1 ? openInvoices[0] : undefined, canChooseAnother: true })}>Receive payment</ReasonButton>
           </> : null}
           {props.canSubmitExpense ? <Button variant="outline" onClick={() => openDrawer({ mode: "expense", initialResponsibility: "owner", fixedScope: transactionScope })}>Add expense</Button> : null}
           {props.canRecordOwnerCash && position?.ownerPersonId ? <>
@@ -878,7 +880,7 @@ function getScreen(
                   })
                 }
               >
-                <Plus size={15} /> Bill tenant
+                <Plus size={15} /> Add charge
               </Button>
             ) : null}
             <div className="flex flex-col items-end gap-1">
@@ -898,7 +900,7 @@ function getScreen(
                 }
                 variant="outline"
               >
-                <WalletCards size={15} /> Record tenant payment
+                <WalletCards size={15} /> Receive payment
               </Button>
               {openInvoices.length === 0 ? (
                 <span
@@ -937,7 +939,7 @@ function getScreen(
       contextHref: "/rent-income",
       title: focusedLease
         ? `Rent and charges · ${focusedLease.tenantLabel}`
-        : "Rent & collections",
+        : "Rent",
       toolbar: undefined,
     };
   }
@@ -956,7 +958,7 @@ function getScreen(
             }
             variant="default"
           >
-            <Plus size={15} /> Record property expense
+            <Plus size={15} /> Add expense
           </Button>
           <CostFileImport
             canPostExpense={props.canPostExpense ?? Boolean(props.canSubmitExpense && props.canReviewExpense && props.canApproveOwnExpense)}
@@ -982,7 +984,7 @@ function getScreen(
               }
               variant="outline"
             >
-              <Plus size={15} /> Record recoverable cost
+              <Plus size={15} /> Add expense the tenant pays back
             </Button>
             {!hasOpenTenantInvoice ? (
               <span
@@ -1029,7 +1031,7 @@ function getScreen(
       ),
       context: `${props.positions.length} properties`,
       contextHref: "/balances",
-      title: "Balances",
+      title: "Owner accounts",
       toolbar: undefined,
     };
   }
@@ -1125,7 +1127,7 @@ function getScreen(
     ),
     context: undefined,
     contextHref: "/finance",
-    title: "Portfolio review",
+    title: "To do",
     toolbar: undefined,
   };
 }
@@ -1452,7 +1454,7 @@ function FinanceWorkView({
                               </Button>
                             ) : (
                               <span className="text-xs text-muted-foreground">
-                                Super Admin setup
+                                Set up
                               </span>
                             )}
                           </Td>
@@ -1722,7 +1724,7 @@ function RentGenerationExceptionRow({
   const billingReady = isLeaseBillingRuleComplete(lease?.billing ?? null);
   const guidance = retiredPolicyException
     ? billingReady
-      ? "Recheck this earlier exception against the current lease billing rules. The next attempt will validate whether rent can be generated."
+      ? "Refresh this earlier exception against the current lease billing rules. The next attempt will validate whether rent can be generated."
       : "Set up the lease billing rules before rechecking this earlier exception. Review the lease rent dates, collection route and billing recipient."
     : exception.message;
 
@@ -1747,14 +1749,14 @@ function RentGenerationExceptionRow({
             <Button asChild size="sm" variant="outline">
               <Link href={buildLeaseRecordHref({ leaseId: exception.leaseId, returnTo: propertyReviewHref })}>Review lease</Link>
             </Button>
-          ) : <span className="text-xs text-muted-foreground">Ask a lease administrator to review</span>
+          ) : <span className="text-xs text-muted-foreground">Only an admin can open this lease</span>
         ) : retiredPolicyException || (exception.code === "billing_setup_missing" && !billingReady) ? (
           <div className="flex flex-wrap justify-end gap-2">
             {canViewLeases ? (
               <Button asChild size="sm" variant="outline">
                 <Link href={buildLeaseRecordHref({ leaseId: exception.leaseId, section: "rent", returnTo: propertyReviewHref })}>Review lease billing</Link>
               </Button>
-            ) : <span className="text-xs text-muted-foreground">Ask a lease administrator to review billing</span>}
+            ) : <span className="text-xs text-muted-foreground">Only an admin can open this lease</span>}
             {canRecover && billingReady ? <RentGenerationRetry exceptionId={exception.id} monthLabel={monthLabel} primaryAction={primaryAction} recheck /> : null}
           </div>
         ) : canRecover ? (
@@ -1765,7 +1767,7 @@ function RentGenerationExceptionRow({
           />
         ) : (
           <span className="text-xs text-muted-foreground">
-            Super Admin retry
+            Try again
           </span>
         )}
       </Td>
@@ -1794,13 +1796,13 @@ function RentGenerationRetry({
     <FinancialForm draftGuard={{pending, saved: state.status === "success"}} action={action} className="space-y-1">
       <input name="exceptionId" type="hidden" value={exceptionId} />
       <Button
-        aria-label={`${recheck ? "Recheck and generate" : "Generate"} missing rent for ${monthLabel}`}
+        aria-label={`${recheck ? "Refresh and generate" : "Generate"} missing rent for ${monthLabel}`}
         disabled={pending}
         size="sm"
         type="submit"
         variant={primaryAction ? "default" : "outline"}
       >
-        {pending ? "Generating…" : recheck ? "Recheck rent" : "Generate rent"}
+        {pending ? "Generating…" : recheck ? "Refresh rent" : "Generate rent"}
       </Button>
       {state.message ? (
         <p
@@ -1893,7 +1895,7 @@ function HistoricalRentRecoveryForm({
           <input type="checkbox" checked={chooseEarlierMonth} onChange={event => setChooseEarlierMonth(event.target.checked)} />
           Choose an earlier month
         </label> : null}
-        {currentBillingMonth ? <><input type="hidden" name="billingPeriod" value="current" /><p className="text-sm">Current billing month for the selected lease.{!canRecoverHistorical ? " A Super Admin can generate earlier months." : ""}</p></> :
+        {currentBillingMonth ? <><input type="hidden" name="billingPeriod" value="current" /><p className="text-sm">Current billing month for the selected lease.{!canRecoverHistorical ? " Only an admin can create rent for earlier months." : ""}</p></> :
         <MonthPickerField
           ariaLabel={manualRent ? "Billing month" : "Missed rent month"}
           defaultValue={latestHistoricalMonth}
@@ -1908,7 +1910,7 @@ function HistoricalRentRecoveryForm({
         <span className="text-xs text-muted-foreground">
           Each lease has one rent invoice per billing month.
         </span>
-        <SubmitButton disabled={!fixedLease && !selectedLeaseId} label="Generate selected month" />
+        <SubmitButton reason={!fixedLease && !selectedLeaseId && "Choose a lease first."} label="Generate selected month" />
       </FormFooter>
     </FinancialForm>
   );
@@ -1990,8 +1992,8 @@ function RentView({
                 ? manualRent
                   ? canGenerateRent
                     ? "Use Generate rent invoice to create this month’s rent from the lease terms."
-                    : "A finance administrator can generate rent invoices from the lease terms."
-                  : "Use Bill tenant to create a charge for a lease and billing month."
+                    : "Only an admin can create rent bills from the lease."
+                  : "Use Add charge to create a charge for a lease and billing month."
                 : "Clear or change the filters to see more invoices. Only tenant charges appear here; cash already recorded as income is in Transactions and cannot be received again."
             }
             className="flex-1 rounded-xl border border-border/80 bg-card shadow-sm"
@@ -2004,16 +2006,16 @@ function RentView({
               className="table-fixed min-w-[800px]"
             >
               <colgroup>
-                <col className="w-[23%]" />
                 <col className="w-[32%]" />
+                <col className="w-[23%]" />
                 <col className="w-[13%]" />
                 <col className="w-[17%]" />
                 <col className="w-[15%]" />
               </colgroup>
               <thead className="bg-[var(--table-header-bg)]">
                 <tr>
+                  <Th>Unit</Th>
                   <Th>Invoice</Th>
-                  <Th>Tenant / property</Th>
                   <Th>Collected by</Th>
                   <Th align="right">Balance</Th>
                   <Th>Status</Th>
@@ -2022,6 +2024,17 @@ function RentView({
               <tbody>
                 {filteredInvoices.map((invoice) => (
                   <tr className="border-b border-border" key={invoice.id}>
+                    <Td className="overflow-hidden">
+                      <p className="whitespace-normal [overflow-wrap:anywhere] font-medium">
+                        {invoice.unitLabel}
+                      </p>
+                      <p className="whitespace-normal [overflow-wrap:anywhere] text-xs">
+                        {invoice.recipientLabel}
+                      </p>
+                      <p className="whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground">
+                        {invoice.propertyLabel}
+                      </p>
+                    </Td>
                     <Td className="overflow-hidden">
                       <button
                         type="button"
@@ -2042,17 +2055,6 @@ function RentView({
                       </p>
                       <p className="whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground">
                         Due {formatDate(invoice.dueDate)}
-                      </p>
-                    </Td>
-                    <Td className="overflow-hidden">
-                      <p className="whitespace-normal [overflow-wrap:anywhere] font-medium" title={invoice.recipientLabel}>
-                        {invoice.recipientLabel}
-                      </p>
-                      <p
-                        className="whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground"
-                        title={`${invoice.propertyLabel} · ${invoice.unitLabel}`}
-                      >
-                        {invoice.propertyLabel} · {invoice.unitLabel}
                       </p>
                     </Td>
                     <Td className="overflow-hidden">
@@ -2193,7 +2195,8 @@ function ExpensesView({
   };
   const [search, setSearch] = useState("");
   const filtered = submissions.filter((item) => (!month || item.date.startsWith(month)) &&
-    matchesSearchText(search, [item.propertyLabel, item.unitLabel, positions.find(position => position.propertyId === item.propertyId)?.ownerLabel, ...(positions.find(position => position.propertyId === item.propertyId)?.ownerSearchLabels ?? []), item.vendorLabel, item.categoryLabel, item.reference, ...(item.lines ?? []).map(line => line.unitLabel)]));
+    matchesSearchText(search, [item.propertyLabel, item.unitLabel, positions.find(position => position.propertyId === item.propertyId)?.ownerLabel, ...(positions.find(position => position.propertyId === item.propertyId)?.ownerSearchLabels ?? []), item.vendorLabel, item.categoryLabel, item.reference, ...(item.lines ?? []).map(line => line.unitLabel)]))
+    .sort((left, right) => compareUnitNames(expenseUnitLabel(left), expenseUnitLabel(right)) || right.date.localeCompare(left.date));
 
   return (
     <div className="mx-auto w-full max-w-[1280px] space-y-4 px-4 py-4 sm:px-6 2xl:px-8">
@@ -2202,7 +2205,7 @@ function ExpensesView({
         <label className="grid gap-1 text-xs font-medium">Month
           <MonthPickerField key={month || "all"} ariaLabel="Expense month" name="expenseMonth" defaultValue={month} onValueChange={setMonth} className="w-44" />
         </label>
-        <SearchCombo ariaLabel="Search expenses" className="basis-full sm:max-w-sm sm:basis-auto" placeholder="Search property, unit, owner, vendor or reference" query={search} onQueryChange={setSearch} onSubmit={event => event.preventDefault()} submitLabel="Search expenses" showSubmitButton={false} />
+        <SearchCombo ariaLabel="Search expenses" className="basis-full sm:max-w-sm sm:basis-auto" placeholder="Search unit, property, owner, vendor or reference" query={search} onQueryChange={setSearch} onSubmit={event => event.preventDefault()} submitLabel="Search expenses" showSubmitButton={false} />
         {month || search ? <Button variant="ghost" onClick={() => { setMonth(""); setSearch(""); }}>Clear filters</Button> : null}
       </div>
       <Tabs
@@ -2245,6 +2248,11 @@ function ExpensesView({
   );
 }
 
+function expenseUnitLabel(submission: ExpenseSubmissionSummary) {
+  const units = [...new Set((submission.lines ?? []).map(line => line.unitLabel))];
+  return units.length > 1 ? summarizeUnitNames(units) : units[0] ?? submission.unitLabel;
+}
+
 function ExpenseSubmissionTable({
   canReview,
   filtered,
@@ -2277,18 +2285,18 @@ function ExpenseSubmissionTable({
     <TableFrame>
       <Table scrollRegionLabel="Finance records" className="table-fixed min-w-[960px]">
         <colgroup>
+          <col className="w-[27%]" />
           <col className="w-[13%]" />
           <col className="w-[24%]" />
-          <col className="w-[25%]" />
           <col className="w-[13%]" />
           {status === "rejected" ? <col className="w-[17%]" /> : null}
           <col className="w-[8%]" />
         </colgroup>
         <thead className="bg-[var(--table-header-bg)]">
           <tr>
+            <Th>Unit</Th>
             <Th>Date</Th>
-            <Th>Paid cost</Th>
-            <Th>Property / charged to</Th>
+            <Th>Expense</Th>
             <Th align="right">Amount</Th>
             {status === "rejected" ? <Th>Status</Th> : null}
             <Th align="right">Action</Th>
@@ -2297,6 +2305,13 @@ function ExpenseSubmissionTable({
         <tbody>
           {submissions.map((submission) => (
             <tr className="border-b border-border" key={submission.id}>
+              <Td>
+                <p className="whitespace-normal break-words font-medium">{expenseUnitLabel(submission)}</p>
+                <p className="whitespace-normal break-words text-xs text-muted-foreground">{submission.propertyLabel}</p>
+                <p className="text-xs text-muted-foreground">
+                  Charged to {submission.responsibility === "owner" ? "owner" : "tenant"}
+                </p>
+              </Td>
               <Td className="whitespace-nowrap tabular-nums">{formatDate(submission.date)}</Td>
               <Td>
                 <p className="whitespace-normal break-words font-medium">
@@ -2304,14 +2319,6 @@ function ExpenseSubmissionTable({
                 </p>
                 <p className="whitespace-normal [overflow-wrap:anywhere] text-xs text-muted-foreground" title={submission.vendorLabel}>
                   {submission.vendorLabel}
-                </p>
-              </Td>
-              <Td>
-                <p className="whitespace-normal break-words font-medium" title={submission.propertyLabel}>{submission.propertyLabel}</p>
-                <p className="text-xs text-muted-foreground">
-                  {submission.responsibility === "owner"
-                    ? "Property owner"
-                    : "Tenant"}
                 </p>
               </Td>
               <Td align="right">
@@ -3081,7 +3088,7 @@ function ExpenseDetails({
       />
       {submission.status === "submitted" && submission.reviewRequiresAnotherUser ? (
         <p className="text-sm text-muted-foreground" role="status">
-          You submitted this expense. Ask another authorized reviewer to approve or reject it.
+          You added this expense, so another person must approve or reject it.
         </p>
       ) : null}
       <ExpenseLines submission={submission} />
@@ -3114,7 +3121,7 @@ function ExpenseDetails({
       submission.maintenanceTask ? (
         <div className="border-y border-border py-3 text-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Maintenance source
+            From repair job
           </p>
           <Link
             className="mt-1 block font-medium text-primary underline-offset-2 hover:underline"
@@ -3363,7 +3370,7 @@ function PropertyAccountView({
         <TableFrame className="p-0">
           <Table
             className="min-w-[760px]"
-            scrollRegionLabel="Property account activity"
+            scrollRegionLabel="Owner account activity"
           >
             <thead className="bg-[var(--table-header-bg)]">
               <tr>
@@ -3690,10 +3697,10 @@ function ExpenseReviewForm({
       <FormFooter>
         <span />
         <SubmitButton
-          disabled={
-            (decision === "reject" && reason.trim().length < 3) ||
-            (decision === "approve" && !fundingSourceConfirmed) ||
-            (needsFundingSource && !payFromAccountId)
+          reason={
+            needsFundingSource && !payFromAccountId ? "Choose the account that paid."
+              : decision === "approve" && !fundingSourceConfirmed ? "Tick the box to confirm the account."
+                : decision === "reject" && reason.trim().length < 3 && "Write why you reject it."
           }
           label={
             decision === "approve" ? "Approve paid cost" : "Reject paid cost"
@@ -3770,7 +3777,7 @@ function ExpenseReversalForm({
       <FormFooter>
         <span />
         <SubmitButton
-          disabled={reason.trim().length < 3}
+          reason={reason.trim().length < 3 && "Write why, at least 3 letters."}
           label="Reverse expense"
         />
       </FormFooter>
@@ -4173,7 +4180,7 @@ function ManualTenantChargeForm({
         <FinancialFormCancel onClick={onClose} type="button" variant="outline">
           Cancel
         </FinancialFormCancel>
-        <SubmitButton label="Bill tenant" disabled={!invoiceContext.ready || rentBelongsOnRentBill} />
+        <SubmitButton label="Add charge" disabled={rentBelongsOnRentBill} reason={!rentBelongsOnRentBill && !invoiceContext.ready && "Choose a lease first."} />
       </FormFooter>
     </FinancialForm>
   );
@@ -4181,13 +4188,13 @@ function ManualTenantChargeForm({
 
 function getModalTitle(modal: ModalState) {
   if (modal.mode === "expense-cancel") return "Cancel expense";
-  if (modal.mode === "manual-charge") return "Bill tenant";
+  if (modal.mode === "manual-charge") return "Add charge";
   if (modal.mode === "rent-recovery") return "Generate missing rent";
   if (modal.mode === "invoice-details") return "Invoice details";
   if (modal.mode === "expense-details") return "Paid cost details";
   if (modal.mode === "owner-balance-details") return "Owner balance details";
   if (modal.mode === "payment") {
-    if (!modal.invoice || modal.canChooseAnother) return "Record tenant payment";
+    if (!modal.invoice || modal.canChooseAnother) return "Receive payment";
     return modal.invoice.collectionRoute === "through_ips"
       ? "Record payment"
       : "Confirm owner collection";
@@ -4268,8 +4275,8 @@ function getDrawerTitle(drawer: DrawerState) {
   }
   if (drawer.replacement) return "Edit expense";
   return drawer.initialResponsibility === "tenant"
-    ? "Record recoverable cost"
-    : "Record property expense";
+    ? "Add expense the tenant pays back"
+    : "Add expense";
 }
 
 function canReplaceExpense(submission: ExpenseSubmissionSummary, capabilities: Pick<FinanceOperationsScreenProps, "canSubmitExpense" | "canReverseExpense" | "canCorrectExpense" | "canApproveOwnExpense" | "currentUserId">) {

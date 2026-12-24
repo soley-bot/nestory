@@ -60,7 +60,7 @@ describe("OwnerBalanceLedger", () => {
     input.accounts = [{
       availableAmount: null, issueCodes: [], issueCount: 3, lastActivityDate: "2026-08-31",
       ownerLabel: "Nora Owner", ownerPersonId: ownerId, periodStatus: null, propertyId, propertyLabel: "Riverside",
-      remediationPath: null, withdrawalStatus: "blocked",
+      unitLabel: "A-01", remediationPath: null, withdrawalStatus: "blocked",
       ownerBalance: { amount: "-47.84", postedDue: "0.00", pendingCharges: "1731.71", pendingCount: 12 },
     }];
     render(<OwnerBalanceLedger canAllocate canCorrect canTransfer={false} data={input} organizationName="IPS" selectedMonth="2026-08" />);
@@ -163,7 +163,7 @@ describe("OwnerBalanceLedger", () => {
     const input: OwnerBalanceData = { ...data(), accountTotal: 1, accounts: [{
       availableAmount: canonicalizeSignedOwnerOpeningAmount("975.00"), issueCodes: [], issueCount: 0,
       lastActivityDate: "2026-08-28", lastActivityDetail: "sources=1", ownerLabel: "Nora Owner", ownerPersonId: ownerId,
-      periodStatus: "ready", propertyId, propertyLabel: "Riverside", remediationPath: null, withdrawalStatus: "available",
+      periodStatus: "ready", propertyId, propertyLabel: "Riverside", unitLabel: "A-01", remediationPath: null, withdrawalStatus: "available",
     }] };
     const view = (generation: number) => <FinancialWriteProvider organizationId="org" context={{ ...context, generation }}>
       <OwnerBalanceLedger canAllocate={false} canCorrect={false} canTransfer={false} data={input} organizationName="IPS" selectedMonth="2026-08" />
@@ -216,7 +216,7 @@ describe("OwnerBalanceLedger", () => {
       selectedPropertyId={propertyId} selectedOwnerPersonId={ownerId} selectedSourceLineId={selectedSourceLineId} />);
     const details = screen.getByText("Items to resolve").closest("details")!;
     expect(details.open).toBe(open);
-    expect(screen.queryByRole("button", { name: "Recheck and assign source" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Refresh and assign" })).toBeNull();
   });
 
   it("opens an authorized matching source without expanding a different month after navigation", () => {
@@ -251,7 +251,7 @@ describe("OwnerBalanceLedger", () => {
       month: "2025-12", view: "summary", propertyId, ownerPersonId: ownerId, sourceLineId: sourceId,
     });
     expect(target.hash).toBe(`#owner-source-${originalType}-${sourceId}`);
-    const form = within(row).getByRole("button", { name: "Recheck and assign source" }).closest("form")!;
+    const form = within(row).getByRole("button", { name: "Refresh and assign" }).closest("form")!;
     expect(new FormData(form).get("sourceType")).toBe("reversal");
     expect(new FormData(form).get("sourceLineId")).toBe(sourceLineId);
     expect(within(row).getByText("Assign the original deposit first, then recheck this reversal.")).toBeTruthy();
@@ -259,7 +259,7 @@ describe("OwnerBalanceLedger", () => {
     rerender(<OwnerBalanceLedger {...props} canAllocate={false} />);
     expect(within(screen.getByTestId(`owner-remediation-${sourceLineId}`))
       .getByRole("link", { name: /Review original/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Recheck and assign source" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Refresh and assign" })).toBeNull();
 
     const original = { ...input.queue[0], sourceType: originalType, sourceLineId: sourceId,
       eventDate: "2025-12-15", remediationCode: null, remediationDetail: null, allocationState: "pending" };
@@ -275,8 +275,8 @@ describe("OwnerBalanceLedger", () => {
     }] }} />);
     const blockedOriginal = screen.getByTestId(`owner-remediation-${sourceId}`);
     expect(within(blockedOriginal).getByText("Original month is closed.")).toBeTruthy();
-    expect(within(blockedOriginal).getByText("Correct the source prerequisite, then recheck its assignment.")).toBeTruthy();
-    expect(new FormData(within(blockedOriginal).getByRole("button", { name: "Recheck and assign source" }).closest("form")!).get("sourceType")).toBe(originalType);
+    expect(within(blockedOriginal).getByText("Correct the entry it depends on, then refresh.")).toBeTruthy();
+    expect(new FormData(within(blockedOriginal).getByRole("button", { name: "Refresh and assign" }).closest("form")!).get("sourceType")).toBe(originalType);
   });
 
   it.each([null, { original_source_type: "owner_distribution" }, {
@@ -336,7 +336,7 @@ describe("OwnerBalanceLedger", () => {
       availableAmount: canonicalizeSignedOwnerOpeningAmount("975.00"), issueCodes: [], issueCount: 0,
       lastActivityDate, lastActivityDetail: null,
       ownerLabel: "Nora Owner", ownerPersonId: ownerId, periodStatus: "ready",
-      propertyId, propertyLabel: "Riverside", remediationPath: null,
+      propertyId, propertyLabel: "Riverside", unitLabel: "A-01", remediationPath: null,
       withdrawalStatus: "available",
     }];
     input.accountTotal = 1;
@@ -366,7 +366,7 @@ describe("OwnerBalanceLedger", () => {
     const input = data(); input.queue[0] = { ...input.queue[0], remediationCode: "source_fingerprint_drift", remediationDetail: null };
     vi.mocked(assignReportSourceAction).mockResolvedValueOnce({ status: "success" });
     render(<OwnerBalanceLedger canAllocate canCorrect={false} canTransfer={false} data={input} organizationName="IPS" selectedMonth="2026-08" selectedPropertyId={propertyId} selectedOwnerPersonId={ownerId} />);
-    await user.click(screen.getByRole("button", { name: "Recheck and assign source" }));
+    await user.click(screen.getByRole("button", { name: "Refresh and assign" }));
     expect(vi.mocked(assignReportSourceAction).mock.calls.at(-1)?.[0].get("sourceLineId")).toBe(sourceLineId);
     await screen.findByText(/Saved/);
   });
@@ -377,7 +377,7 @@ describe("OwnerBalanceLedger", () => {
       availableAmount: null, issueCodes: ["owner_roster_missing"], issueCount: 1,
       lastActivityDate: "2026-08-28", lastActivityDetail: "sources=1",
       ownerLabel: "Nora Owner", ownerPersonId: ownerId, periodStatus: "blocked",
-      propertyId, propertyLabel: "Riverside", remediationPath: `/properties/${propertyId}`,
+      propertyId, propertyLabel: "Riverside", unitLabel: "A-01", remediationPath: `/properties/${propertyId}`,
       withdrawalStatus: "blocked",
     }];
     input.accountTotal = 1;
@@ -460,7 +460,7 @@ describe("OwnerBalanceLedger", () => {
       availableAmount: null, issueCodes: ["owner_roster_missing"], issueCount: 1,
       lastActivityDate: "2026-08-28", lastActivityDetail: "sources=1",
       ownerLabel: "Nora Owner", ownerPersonId: ownerId, periodStatus: "stale",
-      propertyId, propertyLabel: "Riverside", remediationPath: `/properties/${propertyId}`,
+      propertyId, propertyLabel: "Riverside", unitLabel: "A-01", remediationPath: `/properties/${propertyId}`,
       withdrawalStatus: "stale",
     }];
     registerData.accountTotal = 1;
@@ -508,7 +508,7 @@ describe("OwnerBalanceLedger", () => {
     expect(within(period).getByText("2026-08-31T00:00:00Z")).toBeTruthy();
 
     const capacity = screen.getByTestId("owner-withdrawal-capacity");
-    expect(within(capacity).getByText("Available to distribute")).toBeTruthy();
+    expect(within(capacity).getByText("Ready to pay")).toBeTruthy();
     expect(within(capacity).getByText("USD 900,719,925,374.09")).toBeTruthy();
     expect(within(capacity).getByText(/As of 2026-08-31/)).toBeTruthy();
     expect(
@@ -520,7 +520,7 @@ describe("OwnerBalanceLedger", () => {
     expect(
       within(source).getByText(/Ownership at event 100.000%/),
     ).toBeTruthy();
-    expect(within(source).getByText("Source fingerprint")).toBeTruthy();
+    expect(within(source).getByText("Check code")).toBeTruthy();
     expect(within(source).getByText("b".repeat(64))).toBeTruthy();
     expect(
       within(source).getByText("Owner funds held by IPS +USD 100.01"),
@@ -568,6 +568,7 @@ describe("OwnerBalanceLedger", () => {
               propertyId,
               propertyLabel: "Riverside — RS-01",
               remediationPath: `/properties/${propertyId}`,
+              unitLabel: "A-01",
               withdrawalStatus: "stale",
             },
           ],
@@ -587,7 +588,8 @@ describe("OwnerBalanceLedger", () => {
     const register = screen.getByRole("table", { name: "Owner account register" });
     expect(screen.queryByText(/Open an account (for balances|to view its saved statements)/)).toBeNull();
     expect(within(register).getByRole("columnheader", { name: "Owner" })).toBeTruthy();
-    expect(within(register).getByRole("columnheader", { name: "Property" })).toBeTruthy();
+    expect(within(register).getAllByRole("columnheader")[0].textContent).toBe("Unit");
+    expect(within(register).getByRole("rowheader", { name: "A-01" })).toBeTruthy();
     expect(within(register).getByRole("columnheader", { name: "Available" })).toBeTruthy();
     expect(within(register).getByRole("columnheader", { name: "Status" })).toBeTruthy();
     expect(within(register).getByRole("columnheader", { name: "Issues" })).toBeTruthy();
@@ -595,7 +597,7 @@ describe("OwnerBalanceLedger", () => {
     expect(within(register).getByRole("columnheader", { name: "Next action" })).toBeTruthy();
 
     const account = within(register)
-      .getByRole("rowheader", { name: "Nora Owner" })
+      .getByRole("rowheader", { name: "A-01" })
       .closest("tr")!;
     expect(within(account).getByText("Action required")).toBeTruthy();
     expect(within(account).getByText("High priority")).toBeTruthy();
@@ -825,7 +827,7 @@ describe("OwnerBalanceLedger", () => {
       availableAmount: withdrawalStatus === "available" ? "975.00" : null,
       issueCodes: [], issueCount: 0, lastActivityDate: "2026-08-31", lastActivityDetail: null,
       ownerLabel: "Nora Owner", ownerPersonId: ownerId, periodStatus: "ready",
-      propertyId, propertyLabel: "Riverside", remediationPath: null, withdrawalStatus,
+      propertyId, propertyLabel: "Riverside", unitLabel: "A-01", remediationPath: null, withdrawalStatus,
     }] as OwnerBalanceData["accounts"];
     input.accountTotal = 1;
     render(<OwnerBalanceLedger canAllocate={false} canCorrect={false} canTransfer={false}

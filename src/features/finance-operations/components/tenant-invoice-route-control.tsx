@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialForm } from "@/lib/finance/financial-write-provider";
 
@@ -119,7 +120,7 @@ function RouteForm({
       {state.status === "error" ? <p role="alert" className="text-sm text-destructive">{state.message}</p> : null}
       <div className="flex justify-end gap-2 border-t pt-3">
         <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={pending || reason.trim().length < 8}>{pending ? "Saving..." : "Save change"}</Button>
+        <ReasonButton type="submit" disabled={pending} reason={!pending && reason.trim().length < 8 && "Write why, at least 8 letters."}>{pending ? "Saving..." : "Save change"}</ReasonButton>
       </div>
     </FinancialForm>
   );

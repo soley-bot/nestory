@@ -16,10 +16,10 @@ vi.mock("@/features/photos/data/photos", () => ({
   getAssetPhotosForScope: vi.fn(),
 }));
 
-function fixture({ empty = false, error = false, properties = false, wait = Promise.resolve() } = {}) {
+function fixture({ empty = false, error = false, paddedIds = false, properties = false, wait = Promise.resolve() } = {}) {
   const reads: { table: string; filters: [string, unknown][]; ids: string[]; range?: number[]; rows?: number }[] = [];
   const rows = Array.from({ length: empty ? 0 : 120 }, (_, index) => ({
-    id: `unit-${index}`, property_id: "property-1", unit_number: String(index),
+    id: `unit-${paddedIds ? String(index).padStart(3, "0") : index}`, property_id: "property-1", unit_number: String(index),
     status: index % 2 ? "occupied" : "vacant", archived_at: null,
     current_rent_amount: null, current_rent_currency: "USD", floor: null,
     size_sqm: null, bedroom_count: null, bathroom_count: null,
@@ -65,7 +65,7 @@ describe("visible list loading", () => {
     for (const size of [50, 10]) {
       const stub = fixture();
       vi.mocked(createSupabaseServerClient).mockResolvedValue(stub.client);
-      const result = await getUnitsScreenData("synthetic-org", size === 50 ? parseUnitSearchParams({ pageSize: "50" }) : parseUnitSearchParams({}));
+      const result = await getUnitsScreenData("synthetic-org", size === 50 ? parseUnitSearchParams({ pageSize: "50", sort: "property_asc" }) : parseUnitSearchParams({ sort: "property_asc" }));
       expect(result.units).toHaveLength(size);
       expect(result.pagination.totalCount).toBe(120);
       expect(stub.reads[0].range).toEqual([0, size - 1]);
@@ -94,16 +94,27 @@ describe("visible list loading", () => {
   it("keeps filtered totals, page bounds and relationship scope", async () => {
     const stub = fixture();
     vi.mocked(createSupabaseServerClient).mockResolvedValue(stub.client);
-    const result = await getUnitsScreenData("synthetic-org", parseUnitSearchParams({ status: "vacant", page: "2" }));
+    const result = await getUnitsScreenData("synthetic-org", parseUnitSearchParams({ status: "vacant", page: "2", sort: "property_asc" }));
     expect(result.pagination).toMatchObject({ page: 2, from: 11, to: 20, totalCount: 60, totalPages: 6 });
     expect(result.units.map(row => row.id)).toEqual(Array.from({ length: 10 }, (_, index) => `unit-${20 + index * 2}`));
     expect(stub.reads[0].range).toEqual([10, 19]);
   });
 
+  it("lists units in the order staff read them by default and loads details for one page only", async () => {
+    const stub = fixture({ paddedIds: true });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(stub.client);
+    const result = await getUnitsScreenData("synthetic-org", parseUnitSearchParams({ page: "2" }));
+    expect(result.units.map(row => row.unitNumber)).toEqual(Array.from({ length: 10 }, (_, index) => String(index + 10)));
+    expect(result.pagination).toMatchObject({ page: 2, totalCount: 120 });
+    const relations = stub.reads.filter(read => read.ids.length);
+    expect(relations.length).toBeGreaterThan(0);
+    expect(relations.every(read => read.ids.length === 10)).toBe(true);
+  });
+
   it("does no relationship reads for an empty result", async () => {
     const stub = fixture({ empty: true });
     vi.mocked(createSupabaseServerClient).mockResolvedValue(stub.client);
-    const result = await getUnitsScreenData("synthetic-org");
+    const result = await getUnitsScreenData("synthetic-org", parseUnitSearchParams({ sort: "property_asc" }));
     expect(result.units).toEqual([]);
     expect(result.pagination).toMatchObject({ from: 0, to: 0, totalCount: 0 });
     expect(stub.reads).toHaveLength(1);
@@ -111,19 +122,19 @@ describe("visible list loading", () => {
 
   it("propagates errors and allows a fresh retry", async () => {
     vi.mocked(createSupabaseServerClient).mockResolvedValue(fixture({ error: true }).client);
-    await expect(getUnitsScreenData("synthetic-org")).rejects.toThrow("Synthetic failure");
+    await expect(getUnitsScreenData("synthetic-org", parseUnitSearchParams({ sort: "property_asc" }))).rejects.toThrow("Synthetic failure");
     vi.mocked(createSupabaseServerClient).mockResolvedValue(fixture().client);
-    expect((await getUnitsScreenData("synthetic-org")).units).toHaveLength(10);
+    expect((await getUnitsScreenData("synthetic-org", parseUnitSearchParams({ sort: "property_asc" }))).units).toHaveLength(10);
   });
 
   it("keeps pending and newer filtered requests independent when the older result finishes last", async () => {
     let release!: () => void;
     const wait = new Promise<void>(resolve => { release = resolve; });
     vi.mocked(createSupabaseServerClient).mockResolvedValueOnce(fixture({ wait }).client).mockResolvedValueOnce(fixture().client);
-    const oldRequest = getUnitsScreenData("synthetic-org");
+    const oldRequest = getUnitsScreenData("synthetic-org", parseUnitSearchParams({ sort: "property_asc" }));
     let settled = false;
     void oldRequest.then(() => { settled = true; });
-    const newer = await getUnitsScreenData("synthetic-org", parseUnitSearchParams({ status: "occupied" }));
+    const newer = await getUnitsScreenData("synthetic-org", parseUnitSearchParams({ status: "occupied", sort: "property_asc" }));
     expect(settled).toBe(false);
     expect(newer.pagination.totalCount).toBe(60);
     release();

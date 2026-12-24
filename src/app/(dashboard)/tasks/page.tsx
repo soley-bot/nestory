@@ -85,7 +85,7 @@ function UnlinkedMemberTasksState() {
         <section className="max-w-2xl rounded-md border border-border bg-card p-5">
           <h2 className="text-base font-semibold">Staff profile link required</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Ask your manager to link your login to your staff profile before assigned maintenance work can appear here.
+            Your login is not linked to your staff profile yet. An admin can link it in Settings, then Access. Your jobs show here after that.
           </p>
           <Link
             className="mt-4 inline-flex h-8 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted"

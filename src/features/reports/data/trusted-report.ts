@@ -54,7 +54,7 @@ import type {
 
 export const REPORT_OPTIONS: Array<{ label: string; value: ReportKind }> = [
   { label: "Owner activity", value: "monthly-owner-activity" },
-  { label: "Monthly Unit Profit & Loss", value: "unit-profit-loss" },
+  { label: "Profit & loss", value: "unit-profit-loss" },
 ];
 
 const reportLeaseSelect =
@@ -277,7 +277,7 @@ function invalidReportScope(viewQuery: ReportsViewQuery): TrustedReport {
     kind: viewQuery.report, title: "Report", columns: [], rows: [], summary: [],
     description: "", emptyTitle: "Choose a valid report scope", emptyDescription: "",
     exportFilenameBase: viewQuery.report, generatedAt: new Date().toISOString(),
-    periodLabel: "", scopeLabel: "Selected scope", totalsTraceLabel: "",
+    periodLabel: "", scopeLabel: "What you selected", totalsTraceLabel: "",
     scopeValidation: { code: "invalid_report_scope", message },
     exportValidation: { code: "invalid_report_scope", message, status: 400 },
   };
@@ -312,7 +312,7 @@ export async function getTrustedReport(options: TrustedReportOptions): Promise<T
       kind: options.viewQuery.report, title: "Report unavailable", columns: [], rows: [], summary: [],
       description: message, emptyTitle: "Report unavailable", emptyDescription: message,
       exportFilenameBase: options.viewQuery.report, generatedAt: new Date().toISOString(),
-      periodLabel: options.viewQuery.month, scopeLabel: "Selected scope", totalsTraceLabel: "",
+      periodLabel: options.viewQuery.month, scopeLabel: "What you selected", totalsTraceLabel: "",
       exportValidation: { code: "financial_context_changed", message, status: 409 },
       scopeValidation: { code: "financial_context_changed", message },
     };
@@ -324,7 +324,7 @@ function invalidReportRange(viewQuery: ReportsViewQuery, error: unknown): Truste
   return {
     kind: viewQuery.report, title: "Report", columns: [], rows: [], summary: [],
     description: "", emptyTitle: "Choose a valid date range", emptyDescription: "", exportFilenameBase: viewQuery.report,
-    generatedAt: new Date().toISOString(), periodLabel: "", scopeLabel: "Selected scope", totalsTraceLabel: "",
+    generatedAt: new Date().toISOString(), periodLabel: "", scopeLabel: "What you selected", totalsTraceLabel: "",
     exportValidation: { code: "invalid_report_range", message, status: 400 },
     scopeValidation: { code: "invalid_report_range", message },
   };
@@ -352,11 +352,11 @@ async function loadTrustedReport({
       return applyReportPresentation(report, viewQuery);
     } catch (error) {
       console.error("Report source loading failed", { report: viewQuery.report, error });
-      const message = "We could not load all records. Try again or choose a smaller date range and property scope.";
+      const message = "We could not load all records. Try again or choose a shorter period or one property.";
       return {
         kind: viewQuery.report, title: "Report", columns: [], rows: [], summary: [],
         description: "", emptyTitle: "Report unavailable", emptyDescription: message, exportFilenameBase: viewQuery.report,
-        generatedAt: new Date().toISOString(), periodLabel: "", scopeLabel: "Selected scope", totalsTraceLabel: "",
+        generatedAt: new Date().toISOString(), periodLabel: "", scopeLabel: "What you selected", totalsTraceLabel: "",
         exportValidation: { code: "report_source_unavailable", message, status: 409 },
         scopeValidation: { code: "report_source_unavailable", message },
       };
@@ -373,7 +373,7 @@ async function loadTrustedReport({
         kind: viewQuery.report, title: "Monthly billing needs review", description: message,
         columns: [{ key: "property", label: "Property" }, { key: "tenant", label: "Tenant" }, { key: "issue", label: "Required action" }],
         rows: gaps, summary: [], generatedAt: new Date().toISOString(), periodLabel: viewQuery.month,
-        scopeLabel: "Selected scope", exportFilenameBase: viewQuery.report, totalsTraceLabel: "Financial totals are unavailable until monthly billing is complete.",
+        scopeLabel: "What you selected", exportFilenameBase: viewQuery.report, totalsTraceLabel: "Financial totals are unavailable until monthly billing is complete.",
         emptyTitle: "Monthly billing needs review", emptyDescription: message,
         exportValidation: { code: "monthly_rent_incomplete", message, status: 409 },
       };
@@ -497,8 +497,8 @@ async function loadTrustedReport({
       viewQuery,
     });
     report.unitProfitLossFunding = await loadProfitLossFunding({ supabase, organizationId, financeContext, propertyIds, viewQuery, period });
-    report.summary = report.summary.map(metric => metric.label === "Net income" ? { ...metric, label: "Net operating income" } : metric);
-    report.columns = report.columns.map(column => column.key === "netIncome" ? { ...column, label: "Net operating income" } : column);
+    report.summary = report.summary.map(metric => metric.label === "Net income" ? { ...metric, label: "Profit" } : metric);
+    report.columns = report.columns.map(column => column.key === "netIncome" ? { ...column, label: "Profit" } : column);
     return report;
   }
 
@@ -816,7 +816,7 @@ function buildUnitPerformanceReport(context: ReportContext): TrustedReport {
   return baseReport(context, {
     columns: moneyColumns(["property", "unit", "income", "expenses", "noi", "maintenance", "documents"]),
     description:
-      "Unit-level income, expenses, NOI, maintenance costs, and evidence counts for the selected month.",
+      "Unit-level income, expenses, profit, maintenance costs, and file counts for the selected month.",
     emptyDescription: "Add units or ledger entries for the selected period.",
     emptyTitle: "No unit performance rows",
     exportFilenameBase: "unit-performance",
@@ -1029,7 +1029,7 @@ function buildUnitProfitLossReport(context: ReportContext): TrustedReport {
       ),
       metric("Scopes", String(rows.length), "Unit and property-level rows", rows.length),
     ],
-    title: "Monthly Unit Profit & Loss",
+    title: "Profit & loss",
     totalsTraceLabel: `Totals trace to ${recognizedEvents.length} recognized owner event${recognizedEvents.length === 1 ? "" : "s"} in ${context.periodLabel}, including ${propertyLevelCount} property-level event${propertyLevelCount === 1 ? "" : "s"}. Tenant settlements, Ledger rows, and tenant-recharge company costs are not recognition sources.`,
     unitProfitLossBasisNote: context.pilotMonthlyProfitLoss ? pilotProfitLossBasisNote : undefined,
     unitProfitLossDetailScope:
@@ -1103,7 +1103,7 @@ function buildPropertyPerformanceReport(context: ReportContext): TrustedReport {
   return baseReport(context, {
     columns: moneyColumns(["property", "occupancy", "income", "expenses", "noi", "maintenance", "risk"]),
     description:
-      "Property-level occupancy, income, expenses, NOI, maintenance, and missing operating-record risks.",
+      "Property-level occupancy, income, expenses, profit, maintenance, and missing operating-record risks.",
     emptyDescription: "Add active properties or adjust the property filter.",
     emptyTitle: "No property performance rows",
     exportFilenameBase: "property-performance",
@@ -1232,7 +1232,7 @@ function buildLeaseExpiryReport(context: ReportContext): TrustedReport {
         rows.length,
       ),
       metric("Period", context.periodLabel, "Lease end-date window", rows.length),
-      metric("Properties", String(context.properties.length), "Properties in scope", context.properties.length),
+      metric("Properties", String(context.properties.length), "Properties", context.properties.length),
     ],
     title: "Lease Expiry",
     totalsTraceLabel: `Expiry counts trace directly to ${rows.length} lease rows.`,
@@ -1310,7 +1310,7 @@ function buildVacancyRiskReport(context: ReportContext): TrustedReport {
         rows.length,
       ),
       metric(
-        "Missing evidence",
+        "Missing files",
         String(rows.filter((row) => row.cells.documents === "0").length),
         "Rows with no unit-linked documents",
         rows.length,
@@ -1453,8 +1453,8 @@ function buildMissingDataReport(context: ReportContext): TrustedReport {
     if (documents.length === 0) {
       rows.push(missingDataRow({
         href: buildDocumentCreateHref(unit),
-        issue: "Missing unit evidence",
-        nextAction: "Attach lease, inspection, handover, or repair evidence.",
+        issue: "Units with no files",
+        nextAction: "Attach lease, inspection, handover, or repair files.",
         record: unitLabel(unit),
         rowId: `unit-docs-${unit.id}`,
         source: unitSource(unit),
@@ -1482,8 +1482,8 @@ function buildMissingDataReport(context: ReportContext): TrustedReport {
       column("nextAction", "Next action"),
     ],
     description:
-      "Operational cleanup queue for missing owners, rent, active leases, tenant links, and evidence.",
-    emptyDescription: "The current scope has the basic links needed for reporting.",
+      "Operational cleanup queue for missing owners, rent, active leases, tenants, and files.",
+    emptyDescription: "Nothing is missing for these reports.",
     emptyTitle: "No missing data found",
     exportFilenameBase: "missing-data",
     kind: "missing-data",
@@ -1503,14 +1503,14 @@ function buildMissingDataReport(context: ReportContext): TrustedReport {
         rows.length,
       ),
       metric(
-        "Evidence gaps",
+        "Missing files",
         String(rows.filter((row) => row.cells.issue.includes("evidence")).length),
         "Records missing documents",
         rows.length,
       ),
     ],
-    title: "Record Readiness",
-    totalsTraceLabel: `Missing-data rows trace to property, unit, and lease source records.`,
+    title: "Missing details",
+    totalsTraceLabel: `Missing-data rows trace to property, unit, and lease records.`,
   });
 }
 
@@ -1687,7 +1687,7 @@ function financialSummary(
       expenseSourceCount,
     ),
     metric(
-      "NOI",
+      "Profit",
       moneyFromUsd(incomeUsd - expenseUsd, context),
       "Income less expenses",
       ledgerSourceCount,
@@ -1723,7 +1723,7 @@ function moneyColumns(keys: string[]) {
         income: "Income",
         maintenance: "Maintenance",
         net: "Net",
-        noi: "NOI",
+        noi: "Profit",
         occupancy: "Occupancy",
         owner: "Owner",
         ownership: "Ownership",
@@ -1862,7 +1862,7 @@ function getUnitRisks(unit: UnitRow, lease: LeaseRow | undefined, docs: Document
   }
 
   if (docs.length === 0) {
-    risks.push("Evidence missing");
+    risks.push("No files");
   }
 
   return risks;

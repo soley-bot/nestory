@@ -199,10 +199,10 @@ function OwnerExpenseTransactionForm({
     <RecordForm
       action={action}
       allowSaveWhenClean={false}
-      ariaLabel="Record property expense form"
+      ariaLabel="Add expense form"
       onCancel={onClose}
       pending={pending}
-      saveLabel={replacement ? "Save changes" : posting ? "Post expense" : "Submit for review"}
+      saveLabel={replacement ? "Save changes" : posting ? "Save expense" : "Send for approval"}
       savingLabel={replacement ? "Saving expense" : posting ? "Posting expense" : "Submitting expense"}
       state={state}
     >
@@ -488,7 +488,7 @@ function OwnerExpenseTransactionForm({
             <dt>{tenantCorrection ? "Charge on tenant invoice" : "Cost charged to owner"}</dt><dd className="font-medium tabular-nums">{formatMoneyDisplay(chargedTotal).primary}</dd>
           </div>
         </dl>
-        {tenantCorrection ? <p className="text-xs text-muted-foreground">The corrected cost and markup remain charged to the original tenant invoice. Existing settlements must be reconciled before correction.</p> : <details className="text-xs text-muted-foreground">
+        {tenantCorrection ? <p className="text-xs text-muted-foreground">The corrected cost and markup remain charged to the original tenant invoice. If it was already paid, undo the payment first.</p> : <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer py-1 focus-visible:outline-2 focus-visible:outline-ring">How owner cash is applied</summary>
           <p className="mt-1">Available owner cash is applied; the remainder is due from the owner.</p>
         </details>}
@@ -602,8 +602,8 @@ function SingleLineExpenseForm({
   const expenseAmount = Number(cost || 0);
   const expenseFormLabel =
     effectiveResponsibility === "tenant"
-      ? "Record recoverable cost form"
-      : "Record property expense form";
+      ? "Add expense the tenant pays back form"
+      : "Add expense form";
   useSuccess(state, onSuccess);
   return (
     <RecordForm
@@ -624,7 +624,7 @@ function SingleLineExpenseForm({
       saveLabel={
         effectiveResponsibility === "tenant" && !tenantInvoiceId
           ? "Choose invoice first"
-          : posting ? "Post expense" : "Submit for review"
+          : posting ? "Save expense" : "Send for approval"
       }
       savingLabel={posting ? "Posting expense" : "Submitting expense"}
       state={state}
@@ -857,7 +857,7 @@ function SingleLineExpenseForm({
               <div className="space-y-1 text-sm sm:col-span-2">
                 <p>No open invoice for this property and unit.</p>
                 <Link className="font-medium text-primary underline-offset-2 hover:underline" href="/rent-income">
-                  Open Rent &amp; collections
+                  Open Rent
                 </Link>
               </div>
             ) : null}

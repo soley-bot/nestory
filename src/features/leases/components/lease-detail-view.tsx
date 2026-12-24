@@ -365,9 +365,9 @@ function LeaseRentAndDeposit({
           {permissions.canChangeTerms &&
           !lease.isArchived &&
           ["active", "notice_given"].includes(lease.statusValue) &&
-          currentBillingRule ? (
+          (currentBillingRule || lease.billingRules.length === 0) ? (
             <Button onClick={onChangeBillingRules} variant="outline">
-              Change rules
+              {currentBillingRule ? "Change rules" : "Set billing rules"}
             </Button>
           ) : null}
         </div>
@@ -378,7 +378,7 @@ function LeaseRentAndDeposit({
               rule={currentBillingRule}
             />
           ) : (
-            <EmptyLine label="No complete lease-owned billing rule." />
+            <EmptyLine label="No billing rules yet. Rent is not created until you set them." />
           )}
           {scheduledBillingRules.map((rule) => (
             <BillingRuleRow
@@ -584,12 +584,11 @@ function LeaseOccupancy({
                 required
               />
             </Field>
-            <Field label="How was move-in confirmed?">
+            <Field label="How was move-in confirmed? (optional)">
               <Input
                 aria-label="Move-in confirmation note"
                 name="reason"
                 placeholder="Inspection, tenant confirmation, or handover note"
-                required
               />
             </Field>
             <ActionMessage
@@ -788,7 +787,7 @@ function getTermStatusLabel(status: LeaseSummary["terms"][number]["status"]) {
 
 function getMoveInConfirmation(actualLabel: string, residentLabel: string) {
   if (actualLabel === "Not recorded") return "Not confirmed";
-  if (residentLabel === "Resident evidence missing") {
+  if (residentLabel === "No residents added") {
     return "Resident needs confirmation";
   }
 

@@ -4,6 +4,7 @@ import { FinancialReportBoundary } from "@/lib/finance/financial-write-provider"
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Plus } from "lucide-react";
 import { PaginationControls } from "@/components/data/pagination-controls";
 import {
   getInitialRecordId,
@@ -13,12 +14,16 @@ import { WorkspacePage } from "@/components/layout/workspace-page";
 import {
   WorkspaceSplitView,
 } from "@/components/layout/workspace-split-view";
+import { Button } from "@/components/ui/button";
 import { ConsequencePanel } from "@/components/ui/consequence-panel";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SideDrawer } from "@/components/ui/side-drawer";
 import { useRegisterSearch } from "@/components/ui/use-register-search";
+import { AddLeasePanel } from "@/features/leases/components/add-lease-panel";
 import { LeaseFilters } from "@/features/leases/components/lease-filters";
 import { LeaseInspector } from "@/features/leases/components/lease-inspector";
 import { LeasesTable } from "@/features/leases/components/leases-table";
+import type { LeaseStartPlace } from "@/features/leases/data/lease-start-places";
 import { buildLeaseRecordHref } from "@/features/leases/lease-detail-route";
 import type {
   LeasePagination,
@@ -34,6 +39,9 @@ const leaseMonthFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 type LeaseScreenProps = {
+  canAddRental?: boolean;
+  /** Free units to choose from. Present only while "Add lease" is open. */
+  leaseStartPlaces?: LeaseStartPlace[];
   financialGeneration?: number;
   canPrepare?: boolean;
   initialLeaseId?: string;
@@ -45,6 +53,9 @@ type LeaseScreenProps = {
 };
 
 export function LeaseScreen({
+  canAddRental = false,
+  canPrepare = false,
+  leaseStartPlaces,
   financialGeneration,
   initialLeaseId,
   leases,
@@ -111,18 +122,13 @@ export function LeaseScreen({
     router.replace(buildLeaseRecordHref({ leaseId: focusedLeaseId }), { scroll: false });
   }, [focusedLeaseId, router, searchParams]);
 
-  useEffect(() => {
-    if (searchParams.get("action") !== "create") {
-      return;
-    }
-
-    const tenantPersonId = searchParams.get("tenantPersonId");
-    const params = new URLSearchParams({ notice: "choose-lease-context" });
-    if (tenantPersonId) params.set("tenantPersonId", tenantPersonId);
-    router.replace(`/properties?${params}`, {
-      scroll: false,
-    });
-  }, [router, searchParams]);
+  const actionHref = (action: "create" | null) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("action");
+    params.delete("tenantPersonId");
+    if (action) params.set("action", action);
+    return params.size > 0 ? `${pathname}?${params}` : pathname;
+  };
 
   const hasFilters = hasActiveLeaseFilters(viewQuery);
   const leaseList = (
@@ -179,11 +185,25 @@ export function LeaseScreen({
 
   return (
     <WorkspacePage
+      actions={canPrepare || canAddRental ? (
+        <>
+          {canAddRental ? (
+            <Button asChild variant="outline">
+              <Link href="/properties/setup" prefetch={false}>New rental</Link>
+            </Button>
+          ) : null}
+          {canPrepare ? (
+            <Button asChild variant="default">
+              <Link href={actionHref("create")} prefetch={false} scroll={false}>
+                <Plus size={15} />
+                Add lease
+              </Link>
+            </Button>
+          ) : null}
+        </>
+      ) : undefined}
       context={
-        <span className="inline-flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span>{pagination.totalCount} {pagination.totalCount === 1 ? "record" : "records"}</span>
-          <span>Create leases from a Property or Unit record.</span>
-        </span>
+        `${pagination.totalCount} ${pagination.totalCount === 1 ? "lease" : "leases"}`
       }
       contextHref="/leases"
       headerClassName="py-3 lg:py-3"
@@ -240,6 +260,19 @@ export function LeaseScreen({
       </FinancialReportBoundary>
       </div>
 
+      {canPrepare && leaseStartPlaces ? (
+        <SideDrawer
+          onClose={() => router.replace(actionHref(null), { scroll: false })}
+          open
+          title="Add lease: choose the unit"
+        >
+          <AddLeasePanel
+            canAddRental={canAddRental}
+            places={leaseStartPlaces}
+            tenantPersonId={searchParams.get("tenantPersonId")}
+          />
+        </SideDrawer>
+      ) : null}
     </WorkspacePage>
   );
 }
@@ -356,7 +389,7 @@ function getLeaseReviewContext(
     return {
       countLabel: `with ${viewQuery.status.replace("_", " ")} status`,
       description: "Showing leases filtered by operational status.",
-      nextStep: "The register is scoped to this lifecycle state.",
+      nextStep: "The list shows only this status.",
     };
   }
 

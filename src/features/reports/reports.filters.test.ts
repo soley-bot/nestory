@@ -32,7 +32,7 @@ describe("report search params", () => {
     expect(query.month).toMatch(/^\d{4}-\d{2}$/);
   });
 
-  it("keeps Unit P&L and its deep-linked unit scope", () => {
+  it("keeps Profit & loss and its deep-linked unit scope", () => {
     const unitId = "8b3a08d2-0898-4de3-9495-994eaf7a08dc";
 
     expect(

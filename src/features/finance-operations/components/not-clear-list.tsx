@@ -18,7 +18,7 @@ import { formatMoneyDisplay } from "@/lib/money/format";
  * mark it clear, or open the entry to fix anything else.
  */
 export function NotClearList({
-  description = "Mark as clear only closes the question. If you’re unsure, leave it open.",
+  description = "Mark as checked only closes the question. If you’re unsure, leave it open.",
   entries,
   canApplyRetainedDeposit = false,
   canCorrectMoveOut = false,
@@ -111,7 +111,7 @@ function NotClearRow({ entry, canCorrectMoveOut, canApplyRetainedDeposit, onAppl
           {entry.dayUnknown && day ? (
             <Button disabled={pending} size="sm" type="submit">Save day</Button>
           ) : (
-            <Button disabled={pending} size="sm" type="submit" variant="outline">Mark as clear</Button>
+            <Button disabled={pending} size="sm" type="submit" variant="outline">Mark as checked</Button>
           )}
           {entry.fixHref ? (
             <Link className="text-sm font-medium text-primary underline-offset-2 hover:underline" href={entry.fixHref}>
@@ -131,7 +131,7 @@ export function reviewHint(entry: Pick<NotClearEntry, "sourceType" | "entryLabel
   if (entry.dayUnknown) return "Check the actual date, then save it.";
   switch (entry.sourceType) {
     case "lease_deposit_event":
-      if (entry.entryLabel === "Deposit kept") return "Already credited or nothing due? Mark as clear.";
+      if (entry.entryLabel === "Deposit kept") return "Already credited or nothing due? Mark as checked.";
       if (entry.entryLabel === "Deposit received") return "Check the receipt date. Don’t enter the deposit again.";
       return "Check the refund or rent payment against the deposit history.";
     case "tenant_invoice_payment": return "Check payment history before entering anything.";

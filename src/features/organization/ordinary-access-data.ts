@@ -19,6 +19,6 @@ export async function getOrdinaryAccessReadiness(
   }
   return {
     kind: "unavailable",
-    message: "Staff access readiness could not be loaded. Refresh to try again.",
+    message: "The staff access check could not be loaded. Refresh the page.",
   };
 }

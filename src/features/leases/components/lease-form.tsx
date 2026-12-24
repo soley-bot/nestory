@@ -57,6 +57,7 @@ const paymentFrequencyOptions: {
 type LeaseFormProps = {
   billingFormConfig?: LeaseBillingFormConfig;
   canRecordDepositReceipt?: boolean;
+  canStart?: boolean;
   createContext?: LeaseCreateContext;
   initialValues?: LeaseFormInitialValues;
   initialStatus?: LeaseStatusValue;
@@ -66,7 +67,6 @@ type LeaseFormProps = {
   onClose: () => void;
   onSuccess?: (message: string, leaseId?: string) => void;
   properties: LeasePropertyOption[];
-  setupMode?: boolean;
   returnTo?: string;
   tenants: LeaseTenantOption[];
   units: LeaseUnitOption[];
@@ -84,6 +84,7 @@ type LeaseCreateStepError = {
 export function LeaseForm({
   billingFormConfig,
   canRecordDepositReceipt = false,
+  canStart = false,
   createContext,
   initialValues,
   initialStatus,
@@ -92,7 +93,6 @@ export function LeaseForm({
   mode = "create",
   onClose,
   onSuccess,
-  setupMode = false,
   returnTo,
   tenants,
 }: LeaseFormProps) {
@@ -158,9 +158,8 @@ export function LeaseForm({
   );
   const [depositReceivedAmountEdited, setDepositReceivedAmountEdited] =
     useState(false);
-  const [moveInTiming, setMoveInTiming] = useState<"moved_in" | "later">(
-    "moved_in",
-  );
+  const [editedMoveInDate, setEditedMoveInDate] = useState<string | null>(null);
+  const moveInDate = editedMoveInDate ?? leaseStartDate;
   const [createTenantOpen, setCreateTenantOpen] = useState(false);
   const tenantOptions = ensureSelectedTenant(
     availableTenantOptions,
@@ -168,11 +167,13 @@ export function LeaseForm({
     defaults.tenantName,
   );
   const formUnitId = selectedUnitId ?? "";
-  const createAsActive = shouldCreateSetupLeaseAsActive(
-    setupMode,
-    moveInTiming,
-    formUnitId,
-  );
+  const startBlockedReason = getStartBlockedReason({
+    canStart,
+    leaseEndDate,
+    leaseStartDate,
+    moveInDate,
+    today: getBusinessDateValue(),
+  });
   const tenantRecipient = tenantOptions.find(
     (tenant) => tenant.id === selectedTenantId,
   );
@@ -239,7 +240,7 @@ export function LeaseForm({
     setCreateTenantOpen(false);
   }
 
-  function handleCreateStepSave(form: HTMLFormElement) {
+  function handleCreateStepSave(form: HTMLFormElement, saveAs: "active" | "draft") {
     if (pending || submitLockedRef.current) {
       return;
     }
@@ -251,8 +252,14 @@ export function LeaseForm({
 
     if (!validateCreateStepRange(form, 1, createLeaseSteps.length)) return;
 
+    const formData = new FormData(form);
+    formData.set("status", saveAs);
+    formData.set("termStatus", saveAs);
+    // A draft has no confirmed move-in yet; the date is kept as the plan.
+    formData.set("scheduledMoveInDate", moveInDate);
+    formData.set("actualMoveInDate", saveAs === "active" ? moveInDate : "");
     submitLockedRef.current = true;
-    startTransition(() => action(new FormData(form)));
+    startTransition(() => action(formData));
   }
 
   function validateCreateStepRange(
@@ -315,12 +322,12 @@ export function LeaseForm({
         onCancel={onClose}
         onSave={() => undefined}
         pending={false}
-        saveLabel="Create draft lease"
+        saveLabel="Save and start lease"
         state={state}
       >
         {moveInContext}
         <p className="text-sm text-muted-foreground">
-          Review the saved lease before continuing move-in. Rent and deposit details are available on the lease.
+          Rent and deposit details are on the lease.
         </p>
         <div className="flex flex-wrap gap-3 text-sm font-medium text-primary">
           <Link
@@ -328,7 +335,7 @@ export function LeaseForm({
             href={buildLeaseRecordHref({ leaseId: state.leaseId, returnTo })}
             prefetch={false}
           >
-            {setupMode ? "Open lease" : "Open draft"} <ArrowRight aria-hidden size={14} className="inline" />
+            Open lease <ArrowRight aria-hidden size={14} className="inline" />
           </Link>
           <Link
             className="inline-flex min-h-8 items-center outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
@@ -348,24 +355,21 @@ export function LeaseForm({
         action={action}
         ariaLabel={isEditMode ? "Edit draft form" : "Add lease form"}
         onCancel={onClose}
-        onSave={isEditMode ? undefined : handleCreateStepSave}
+        onSave={isEditMode ? undefined : (form) => handleCreateStepSave(form, "active")}
         pending={pending}
         saveLabel={
           isEditMode
             ? "Save draft changes"
             : createStep < createLeaseSteps.length
               ? "Next"
-              : setupMode
-                ? "Save tenant and lease"
-                : "Create draft lease"
+              : "Save and start lease"
         }
-        savingLabel={
-          isEditMode
-            ? "Saving draft"
-            : setupMode
-              ? "Saving tenant and lease"
-              : "Creating draft"
-        }
+        saveDisabledReason={!isEditMode && createStep === createLeaseSteps.length ? startBlockedReason : undefined}
+        savingLabel={isEditMode ? "Saving draft" : "Saving lease"}
+        secondarySave={!isEditMode && createStep === createLeaseSteps.length ? {
+          label: "Save as draft",
+          onSave: (form) => handleCreateStepSave(form, "draft"),
+        } : undefined}
         hideSaveOnSuccess={!isEditMode}
         state={{
           ...state,
@@ -385,7 +389,7 @@ export function LeaseForm({
         {moveInContext}
 
         {!isEditMode ? (
-          <nav aria-label="Create lease steps">
+          <nav aria-label="Add lease steps">
             <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {createLeaseSteps.map((item) => {
                 const current = createStep === item.step;
@@ -451,28 +455,8 @@ export function LeaseForm({
           <>
             <input name="propertyId" type="hidden" value={selectedPropertyId} />
             <input name="unitId" type="hidden" value={formUnitId} />
-            <input
-              name="status"
-              type="hidden"
-              value={createAsActive ? "active" : "draft"}
-            />
-            <input
-              name="termStatus"
-              type="hidden"
-              value={createAsActive ? "active" : "draft"}
-            />
             <input name="paymentFrequency" type="hidden" value="monthly" />
-            <input
-              name="scheduledMoveInDate"
-              type="hidden"
-              value={setupMode ? leaseStartDate : ""}
-            />
             <input name="scheduledMoveOutDate" type="hidden" value="" />
-            <input
-              name="actualMoveInDate"
-              type="hidden"
-              value={createAsActive ? leaseStartDate : ""}
-            />
             <input name="actualMoveOutDate" type="hidden" value="" />
           </>
         )}
@@ -585,23 +569,23 @@ export function LeaseForm({
               </RecordField>
             </div>
 
-            {setupMode && !isEditMode ? (
-              <RecordField label="Move-in status" name="moveInTiming" required>
-                <SelectControl
-                  ariaLabel="Move-in status"
-                  onValueChange={(value) =>
-                    setMoveInTiming(value as "moved_in" | "later")
-                  }
-                  options={[
-                    {
-                      label: "Tenant moved in on the lease start date",
-                      value: "moved_in",
-                    },
-                    { label: "Tenant will move in later", value: "later" },
-                  ]}
-                  value={moveInTiming}
-                />
-              </RecordField>
+            {!isEditMode ? (
+              <div className="sm:max-w-[calc(50%-0.5rem)]">
+                <RecordField
+                  error={state.fieldErrors?.actualMoveInDate?.[0]}
+                  label="Move-in date"
+                  name="moveInDate"
+                >
+                  <DatePickerField
+                    ariaLabel="Move-in date"
+                    defaultValue={moveInDate}
+                    key={editedMoveInDate === null ? leaseStartDate : "edited"}
+                    name="moveInDate"
+                    onValueChange={setEditedMoveInDate}
+                  />
+                </RecordField>
+                <p className="mt-1.5 text-xs text-muted-foreground">A past date is fine.</p>
+              </div>
             ) : null}
           </FormSection>
         </div>
@@ -861,6 +845,7 @@ function getLeaseCreateStepError(
     if (endDate <= startDate) {
       return invalid("leaseEndDate", "End date must be after the start date.");
     }
+    if (!isDate(readValue("moveInDate"))) return invalid("moveInDate", "Choose the move-in date.");
   }
 
   if (step === 3) {
@@ -965,12 +950,28 @@ function getCreateStepForFieldErrors(
   return index === -1 ? null : index + 1;
 }
 
-export function shouldCreateSetupLeaseAsActive(
-  setupMode: boolean,
-  moveInTiming: "moved_in" | "later",
-  unitId: string,
-): boolean {
-  return setupMode && moveInTiming === "moved_in" && unitId.length > 0;
+/** Why a new lease can only be kept as a draft for now, in words staff can act on. */
+export function getStartBlockedReason({
+  canStart,
+  leaseEndDate,
+  leaseStartDate,
+  moveInDate,
+  today,
+}: {
+  canStart: boolean;
+  leaseEndDate: string;
+  leaseStartDate: string;
+  moveInDate: string;
+  today: string;
+}): string | undefined {
+  if (!canStart) return "Your login cannot start a lease. Save it as a draft.";
+  if (leaseStartDate > today || moveInDate > today) {
+    return "This lease starts on a later date. Save it as a draft and start it on that day.";
+  }
+  if (leaseEndDate && leaseEndDate < today) {
+    return "This lease has already ended. Save it as a draft, then record it as a past lease.";
+  }
+  return undefined;
 }
 
 function getLeaseDefaults(

@@ -20,13 +20,13 @@ export function paidCostEvidenceActionMessage(error: unknown) {
   if (isPrivilegedStepUpRequiredError(error)) {
     return privilegedStepUpRequiredActionMessage;
   }
-  if (error instanceof Error && error.message === "Receipt evidence content does not match its file type.") {
+  if (error instanceof Error && error.message === "This file is damaged or has the wrong type. Choose another receipt file.") {
     return "This receipt file cannot be verified. Choose another PDF or a JPG, PNG, or WebP image, or remove the receipt to submit without it.";
   }
-  if (error instanceof Error && error.message === "Receipt evidence upload failed.") {
+  if (error instanceof Error && error.message === "The receipt was not uploaded. Try again.") {
     return "Receipt upload failed. Try again, or remove the receipt to submit without it.";
   }
-  return "Receipt evidence could not be verified. Try another file, or remove the receipt to submit without it.";
+  return "The receipt could not be checked. Try another file, or remove the receipt and save without it.";
 }
 
 type PaidCostEvidenceInput = {
@@ -47,13 +47,13 @@ export type PaidCostEvidenceResult = {
 
 export function validatePaidCostEvidenceFile(value: FormDataEntryValue | null) {
   if (!(value instanceof File) || value.size === 0) {
-    return "Choose a receipt evidence file.";
+    return "Choose a receipt file.";
   }
   if (!ALLOWED_PAID_COST_EVIDENCE_TYPES.has(value.type)) {
-    return "Use a PDF, JPEG, PNG, or WebP receipt evidence file.";
+    return "Use a PDF, JPEG, PNG, or WebP receipt file.";
   }
   if (value.size > MAX_PAID_COST_EVIDENCE_BYTES) {
-    return "Keep receipt evidence at or below 4 MB.";
+    return "The receipt file must be 4 MB or smaller.";
   }
   return null;
 }
@@ -109,7 +109,7 @@ async function preparePaidCostEvidenceWithAuthority({
     "image/webp",
   ]);
   if (!verifiedFile.ok) {
-    throw new Error("Receipt evidence content does not match its file type.");
+    throw new Error("This file is damaged or has the wrong type. Choose another receipt file.");
   }
   const { bytes } = verifiedFile;
   const contentSha256 = sha256Hex(bytes);
@@ -128,7 +128,7 @@ async function preparePaidCostEvidenceWithAuthority({
   const uploadedNewObject = !upload.error;
 
   if (upload.error && !isExistingObjectError(upload.error)) {
-    throw new Error("Receipt evidence upload failed.");
+    throw new Error("The receipt was not uploaded. Try again.");
   }
 
   try {

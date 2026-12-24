@@ -221,7 +221,7 @@ function financeActions({
     );
   }
   actions.push(
-    action("balances", "Balances", "/balances", [
+    action("balances", "Owner accounts", "/balances", [
       "owners",
       "customers",
       "property accounts",

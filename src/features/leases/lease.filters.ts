@@ -17,7 +17,7 @@ import {
 export const DEFAULT_LEASE_ARCHIVE_STATE: LeaseArchiveState = "active";
 export const DEFAULT_LEASE_PAGE_SIZE = 50;
 export const LEASE_PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
-export const DEFAULT_LEASE_SORT: LeaseSortKey = "start_desc";
+export const DEFAULT_LEASE_SORT: LeaseSortKey = "unit_asc";
 
 type LeaseSearchParams = Record<string, SearchParamValue>;
 type DateScope = {
@@ -128,6 +128,7 @@ function parseSort(value: string | string[] | undefined): LeaseSortKey {
 
   return candidate === "end_asc" ||
     candidate === "rent_desc" ||
+    candidate === "start_desc" ||
     candidate === "tenant_asc"
     ? candidate
     : DEFAULT_LEASE_SORT;

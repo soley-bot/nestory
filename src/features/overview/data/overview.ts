@@ -659,7 +659,7 @@ function buildMetrics({
     },
     {
       helper: "Current month",
-      label: "Money in minus out",
+      label: "Profit (money in minus money out)",
       tone: "neutral",
       value: formatMoneyTotalsDisplay(mtdLedgerRows),
     },

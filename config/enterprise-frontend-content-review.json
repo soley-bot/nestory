@@ -13,6 +13,7 @@
     { "route": "/auth/complete", "result": "pass", "findings": [{ "issue": "Implementation detail in callback states", "disposition": "shorten", "outcome": "Completion states describe sign-in progress and recovery only." }], "defaultTechnicalMetadata": "absent", "safetyCopy": "preserved" },
     { "route": "/accept-invite", "result": "pass", "findings": [{ "issue": "Role and workspace-access distinction is verbose", "disposition": "preserve-for-safety", "outcome": "Kept concise because it prevents an access-control mistake." }], "defaultTechnicalMetadata": "absent", "safetyCopy": "preserved" },
     { "route": "/no-access", "result": "pass", "findings": [], "defaultTechnicalMetadata": "absent", "safetyCopy": "preserved" },
+    { "route": "/no-permission", "result": "pass", "findings": [], "defaultTechnicalMetadata": "absent", "safetyCopy": "preserved" },
     { "route": "/workspace", "result": "pass", "findings": [], "defaultTechnicalMetadata": "absent", "safetyCopy": "preserved" },
     { "route": "/overview", "result": "pass", "findings": [{ "issue": "Repeated zero-value summaries", "disposition": "remove", "outcome": "Role priority queue shows actionable non-zero work before portfolio context." }], "defaultTechnicalMetadata": "absent", "safetyCopy": "preserved" },
     { "route": "/overview/[view]", "result": "pass", "findings": [{ "issue": "Repeated overview explanation", "disposition": "shorten", "outcome": "Detail view leads with the selected queue or analysis." }], "defaultTechnicalMetadata": "absent", "safetyCopy": "preserved" },

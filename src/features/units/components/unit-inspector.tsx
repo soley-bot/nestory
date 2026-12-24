@@ -102,7 +102,7 @@ export function UnitInspector({
               <span className="text-lg font-semibold">{unit.rentLabel}</span>
             )}
           </FactCard>
-          <FactCard label="Money in minus out">
+          <FactCard label="Profit (money in minus money out)">
             <MoneyDisplay size="large" value={unit.ledgerNetDisplay} />
           </FactCard>
           <FactCard label="Lease">
@@ -120,7 +120,7 @@ export function UnitInspector({
           <Detail label="Property" value={unit.propertyName} />
           <Detail label="Floor" value={unit.floorLabel} />
           <Detail
-            label="Operational readiness"
+            label="To check"
             value={formatUnitOperationalReadiness(unit.readiness.operational)}
           />
           <Detail
@@ -364,7 +364,7 @@ function getUnitSummaryAction(unit: UnitSummary) {
   if (unit.readiness.canStartLease) {
     return {
       href: getCreateLeaseHref(unit),
-      label: "Create draft lease",
+      label: "Add lease",
       tone: "warning" as const,
     };
   }

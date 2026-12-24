@@ -66,7 +66,7 @@ describe("delete financial transaction", () => {
     );
   });
 
-  it("returns invoice wording and refreshes Rent & collections after a void", async () => {
+  it("returns invoice wording and refreshes Rent after a void", async () => {
     mocks.rpc.mockResolvedValue({
       data: { action: "void", correction_id: reversal, invoice_id: id },
       error: null,
@@ -75,7 +75,7 @@ describe("delete financial transaction", () => {
     expect(
       await deleteTransactionAction({}, form({ kind: "tenant-invoice" })),
     ).toEqual({
-      message: "Invoice voided and removed from Rent & collections. Review the lease to prevent future charges.",
+      message: "Invoice voided and removed from Rent. Review the lease to prevent future charges.",
       status: "success",
     });
     expect(mocks.revalidate).toHaveBeenCalledWith("/rent-income", "layout");

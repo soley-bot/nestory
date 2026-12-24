@@ -57,12 +57,12 @@ function ScopedReportExportMenu({hrefs, batch = false, disabled = false}: {hrefs
       const response = await fetch(exportHref(nextFormat), {cache: "no-store", signal: controller.signal});
       if (controller.signal.aborted) return;
       if (!response.ok) {
-        const message = response.headers.get("content-type")?.includes("text/plain") ? await response.text() : "Report download could not be completed. Recheck the report and try again.";
-        throw new Error(message.trim().slice(0, 500) || "Report download could not be completed. Recheck the report and try again.");
+        const message = response.headers.get("content-type")?.includes("text/plain") ? await response.text() : "Report download could not be completed. Refresh the report and try again.";
+        throw new Error(message.trim().slice(0, 500) || "Report download could not be completed. Refresh the report and try again.");
       }
       const contentType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
       const expectedType = batch ? "application/zip" : nextFormat === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-      if (contentType !== expectedType) throw new Error("Your session may have expired. Recheck the report before downloading.");
+      if (contentType !== expectedType) throw new Error("Your session may have expired. Refresh the report before downloading.");
       const blob = await response.blob();
       if (controller.signal.aborted) return;
       const url = URL.createObjectURL(blob);
@@ -77,7 +77,7 @@ function ScopedReportExportMenu({hrefs, batch = false, disabled = false}: {hrefs
         downloadUrls.current.delete(url);
       }, 60_000));
     } catch (failure) {
-      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Download failed. Recheck the report and try again.");
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Download failed. Refresh the report and try again.");
     } finally {
       if (inFlight.current === controller) inFlight.current = null;
       if (!controller.signal.aborted) setPending(false);
@@ -95,6 +95,6 @@ function ScopedReportExportMenu({hrefs, batch = false, disabled = false}: {hrefs
         <DropdownMenuItem asChild><a href={exportHref("excel")} onClick={event => { event.preventDefault(); void download("excel"); }}>Excel workbook</a></DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>}
-    {error ? <div role="alert" className="max-w-lg space-y-1 text-sm"><p>{error}</p><Button type="button" size="sm" variant="outline" onClick={() => router.refresh()}>Recheck report</Button> <Button type="button" size="sm" variant="outline" onClick={() => void download()} disabled={pending}>Retry download</Button></div> : null}
+    {error ? <div role="alert" className="max-w-lg space-y-1 text-sm"><p>{error}</p><Button type="button" size="sm" variant="outline" onClick={() => router.refresh()}>Refresh report</Button> <Button type="button" size="sm" variant="outline" onClick={() => void download()} disabled={pending}>Retry download</Button></div> : null}
   </div>;
 }

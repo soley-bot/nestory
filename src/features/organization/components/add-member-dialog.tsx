@@ -565,9 +565,9 @@ function AccessStep({
           </span>
         ) : null}
       </Field>
-      <Field label="Access scope" error={errors.branchId}>
+      <Field label="What they can see" error={errors.branchId}>
         <SelectControl
-          ariaLabel="Access scope"
+          ariaLabel="What they can see"
           disabled={organizationWide}
           onValueChange={(value) => setAccessField("branchId", value)}
           options={
@@ -647,9 +647,9 @@ function StaffStep({
               setStaffErrors((current) => ({ ...current, displayName: undefined }));
             }} />
           </Field>
-          <Field label="Party type">
+          <Field label="Person or company?">
             <SelectControl
-              ariaLabel="Party type"
+              ariaLabel="Person or company?"
               onValueChange={(value) => setStaff((current) => ({ ...current, partyType: value as StaffValues["partyType"] }))}
               options={[{ label: "Individual", value: "individual" }, { label: "Company", value: "company" }]}
               value={staff.partyType}

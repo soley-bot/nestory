@@ -118,7 +118,7 @@ async function login(email, password) {
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: /sign in/i }).click();
-  await page.waitForURL(url => !["/login", "/no-access"].includes(url.pathname));
+  await page.waitForURL(url => !["/login", "/no-access", "/no-permission"].includes(url.pathname));
   return context;
 }
 async function navigate(href) {
@@ -289,7 +289,7 @@ try {
   await login(f.viewerEmail, polishPassword);
   await check("ordinary-settings-denied", async () => {
     await page.goto(`${base}/settings/access`, { waitUntil: "domcontentloaded" });
-    await expect(page).toHaveURL(url => url.pathname === "/no-access" && url.searchParams.get("reason") === "capability");
+    await expect(page).toHaveURL(url => url.pathname === "/no-permission" && url.searchParams.get("area") === "settings");
     await expect(page.getByRole("button", { name: "Review staff access", exact: true })).toHaveCount(0);
     return { ordinaryWorkspaceEntry: true, settingsDenied: true };
   });

@@ -45,12 +45,12 @@ export function ProfitLossDetail({ lines, funding, returnTo, unitScope = false, 
   });
 
   return (
-    <section aria-label="Profit and loss detail">
+    <section aria-label="Profit & loss detail">
       <div className="flex items-center justify-end gap-1 py-1.5">
         <Button className="h-7 gap-1 rounded-md text-xs font-normal" size="sm" variant="outline" onClick={() => { setClosedSections(new Set()); setExpanded(new Set(groups.map(group => group.key))); }}><ChevronsUpDown className="size-3" />Expand all</Button>
         <Button className="h-7 gap-1 rounded-md text-xs font-normal" size="sm" variant="outline" onClick={() => { setExpanded(new Set()); setClosedSections(new Set(["income", "expense"])); }}><ChevronsDownUp className="size-3" />Collapse all</Button>
       </div>
-      <Table aria-label="Profit & loss detail" scrollRegionLabel="Profit and loss report" className="min-w-[850px] table-fixed text-xs [&_td]:px-3 [&_td]:py-1.5">
+      <Table aria-label="Profit & loss detail" scrollRegionLabel="Profit & loss report" className="min-w-[850px] table-fixed text-xs [&_td]:px-3 [&_td]:py-1.5">
         {columnGroup}
         <TableHeader><TableRow className="hover:bg-muted/30">
           {columns.map(label => <TableHead key={label} className={cn("h-9 border-y border-border/70 px-3 text-[11px] font-medium text-muted-foreground", label === "Account" && "border-r border-r-border/50", label === "Amount" && "text-right")}>{label}</TableHead>)}
@@ -95,7 +95,7 @@ export function ProfitLossDetail({ lines, funding, returnTo, unitScope = false, 
             </TableBody>
           </Fragment>;
         })}
-        <TableBody aria-label="Profit and loss totals">
+        <TableBody aria-label="Profit & loss totals">
           {totals.slice(2, 3).map(row => <TableRow key={row.label} className="border-t-2 border-t-blue-400 bg-blue-50 font-semibold hover:bg-blue-50 dark:bg-blue-950/30">
             <TableCell colSpan={columns.length - 1} className="!pl-5">{row.label}</TableCell>
             <TableCell className={cn("whitespace-nowrap text-right tabular-nums", row.amountCents !== null && row.amountCents < BigInt(0) && "text-danger")}>{formatProfitLossAmount(row.amountCents)}</TableCell>

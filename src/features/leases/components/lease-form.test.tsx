@@ -123,6 +123,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   delete (HTMLElement.prototype as Partial<HTMLElement>).hasPointerCapture;
   delete (HTMLElement.prototype as Partial<HTMLElement>).releasePointerCapture;
@@ -162,9 +163,9 @@ describe("LeaseForm current-step validation", () => {
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByRole("textbox", { name: /Monthly rent/ }).getAttribute("value")).toBe("1000");
     await user.click(screen.getByRole("button", { name: "Next" }));
-    await user.click(screen.getByRole("button", { name: "Create draft lease" }));
+    await user.click(screen.getByRole("button", { name: "Save as draft" }));
     await screen.findByText("You do not have permission to prepare leases.");
-    await user.click(screen.getByRole("button", { name: "Create draft lease" }));
+    await user.click(screen.getByRole("button", { name: "Save as draft" }));
     await screen.findByRole("form", { name: "Saved lease" });
     const first = createLeaseActionMock.mock.calls[0][1] as FormData;
     const retry = createLeaseActionMock.mock.calls[1][1] as FormData;
@@ -173,8 +174,8 @@ describe("LeaseForm current-step validation", () => {
     }
     expect(retry.get("unitId")).toBe("unit-1");
     expect(retry.get("tenantPersonId")).toBe("11111111-1111-4111-8111-111111111111");
-    expect(screen.queryByRole("navigation", { name: "Create lease steps" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Create draft lease" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Add lease steps" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save as draft" })).toBeNull();
     expect(screen.getByRole("link", { name: "View rent and deposit" }).getAttribute("href"))
       .toBe(`/leases/lease-new?${new URLSearchParams({ section: "rent", returnTo: "/units/unit-1?section=lease" })}`);
     fireEvent.submit(screen.getByRole("form", { name: "Saved lease" }));
@@ -188,8 +189,8 @@ describe("LeaseForm current-step validation", () => {
     createLeaseActionMock.mockResolvedValueOnce({ status: "success", message: "Draft created.", leaseId: "lease-new" });
     render(<LeaseForm returnTo="/units/unit-1" onClose={() => undefined} properties={[]} tenants={[]} units={[]} />);
     await advanceToBillingStep(user);
-    await user.click(screen.getByRole("button", { name: "Create draft lease" }));
-    await waitFor(() => expect(screen.getByRole("link", { name: "Open draft" }).getAttribute("href"))
+    await user.click(screen.getByRole("button", { name: "Save as draft" }));
+    await waitFor(() => expect(screen.getByRole("link", { name: "Open lease" }).getAttribute("href"))
       .toBe(`/leases/lease-new?${new URLSearchParams({ returnTo: "/units/unit-1" })}`));
     expect(createLeaseActionMock).toHaveBeenCalledTimes(1);
   });
@@ -375,13 +376,14 @@ describe("LeaseForm current-step validation", () => {
   });
 
   it("submits the final step once while its server action is pending", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-23T03:00:00Z"), toFake: ["Date"] });
     const user = userEvent.setup();
     let resolveAction: (value: object) => void = () => undefined;
     createLeaseActionMock.mockReturnValueOnce(new Promise((resolve) => {
       resolveAction = resolve;
     }));
     render(
-      <LeaseForm onClose={() => undefined} properties={[]} tenants={[]} units={[]} />,
+      <LeaseForm canStart onClose={() => undefined} properties={[]} tenants={[]} units={[]} />,
     );
     await advanceToBillingStep(user);
     const form = screen.getByRole("form", { name: "Add lease form" });
@@ -397,6 +399,43 @@ describe("LeaseForm current-step validation", () => {
 
     await act(async () => resolveAction({}));
     expect(form.getAttribute("aria-busy")).toBe("false");
+  });
+
+  it("saves and starts a lease with a past move-in date, or keeps it as a draft", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-23T03:00:00Z"), toFake: ["Date"] });
+    const user = userEvent.setup();
+    render(<LeaseForm canStart onClose={() => undefined} properties={[]} tenants={[]} units={[]} />);
+    await advanceToLeaseTerms(user);
+    setLeaseDates();
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "Add lease form" });
+    const moveIn = () => form.elements.namedItem("moveInDate") as HTMLInputElement;
+    expect(moveIn().value).toBe("2026-08-16");
+    fireEvent.input(moveIn(), { target: { value: "2026-08-20" } });
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.change(form.elements.namedItem("monthlyRentAmount")!, { target: { value: "1000" } });
+    fireEvent.change(form.elements.namedItem("rentDueDay")!, { target: { value: "5" } });
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    await user.click(screen.getByRole("button", { name: "Save and start lease" }));
+    await waitFor(() => expect(form.getAttribute("aria-busy")).toBe("false"));
+    await user.click(screen.getByRole("button", { name: "Save as draft" }));
+    await waitFor(() => expect(createLeaseActionMock).toHaveBeenCalledTimes(2));
+
+    const [started, draft] = createLeaseActionMock.mock.calls.map((call) => call[1] as FormData);
+    expect(["status", "termStatus", "actualMoveInDate"].map((key) => started!.get(key)))
+      .toEqual(["active", "active", "2026-08-20"]);
+    expect(["status", "termStatus", "actualMoveInDate", "scheduledMoveInDate"].map((key) => draft!.get(key)))
+      .toEqual(["draft", "draft", "", "2026-08-20"]);
+  });
+
+  it("offers only the draft when the login cannot start a lease", async () => {
+    const user = userEvent.setup();
+    render(<LeaseForm onClose={() => undefined} properties={[]} tenants={[]} units={[]} />);
+    await advanceToBillingStep(user);
+    expect((screen.getByRole("button", { name: "Save and start lease" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Your login cannot start a lease. Save it as a draft.")).not.toBeNull();
+    fireEvent.submit(screen.getByRole("form", { name: "Add lease form" }));
+    expect(createLeaseActionMock).not.toHaveBeenCalled();
   });
 
   it("checks skipped steps in order and focuses the first invalid field after navigation", async () => {
@@ -439,7 +478,7 @@ describe("LeaseForm current-step validation", () => {
     );
     await advanceToBillingStep(user);
     setLeaseDates("2026-08-16", "2026-08-15");
-    await user.click(screen.getByRole("button", { name: "Create draft lease" }));
+    await user.click(screen.getByRole("button", { name: "Save as draft" }));
 
     expect(screen.getByRole("heading", { name: "Lease terms" })).not.toBeNull();
     expect(screen.getByRole("alert").textContent).toBe("End date must be after the start date.");
@@ -448,7 +487,7 @@ describe("LeaseForm current-step validation", () => {
 
     setLeaseDates();
     await user.click(screen.getByRole("button", { name: "4 Billing setup" }));
-    await user.click(screen.getByRole("button", { name: "Create draft lease" }));
+    await user.click(screen.getByRole("button", { name: "Save as draft" }));
     expect(createLeaseActionMock).toHaveBeenCalledTimes(1);
   });
 });
@@ -471,7 +510,7 @@ describe("LeaseForm inline tenant billing recipient", () => {
 
     await advanceToBillingStep(user);
     await user.click(
-      screen.getByRole("button", { name: "Create draft lease" }),
+      screen.getByRole("button", { name: "Save as draft" }),
     );
 
     await waitFor(() => {
@@ -504,7 +543,7 @@ describe("LeaseForm inline tenant billing recipient", () => {
 
     await advanceToBillingStep(user);
     await user.click(
-      screen.getByRole("button", { name: "Create draft lease" }),
+      screen.getByRole("button", { name: "Save as draft" }),
     );
 
     await waitFor(() => {
@@ -543,7 +582,7 @@ describe("LeaseForm inline tenant billing recipient", () => {
     );
 
     expect(
-      screen.getByRole("navigation", { name: "Create lease steps" }),
+      screen.getByRole("navigation", { name: "Add lease steps" }),
     ).not.toBeNull();
     expect(screen.getByRole("heading", { name: "Tenant" })).not.toBeNull();
     expect(screen.queryByRole("heading", { name: "Lease terms" })).toBeNull();

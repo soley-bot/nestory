@@ -19,7 +19,7 @@ export default async function DepositRentReportPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const context = await requirePermission("finance.view");
-  if (!context.permissionKeys.has("leases.view")) redirect("/no-access?reason=capability");
+  if (!context.permissionKeys.has("leases.view")) redirect("/no-permission?area=leases");
   const params = await searchParams;
   const parsed = z.object({ propertyId: z.uuid().optional(), month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }).safeParse({
     propertyId: params.propertyId || undefined, month: params.month ?? getBusinessMonthValue(new Date(), context.operationalTimezone),

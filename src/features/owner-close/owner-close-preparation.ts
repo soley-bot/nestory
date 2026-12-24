@@ -130,8 +130,8 @@ export function preparationTask(code: string, monthStart?: string): { title: str
     title: "Finish saving statement files", description: "Save the remaining statement files.",
   };
   if (code === "owner_close_readiness_unavailable") return {
-    title: "Recheck this owner month",
-    description: "This month is not ready to close. Recheck to load the next required action.",
+    title: "Refresh this owner month",
+    description: "This month is not ready to close. Refresh to load the next required action.",
   };
   if (code === "owner_balance_period_stale") return {
     title: "Calculate month again",
@@ -142,7 +142,7 @@ export function preparationTask(code: string, monthStart?: string): { title: str
     description: "Update the balances for this month.",
   };
   if (code === "financial_month_not_locked") return {
-    title: "Lock the company month",
+    title: "Close month",
     description: "Review all properties before locking this month for the whole company.",
   };
   if (code === "source_allocation_incomplete") return {
@@ -159,7 +159,7 @@ export function preparationTask(code: string, monthStart?: string): { title: str
   };
   if (code === "pending_financial_idempotency") return {
     title: "Wait for the financial update",
-    description: "A financial update is still running. Recheck when it finishes.",
+    description: "A financial update is still running. Refresh when it finishes.",
   };
   if (code === "owner_close_reopen_required") return {
     title: "Prepare a corrected statement",

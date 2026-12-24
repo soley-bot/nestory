@@ -25,8 +25,8 @@ describe("FinanceWorkspaceNavigation", () => {
     expect(navigation.className).toContain("md:hidden");
 
     for (const label of [
-      "Portfolio review",
-      "Rent & collections",
+      "To do",
+      "Rent",
       "Expenses",
       "Owner accounts",
       "Chart of Accounts",
@@ -40,8 +40,8 @@ describe("FinanceWorkspaceNavigation", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual([
-      "Portfolio review",
-      "Rent & collections",
+      "To do",
+      "Rent",
       "Expenses",
       "Owner accounts",
       "Chart of Accounts",
@@ -89,8 +89,8 @@ describe("FinanceWorkspaceNavigation", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual([
-      "Portfolio review",
-      "Rent & collections",
+      "To do",
+      "Rent",
       "Expenses",
       "Owner accounts",
       "Chart of Accounts",

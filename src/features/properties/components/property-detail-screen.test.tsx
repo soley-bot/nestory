@@ -62,7 +62,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
       activeLeases: state === "active" ? [lease] : [],
       propertyDraftLease: state === "draft" ? lease : undefined,
     } });
-    expect(screen.queryByRole("button", { name: "Create lease for this property" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add lease for this property" })).toBeNull();
   });
   it.each(["frozen", "open"] as const)("preserves the property identity and navigation for a %s stale payload", (status) => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
@@ -132,7 +132,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Add unit/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Create lease/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add lease/i })).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "Files" }));
     expect(screen.queryByRole("button", { name: "Add property photo" })).toBeNull();
@@ -159,7 +159,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
 
     const overview = screen.getByRole("tabpanel", { name: "Overview" });
     expect(
-      within(overview).getByRole("heading", { name: "Rental structure" }),
+      within(overview).getByRole("heading", { name: "Rented as" }),
     ).toBeTruthy();
     expect(within(overview).queryByText(/Choose the real operating structure/)).toBeNull();
     expect(
@@ -210,10 +210,10 @@ describe("PropertyDetailScreen task-first detail contract", () => {
         tenantOptions={tenantOptions}
       />,
     );
-    const createLease = screen.getByRole("button", { name: "Create lease" });
+    const createLease = screen.getByRole("button", { name: "Add lease" });
     fireEvent.click(createLease);
 
-    const drawer = screen.getByRole("dialog", { name: "Create lease" });
+    const drawer = screen.getByRole("dialog", { name: "Add lease" });
     const form = within(drawer).getByRole("form", { name: "Add lease form" });
     expect(within(drawer).getByText("Riverside House")).toBeTruthy();
     expect(within(drawer).getByText("Whole property")).toBeTruthy();
@@ -265,7 +265,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     expect(continueDraft.getAttribute("href")).toBe(
       "/leases/draft-lease-whole-property",
     );
-    expect(within(overview).queryByRole("button", { name: "Create lease" })).toBeNull();
+    expect(within(overview).queryByRole("button", { name: "Add lease" })).toBeNull();
     expect(within(overview).queryByRole("link", { name: "Add lease" })).toBeNull();
   });
 
@@ -305,7 +305,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     expect(container.querySelectorAll('[role="tabpanel"]')).toHaveLength(1);
   });
 
-  it("shows the operational workspace, one primary next action, and period-specific NOI", () => {
+  it("shows the operational workspace, one primary next action, and period-specific Profit", () => {
     const { container } = renderPropertyDetail({
       propertyOverride: propertyWithWorkflowAttention,
     });
@@ -326,7 +326,7 @@ describe("PropertyDetailScreen task-first detail contract", () => {
     expect(within(propertySummary!).getByText("Active lease")).toBeTruthy();
     expect(within(propertySummary!).getByText("Monthly rent")).toBeTruthy();
     expect(
-      within(propertySummary!).getByText("NOI / Trailing 12 months"),
+      within(propertySummary!).getByText("Profit / Trailing 12 months"),
     ).toBeTruthy();
     expect(within(propertySummary!).getByText("USD 1,100.00")).toBeTruthy();
     expect(within(overviewPanel).getAllByText("District 1").length).toBeGreaterThan(0);
@@ -856,7 +856,7 @@ const propertyWithWorkflowAttention: PropertyDetail = {
     {
       description: "Property income covers recorded expenses in the trailing 12 months.",
       id: "noi",
-      label: "NOI positive",
+      label: "Making a profit",
       tone: "success",
     },
   ],

@@ -453,6 +453,11 @@ function matchRank(result: WorkspaceSearchResult, query: string) {
   const label = normalizeSearchText(result.label);
   if (label === query || (result.kind === "unit" && label === `unit ${query}`))
     return 0;
+  // Unit names carry the building and street, so "802" must find "Embassy Central #802" first.
+  if (result.kind === "unit") {
+    const words = new Set(label.split(" ").map((word) => word.replace(/[#.,()]/g, "")));
+    if (searchTokens(query).every((token) => words.has(token.replace(/[#.,()]/g, "")))) return 0;
+  }
   if (label.startsWith(query)) return 1;
   if (label.split(" ").some((word) => word.startsWith(query))) return 2;
   if (label.includes(query)) return 3;

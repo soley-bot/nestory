@@ -124,8 +124,6 @@ export function WorkspaceCommandPalette({
   const isRecordQuery =
     !isPageMode &&
     Array.from(normalizedQuery).length >= WORKSPACE_SEARCH_MIN_QUERY_LENGTH;
-  const isShortRecordQuery =
-    normalizedQuery.length > 0 && !isPageMode && !isRecordQuery;
   const resolvedPermissionKeys = useMemo(
     () => new Set(permissionKeys),
     [permissionKeys],
@@ -441,7 +439,6 @@ export function WorkspaceCommandPalette({
         : getStatusMessage({
             availableResultCount,
             isPageMode,
-            isShortQuery: isShortRecordQuery,
             query,
             visibleResultCount: orderedResults.length,
             searchState,
@@ -657,9 +654,7 @@ export function WorkspaceCommandPalette({
                       <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
                         {searchState === "error"
                           ? "Check your connection and try again."
-                          : isShortRecordQuery
-                            ? "Type at least 2 letters."
-                            : normalizedQuery
+                          : normalizedQuery
                               ? "Try a name, property code, address, unit, email or phone."
                               : "Search properties, units, people, leases, jobs, and files."}
                       </p>
@@ -1000,14 +995,12 @@ function slugify(value: string) {
 function getStatusMessage({
   availableResultCount,
   isPageMode,
-  isShortQuery,
   query,
   visibleResultCount,
   searchState,
 }: {
   availableResultCount: number;
   isPageMode: boolean;
-  isShortQuery: boolean;
   query: string;
   visibleResultCount: number;
   searchState: SearchState;
@@ -1018,10 +1011,6 @@ function getStatusMessage({
 
   if (searchState === "error") {
     return "Search didn't load. Try again.";
-  }
-
-  if (isShortQuery) {
-    return "Type at least 2 letters.";
   }
 
   if (!query.trim()) {

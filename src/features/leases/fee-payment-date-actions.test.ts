@@ -59,11 +59,16 @@ describe("fee payment date actions", () => {
     expect(await previewFeePaymentDateCorrectionAction(input)).toMatchObject({ status: "preview", preview: { canApply: false, blockers: ["closed_period"] } });
   });
 
-  it("requires reason, preview hash and idempotency key", async () => {
-    for (const values of [{ ...correction, reason: "" }, { ...correction, previewHash: "" }, { ...correction, idempotencyKey: "invalid" }]) {
+  it("requires preview hash and idempotency key", async () => {
+    for (const values of [{ ...correction, previewHash: "" }, { ...correction, idempotencyKey: "invalid" }]) {
       expect((await correctFeePaymentDateAction(values)).status).toBe("error");
     }
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("accepts an empty reason", async () => {
+    await correctFeePaymentDateAction({ ...correction, reason: "" });
+    expect(rpc).toHaveBeenCalledWith("correct_fee_payment_date", expect.objectContaining({ p_reason: "No reason given" }));
   });
 
   it("fails closed when the recovery permission check rejects", async () => {
@@ -87,8 +92,8 @@ describe("fee payment date actions", () => {
   });
 
   it.each([
-    ["financial_month_locked", "affected by this change is closed"],
-    ["fee_payment_date_owner_period_closed", "affected by this change is closed"],
+    ["financial_month_locked", "in this change is closed"],
+    ["fee_payment_date_owner_period_closed", "in this change is closed"],
     ["fee_payment_date_would_underfund_owner_cash", "without enough money"],
     ["fee_payment_date_in_future", "today or an earlier date"],
     ["fee_payment_date_owner_mismatch", "Check the date"],

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ReasonButton } from "@/components/ui/reason-button";
 import { ExternalLink, Lock, Upload } from "lucide-react";
 import { MoneyDisplay } from "@/components/data/money-display";
 import { Badge } from "@/components/ui/badge";
@@ -82,7 +83,7 @@ export function LedgerInspector({
             <span
               className={entry.sourceResolved ? "text-success" : "text-danger"}
             >
-              {entry.sourceResolved ? "Source linked" : "Needs review"}
+              {entry.sourceResolved ? "Record linked" : "Needs review"}
             </span>
           </CompactFact>
           {entry.reversalOfLedgerEntryId ? (
@@ -97,16 +98,15 @@ export function LedgerInspector({
         />
 
         {canManageFinance && !isArchived ? (
-          <Button
+          <ReasonButton
             aria-label="Attach receipt"
             className="w-full"
-            disabled={entry.isLocked}
             onClick={() => onAttachReceipt(entry)}
-            title={entry.isLocked ? "This month is locked." : "Attach receipt"}
+            reason={entry.isLocked && "This month is closed. Reopen the month first."}
           >
             <Upload size={15} />
             Attach
-          </Button>
+          </ReasonButton>
         ) : null}
       </div>
     </aside>

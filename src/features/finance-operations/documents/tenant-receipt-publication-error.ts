@@ -18,5 +18,5 @@ export function tenantReceiptSourceError(error: {
   ) {
     return new TenantReceiptHistoryReviewRequiredError();
   }
-  return new Error("Tenant Receipt source is unavailable.");
+  return new Error("This receipt could not be opened. Refresh the page and try again.");
 }

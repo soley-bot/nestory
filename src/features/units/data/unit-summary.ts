@@ -551,7 +551,7 @@ export function buildUnitFinancialSummary({
         ? `${formatPercent(maintenanceExpenseUsd / expenseUsd)} of expenses`
         : "No expenses",
     marginLabel:
-      incomeUsd > 0 ? `${formatPercent(noiUsd / incomeUsd)} NOI margin` : "No income",
+      incomeUsd > 0 ? `${formatPercent(noiUsd / incomeUsd)} profit margin` : "No income",
     noiDisplay: formatMoneyDisplay(noiUsd),
     noiUsd,
     periodLabel: "Trailing 12 months",
@@ -645,23 +645,23 @@ function buildUnitHealthIndicators({
 
   if (financialSummary.incomeUsd <= 0) {
     indicators.push({
-      description: "No unit-scoped income appears in the trailing 12-month ledger.",
+      description: "This unit had no income in the last 12 months.",
       id: "noi",
       label: "No recent income",
       tone: "warning",
     });
   } else if (financialSummary.noiUsd < 0) {
     indicators.push({
-      description: "Unit-scoped expenses exceed income in the trailing 12-month ledger.",
+      description: "This unit cost more than it earned in the last 12 months.",
       id: "noi",
-      label: "Negative NOI",
+      label: "Losing money",
       tone: "danger",
     });
   } else {
     indicators.push({
-      description: "Unit-scoped income covers recorded expenses in the trailing 12 months.",
+      description: "This unit earned more than it cost in the last 12 months.",
       id: "noi",
-      label: "NOI positive",
+      label: "Making a profit",
       tone: "success",
     });
   }
@@ -698,7 +698,7 @@ function buildUnitHealthIndicators({
     description:
       counts.documents > 0
         ? "Documents or receipts are attached to this unit."
-        : "No unit-scoped documents or receipts are attached yet.",
+        : "No files or receipts are attached to this unit yet.",
     id: "evidence",
     label: counts.documents > 0 ? "Files added" : "No files yet",
     tone: counts.documents > 0 ? "success" : "warning",
@@ -766,7 +766,7 @@ function buildUnitRepairAction({
           ? `Unit ${unitNumber} is marked occupied, but no current or draft Lease is linked.`
           : `Unit ${unitNumber} is available and has no current or draft Lease.`,
       href: hrefs.addLease,
-      label: "Create draft lease",
+      label: "Add lease",
       tone: statusValue === "occupied" ? "danger" : "warning",
     };
   }
@@ -782,7 +782,7 @@ function buildUnitRepairAction({
 
   if (financialSummary.noiUsd < 0) {
     return {
-      description: "Review unit income and expenses because trailing NOI is negative.",
+      description: "Review unit income and expenses because recent profit is below zero.",
       href: hrefs.ledger,
       label: "Review ledger",
       tone: "danger",

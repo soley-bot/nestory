@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { FinancialForm } from "@/lib/finance/financial-write-provider";
 
 import { useActionState, useEffect, useState } from "react";
@@ -46,7 +47,7 @@ function RecoveryForm({ withdrawalId, distributionDate, onClose, onSuccess, onPe
       <p className="text-sm">Distribution date: {formatCalendarDate(distributionDate)}</p>
       <label className="grid gap-1 text-sm">Correct fee payment date<DatePickerField name="feePaymentDate" ariaLabel="Correct fee payment date" defaultValue={feePaymentDate} onValueChange={setFeePaymentDate} required /></label>
       <p className="text-xs text-muted-foreground">Use the date supported by your payment records.</p>
-      <Button type="submit" variant="outline" disabled={pending || !feePaymentDate}>{previewPending ? "Checking…" : "Preview both changes"}</Button>
+      <ReasonButton type="submit" variant="outline" disabled={pending} reason={!pending && !feePaymentDate && "Choose the fee date first."}>{previewPending ? "Checking…" : "Preview both changes"}</ReasonButton>
     </FinancialForm>
     {previewState.status === "error" ? <p role="alert" className="text-sm text-destructive">{previewState.message}</p> : null}
     {currentPreview ? <FinancialForm action={confirmAction} className="space-y-4">
@@ -59,7 +60,7 @@ function RecoveryForm({ withdrawalId, distributionDate, onClose, onSuccess, onPe
       {!currentPreview.canApply ? <p role="alert" className="text-sm text-destructive">{previewState.message || "These dates cannot be applied. Review the original payment records."}</p> : <>
         <label className="grid gap-1 text-sm">Reason for correction<Input name="reason" value={reason} onChange={event => setReason(event.target.value)} minLength={8} maxLength={500} required disabled={pending} /></label>
         <p className="text-xs text-muted-foreground">Both dates update together. Amounts stay unchanged and the original records remain in history.</p>
-        <Button type="submit" disabled={pending || reason.trim().length < 8}>{confirmPending ? "Saving…" : "Confirm both corrections"}</Button>
+        <ReasonButton type="submit" disabled={pending} reason={!pending && reason.trim().length < 8 && "Write why, at least 8 letters."}>{confirmPending ? "Saving…" : "Confirm both corrections"}</ReasonButton>
       </>}
       {confirmState.status === "error" ? <p role="alert" className="text-sm text-destructive">{confirmState.message}</p> : null}
     </FinancialForm> : null}

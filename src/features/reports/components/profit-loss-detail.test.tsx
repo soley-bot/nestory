@@ -27,7 +27,7 @@ describe("Reference P&L account table", () => {
       ["Opening balance, 01 Oct 2026", "USD 0.00"], ["Owner funding contributions", "USD 615.38"],
       ["Closing balance, 31 Oct 2026", "USD 1,100.38"],
     ]);
-    expect(screen.getByRole("row", { name: "Net operating income -USD 65.00" })).toBeTruthy();
+    expect(screen.getByRole("row", { name: "Profit -USD 65.00" })).toBeTruthy();
   });
   it("opens the source expense with the exact report filters", async () => {
     const user = userEvent.setup();
@@ -44,7 +44,7 @@ describe("Reference P&L account table", () => {
     render(<ProfitLossDetail lines={[line, { ...line, id: "correction", type: "Correction", description: "Repair correction", amountCents: -BigInt(1500) }]} funding={{ contributionCents: BigInt(2000), remainingBalanceCents: BigInt(4000) }} />);
     const account = screen.getByRole("button", { name: "Operating expenses: Repairs" });
     expect(within(account.closest("tr")!).getByText("USD 50.00")).toBeTruthy();
-    expect(screen.getByRole("row", { name: "Net operating income -USD 50.00" })).toBeTruthy();
+    expect(screen.getByRole("row", { name: "Profit -USD 50.00" })).toBeTruthy();
     expect(screen.queryByRole("row", { name: "Net income USD 10.00" })).toBeNull();
     expect(screen.getByRole("row", { name: "Owner funding contributions USD 20.00" })).toBeTruthy();
     expect(screen.queryByText("Roof repair")).toBeNull();

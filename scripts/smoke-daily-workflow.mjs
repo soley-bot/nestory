@@ -65,7 +65,7 @@ async function login(actor) {
   await page.getByLabel("Email").fill(actor.email);
   await page.getByLabel("Password", { exact: true }).fill("123456789");
   await page.getByRole("button", { name: /sign in/i }).click();
-  await page.waitForURL(url => !["/login", "/no-access"].includes(url.pathname));
+  await page.waitForURL(url => !["/login", "/no-access", "/no-permission"].includes(url.pathname));
 }
 async function navigate(href) {
   await page.goto(`${base}${href}`, { waitUntil: "domcontentloaded" });
@@ -141,7 +141,6 @@ try {
   await form.getByRole("button", { name: "Next", exact: true }).click();
   await setHiddenControlValue(form, "leaseStartDate", dates.month);
   await setHiddenControlValue(form, "leaseEndDate", dates.end);
-  await select(form, "Move-in status", "Tenant moved in on the lease start date");
   await form.getByRole("button", { name: "Next", exact: true }).click();
   await form.locator('input[name="monthlyRentAmount"]').fill("120");
   await form.locator('input[name="rentDueDay"]').fill("1");
@@ -151,7 +150,7 @@ try {
   await select(form, "Who collects rent?", /^Collected by (?!owner$)/);
   await select(form, "Management fee", "Percentage");
   await form.locator('input[name="managementFeeValue"]').fill("8");
-  await form.getByRole("button", { name: "Save tenant and lease", exact: true }).click();
+  await form.getByRole("button", { name: "Save and start lease", exact: true }).click();
   await waitSql(`SELECT count(*) FROM public.current_leases WHERE unit_id='${unit}' AND primary_tenant_person_id='${tenant}' AND status='active';`, "1", "active lease");
   leaseId = sql(`SELECT id FROM public.current_leases WHERE unit_id='${unit}' AND primary_tenant_person_id='${tenant}' AND status='active';`);
   assert.match(leaseId, /^[a-f0-9-]{36}$/);
@@ -212,14 +211,13 @@ try {
   const correction = page.getByRole("dialog", { name: "Edit this month's rent", exact: true });
   await correction.getByLabel("Corrected rent amount", { exact: true }).fill("100");
   await correction.getByRole("button", { name: "Preview correction", exact: true }).click();
-  assert.equal(await correction.locator('input[name="reason"]').evaluate(input => input.validity.valueMissing), true);
-  assert.equal(await correction.getByRole("button", { name: "Save this month's rent", exact: true }).count(), 0, "Reason is required");
-  await correction.getByLabel("Reason", { exact: true }).fill(reason);
-  await correction.getByRole("button", { name: "Preview correction", exact: true }).click();
+  // A reason is optional: the preview must work without one.
+  assert.equal(await correction.locator('input[name="reason"]').evaluate(input => input.validity.valueMissing), false);
   const preview = correction.getByRole("region", { name: "Correction preview" });
   await preview.getByText("Rent balance after edit", { exact: true }).waitFor();
   await preview.getByText("60.00", { exact: true }).waitFor();
   await preview.getByText("40.00", { exact: true }).waitFor();
+  await correction.getByLabel("Reason (optional)", { exact: true }).fill(reason);
   await correction.getByLabel("Corrected rent amount", { exact: true }).fill("101");
   await correction.getByText("The inputs changed after preview. Preview again before applying.", { exact: true }).waitFor();
   assert.equal(await correction.getByRole("button", { name: "Save this month's rent", exact: true }).count(), 0, "Changed input invalidates preview");

@@ -1,13 +1,15 @@
 # Authenticated route discoverability
 
-<!-- contract-sha256:8e517e3b84980491d01cff225340a3fc531602505bc141914dd3bf20b6c03e8e -->
+<!-- contract-sha256:ed3e86b28a012cf2e5ab3b4883f4d4777321454cd4cb3e4f64a07138295579ab -->
 
-This report is generated from `config/authenticated-route-discoverability.json`. The contract covers all 52 production pages inside the authenticated dashboard layout. `/workspace` is the authenticated arrival router and is verified once per role as the shell entry.
+This report is generated from `config/authenticated-route-discoverability.json`. The contract covers all 53 production pages inside the authenticated dashboard layout. `/workspace` is the authenticated arrival router and is verified once per role as the shell entry.
 
 Classifications are `global`, `context`, `profile`, or `intentionally inaccessible`. An authorized page is incomplete unless its visible entry and browser journey from the current shell or contextual origin both exist.
 
 | Route | Guard / capability | Super Admin | Finance Manager | Finance Member | Operations Manager | Operations Member | Dead-end checks |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+<!-- authenticated-route:/no-permission -->
+| `/no-permission` | `requireWorkspaceContext` / `deniedPage` | Intentionally inaccessible — Shown only in place of a page the login does not include. | Intentionally inaccessible — Shown only in place of a page the login does not include. | Intentionally inaccessible — Shown only in place of a page the login does not include. | Intentionally inaccessible — Shown only in place of a page the login does not include. | Intentionally inaccessible — Shown only in place of a page the login does not include. | none |
 <!-- authenticated-route:/account -->
 | `/account` | `requireWorkspaceContext` / `workspace` | profile via profile-account; pending sa:account | profile via profile-account; pending fm:account | profile via profile-account; pending fmem:account | profile via profile-account; pending om:account | profile via profile-account; pending omem:account | none |
 <!-- authenticated-route:/balances -->

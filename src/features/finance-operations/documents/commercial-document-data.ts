@@ -157,8 +157,8 @@ async function loadSource(
     if (sourceKind === "receipt") throw tenantReceiptSourceError(result.error);
     throw new Error(
       sourceKind === "invoice"
-        ? "Tenant Invoice source is unavailable."
-        : "Tenant Receipt source is unavailable.",
+        ? "This rent bill could not be opened. Refresh the page and try again."
+        : "This receipt could not be opened. Refresh the page and try again.",
     );
   }
   return record(
@@ -183,8 +183,8 @@ function requireSourceIdentity(
   ) {
     throw new Error(
       sourceKind === "invoice"
-        ? "Tenant Invoice source is unavailable."
-        : "Tenant Receipt source is unavailable.",
+        ? "This rent bill could not be opened. Refresh the page and try again."
+        : "This receipt could not be opened. Refresh the page and try again.",
     );
   }
 }
@@ -241,7 +241,7 @@ async function loadInvoiceOccupantLabels(
     .eq("id", invoiceId)
     .single();
   if (invoice.error || !invoice.data) {
-    throw new Error("Tenant Invoice source is unavailable.");
+    throw new Error("This rent bill could not be opened. Refresh the page and try again.");
   }
   return stringArray(invoice.data.occupant_labels);
 }

@@ -101,7 +101,7 @@ export function BranchManageDrawer({
               { label: "Current state", value: archived ? "Archived" : "Active" },
               { label: "Records removed", value: "None" },
             ]}
-            summary="Archiving is blocked while this branch has assigned access, active properties, teams, person links, maintenance work, recurrence, or pending scoped records. Nothing is deleted."
+            summary="Archiving is blocked while this branch has assigned access, active properties, teams, person links, maintenance work, recurrence, or unfinished records. Nothing is deleted."
             title="Branch impact"
             variant="inline"
           />

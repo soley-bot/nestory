@@ -21,7 +21,7 @@ const events = [
   ["Other Expenses", 65, "expense", "Pay for sewage and septic tank pumping"],
 ] as const;
 const report: TrustedReport = {
-  kind: "unit-profit-loss", title: "Monthly Unit Profit & Loss", scopeLabel: "Xavier St.65",
+  kind: "unit-profit-loss", title: "Profit & loss", scopeLabel: "Xavier St.65",
   unitProfitLossOwnerProperties: [{ ownerName: "Xavier Tissieres", propertyName: "Xavier St.65" }],
   periodLabel: "01 Aug 2026 - 31 Aug 2026", generatedAt: "2026-09-01T00:00:00.000Z",
   description: "Recognized owner income and expenses", emptyDescription: "No activity", emptyTitle: "No activity",
@@ -68,7 +68,7 @@ describe("PDF and XLSX accounting presentation", () => {
         const opening = text.indexOf("Opening balance, 01 Aug 2026");
         const funding = text.indexOf("Owner funding contributions");
         const closing = text.indexOf("Closing balance, 31 Aug 2026");
-        expect(opening).toBeGreaterThan(text.indexOf("Net operating income"));
+        expect(opening).toBeGreaterThan(text.indexOf("Profit"));
         expect(funding).toBeGreaterThan(opening);
         expect(closing).toBeGreaterThan(funding);
         const value = closingBalanceCents === null ? "Unavailable" : closingBalanceCents === BigInt(0) ? "0.00" : /1,?100\.38/;

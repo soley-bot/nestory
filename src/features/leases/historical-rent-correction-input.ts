@@ -1,3 +1,4 @@
+import { optionalReasonSchema } from "@/features/leases/lease-reason";
 import { z } from "zod";
 import { financeErrorMessage, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 import { postgresUuid } from "@/lib/validation/postgres-uuid";
@@ -42,11 +43,7 @@ const historicalRentCorrectionSchema = z.object({
       previewHashPattern,
       "Preview this correction again before applying it.",
     ),
-  reason: z
-    .string()
-    .trim()
-    .min(8, "Explain the correction in at least 8 characters.")
-    .max(500, "Keep the reason under 500 characters."),
+  reason: optionalReasonSchema,
 });
 
 const historicalRentCorrectionPreviewSchema =
@@ -89,9 +86,9 @@ const HISTORICAL_RENT_RULES: readonly FinanceErrorRule[] = [
   { pattern: /management_fee_held_insufficient_cash/,
     message: "There is not enough owner money left on the deduction date. Check the owner’s payments and expenses." },
   { pattern: /management_fee_held_review|owner_cash_consumption_incomplete|legacy_owner_cash_settlement_owner_ambiguous/,
-    message: "The deduction could not be matched to the owner’s funds. Ask a finance admin to check the fee payment." },
+    message: "The owner does not have enough money on that date for this fee. Choose a later fee date." },
   { pattern: /management_fee_held_locked/,
-    message: "The month is locked. Ask a finance admin to review the closed month or owner statement." },
+    message: "This month is closed. Reopen the month first, then try again." },
   { pattern: /management_fee_correction_inputs_invalid/,
     message: "Enter a management fee with up to 2 decimals. Keep the rent and due day the same." },
   { pattern: /management_fee_correction_authority_required/,
@@ -106,33 +103,33 @@ const HISTORICAL_RENT_RULES: readonly FinanceErrorRule[] = [
   { pattern: /historical_rent_dependent_owner_cash|dependent_owner_cash:/,
     message: "This rent was already used for an owner charge or Pay owner. Reverse that entry first, then preview again." },
   { pattern: /historical_rent_owner_roster_changed/,
-    message: "The owners of this property changed after the rent was paid. Ask a finance admin to correct this month." },
+    message: "The owner of this property changed after the rent was paid. Check the owner dates on the property first." },
   { pattern: /historical_rent_tenant_credit_unsupported/,
-    message: "The new rent is lower than the money already received. Keep this month as it is, or ask a finance admin." },
+    message: "The new rent is lower than the money already received. Undo the payment first, change the rent, then record the payment again." },
   { pattern: /historical_rent_payment_account_unavailable/,
-    message: "The account that received this payment is closed or cannot be checked. Ask a finance admin." },
+    message: "The account that received this payment is closed. Open the account again, then try again." },
   { pattern: /privileged_email_step_up_required/,
     message: "Check your email to confirm it is you, then preview again." },
   { pattern: /historical_rent_preview_stale/,
     message: "Something changed after the preview. Preview again." },
   { pattern: /financial_month_locked/,
-    message: "This month is closed. Ask a finance admin to reopen it, then preview again." },
+    message: "This month is closed. Reopen the month, then preview again." },
   { pattern: /historical_rent_owner_close_reopen_required|historical_rent_correction_blocked.*owner_close|owner_close.*historical_rent_correction_blocked/,
-    message: "The owner statement for this month is closed. Ask a finance admin to reopen it, then preview again." },
+    message: "The owner statement for this month is closed. Reopen the month, then preview again." },
   { pattern: /owner_invoice_settlement_active/,
     message: "The management fee for this month is already paid by the owner. Reverse that payment first." },
   { pattern: /historical_rent_owner_custody_changed/,
-    message: "The owner who collects this rent changed. Ask a finance admin to correct this month." },
+    message: "The owner who collects this rent changed. Check the owner dates on the property first." },
   { pattern: /historical_rent_settlement_owner_effect_missing/,
-    message: "A rent payment on this bill is not shared to the owner yet, so the rent cannot be changed. Ask a finance admin." },
+    message: "A rent payment on this bill is not shared to the owner yet, so the rent cannot be changed. Open the owner account and assign the payment first." },
   { pattern: /historical_rent_lineage_unsupported/,
-    message: "This bill was already changed in a way that cannot be changed again here. Ask a finance admin." },
+    message: "This bill was already corrected once and cannot be corrected again here." },
   { pattern: /historical_rent_already_corrected/,
     message: "This rent month was already corrected." },
   { pattern: /historical_rent_invoice_not_eligible/,
     message: "This rent bill cannot be corrected here. Choose a rent bill made from the lease rent settings." },
   { pattern: /historical_rent_correction_forbidden|row-level security/,
-    message: "You can only change the current rent bill for your properties. Ask a finance admin to correct an earlier month." },
+    message: "You can only change the current rent bill. Only an admin can correct an earlier month." },
 ];
 const HISTORICAL_RENT_FALLBACK = "The rent was not changed. Preview again and check the list of problems.";
 

@@ -50,7 +50,7 @@ describe("trusted report PDF export", () => {
     const text = [...summaryPage.matchAll(/BT \/F[12] ([\d.]+) Tf 1 0 0 1 ([\d.]+) ([\d.]+) Tm \((.*)\) Tj ET/g)]
       .map(match => ({ size: Number(match[1]), y: Number(match[3]), text: match[4]! }));
     const header = text.find(item => item.text === "Account")!;
-    const total = text.find(item => item.text === "Net operating income")!;
+    const total = text.find(item => item.text === "Profit")!;
     expect(total.y + total.size).toBeLessThan(header.y - header.size - 4);
     expect(summaryPage).toContain("USD 1,600.00");
     expect(summaryPage).toContain("USD 300.00");

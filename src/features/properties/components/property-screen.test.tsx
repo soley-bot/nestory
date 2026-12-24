@@ -884,11 +884,11 @@ describe("PropertyScreen redesign contract", () => {
     await user.click(screen.getByRole("button", { name: "Create owner" }));
     const ownerDialog = screen.getByRole("dialog", { name: "Create owner" });
     await user.click(
-      within(ownerDialog).getByRole("combobox", { name: /Party type/ }),
+      within(ownerDialog).getByRole("combobox", { name: /Person or company/ }),
     );
     await user.click(screen.getByRole("option", { name: "Company" }));
     expect(
-      within(ownerDialog).getByRole("combobox", { name: /Party type/ })
+      within(ownerDialog).getByRole("combobox", { name: /Person or company/ })
         .textContent,
     ).toContain("Company");
     await user.type(

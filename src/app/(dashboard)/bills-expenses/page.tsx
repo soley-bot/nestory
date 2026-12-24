@@ -61,4 +61,4 @@ export default async function BillsExpensesPage({
   );
 }
 
-export const metadata: Metadata = { title: "Bills and expenses" };
+export const metadata: Metadata = { title: "Expenses" };

@@ -46,7 +46,7 @@ export function presentOwnerReport(model: ReturnType<typeof buildOwnerReportMode
   scopeName?: string;
 }): TrustedReport {
   if (options.expectedFingerprint !== undefined && options.expectedFingerprint !== model.sourceFingerprint) {
-    throw new Error("Owner report sources changed. Refresh before exporting.");
+    throw new Error("The records changed. Refresh before you download.");
   }
   const rows: TrustedReportRow[] = [];
   const add = (id: string, date: string, type: string, detail: string, cents: bigint | null) => {
@@ -82,9 +82,9 @@ export function presentOwnerReport(model: ReturnType<typeof buildOwnerReportMode
     rows[rows.length - 1].cells.amount = "";
   }
   return {
-    kind: "unit-profit-loss", preserveRowDetails: true, title: `Owner operating report - ${model.basisLabel}`,
+    kind: "unit-profit-loss", preserveRowDetails: true, title: `Profit & loss - ${model.basisLabel}`,
     description: "Ad hoc projection. Activity and unassigned amounts are excluded from operating totals. Profit is not management-held cash.",
-    emptyTitle: "No verified operating lines", emptyDescription: "Review source coverage before relying on totals.",
+    emptyTitle: "No verified operating lines", emptyDescription: "Some records are missing. Check before you use these totals.",
     exportFilenameBase: `owner-report-${model.basis}${scopeSlug}-${model.scope.periodStart}-${model.scope.periodEnd}`,
     generatedAt: options.generatedAt, periodLabel: formatReportDateRange(model.scope.periodStart, model.scope.periodEnd),
     scopeLabel,
@@ -93,7 +93,7 @@ export function presentOwnerReport(model: ReturnType<typeof buildOwnerReportMode
     summary: [
       { label: "Income", value: formatProfitLossAmount(model.incomeCents), detail: model.basisLabel, sourceCount: model.lines.filter(line => line.direction === "income").length },
       { label: "Expenses", value: formatProfitLossAmount(model.expenseCents), detail: model.basisLabel, sourceCount: model.lines.filter(line => line.direction === "expense").length },
-      { label: "Net operating income", value: formatProfitLossAmount(model.netOperatingIncomeCents), detail: model.basisLabel, sourceCount: model.lines.length },
+      { label: "Profit", value: formatProfitLossAmount(model.netOperatingIncomeCents), detail: model.basisLabel, sourceCount: model.lines.length },
     ],
     totalsTraceLabel: model.basisLabel,
   };

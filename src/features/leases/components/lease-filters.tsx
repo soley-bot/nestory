@@ -162,6 +162,7 @@ export function LeaseFilters({
                 replaceParam("sort", value, DEFAULT_LEASE_SORT)
               }
               options={[
+                { label: "Unit", value: "unit_asc" },
                 { label: "Newest start", value: "start_desc" },
                 { label: "Ending soon", value: "end_asc" },
                 { label: "Tenant", value: "tenant_asc" },

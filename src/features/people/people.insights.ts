@@ -77,24 +77,24 @@ export const peopleReportOptions: Array<{
 }> = [
   {
     description:
-      "Directory quality, role assignment, contact readiness, files, and next actions.",
+      "Directory quality, role assignment, contact details, files, and next actions.",
     href: "/people",
     kind: "relationship-readiness",
-    title: "Relationship Readiness",
+    title: "Missing details",
   },
   {
     description:
       "Tenants with contact, active lease links, files, and renewal follow-up context.",
     href: "/tenants",
     kind: "tenant-readiness",
-    title: "Tenant Readiness",
+    title: "Tenants: missing details",
   },
   {
     description:
-      "Owners with property links, communication readiness, files, and report preparation cues.",
+      "Owners with property links, contact details, files, and report preparation cues.",
     href: "/owners",
     kind: "owner-readiness",
-    title: "Owner Readiness",
+    title: "Owners: missing details",
   },
   {
     description:
@@ -105,7 +105,7 @@ export const peopleReportOptions: Array<{
   },
   {
     description:
-      "Staff directory readiness and access-management follow-up for operating teams.",
+      "Staff details and access-management follow-up for operating teams.",
     href: "/staff",
     kind: "staff-access",
     title: "Staff Access",
@@ -211,7 +211,7 @@ export function buildPeopleInsightsFromCounts({
         count: tenants.count,
         helper: "Contact plus active lease link",
         href: "/tenants",
-        label: "Tenant readiness",
+        label: "Tenant details",
         readyCount: tenants.readyCount,
         tone: getReadinessTone(tenants.readyCount, tenants.count),
       },
@@ -219,7 +219,7 @@ export function buildPeopleInsightsFromCounts({
         count: owners.count,
         helper: "Contact plus ownership link",
         href: "/owners",
-        label: "Owner readiness",
+        label: "Owner details",
         readyCount: owners.readyCount,
         tone: getReadinessTone(owners.readyCount, owners.count),
       },
@@ -227,7 +227,7 @@ export function buildPeopleInsightsFromCounts({
         count: vendors.count,
         helper: "Contact plus vendor profile",
         href: "/vendors",
-        label: "Vendor readiness",
+        label: "Vendor details",
         readyCount: vendors.readyCount,
         tone: getReadinessTone(vendors.readyCount, vendors.count),
       },
@@ -235,7 +235,7 @@ export function buildPeopleInsightsFromCounts({
         count: staff.count,
         helper: "Contact-ready staff profiles",
         href: "/staff",
-        label: "Staff readiness",
+        label: "Staff details",
         readyCount: staff.readyCount,
         tone: getReadinessTone(staff.readyCount, staff.count),
       },

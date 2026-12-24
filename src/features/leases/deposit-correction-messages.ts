@@ -8,7 +8,7 @@ type DatabaseError = { message: string; details?: string | null; code?: string |
 export function depositCorrectionErrorMessage(error: DatabaseError): string {
   const text = `${error.message} ${error.details ?? ""}`;
   if (/Financial month is locked|financial_month_locked/i.test(text)) {
-    return "That month is closed, so this entry cannot change. Ask a finance admin to reopen the month. Nothing was changed.";
+    return "That month is closed, so nothing was changed. Reopen the month first, then try again.";
   }
   if (/already reversed/i.test(text)) {
     return "This entry was already fixed or removed. Close this box to see the latest history. Nothing else was changed.";
@@ -38,10 +38,10 @@ export function depositCorrectionErrorMessage(error: DatabaseError): string {
     return "This form was already saved with different details. Close this box and open the entry again. Nothing was changed.";
   }
   if (/Not authorized|row-level security|42501/.test(text) || error.code === "42501") {
-    return "Only a super admin can fix or remove deposit entries. Ask your manager. Nothing was changed.";
+    return "Only an admin can fix or remove deposit entries. Nothing was changed.";
   }
   if (/Deposit event not found|Lease deposit not found/i.test(text)) {
     return "This entry is no longer there. Close this box to see the latest history. Nothing was changed.";
   }
-  return "The deposit entry could not be saved. Nothing was changed. Close this box, open the entry again and try once more. If it happens again, ask your manager.";
+  return "The deposit entry could not be saved. Nothing was changed. Close this box, open the entry again and try once more.";
 }

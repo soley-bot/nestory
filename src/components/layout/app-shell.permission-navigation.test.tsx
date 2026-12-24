@@ -91,7 +91,7 @@ describe("permission-first AppShell navigation", () => {
     expect(screen.queryByRole("link", { name: /Properties/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /People/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Settings/ })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Quick create" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
     expect(screen.getByText("Finance Contributor")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Petty cash & accounts" }).getAttribute("href")).toBe("/finance/advanced");
   });
@@ -123,7 +123,7 @@ describe("permission-first AppShell navigation", () => {
 
     expect(screen.getByRole("button", { name: "Search or jump" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Petty cash & accounts" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Rent & collections" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Rent" })).toBeNull();
   });
 
   it("uses the permission-first workspace entry for a branch-scoped role", () => {

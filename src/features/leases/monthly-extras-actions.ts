@@ -23,7 +23,7 @@ export type LeaseMonthlyExtrasState = { status?: "error" | "success"; message?: 
 
 const MONTHLY_EXTRAS_RULES: readonly FinanceErrorRule[] = [
   { pattern: /lease_monthly_extras_active_lease_required/, message: "This lease has ended, so it makes no new bills." },
-  { sqlStates: ["42501"], message: "You do not have permission to change this lease. Ask a finance admin." },
+  { sqlStates: ["42501"], message: "Only an admin can change this lease." },
 ];
 
 export async function saveLeaseMonthlyExtrasAction(

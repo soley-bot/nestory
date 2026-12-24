@@ -369,13 +369,13 @@ function getPropertyRecordPanelContent({
 
         {needsWholePropertyLease && onCreateLease ? (
           <div className="mt-5 border-y border-border py-5">
-            <h2 className="text-base font-semibold">Create the property Lease</h2>
+            <h2 className="text-base font-semibold">Add the lease</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              This Lease belongs directly to the Property. No Unit is needed.
+              This property is rented as one whole place, so it needs no unit.
             </p>
             <Button className="mt-4" onClick={onCreateLease}>
               <ScrollText size={14} />
-              Create lease
+              Add lease
             </Button>
           </div>
         ) : null}
@@ -440,7 +440,7 @@ function PropertyOverviewWorkspace({
         <Detail label="Active lease" value={activeLeaseLabel} />
         <Detail label="Monthly rent" moneyValue={property.monthlyRentDisplay} />
         <Detail
-          label={`NOI / ${property.financialSummary.periodLabel}`}
+          label={`Profit / ${property.financialSummary.periodLabel}`}
           moneyValue={property.financialSummary.noiDisplay}
         />
       </dl>
@@ -936,7 +936,7 @@ function PropertyRentalStructureSetup({ propertyId }: { propertyId: string }) {
       className="mt-5 border-y border-border py-5"
     >
       <input name="propertyId" type="hidden" value={propertyId} />
-      <h2 className="text-base font-semibold">Rental structure</h2>
+      <h2 className="text-base font-semibold">Rented as</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           disabled={pending}

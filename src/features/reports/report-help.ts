@@ -5,7 +5,7 @@ export const unitProfitLossHelp: PageHelpContent = {
   purpose: "Review recognized owner income and expenses for the selected month. Owner funding is shown separately.",
   steps: [
     "Choose the month and property, then apply the filters. Select units to download a separate PDF or Excel file for each one.",
-    "Expand an account to review its entries and open available source links.",
+    "Expand an account to review its entries and open the linked records.",
     "Review any warnings, then export the filtered report as PDF or Excel.",
   ],
   example: "September rent recognized in September and paid in October stays in September's accrual profit. Its payment date does not move that income to October.",
@@ -19,7 +19,7 @@ export const unitProfitLossHelp: PageHelpContent = {
   ],
   terms: [
     { term: "Accrual", meaning: "Income counts when earned and expenses when incurred, even before payment." },
-    { term: "Net operating income", meaning: "Recognized income minus recognized expenses. Pending expenses are excluded." },
+    { term: "Profit", meaning: "Recognized income minus recognized expenses. Pending expenses are excluded." },
     { term: "Opening account activity", meaning: "Recorded property-account entries before the selected month. This is not cash available for withdrawal." },
   ],
 };

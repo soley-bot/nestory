@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasonButton } from "@/components/ui/reason-button";
 import { FinancialForm, useFinancialFormData } from "@/lib/finance/financial-write-provider";
 import { reportActionFailure, reportBlockedAttempt } from "@/lib/observability/blocked-attempt-client";
 
@@ -144,10 +145,10 @@ function FeePaymentDateContent({ leaseId, onClose, onSuccess }: {
               <label className="grid gap-1.5 text-sm font-medium">Actual payment date
                 <DatePickerField key={allocationId} ariaLabel="Actual payment date" name="paymentDate" defaultValue={selected?.paymentDate ?? ""} required onValueChange={(value) => { invalidatePreview(); setPaymentDate(value); }} />
               </label>
-              <label className="grid gap-1.5 text-sm font-medium">Reason
-                <Input name="reason" required minLength={8} maxLength={500} value={reason} onChange={(event) => { setReason(event.target.value); idempotencyKey.current = null; }} />
+              <label className="grid gap-1.5 text-sm font-medium">Reason (optional)
+                <Input name="reason" maxLength={500} value={reason} onChange={(event) => { setReason(event.target.value); idempotencyKey.current = null; }} />
               </label>
-              <Button type="submit" variant="outline" disabled={pending || !paymentDate || paymentDate === selected?.paymentDate}>{pending ? "Working…" : "Preview correction"}</Button>
+              <ReasonButton type="submit" variant="outline" disabled={pending} reason={!pending && (!paymentDate || paymentDate === selected?.paymentDate) && "Choose a different payment date."}>{pending ? "Working…" : "Preview correction"}</ReasonButton>
             </fieldset>
             {message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null}
             {preview ? <div className="space-y-3 border-t border-border pt-3 text-sm">
@@ -159,7 +160,7 @@ function FeePaymentDateContent({ leaseId, onClose, onSuccess }: {
               </dl>
               {preview.currentBalanceChange !== 0 ? <p className="text-muted-foreground">Existing cash records will be corrected. No new payment is recorded.</p> : null}
               {preview.blockers.length ? <ul className="space-y-1 text-destructive" role="alert">{preview.blockers.map((blocker) => <li key={blocker}>{blockerMessage(blocker)}</li>)}</ul> : null}
-              <Button type="button" disabled={pending || !preview.canApply || reason.trim().length < 8} onClick={() => void applyCorrection()}>Confirm payment date correction</Button>
+              <ReasonButton type="button" disabled={pending || !preview.canApply} onClick={() => void applyCorrection()}>Confirm payment date correction</ReasonButton>
             </div> : null}
           </FinancialForm>
         )}

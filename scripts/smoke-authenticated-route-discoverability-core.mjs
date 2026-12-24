@@ -180,7 +180,7 @@ export function validateDiscoverabilityEvidence(contract, evidence, { scope = "f
       JSON.stringify(starts[0].chain) !==
         JSON.stringify(["/workspace", "Automatic role redirect"]) ||
       !starts[0].destination ||
-      ["/login", "/no-access", "/workspace"].includes(starts[0].destination)
+      ["/login", "/no-access", "/no-permission", "/workspace"].includes(starts[0].destination)
     ) {
       issues.push(`${role}: exactly one passed workspace session start is required`);
     }

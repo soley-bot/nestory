@@ -110,7 +110,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
       {saved && <p role="status" className="font-medium">{saved}</p>}
       {draftPaused && !editing && <p role="status" className="font-medium">Check the deduction before preparing this draft.</p>}
       {blocked && !reconnecting ? <p role="alert">Reload the statement to check this account again.</p> : <>
-        {failure && <p role="alert">Could not verify the saved payments. Recheck before making a change.</p>}
+        {failure && <p role="alert">Could not verify the saved payments. Refresh before making a change.</p>}
         {result && <>
           {earlierMonthPending && <p className="text-muted-foreground">
             {review ? "You can check these bills now. The opening balance may change when the earlier month is finished."
@@ -120,7 +120,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
           {other.map((row, index) => <div key={row.invoiceId + ":" + index} className="space-y-1 rounded-lg border p-3">
             <h4 className="font-semibold">Check this receipt first</h4>
             <Receipt row={row} back={back} />
-            <p>Saved under Other. If it was rent, open this receipt and choose <strong>Review as monthly rent</strong> if available. Check the fee before confirming. Otherwise ask a finance admin.</p>
+            <p>Saved under Other. If it was rent, open this receipt and choose <strong>Review as monthly rent</strong> if available. Check the fee before confirming.</p>
           </div>)}
           {waiting.map((row, index) => <p key={row.invoiceId + ":" + index}><Receipt row={row} back={back} /> is waiting for assignment.
             {" "}Keep this payment.{!earlierMonthPending && " Prepare the draft to include eligible rent."}</p>)}
@@ -175,7 +175,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
             })}</ul>
           </details>)}
         </>}
-        {!editing && !busy && <Button type="button" variant="outline" size="sm" onClick={() => load()}>Recheck payments</Button>}
+        {!editing && !busy && <Button type="button" variant="outline" size="sm" onClick={() => load()}>Refresh payments</Button>}
       </>}
     </section>}
   </div>;

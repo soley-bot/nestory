@@ -124,7 +124,7 @@ describe("buildLeaseSummary", () => {
     });
     expect(summary.nextAction).toMatchObject({
       href: "/documents?action=create&category=Lease&leaseId=lease-1&propertyId=property-1",
-      label: "Attach evidence",
+      label: "Attach files",
     });
   });
 
@@ -167,7 +167,7 @@ describe("buildLeaseSummary", () => {
     expect(summary.depositLabel).toBe("USD 1,200.00");
     expect(summary.nextAction).toMatchObject({
       href: "/documents?action=create&category=Lease&leaseId=lease-1&propertyId=property-1&unitId=unit-1",
-      label: "Attach evidence",
+      label: "Attach files",
     });
   });
 
@@ -530,9 +530,9 @@ describe("buildLeaseSummary", () => {
     });
 
     expect(summary.rentReadiness).toMatchObject({
-      label: "Authoritative term missing",
+      label: "No lease dates or rent",
       reasonCode: "no_authoritative_term",
-      repairLabel: "Create an authoritative lease term.",
+      repairLabel: "Add the lease dates and rent.",
       tone: "danger",
     });
   });
@@ -699,7 +699,7 @@ describe("buildLeaseSummary", () => {
     });
     expect(summary.documents[0]).toMatchObject({
       fileName: "lease-agreement.pdf",
-      linkedRecordLabel: "Lease evidence",
+      linkedRecordLabel: "Lease files",
       url: "https://example.com/lease-agreement.pdf",
     });
     expect(summary.timeline[0]).toMatchObject({
@@ -758,7 +758,7 @@ describe("buildLeaseSummary", () => {
     expect(summary.occupancies[0]).toMatchObject({
       actualLabel: "Not recorded",
       evidenceLabel: "Accepted",
-      residentLabel: "Resident evidence missing",
+      residentLabel: "No residents added",
       scheduledLabel: "20 Jan 2026 - 20 Jan 2027",
     });
   });

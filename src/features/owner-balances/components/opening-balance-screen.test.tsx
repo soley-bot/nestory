@@ -216,7 +216,7 @@ describe("OpeningBalanceScreen", () => {
     fireEvent.change(within(dialog).getByLabelText("Owner owes Riverside Management"), {
       target: { value: "15.00" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Evidence reference"), {
+    fireEvent.change(within(dialog).getByLabelText("Where this number comes from"), {
       target: { value: "Migration workbook row 12" },
     });
     await user.click(
@@ -361,7 +361,7 @@ describe("OpeningBalanceScreen", () => {
       screen.queryByRole("link", { name: "Resolve ownership" }),
     ).toBeNull();
     expect(
-      screen.getByText("Ask a Super Admin to correct the ownership facts."),
+      screen.getByText("An admin must correct the owner and share on the property first."),
     ).toBeTruthy();
     financeManager.unmount();
 
@@ -492,9 +492,9 @@ describe("OpeningBalanceScreen", () => {
         ?.value,
     ).toBe("owner-opening-initial-00000000-0000-4000-8000-000000000099");
     expect(
-      within(dialog).getByLabelText("Evidence file").getAttribute("type"),
+      within(dialog).getByLabelText("File").getAttribute("type"),
     ).toBe("file");
-    expect(within(dialog).getByText("Existing eligible evidence")).toBeTruthy();
+    expect(within(dialog).getByText("Files already saved")).toBeTruthy();
   });
 
   it("submits exact opening FormData and exposes action errors through a live region", async () => {
@@ -516,11 +516,11 @@ describe("OpeningBalanceScreen", () => {
     fireEvent.change(within(dialog).getByLabelText("Reason"), {
       target: { value: "Reconciled opening evidence" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Source reference"), {
+    fireEvent.change(within(dialog).getByLabelText("Where this number comes from"), {
       target: { value: "IPS workbook row 8" },
     });
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit for review" }),
+      within(dialog).getByRole("button", { name: "Send for approval" }),
     );
 
     expect(mocks.initial).toHaveBeenCalledOnce();
@@ -555,7 +555,7 @@ describe("OpeningBalanceScreen", () => {
     ).toBe("Reconciled opening evidence");
     expect(
       within(screen.getByRole("dialog")).getByLabelText<HTMLInputElement>(
-        "Source reference",
+        "Where this number comes from",
       ).value,
     ).toBe("IPS workbook row 8");
   });
@@ -572,7 +572,7 @@ describe("OpeningBalanceScreen", () => {
     const file = new File([new Uint8Array([1, 2, 3])], "opening.pdf", {
       type: "application/pdf",
     });
-    await user.upload(within(dialog).getByLabelText("Evidence file"), file);
+    await user.upload(within(dialog).getByLabelText("File"), file);
 
     expect(
       within(dialog).queryByRole("button", { name: "Register file" }),
@@ -603,7 +603,7 @@ describe("OpeningBalanceScreen", () => {
       target: { value: "Corrected from reconciled evidence" },
     });
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit for review" }),
+      within(dialog).getByRole("button", { name: "Send for approval" }),
     );
 
     const submitted = mocks.correction.mock.calls[0]?.[1] as FormData;
@@ -628,9 +628,9 @@ describe("OpeningBalanceScreen", () => {
     const amount = dialog.getByLabelText("Replacement amount") as HTMLInputElement;
     expect(amount.readOnly).toBe(true);
     expect(amount.value).toBe("615.38");
-    expect(dialog.queryByLabelText("Evidence file")).toBeNull();
+    expect(dialog.queryByLabelText("File")).toBeNull();
     await user.type(dialog.getByLabelText("Reason"), "Prior month balance per owner worksheet");
-    await user.click(dialog.getByRole("button", { name: "Submit for review" }));
+    await user.click(dialog.getByRole("button", { name: "Send for approval" }));
     await waitFor(() => expect(mocks.correction).toHaveBeenCalledOnce());
     expect(Object.fromEntries(mocks.correction.mock.calls[0][1])).toMatchObject({
       entryId: openingEntryId, replacementAmount: "615.38", evidenceSha256: fingerprint,
@@ -699,7 +699,7 @@ describe("OpeningBalanceScreen", () => {
       type: "application/pdf",
     });
     const input =
-      within(dialog).getByLabelText<HTMLInputElement>("Evidence file");
+      within(dialog).getByLabelText<HTMLInputElement>("File");
     await user.upload(input, file);
     expect(input.files?.[0]).toBe(file);
     fireEvent.change(within(dialog).getByLabelText("Starting balance"), {
@@ -709,7 +709,7 @@ describe("OpeningBalanceScreen", () => {
       target: { value: "Reconciled uploaded evidence" },
     });
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit for review" }),
+      within(dialog).getByRole("button", { name: "Send for approval" }),
     );
 
     await waitFor(() => expect(mocks.initial).toHaveBeenCalledOnce());
@@ -738,18 +738,18 @@ describe("OpeningBalanceScreen", () => {
     const file = new File([new Uint8Array([1, 2, 3])], "recoverable.pdf", {
       type: "application/pdf",
     });
-    await user.upload(within(dialog).getByLabelText("Evidence file"), file);
+    await user.upload(within(dialog).getByLabelText("File"), file);
     fireEvent.change(within(dialog).getByLabelText("Starting balance"), {
       target: { value: "19.50" },
     });
     fireEvent.change(within(dialog).getByLabelText("Reason"), {
       target: { value: "Recover after network failure" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Source reference"), {
+    fireEvent.change(within(dialog).getByLabelText("Where this number comes from"), {
       target: { value: "IPS workbook row 19" },
     });
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit for review" }),
+      within(dialog).getByRole("button", { name: "Send for approval" }),
     );
 
     expect(await screen.findByRole("alert")).toBeTruthy();
@@ -766,7 +766,7 @@ describe("OpeningBalanceScreen", () => {
       within(recovered).getByLabelText<HTMLInputElement>("Reason").value,
     ).toBe("Recover after network failure");
     expect(
-      within(recovered).getByLabelText<HTMLInputElement>("Source reference")
+      within(recovered).getByLabelText<HTMLInputElement>("Where this number comes from")
         .value,
     ).toBe("IPS workbook row 19");
     expect(
@@ -792,7 +792,7 @@ describe("OpeningBalanceScreen", () => {
       target: { value: "Reconciled opening evidence" },
     });
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit for review" }),
+      within(dialog).getByRole("button", { name: "Send for approval" }),
     );
 
     await waitFor(() => {

@@ -14,7 +14,7 @@ export function RecheckReport() {
   const [pending, startTransition] = useTransition();
   return <Button size="sm" variant="outline" disabled={pending}
     onClick={() => startTransition(() => router.refresh())}>
-    {pending ? "Rechecking…" : "Recheck"}
+    {pending ? "Refreshing…" : "Refresh"}
   </Button>;
 }
 
@@ -31,7 +31,7 @@ export function ReportRemediation({ label, children }: { label: string; children
 }
 
 /** Submit the existing server command without React resetting a failed form. */
-export function ReportActionForm({ action, blockedAttemptOperation, children, className, newCommandLabel, onReviewDeductions, successMessage = "Saved. Recheck the report for the latest status." }: {
+export function ReportActionForm({ action, blockedAttemptOperation, children, className, newCommandLabel, onReviewDeductions, successMessage = "Saved. Refresh the report for the latest status." }: {
   action: (data: FormData) => Promise<void | { status?: string; message?: string; fieldErrors?: Record<string, string[]>; nextStep?: "reviewDeductions" }>;
   blockedAttemptOperation?: "owner_statement";
   onReviewDeductions?: () => void;
@@ -84,7 +84,7 @@ export function ReportActionForm({ action, blockedAttemptOperation, children, cl
       } catch {
         if (blockedAttemptOperation) reportBlockedAttempt({ operation: blockedAttemptOperation, reason: "save_unconfirmed", stage: "save" });
         setFailed(true);
-        setMessage("The update could not be confirmed. Your entries are kept. Recheck the report before retrying; the state or your permissions may have changed.");
+        setMessage("The update could not be confirmed. Your entries are kept. Refresh the report before retrying; the state or your permissions may have changed.");
       } finally {
         inFlight.current = false;
       }
@@ -106,7 +106,7 @@ export function ReportActionForm({ action, blockedAttemptOperation, children, cl
 export function LockReportMonth({ month }: { month: string }) {
   return <ReportRemediation label="Lock financial month">
     <ReportActionForm action={async (data) => setLedgerPeriodLockAction({}, data)}
-      className="space-y-3" successMessage="Financial month locked. Rechecking report readiness.">
+      className="space-y-3" successMessage="Financial month locked. Refreshing the report.">
       <input type="hidden" name="periodStart" value={month} />
       <input type="hidden" name="lockState" value="locked" />
       <p className="text-sm">Locking {month} prevents financial changes for the entire company. Finish recording and reviewing this month first.</p>

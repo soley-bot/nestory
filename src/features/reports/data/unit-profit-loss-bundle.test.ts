@@ -20,7 +20,7 @@ const selection = { month: "2026-11", format: "pdf" as const, propertyId: proper
 function unitReport(unitId: string): TrustedReport {
   const number = unitId === unit1 ? 1 : 2;
   return {
-    kind: "unit-profit-loss", title: "Monthly Unit Profit & Loss", exportFilenameBase: "unit-profit-loss",
+    kind: "unit-profit-loss", title: "Profit & loss", exportFilenameBase: "unit-profit-loss",
     description: "", emptyDescription: "", emptyTitle: "", generatedAt: "2026-11-01T00:00:00Z",
     periodLabel: "01 Nov 2026 - 30 Nov 2026", scopeLabel: `Example / Unit A${number}`, totalsTraceLabel: "",
     rows: [], columns: [], summary: [], unitProfitLossDetailScope: "single-unit",

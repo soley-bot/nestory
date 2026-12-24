@@ -135,14 +135,14 @@ describe("staff access activation review", () => {
 
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-    expect((screen.getByRole("button", { name: "Checking readiness…" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Checking…" }) as HTMLButtonElement).disabled).toBe(true);
     await waitFor(() => expect(document.activeElement).toBe(
       screen.getByRole("heading", { name: "Staff access" }),
     ));
     expect(activate).toHaveBeenCalledOnce();
 
     await act(async () => resolveRefresh({
-      kind: "unavailable", message: "Staff access readiness could not be loaded. Refresh to try again.",
+      kind: "unavailable", message: "The staff access check could not be loaded. Refresh the page.",
     }));
     expect(await screen.findByText("Unavailable")).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Staff access" }));
@@ -156,7 +156,7 @@ describe("staff access activation review", () => {
     expect(await screen.findByText("Unavailable")).toBeTruthy();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.queryByRole("button", { name: "Review staff access" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Refresh readiness" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Refresh check" })).toBeTruthy();
     expect(activate).not.toHaveBeenCalled();
   });
 

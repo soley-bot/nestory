@@ -255,7 +255,7 @@ export function OwnerBalanceLedger({
                 <div className="space-y-3 border-y border-border py-4 text-sm">
                   <p>No monthly balance exists for {selectedMonth}.</p>
                   {openingAuthority ? <ReportRemediation key={`${selectedPropertyId}:${selectedOwnerPersonId}:${selectedMonth}`} label="Review opening balances">{openingAuthority}</ReportRemediation> : null}
-                  {generationAuthority ?? <p className="text-muted-foreground">A staff member with Finance close-period permission must calculate this month.</p>}
+                  {generationAuthority ?? <p className="text-muted-foreground">Only an admin can calculate this month.</p>}
                 </div>
               ) : (
                 data.periods.map((period) => (
@@ -490,16 +490,16 @@ export function OwnerBalanceLedger({
                       </ul>
                       <AuditDetails
                         entries={[
-                          { label: "Source type", value: source.sourceType },
+                          { label: "Entry type", value: source.sourceType },
                           {
                             label: "Component codes",
                             value: source.movements
                               .map((movement) => movement.component)
                               .join(", "),
                           },
-                          { label: "Source line", value: source.sourceLineId },
+                          { label: "Entry line", value: source.sourceLineId },
                           {
-                            label: "Source fingerprint",
+                            label: "Check code",
                             value: source.sourceFingerprint,
                           },
                           {
@@ -637,19 +637,19 @@ function OwnerAccountRegister({
         >
           {selectedView !== "statements" ? (
             <colgroup>
-              <col className="w-[16%]" />
-              <col className="w-[24%]" />
+              <col className="w-[20%]" />
+              <col className="w-[22%]" />
               <col className="w-[12%]" />
               <col className="w-[13%]" />
-              <col className="w-[9%]" />
-              <col className="w-[12%]" />
+              <col className="w-[8%]" />
+              <col className="w-[11%]" />
               <col className="w-[14%]" />
             </colgroup>
           ) : null}
           <thead className="bg-[var(--table-header-bg)] text-[11px] font-medium text-muted-foreground">
             <tr>
+              <th className="px-3 py-2" scope="col">Unit</th>
               <th className="px-3 py-2" scope="col">Owner</th>
-              <th className="px-3 py-2" scope="col">Property</th>
               {selectedView !== "statements" ? <>
               <th className="px-3 py-2 text-right" scope="col">{data.accounts.some(a => a.ownerBalance) ? "Owner balance" : "Available"}</th>
               <th className="px-3 py-2" scope="col">Status</th>
@@ -730,8 +730,11 @@ function OwnerAccountRegisterRow({
 
   return (
     <tr>
-      <th className="px-3 py-3 font-medium" scope="row">{account.ownerLabel}</th>
-      <td className="px-3 py-3">{account.propertyLabel}</td>
+      <th className="px-3 py-3 font-medium" scope="row">{account.unitLabel || "Whole property"}</th>
+      <td className="px-3 py-3">
+        <p>{account.ownerLabel}</p>
+        <p className="text-xs text-muted-foreground">{account.propertyLabel}</p>
+      </td>
       {selectedView !== "statements" ? <>
       <td className="whitespace-normal px-3 py-3 text-right font-medium tabular-nums [overflow-wrap:anywhere]">
         {account.ownerBalance ? (
@@ -981,7 +984,7 @@ function PropertyAccountLedger({
         }
         className="px-4 sm:px-6 2xl:px-8"
         description={propertyLabel}
-        title="Property account"
+        title="Owner account"
       />
 
       <div
@@ -1065,7 +1068,7 @@ function PropertyAccountLedger({
                 }
               />
               <PropertyAccountMetric
-                label="Available to distribute"
+                label="Ready to pay"
                 tone="success"
                 value={
                   data.withdrawalCapacity?.status === "available" &&
@@ -1090,7 +1093,7 @@ function PropertyAccountLedger({
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {unresolvedSourceCount > 0
                       ? `${unresolvedSourceCount} source issue${unresolvedSourceCount === 1 ? "" : "s"}`
-                      : "All recorded sources assigned"}
+                      : "All money is assigned"}
                   </p>
                 </div>
                 <div className="ml-auto flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -1458,7 +1461,7 @@ function OwnerBalanceSummary({ capacity, ownerBalance, canAdjust, ownerLabel, ow
     : amount === "0.00" ? "No payout is due."
     : capacity.status === "historical" ? "Past month. Check the current month before paying the owner."
     : review ? "Review unmatched transactions before paying the owner."
-    : payout ? `Available to distribute: ${formatExactMoney(payout)}`
+    : payout ? `Ready to pay: ${formatExactMoney(payout)}`
     : "Check this month before paying the owner.";
   return (
     <section aria-label="Owner balance" data-testid="owner-withdrawal-capacity" className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-4">
@@ -1492,7 +1495,7 @@ function WithdrawalCapacityCard({
     >
       <h2 className="text-sm font-medium text-muted-foreground">
         {available
-          ? "Available to distribute"
+          ? "Ready to pay"
           : "Distribution amount unavailable"}
       </h2>
       {available ? (
@@ -1518,7 +1521,7 @@ export function OwnerSourceResolution({ data, canAllocate, canResolveOwnership, 
   data: OwnerBalanceData; canAllocate: boolean; canResolveOwnership: boolean; returnTo?: string;
 }) {
   const unresolved = data.queue.filter(item => item.allocationState !== "allocated");
-  return unresolved.length === 0 ? <p>No unresolved sources were returned. Recheck before closing.</p> : (
+  return unresolved.length === 0 ? <p>Nothing left to assign. Refresh before closing.</p> : (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[36rem] text-left text-sm">
         <thead className="bg-[var(--table-header-bg)]"><tr>{["Date", "Source", "Amount", "Status", "Action"].map(label => <th key={label} scope="col" className="px-4 py-2">{label}</th>)}</tr></thead>
@@ -1560,7 +1563,7 @@ function RemediationRow({
         <AuditDetails
           className="mt-1"
           entries={[
-            { label: "Source line", value: item.sourceLineId },
+            { label: "Entry line", value: item.sourceLineId },
             {
               label: "Reason code",
               value: item.remediationCode ?? item.allocationState,
@@ -1601,15 +1604,15 @@ function RemediationRow({
               value={`owner-allocate-${randomUUID()}`}
             />
             <Button size="sm" type="submit" variant="outline">
-              {item.allocationState === "blocked" ? "Recheck and assign source" : "Assign to owner balance"}
+              {item.allocationState === "blocked" ? "Refresh and assign" : "Assign to owner balance"}
             </Button>
           </ReportActionForm>
         ) : null}
         {originalRequired ? <p className="text-xs">{originalDeposit
           ? "Assign the original deposit first, then recheck this reversal."
           : "Finance must locate and allocate the original deposit before rechecking this reversal."}</p> : null}
-        {!canAllocate && !setupPath && !originalRequired ? <p className="text-xs">Finance must review this source.</p> : null}
-        {canAllocate && !setupPath && !originalRequired && item.allocationState === "blocked" ? <p className="text-xs">Correct the source prerequisite, then recheck its assignment.</p> : null}
+        {!canAllocate && !setupPath && !originalRequired ? <p className="text-xs">Check this entry first.</p> : null}
+        {canAllocate && !setupPath && !originalRequired && item.allocationState === "blocked" ? <p className="text-xs">Correct the entry it depends on, then refresh.</p> : null}
         {setupPath && !canResolveOwnership ? <p className="text-xs">A property administrator must resolve ownership.</p> : null}
       </td>
     </tr>
@@ -1851,11 +1854,11 @@ function TransferAction({
         </label>
         <details className="md:col-span-2 xl:col-span-4">
           <summary className="w-fit cursor-pointer text-sm font-medium">
-            Audit evidence
+            Proof
           </summary>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <label className="grid gap-1 text-sm">
-              Evidence reference
+              Where this number comes from
               <Input
                 className="h-9"
                 minLength={3}
@@ -1945,9 +1948,9 @@ function remediationLabel(code: string | null) {
     return "Ownership needs resolution";
   }
   if (code === "source_fingerprint_drift")
-    return "Source changed after allocation";
+    return "Changed after it was assigned";
   if (code === "unresolved_transfer") return "Transfer instruction required";
-  if (code === "source_unsupported") return "Unsupported owner source";
+  if (code === "source_unsupported") return "This entry type cannot be assigned";
   return code ? "Needs review" : "Ready";
 }
 

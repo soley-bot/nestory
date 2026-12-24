@@ -466,7 +466,7 @@ export function formatLedgerSource(value: string) {
     return "Owner cash";
   }
 
-  return "Source unavailable";
+  return "Record not found";
 }
 
 export function isLedgerSourceResolved(
@@ -591,14 +591,14 @@ function buildLedgerRiskIndicators({
       description: sourceResolved
         ? reversalOfLedgerEntryId
           ? "This immutable reversal points to its exact original Ledger event."
-          : "This immutable Ledger event points to its exact source record."
-        : "The source workflow identity is missing and needs review.",
+          : "This entry is linked to its record."
+        : "This entry has no linked record. Check it.",
       id: "source",
       label: sourceResolved
         ? reversalOfLedgerEntryId
           ? "Reversal linked"
-          : "Source linked"
-        : "Source needs review",
+          : "Record linked"
+        : "Check this record",
       tone: sourceResolved ? "success" : "danger",
     },
     {
@@ -620,7 +620,7 @@ function buildLedgerRiskIndicators({
     {
       description: relatedTimelineEvent
         ? "A timeline event is linked and can show this transaction in history."
-        : "No linked timeline event was found. Review the source workflow activity.",
+        : "No linked history was found. Check the record.",
       id: "timeline",
       label: relatedTimelineEvent ? "Timeline linked" : "Timeline missing",
       tone: relatedTimelineEvent ? "success" : "warning",
@@ -628,8 +628,8 @@ function buildLedgerRiskIndicators({
     {
       description:
         recordCounts.documents > 0
-          ? "Receipt or invoice evidence is attached."
-          : "No receipt or invoice evidence is attached yet.",
+          ? "A receipt or invoice is attached."
+          : "No receipt or invoice is attached yet.",
       id: "documents",
       label:
         recordCounts.documents > 0 ? "Receipt attached" : "Receipt missing",
@@ -637,10 +637,10 @@ function buildLedgerRiskIndicators({
     },
     {
       description: unitId
-        ? "This entry is scoped to a unit record."
+        ? "This entry belongs to a unit."
         : "This entry is property-level and not tied to a specific unit.",
       id: "scope",
-      label: unitId ? "Unit scoped" : "Property level",
+      label: unitId ? "Has a unit" : "Property level",
       tone: unitId ? "success" : "neutral",
     },
   ];
@@ -672,9 +672,9 @@ function buildLedgerNextAction({
   if (isArchived) {
     return {
       description:
-        "This historical row is read-only. Review its source workflow before correction.",
+        "This old entry cannot be changed here. Open its record to correct it.",
       href: hrefs.ledger,
-      label: "Review source",
+      label: "Open record",
       tone: "warning",
     };
   }
@@ -682,16 +682,16 @@ function buildLedgerNextAction({
   if (!relatedTimelineEvent) {
     return {
       description:
-        "Review the source workflow activity for this Ledger event.",
+        "Open the record behind this entry.",
       href: hrefs.ledger,
-      label: "Review source",
+      label: "Open record",
       tone: "warning",
     };
   }
 
   if (recordCounts.documents === 0) {
     return {
-      description: "Attach a receipt or invoice so reports have evidence.",
+      description: "Attach a receipt or invoice.",
       href: hrefs.documents,
       label: "Attach receipt",
       tone: "warning",

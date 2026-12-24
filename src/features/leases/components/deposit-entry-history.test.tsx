@@ -202,7 +202,7 @@ describe("DepositEntryHistory", () => {
     renderHistory({ closedMonths: ["2026-10"] });
     expect((screen.getByRole("button", { name: /^Fix deposit received/ }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: /^Remove deposit received/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("October 2026 is closed. Ask a finance admin to reopen it first.")).not.toBeNull();
+    expect(screen.getByText("October 2026 is closed. Reopen the month first.")).not.toBeNull();
   });
 
   it("shows a cancelled entry with its reason and hides the cancel row", () => {

@@ -183,7 +183,7 @@ describe("maintenance action capabilities", () => {
   });
 
   it.each([
-    [{ code: "22023", message: "financial_month_locked" }, "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it."],
+    [{ code: "22023", message: "financial_month_locked" }, "This month is closed. Choose a date in an open month, or reopen this month first."],
     [{ code: "P0001", message: "brand_new_cost_guard: detail" }, "We could not save the repair job. Check the fields and try again."],
   ])("shows a plain Finance submission error for %j", async (error, message) => {
     requirePermission.mockResolvedValue(authority(["maintenance.review"], {

@@ -344,7 +344,7 @@ describe("MaintenanceInspector role-safe workflow", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: /submit for review/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /send for approval/i })).toBeTruthy();
     const consequence = screen.getByRole("region", {
       name: "Send to manager",
     });

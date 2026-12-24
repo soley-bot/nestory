@@ -125,7 +125,7 @@ try {
 
   await withShellActor(actors.operationsManager, async (page) => {
     await page.goto(`${baseUrl}/bills-expenses`, { waitUntil: "networkidle" });
-    await page.waitForURL((url) => url.pathname === "/no-access", {
+    await page.waitForURL((url) => url.pathname === "/no-permission", {
       timeout: 20_000,
       waitUntil: "networkidle",
     });
@@ -201,7 +201,7 @@ async function submitPaidCost(page, input) {
     mimeType: "application/pdf",
     name: input.fileName,
   });
-  await dialog.getByRole("button", { name: "Submit for review" }).click();
+  await dialog.getByRole("button", { name: "Send for approval" }).click();
 }
 
 async function withPaidCostActor(email, run) {

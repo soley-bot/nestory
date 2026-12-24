@@ -20,14 +20,14 @@ export type ReportCatalogItem = {
 
 export const ownerStatementCatalogItem = {
   description:
-    "Numbered PDF and Excel artifacts retained from an immutable closed owner-month revision.",
+    "Numbered PDF and Excel files for a closed month.",
   kind: "owner-statement",
   tabLabel: "Owner Statement",
-  title: "Official Owner Statement",
+  title: "Owner statement",
 } as const;
 
 const reportDefinitions: ReportCatalogItem[] = [
-  { kind: "transactions", title: "Transactions", tabLabel: "Transactions", description: "Rent charges, receipts, paid costs and management fees with source details." },
+  { kind: "transactions", title: "Transactions", tabLabel: "Transactions", description: "Rent charges, receipts, paid costs and management fees, with details." },
   { kind: "management-fees", title: "Management fees", tabLabel: "Management fees", description: "Management fees charged to owners, including corrections and reversals." },
   { kind: "rent-roll", title: "Rent roll", tabLabel: "Rent roll", description: "Current units, tenants, lease dates and rent." },
   { kind: "rent-collections", title: "Rent collections", tabLabel: "Rent collections", description: "Issued rent, payments and outstanding balances." },
@@ -42,8 +42,8 @@ const reportDefinitions: ReportCatalogItem[] = [
     description:
       "Income, expenses, and net income by unit for the selected month.",
     kind: "unit-profit-loss",
-    tabLabel: "Unit P&L",
-    title: "Monthly Unit Profit & Loss",
+    tabLabel: "Profit & loss",
+    title: "Profit & loss",
   },
 ];
 

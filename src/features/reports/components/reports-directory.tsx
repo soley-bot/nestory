@@ -10,7 +10,7 @@ const groups = [
 
 export function ReportsDirectory({ canReadFinance = false, canReadDeposits = false }: { canReadFinance?: boolean; canReadDeposits?: boolean }) {
   return <div className="workspace-gutter-x max-w-6xl space-y-4 py-3">
-    <p className="text-sm text-muted-foreground">Choose a report to filter, review source records, and export.</p>
+    <p className="text-sm text-muted-foreground">Choose a report to filter, check the records, and export.</p>
     {groups.map((group) => <section aria-label={`${group.title} reports`} key={group.title}>
       <h2 className="mb-2 text-sm font-semibold">{group.title}</h2>
       <div className="divide-y divide-border border-y border-border">

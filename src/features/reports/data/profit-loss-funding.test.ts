@@ -18,7 +18,7 @@ describe("P&L owner funding", () => {
     const contributions = [...cash, { ...cash[0], id: "c2", unit_id: "u2", amount: "225.00" }];
     const august = buildProfitLossFunding({ ...scope, units, cash: contributions, activity: [], activityScope: "unit" });
     expect(august.remainingBalanceCents).toBe(BigInt(0));
-    expect(profitLossSummaryRows([], august, { income: BigInt(0), expenses: BigInt(77500) }).find(row => row.label === "Net operating income")?.amountCents).toBe(BigInt(-77500));
+    expect(profitLossSummaryRows([], august, { income: BigInt(0), expenses: BigInt(77500) }).find(row => row.label === "Profit")?.amountCents).toBe(BigInt(-77500));
     const activity = [expense, { ...expense, source_id: "e2", unit_id: "u2", balance_effect: "-225.00" }, ...contributions.map(row => ({ ...expense, unit_id: row.unit_id, source_id: row.id, source_type: "owner_contribution", balance_effect: row.amount })), ...["682.00", "-682.00", "225.00", "-225.00"].map((amount, i) => ({ ...expense, unit_id: null, source_type: "owner_contribution", source_id: `old${i}`, reversal_of_id: i % 2 ? `old${i - 1}` : null, balance_effect: amount }))];
     const september = buildProfitLossFunding({ ...scope, units, monthStart: "2026-09-01", cash: [], activity, activityScope: "unit" });
     expect(september.remainingBalanceCents).toBe(BigInt(-9300));
@@ -40,7 +40,7 @@ describe("P&L owner funding", () => {
   it("keeps funding and opening account activity outside operating profit", () => {
     const funding = buildProfitLossFunding({ ...scope, cash, activity: [] });
     expect(profitLossSummaryRows([], funding, { income: BigInt(0), expenses: BigInt(77500) }).map(row => [row.label, row.amountCents])).toEqual([
-      ["Total income", BigInt(0)], ["Total expenses", BigInt(77500)], ["Net operating income", BigInt(-77500)],
+      ["Total income", BigInt(0)], ["Total expenses", BigInt(77500)], ["Profit", BigInt(-77500)],
       ["Owner funding contributions", BigInt(68200)], ["Opening account activity", BigInt(0)],
     ]);
   });
@@ -48,13 +48,13 @@ describe("P&L owner funding", () => {
     const funding = buildProfitLossFunding({ ...scope, monthStart: "2026-09-01", cash: cash.map(row => ({ ...row, event_date: "2026-09-19" })).flatMap(row => [row, { ...row, id: "c2", amount: "-682.00" }]), activity: [expense, { ...expense, source_type: "owner_contribution", source_id: "c1", balance_effect: "682.00" }] });
     expect(funding.contributionCents).toBe(BigInt(0));
     expect(funding.remainingBalanceCents).toBe(BigInt(-9300));
-    expect(profitLossSummaryRows([], funding, { income: BigInt(48333), expenses: BigInt(88833) }).find(row => row.label === "Net operating income")?.amountCents).toBe(BigInt(-40500));
+    expect(profitLossSummaryRows([], funding, { income: BigInt(48333), expenses: BigInt(88833) }).find(row => row.label === "Profit")?.amountCents).toBe(BigInt(-40500));
   });
   it("reproduces Pilot's property-level 907 funding and minus 93 carried balance", () => {
     const activity = [expense, { ...expense, source_id: "e2", unit_id: "u2", balance_effect: "-225.00" }, { ...expense, unit_id: null, source_type: "owner_contribution", source_id: "c1", balance_effect: "682.00" }, { ...expense, unit_id: null, source_type: "owner_contribution", source_id: "c2", balance_effect: "225.00" }];
     const funding = buildProfitLossFunding({ ...scope, unitId: "all", monthStart: "2026-09-01", cash: [], activity });
     expect(funding.remainingBalanceCents).toBe(BigInt(-9300));
-    expect(profitLossSummaryRows([], funding, { income: BigInt(75333), expenses: BigInt(40000) }).find(row => row.label === "Net operating income")?.amountCents).toBe(BigInt(35333));
+    expect(profitLossSummaryRows([], funding, { income: BigInt(75333), expenses: BigInt(40000) }).find(row => row.label === "Profit")?.amountCents).toBe(BigInt(35333));
   });
   it("does not allocate Pilot's unassigned property contributions to either unit", () => {
     const funding = buildProfitLossFunding({ ...scope, units: [...scope.units, { id: "u2", property_id: "p1" }], cash: [{ ...cash[0], unit_id: null }, { ...cash[0], id: "c2", unit_id: null, amount: "225.00" }], activity: [] });
@@ -63,7 +63,7 @@ describe("P&L owner funding", () => {
     expect(funding.remainingBalanceCents).toBeNull();
     expect(funding.unavailableReason).toMatch(/not assigned to a unit/i);
     expect(profitLossSummaryRows([], funding).find(row => row.label === "Opening account activity")?.amountCents).toBeNull();
-    expect(profitLossSummaryRows([], funding).find(row => row.label === "Net operating income")?.amountCents).toBe(BigInt(0));
+    expect(profitLossSummaryRows([], funding).find(row => row.label === "Profit")?.amountCents).toBe(BigInt(0));
   });
   it("filters another property and rejects duplicate source identities", () => {
     const funding = buildProfitLossFunding({ ...scope, cash: [...cash, { ...cash[0], id: "other", property_id: "p2" }], activity: [] });

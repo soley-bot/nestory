@@ -21,7 +21,7 @@ describe("report reconciliation boundaries (synthetic read models, not posting c
       { contributionCents: BigInt(90000), remainingBalanceCents: BigInt(25000) },
       { contributionCents: BigInt(-90000), remainingBalanceCents: null, unassignedContributionCents: BigInt(50000) }]) {
       const rows = profitLossSummaryRows(lines, funding);
-      expect(rows.find(row => row.label === "Net operating income")?.amountCents).toBe(BigInt(7000));
+      expect(rows.find(row => row.label === "Profit")?.amountCents).toBe(BigInt(7000));
       expect(rows.some(row => row.label === "Net income")).toBe(false);
     }
   });
