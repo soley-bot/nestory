@@ -1,0 +1,109 @@
+name: Preview database
+
+# Fills the nestory-preview database so changes can be tried before live.
+# See docs/runbooks/preview-database.md.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/preview-database.yml'
+      - 'scripts/fill-preview*'
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/preview-database.yml'
+      - 'scripts/fill-preview*'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do with the preview database
+        required: true
+        type: choice
+        default: Copy live data again
+        options:
+          - Copy live data again
+          - Wipe, rebuild and copy live data
+          - Only add this branch's database changes
+
+permissions: {}
+
+concurrency:
+  group: preview-database
+  cancel-in-progress: false
+
+env:
+  # Refuse to connect without encryption.
+  PGSSLMODE: require
+
+jobs:
+  # Uses only the preview's own secret, so it can also run on a pull request.
+  build_preview:
+    name: Build the preview tables
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      PREVIEW_DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Connect to the preview
+        run: node scripts/fill-preview.mjs check
+
+      - name: Build the tables if the preview is empty
+        if: github.event_name == 'pull_request'
+        run: node scripts/fill-preview.mjs build-if-empty
+
+      - name: Wipe and rebuild
+        if: inputs.action == 'Wipe, rebuild and copy live data'
+        run: node scripts/fill-preview.mjs rebuild
+
+      - name: Add new database changes
+        if: github.event_name != 'pull_request' && inputs.action != 'Wipe, rebuild and copy live data'
+        run: node scripts/fill-preview.mjs migrate
+
+  copy_live:
+    name: Copy live data into the preview
+    needs: build_preview
+    if: github.ref == 'refs/heads/main' && inputs.action != 'Only add this branch''s database changes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production-database
+    permissions:
+      contents: read
+    steps:
+      - name: Check out main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Reads live in one read-only snapshot, loads the preview, and keeps the
+      # result only if every table matches. Nothing is uploaded or stored.
+      - name: Copy and compare
+        env:
+          PREVIEW_DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+          PREVIEW_LOGIN_PASSWORD: ${{ secrets.PREVIEW_LOGIN_PASSWORD }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: node scripts/fill-preview.mjs copy
