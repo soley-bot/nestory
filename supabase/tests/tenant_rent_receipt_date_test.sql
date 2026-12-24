@@ -120,7 +120,7 @@ UPDATE date_case SET replacement_id=payment_id;
 SELECT public.record_owner_distribution(org,property_id,owner_id,'USD',30,month-2,'First payout','date-payout-one') FROM date_case;
 SELECT public.record_owner_distribution(org,property_id,owner_id,'USD',10,month-1,'Second payout','date-payout-two') FROM date_case;
 SELECT throws_ok($$SELECT public.change_tenant_rent_receipt_date(org,invoice_id,replacement_id,month-5,month-1,'date-after-payout') FROM date_case$$,
- '23514','tenant_rent_date_before_payment_required','cannot leave the first payout unfunded');
+ '23514','owner_money_already_paid_out','cannot leave the first payout unfunded');
 RESET ROLE;
 CREATE TEMP TABLE original_payouts AS SELECT w.* FROM public.property_withdrawals w JOIN date_case c ON w.property_id=c.property_id;
 CREATE FUNCTION pg_temp.fail_carried_reservation() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -195,7 +195,7 @@ ROLLBACK TO fee_case;
 SAVEPOINT adjustment_case;
 SELECT public.record_owner_balance_adjustment(org,property_id,owner_id,month-2,-60,'Reviewed balance reduction','receipt-adjustment') FROM date_case;
 SELECT throws_ok($$SELECT public.change_tenant_rent_receipt_date(org,invoice_id,payment_id,month-5,month-1,'date-after-adjustment') FROM date_case$$,
- '23514','tenant_rent_date_before_payment_required','receipt cannot move past a reduction that spent its funds');
+ '23514','owner_money_already_paid_out','receipt cannot move past a reduction that spent its funds');
 UPDATE date_case SET replacement_id=public.change_tenant_rent_receipt_date(org,invoice_id,payment_id,month-5,month-2,'date-with-adjustment');
 SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m JOIN date_case c ON m.property_id=c.property_id
  WHERE m.component='ips_held_owner_cash'),60::numeric,'a funded adjustment survives the date change exactly once');
@@ -236,8 +236,8 @@ BEGIN
  END;
 END; $$;
 SET LOCAL ROLE authenticated;
-SELECT is(pg_temp.receipt_intervening_failure(-1),'23514:tenant_rent_date_intervening_deduction',
- 'cannot move receipt past an active unassigned owner deduction');
+SELECT is(pg_temp.receipt_intervening_failure(-1),'PT001:allowed',
+ 'a deduction before the corrected date waits for the money instead of blocking');
 SELECT is(pg_temp.receipt_intervening_failure(0),'PT001:allowed',
  'deduction on corrected date does not block moving receipt');
 SELECT is(pg_temp.receipt_intervening_failure(-6),'PT001:allowed',

@@ -195,10 +195,10 @@ SELECT is((SELECT preview->'heldFeeCorrection' FROM held_cases WHERE name='reduc
 SELECT is((SELECT (preview->'heldFeeCorrection'->>'ownerBalanceIncrease')::numeric FROM held_cases WHERE name='zero'),100::numeric,
  'zero fee preview releases the full 100');
 UPDATE held_cases SET target=100000 WHERE name='reduce';
-SELECT ok((pg_temp.held_preview('reduce')->'blockers') @> '[{"code":"management_fee_held_insufficient_cash"}]'::jsonb,
- 'an increase beyond available held funds is blocked');
-UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name='reduce';
-SELECT throws_ok($$SELECT pg_temp.held_apply('reduce')$$,'55000','historical_rent_correction_blocked','apply cannot bypass insufficient held funds');
+SELECT ok((pg_temp.held_preview('reduce')->>'canApply')::boolean,
+ 'an increase beyond available held funds is allowed');
+SELECT ok((pg_temp.held_preview('reduce')->'heldFeeCorrection'->>'leftOwed')::boolean,
+ 'the preview says the unpaid part is left owed');
 UPDATE held_cases SET target=155,preview=NULL WHERE name='reduce';
 UPDATE held_cases SET preview=pg_temp.held_preview(name);
 SELECT public.set_financial_month_lock((SELECT organization_id FROM lease_rent_state),
@@ -542,7 +542,7 @@ BEGIN
    'ips_held_owner_cash',100,m.owner_event_owner_allocation_id,100,s.super_admin_id
   FROM public.owner_component_movements m WHERE m.id=consumer;
   SET LOCAL session_replication_role=origin;
-  result := pg_temp.held_preview(c.name)->'blockers' @> '[{"code":"management_fee_held_insufficient_cash"}]'::jsonb;
+  result := (pg_temp.held_preview(c.name)->'heldFeeCorrection'->>'leftOwed')::boolean;
   RAISE EXCEPTION USING ERRCODE='PFT01';
  EXCEPTION WHEN SQLSTATE 'PFT01' THEN NULL;
  END;
@@ -550,7 +550,7 @@ BEGIN
 END;
 $$;
 SELECT ok(pg_temp.held_later_reservations_block(),
- 'later consumers reserve historical sources even when later cash keeps the running balance positive');
+ 'a fee is left owed when later uses already reserved the money, even with later cash');
 
 SET LOCAL ROLE authenticated;
 SELECT ok((SELECT bool_and(a.amount=48 AND c.previous=48) FROM held_cases c
@@ -560,11 +560,10 @@ SELECT is((SELECT count(*) FROM public.owner_event_allocation_sets e JOIN held_c
  WHERE c.name LIKE 'increase_%' AND e.source_type='owner_invoice_payment'),2::bigint,
  'two original deductions are assigned and two remain unassigned');
 UPDATE held_cases SET target=100000 WHERE name LIKE 'increase_%';
-SELECT ok(pg_temp.held_preview(name)->'blockers' @> '[{"code":"management_fee_held_insufficient_cash"}]'::jsonb,
- name||' rejects insufficient held funding') FROM held_cases WHERE name LIKE 'increase_%';
-UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name LIKE 'increase_%';
-SELECT throws_ok(format('SELECT pg_temp.held_apply(%L)',name),'55000','historical_rent_correction_blocked',
- name||' cannot bypass funding blocker') FROM held_cases WHERE name LIKE 'increase_%';
+SELECT ok((pg_temp.held_preview(name)->>'canApply')::boolean,
+ name||' allows a fee above the held funds') FROM held_cases WHERE name LIKE 'increase_%';
+SELECT ok((pg_temp.held_preview(name)->'heldFeeCorrection'->>'leftOwed')::boolean,
+ name||' says the unpaid part is left owed') FROM held_cases WHERE name LIKE 'increase_%';
 UPDATE held_cases SET target=50 WHERE name LIKE 'increase_%';
 UPDATE held_cases SET preview=pg_temp.held_preview(name) WHERE name LIKE 'increase_%';
 SELECT ok((preview->>'canApply')::boolean,name||' allows a funded increase') FROM held_cases WHERE name LIKE 'increase_%';

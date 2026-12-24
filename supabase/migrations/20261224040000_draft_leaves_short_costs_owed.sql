@@ -19,8 +19,32 @@ BEGIN
 END;
 $guard$;
 
--- True when the deduction was moved or left owed. False when it is not a posted
--- owner cost that may be corrected, so the caller keeps its original error.
+-- A payment canceled before it was taken moves no owner money. This now covers
+-- a management fee payment as well as a cost payment.
+CREATE OR REPLACE FUNCTION app_private.cancelled_pending_expense(cash owner_charge_cash_allocations)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  SELECT cash.organization_id='752a87b8-bd04-4a45-9cb8-00687af66e73'::uuid
+    AND cash.reversal_of_id IS NULL AND cash.amount>0 AND EXISTS (
+      SELECT 1 FROM public.owner_charge_cash_allocations r
+      JOIN public.owner_invoice_lines l ON l.organization_id=r.organization_id
+        AND l.id=r.owner_invoice_line_id AND l.property_id=r.property_id AND l.source_type IN ('owner_expense','management_fee')
+      WHERE r.organization_id=cash.organization_id AND r.property_id=cash.property_id
+        AND r.owner_invoice_line_id=cash.owner_invoice_line_id AND r.reversal_of_id=cash.id
+        AND r.allocation_date=cash.allocation_date AND r.amount=-cash.amount
+    ) AND NOT EXISTS (
+      SELECT 1 FROM public.owner_event_allocation_sets s
+      JOIN public.owner_event_owner_allocations a ON a.organization_id=s.organization_id AND a.allocation_set_id=s.id
+      JOIN public.owner_component_movements m ON m.organization_id=a.organization_id AND m.owner_event_owner_allocation_id=a.id
+      WHERE s.organization_id=cash.organization_id AND s.source_type='owner_invoice_payment' AND s.source_line_id=cash.id
+    );
+$function$;
+
+-- True when the deduction was moved or left owed. False when staff may not
+-- correct it, so the caller keeps its original error.
 CREATE FUNCTION app_private.move_short_owner_deduction(
   p_org uuid, p_property uuid, p_owner uuid, p_month_end date, p_allocation uuid
 ) RETURNS boolean
@@ -28,40 +52,80 @@ LANGUAGE plpgsql SECURITY INVOKER SET search_path TO '' AS $$
 DECLARE
   item record;
   v_day date;
+  v_reversal uuid;
 BEGIN
   IF app_private.is_super_admin(p_org) IS NOT TRUE
     OR app_private.can_access_property(p_org,p_property,'finance.correct_records') IS NOT TRUE
     THEN RETURN false; END IF;
-  SELECT c.allocation_date,c.amount INTO item
+  SELECT c.allocation_date,c.amount,c.owner_invoice_line_id,l.source_type,l.source_id INTO item
   FROM public.owner_charge_cash_allocations c
   JOIN public.owner_invoice_lines l ON l.organization_id=c.organization_id AND l.id=c.owner_invoice_line_id
-    AND l.source_type='owner_expense' AND l.reversal_of_id IS NULL
+    AND l.source_type IN ('owner_expense','management_fee') AND l.reversal_of_id IS NULL
   WHERE c.organization_id=p_org AND c.property_id=p_property AND c.id=p_allocation
     AND c.reversal_of_id IS NULL AND c.amount>0;
   IF NOT FOUND THEN RETURN false; END IF;
 
-  SELECT min(m.event_date) INTO v_day
-  FROM public.owner_component_movements m
-  WHERE m.organization_id=p_org AND m.property_id=p_property AND m.owner_person_id=p_owner
-    AND m.currency='USD' AND m.component='ips_held_owner_cash' AND m.signed_amount>0
-    AND m.reversal_of_movement_id IS NULL AND m.event_date>item.allocation_date
-    AND m.event_date<=least(p_month_end,app_private.rent_business_date(p_org))
-    AND app_private.unused_owner_cash_on(p_org,p_property,p_owner,'USD',m.event_date)>=item.amount;
+  IF item.source_type='owner_expense' THEN
+    SELECT min(m.event_date) INTO v_day
+    FROM public.owner_component_movements m
+    WHERE m.organization_id=p_org AND m.property_id=p_property AND m.owner_person_id=p_owner
+      AND m.currency='USD' AND m.component='ips_held_owner_cash' AND m.signed_amount>0
+      AND m.reversal_of_movement_id IS NULL AND m.event_date>item.allocation_date
+      AND m.event_date<=least(p_month_end,app_private.rent_business_date(p_org))
+      AND app_private.unused_owner_cash_on(p_org,p_property,p_owner,'USD',m.event_date)>=item.amount;
 
-  IF v_day IS NOT NULL THEN
+    IF v_day IS NOT NULL THEN
+      BEGIN
+        PERFORM public.correct_pending_expense_deduction_date(p_org,p_property,p_owner,p_allocation,
+          item.allocation_date,item.amount,v_day,'Moved to the next money received while preparing the statement',
+          'draft-short-move:'||p_allocation);
+        RETURN true;
+      EXCEPTION WHEN check_violation THEN
+        -- Another use of that money comes first, or the cost is from an earlier
+        -- month. Leave this cost owed instead.
+        IF SQLERRM NOT IN ('insufficient_authoritative_held_cash','expense_timing_changed') THEN RAISE; END IF;
+      END;
+    END IF;
     BEGIN
       PERFORM public.correct_pending_expense_deduction_date(p_org,p_property,p_owner,p_allocation,
-        item.allocation_date,item.amount,v_day,'Moved to the next money received while preparing the statement',
-        'draft-short-move:'||p_allocation);
+        item.allocation_date,item.amount,NULL,'Left owed to IPS while preparing the statement',
+        'draft-short-owed:'||p_allocation);
       RETURN true;
     EXCEPTION WHEN check_violation THEN
-      -- Another use of that money comes first. Leave this cost owed instead.
-      IF SQLERRM<>'insufficient_authoritative_held_cash' THEN RAISE; END IF;
+      IF SQLERRM<>'expense_timing_changed' THEN RAISE; END IF;
     END;
   END IF;
-  PERFORM public.correct_pending_expense_deduction_date(p_org,p_property,p_owner,p_allocation,
-    item.allocation_date,item.amount,NULL,'Left owed to IPS while preparing the statement',
-    'draft-short-owed:'||p_allocation);
+
+  -- A fee, or part of an older cost that a later edit tried to pay. It was never
+  -- taken from owner money, so cancel the payment and keep the charge owed.
+  IF EXISTS (SELECT FROM public.owner_event_allocation_sets s WHERE s.organization_id=p_org
+      AND s.source_type='owner_invoice_payment' AND s.source_line_id=p_allocation)
+    OR EXISTS (SELECT FROM public.owner_charge_cash_allocations r WHERE r.organization_id=p_org
+      AND r.reversal_of_id=p_allocation)
+    OR EXISTS (SELECT FROM public.owner_balance_periods b WHERE b.organization_id=p_org AND b.property_id=p_property
+      AND b.owner_person_id=p_owner AND b.currency='USD' AND b.status='closed'
+      AND b.month_start>=date_trunc('month',item.allocation_date)::date)
+    THEN RETURN false; END IF;
+  INSERT INTO public.owner_charge_cash_allocations(organization_id,property_id,owner_invoice_line_id,
+    allocation_date,amount,created_by,reversal_of_id)
+  VALUES(p_org,p_property,item.owner_invoice_line_id,item.allocation_date,-item.amount,auth.uid(),p_allocation)
+  RETURNING id INTO v_reversal;
+  PERFORM public.allocate_owner_event(p_org,'owner_invoice_payment',p_allocation,'draft-short-original:'||p_allocation);
+  PERFORM public.allocate_owner_event(p_org,'reversal',v_reversal,'draft-short-reverse:'||v_reversal);
+  IF item.source_type='management_fee' THEN
+    UPDATE public.management_fee_occurrences fee
+    SET settlement_status=CASE WHEN app_private.owner_invoice_line_outstanding(p_org,item.owner_invoice_line_id)<fee.amount
+      THEN 'split' ELSE 'owner_due' END
+    WHERE fee.organization_id=p_org AND fee.id=item.source_id;
+  ELSE
+    UPDATE public.ips_expense_responsibilities r
+    SET held_cash_amount=r.held_cash_amount-item.amount, ips_advance_amount=r.ips_advance_amount+item.amount,
+      updated_by=auth.uid()
+    WHERE r.organization_id=p_org AND r.id=item.source_id;
+  END IF;
+  INSERT INTO public.activity_logs(organization_id,actor_id,entity_type,entity_id,action,new_values)
+  VALUES(p_org,auth.uid(),'owner_invoice_line',item.owner_invoice_line_id,'left_owner_charge_owed',
+    jsonb_build_object('allocationId',p_allocation,'reversalId',v_reversal,'date',item.allocation_date,'amount',item.amount));
   RETURN true;
 END;
 $$;

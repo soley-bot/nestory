@@ -108,7 +108,7 @@ const HISTORICAL_RENT_RULES: readonly FinanceErrorRule[] = [
   { pattern: /historical_rent_owner_roster_changed/,
     message: "The owners of this property changed after the rent was paid. Ask a finance admin to correct this month." },
   { pattern: /historical_rent_tenant_credit_unsupported/,
-    message: "The new rent is lower than the money already received. Keep this month as it is, or ask a finance admin." },
+    message: "The new rent is lower than the money already received. Correct the payment amount first, then change the rent." },
   { pattern: /historical_rent_payment_account_unavailable/,
     message: "The account that received this payment is closed or cannot be checked. Ask a finance admin." },
   { pattern: /privileged_email_step_up_required/,

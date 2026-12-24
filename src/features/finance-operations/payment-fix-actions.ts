@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { requireFinanceCorrectionContext, requireFinanceOperationContext } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { PILOT_ORGANIZATION_ID } from "@/lib/pilot-organization";
+import { OWNER_ALREADY_PAID_RULE } from "@/lib/finance/finance-error-catalog";
 import { financeErrorMessage, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 import { copyFinancialGeneration, financialFormValues } from "@/lib/finance/financial-write-context";
 import { retryTenantReceiptPdfAction } from "./actions";
@@ -18,6 +19,7 @@ export type PaymentFixActionState = FinanceOperationsActionState;
 
 const uncertain = "We could not confirm the save. Refresh the invoice and check payment history before trying again.";
 const paymentErrorRules: readonly FinanceErrorRule[] = [
+  OWNER_ALREADY_PAID_RULE,
   { codes: ["payment_correction_exceeds_paid_lines"],
     message: "This is more than the original charges can take. Check the amount and the bill breakdown." },
   { pattern: /payment_correction_unsupported/,

@@ -809,7 +809,7 @@ describe("LeaseDetailScreen", () => {
     await user.click(screen.getByRole("button", { name: "Preview correction" }));
     expect(await screen.findByRole("heading", { name: "Review correction" })).not.toBeNull();
     expect(screen.getByText("Management fee change")).not.toBeNull();
-    expect(screen.getByText("Excess collected (unsupported)")).not.toBeNull();
+    expect(screen.getByText("Received above the new rent")).not.toBeNull();
     expect(screen.queryByText(/Any excess becomes|Tenant credit liability|Append-only preview/)).toBeNull();
     if (blocked) {
       expect(screen.getByText(/No refund or tenant credit has been recorded/)).not.toBeNull();
