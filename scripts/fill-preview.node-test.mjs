@@ -8,6 +8,7 @@ import {
   exportSql,
   importSql,
   liveConnection,
+  otherDraftVersions,
   planCopy,
   previewConnection,
 } from "./fill-preview-core.mjs";
@@ -130,4 +131,12 @@ test("live credentials are only used from main in the protected environment", ()
   assert.match(copyJob, /if: github\.ref == 'refs\/heads\/main'/);
   assert.match(copyJob, /environment: production-database/);
   assert.doesNotMatch(workflow, /upload-artifact/);
+});
+
+test("changes from another draft are recognised, not mistaken for this branch's", () => {
+  assert.deepEqual(
+    otherDraftVersions(["20261223050000", "20261223055000"], ["20261223050000_a.sql", "20261224100000_b.sql"]),
+    ["20261223055000"],
+  );
+  assert.throws(() => otherDraftVersions(["../x"], []), /unknown name/);
 });
