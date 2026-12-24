@@ -219,6 +219,7 @@ SELECT public.reverse_expense_transaction(org,id,m+9,'Entered by mistake','money
 SELECT pg_temp.expect('undo cost','through_ips',505.00);
 SELECT lives_ok($$SELECT public.reverse_rent_payment(org,'through_ips',id,m+4,'Entered by mistake','money-undo-rent-late')
   FROM saved,money WHERE name='rent'$$,'rent used by a removed adjustment can still be undone');
+SELECT pg_temp.expect('undo rent after everything else','through_ips',55.00);
 SELECT is(pg_temp.profit('through_ips','owner_expense'),45.00::numeric,'only the fee is left on the P&L');
 SELECT is(pg_temp.deposit_held(),450.00::numeric,'undoing owner entries never touches the deposit');
 
@@ -228,19 +229,19 @@ CREATE FUNCTION pg_temp.publish(which text, for_month date, closing numeric) RET
 CREATE FUNCTION pg_temp.month_line(which text, for_month date) RETURNS TABLE(opening numeric, costs numeric, other numeric, closing numeric, late bigint, published boolean) LANGUAGE sql AS $$
   SELECT s.opening_balance,s.costs,s.other_changes,s.closing_balance,s.carried_forward_count,s.published_at IS NOT NULL
   FROM money CROSS JOIN LATERAL public.get_owner_statement_months(org,for_month) s JOIN home h ON h.property=s.property_id WHERE h.route=which $$;
-SELECT throws_ok($$SELECT pg_temp.publish('through_ips',(m+interval '1 month')::date,505) FROM money$$,'22023','owner_month_not_ended','a month is published after it ends');
-SELECT throws_ok($$SELECT pg_temp.publish('through_ips',m,504.99) FROM money$$,'40001','owner_month_changed','only the balance that was checked is published');
-INSERT INTO saved SELECT 'published',pg_temp.publish('through_ips',m,505) FROM money;
-SELECT is(pg_temp.publish('through_ips',m,505),id,'publishing twice publishes once') FROM saved,money WHERE name='published';
+SELECT throws_ok($$SELECT pg_temp.publish('through_ips',(m+interval '1 month')::date,55) FROM money$$,'22023','owner_month_not_ended','a month is published after it ends');
+SELECT throws_ok($$SELECT pg_temp.publish('through_ips',m,54.99) FROM money$$,'40001','owner_month_changed','only the balance that was checked is published');
+INSERT INTO saved SELECT 'published',pg_temp.publish('through_ips',m,55) FROM money;
+SELECT is(pg_temp.publish('through_ips',m,55),id,'publishing twice publishes once') FROM saved,money WHERE name='published';
 SELECT results_eq($$SELECT l.closing,l.published FROM money CROSS JOIN LATERAL pg_temp.month_line('direct_to_owner',m) l$$,
   $$VALUES (-32.45::numeric,false)$$,'publishing one owner leaves the others open');
 
 -- A forgotten entry, dated in the published month.
 SELECT public.record_owner_balance_adjustment(org,property,owner,m+2,-10,'Forgotten key copy','money-late-entry') FROM home,money WHERE route='through_ips';
 SELECT results_eq($$SELECT l.* FROM money CROSS JOIN LATERAL pg_temp.month_line('through_ips',m) l$$,
-  $$VALUES (100::numeric,0::numeric,0::numeric,505::numeric,0::bigint,true)$$,'the published month stays as sent');
+  $$VALUES (100::numeric,0::numeric,0::numeric,55::numeric,0::bigint,true)$$,'the published month stays as sent');
 SELECT results_eq($$SELECT l.* FROM money CROSS JOIN LATERAL pg_temp.month_line('through_ips',(m+interval '1 month')::date) l$$,
-  $$VALUES (505::numeric,0::numeric,-10::numeric,495::numeric,1::bigint,false)$$,'the forgotten entry is its own line in the next month');
+  $$VALUES (55::numeric,0::numeric,-10::numeric,45::numeric,1::bigint,false)$$,'the forgotten entry is its own line in the next month');
 
 -- An entry that was sent and is then changed or taken out of the list.
 RESET ROLE;
@@ -251,7 +252,7 @@ CREATE TEMP TABLE seen AS SELECT l.* FROM money CROSS JOIN LATERAL pg_temp.month
   UNION ALL SELECT l.* FROM money CROSS JOIN LATERAL pg_temp.month_line('through_ips',(m+interval '1 month')::date) l;
 CREATE TEMP TABLE seen_line AS SELECT v.owner_effect,v.corrects_source_id=v.source_id AS corrects FROM public.owner_statement_moves v
   WHERE v.source_id=(SELECT id FROM saved WHERE name='adjustment-through_ips') AND v.carried_forward;
-SELECT results_eq('SELECT closing,late FROM seen','VALUES (505::numeric,0::bigint),(490::numeric,2::bigint)','a changed entry leaves the published month alone');
+SELECT results_eq('SELECT closing,late FROM seen','VALUES (55::numeric,0::bigint),(40::numeric,2::bigint)','a changed entry leaves the published month alone');
 SELECT results_eq('SELECT owner_effect,corrects FROM seen_line','VALUES (-5::numeric(14,2),true)','only the difference is counted in the next month');
 SET LOCAL session_replication_role=replica;
 DELETE FROM public.owner_balance_adjustments WHERE id=(SELECT id FROM saved WHERE name='adjustment-through_ips');
