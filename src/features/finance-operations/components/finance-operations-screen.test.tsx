@@ -410,6 +410,27 @@ describe("FinanceOperationsScreen", () => {
     expect(dialog.querySelector<HTMLInputElement>('input[name="idempotencyKey"]')!.value).toBe(idempotencyKey);
     expect(financeActionMocks.recordWithdrawalAction).toHaveBeenCalledOnce();
   });
+  it("lets staff enter an old payout above today's limit, even when nothing can be paid today", async () => {
+    const user = userEvent.setup();
+    financeActionMocks.recordWithdrawalAction.mockResolvedValue({ status: "error", message: "Not saved" });
+    const input = data();
+    input.positions[0].availableWithdrawal = 0;
+    render(<FinanceOperationsScreen {...input} {...financeCapabilities({ canRecordOwnerCash: true })} organizationName="IPS" view="balances" />);
+    await user.click(screen.getByRole("button", { name: "View balance for Sokha Owner" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Owner balance details" })).getByRole("button", { name: "Pay owner" }));
+    const dialog = screen.getByRole("dialog", { name: "Pay owner" });
+    const amount = within(dialog).getByLabelText("Amount") as HTMLInputElement;
+    expect(within(dialog).queryByText(/This is a past date/)).toBeNull();
+    await user.click(within(dialog).getByRole("combobox", { name: "Payment date" }));
+    await user.click(screen.getByRole("button", { name: "Previous month" }));
+    await user.click(screen.getByRole("button", { name: /15th/ }));
+    expect(await within(dialog).findByText(/This is a past date/)).toBeTruthy();
+    await user.type(amount, "360.00");
+    await user.type(within(dialog).getByLabelText("Reference"), "November payout");
+    await user.click(within(dialog).getByRole("button", { name: "Pay owner" }));
+    expect(await within(dialog).findByText("Not saved")).toBeTruthy();
+    expect(financeActionMocks.recordWithdrawalAction).toHaveBeenCalledOnce();
+  });
   it("prefills a pending expense edit and preserves its original account and markup", async () => {
     const user = userEvent.setup();
     const input = data();

@@ -525,7 +525,7 @@ describe("ordinary finance operation actions", () => {
     ["owner_cash_source_remediation_required", "Some older money on this property is not assigned to an owner"],
     ["insufficient_authoritative_held_cash", "There is not enough owner money on this Payment date"],
     ["owner_distribution_exceeds_owner_balance", "more than the owner's balance"],
-    ["backdated_owner_cash_consumer", "Later payments already use this owner money"],
+    ["backdated_owner_cash_consumer", "A later payment to owner or a closed month already uses this money"],
     ["financial_month_locked", "This month is closed"],
     ["owner_roster_missing", "No owner is set for this property"],
     ["owner_share_total_not_100", "do not add up to 100%"],

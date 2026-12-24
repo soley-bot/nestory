@@ -1384,7 +1384,7 @@ const ownerDistributionRules: readonly FinanceErrorRule[] = [
   { codes: ["owner_distribution_exceeds_owner_balance"],
     message: "This is more than the owner's balance on this Payment date. The owner still owes IPS part of this money. Enter a smaller Amount." },
   { codes: ["backdated_owner_cash_consumer"],
-    message: "Later payments already use this owner money. Choose a later Payment date." },
+    message: "A later payment to owner or a closed month already uses this money. Choose a later Payment date." },
   { codes: ["owner_roster_missing"],
     message: "No owner is set for this property on this Payment date. Check the owner dates on the property." },
   { codes: ["owner_share_total_not_100"],
