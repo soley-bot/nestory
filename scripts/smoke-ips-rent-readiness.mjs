@@ -242,7 +242,7 @@ async function main() {
     const correction = page.getByRole("dialog", { name: "Edit this month's rent", exact: true });
     const correctionReason = `Synthetic issued rent correction ${runId}`;
     await correction.getByLabel("Corrected rent amount", { exact: true }).fill("100");
-    await correction.getByLabel("Reason", { exact: true }).fill(correctionReason);
+    await correction.getByLabel("Reason (optional)", { exact: true }).fill(correctionReason);
     await correction.getByRole("button", { name: "Preview correction", exact: true }).click();
     const preview = correction.getByRole("region", { name: "Correction preview" }); await preview.getByText("60.00", { exact: true }).waitFor();
     const correctionForm = preview.locator("form");

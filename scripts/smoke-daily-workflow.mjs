@@ -211,14 +211,13 @@ try {
   const correction = page.getByRole("dialog", { name: "Edit this month's rent", exact: true });
   await correction.getByLabel("Corrected rent amount", { exact: true }).fill("100");
   await correction.getByRole("button", { name: "Preview correction", exact: true }).click();
-  assert.equal(await correction.locator('input[name="reason"]').evaluate(input => input.validity.valueMissing), true);
-  assert.equal(await correction.getByRole("button", { name: "Save this month's rent", exact: true }).count(), 0, "Reason is required");
-  await correction.getByLabel("Reason", { exact: true }).fill(reason);
-  await correction.getByRole("button", { name: "Preview correction", exact: true }).click();
+  // A reason is optional: the preview must work without one.
+  assert.equal(await correction.locator('input[name="reason"]').evaluate(input => input.validity.valueMissing), false);
   const preview = correction.getByRole("region", { name: "Correction preview" });
   await preview.getByText("Rent balance after edit", { exact: true }).waitFor();
   await preview.getByText("60.00", { exact: true }).waitFor();
   await preview.getByText("40.00", { exact: true }).waitFor();
+  await correction.getByLabel("Reason (optional)", { exact: true }).fill(reason);
   await correction.getByLabel("Corrected rent amount", { exact: true }).fill("101");
   await correction.getByText("The inputs changed after preview. Preview again before applying.", { exact: true }).waitFor();
   assert.equal(await correction.getByRole("button", { name: "Save this month's rent", exact: true }).count(), 0, "Changed input invalidates preview");
