@@ -195,7 +195,7 @@ function profitLossSheetXml(report: TrustedReport, hasLogo: boolean, ipsBranded 
     [],
     [{ style: 1, span: hasLogo ? 5 : 7, value: ipsBranded ? "PROFIT & LOSS" : "Profit and loss details" }],
     [],
-    [{ style: 9, span: hasLogo ? 5 : 7, value: report.periodLabel }],
+    [{ style: 9, span: hasLogo ? 5 : 7, value: report.billingWarning ? `${report.periodLabel}. ${report.billingWarning}` : report.periodLabel }],
     report.unitProfitLossDetailScope === "single-unit" ? [{ style: 4, span: 7, value: report.scopeLabel }] : [],
     [{ style: 4, span: 7, value: report.unitProfitLossOwnerProperties?.length
       ? report.unitProfitLossOwnerProperties.map(({ ownerName, propertyName }) => `Owner: ${ownerName} | Property: ${propertyName}`).join("\n")

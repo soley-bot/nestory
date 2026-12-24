@@ -1,5 +1,6 @@
 "use server";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
+import { OWNER_ALREADY_PAID_RULE } from "@/lib/finance/finance-error-catalog";
 import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 import { revalidatePath } from "next/cache";
@@ -25,6 +26,7 @@ const resultSchema = z.object({
 
 // Plain messages for the "Correct" dialog on payments to owner. Checked before the shared catalog.
 const CORRECTION_RULES: readonly FinanceErrorRule[] = [
+  OWNER_ALREADY_PAID_RULE,
   { pattern: /privileged_email_step_up_required/, message: "Check your email to confirm it is you, then try again." },
   { pattern: /_closed\b|closed|month_locked/, message: "This month is closed. Choose a date in an open month, or ask a finance admin to reopen it." },
   { pattern: /already_reversed|already_corrected/, message: "This entry was already corrected or reversed. Refresh the page to see the new entry." },

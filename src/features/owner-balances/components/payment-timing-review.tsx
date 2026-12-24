@@ -89,7 +89,7 @@ function TimingPanel({ propertyId, ownerPersonId, monthStart, available = true, 
   const other = result?.unassigned.filter(r => r.kind === "other") ?? [];
   const waiting = result?.unassigned.filter(r => r.kind === "rent") ?? [];
   const review = first ?? result?.dates[0];
-  const draft = offerDraft && !earlierMonthPending && <div hidden={busy || !!editing}>
+  const draft = offerDraft && <div hidden={busy || !!editing}>
     <PrepareStatementDraft {...scope} onReviewDeductions={available && !blocked ? () => {
       setSaved("");
       setDraftPaused(true);

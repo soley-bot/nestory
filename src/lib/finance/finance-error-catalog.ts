@@ -26,6 +26,11 @@ const MONEY_ALREADY_ON_BILL =
   "Money is already recorded on this rent bill. Reverse the payment first, then try again.";
 const MONEY_USED_LATER =
   "This money was already used by a later expense or payment to owner. Reverse that later entry first, then try again.";
+/** An edit would leave a sent payment to owner without money behind it. Forms list this rule first. */
+export const OWNER_ALREADY_PAID_RULE: FinanceErrorRule = {
+  codes: ["owner_money_already_paid_out"],
+  message: "This money was already paid to the owner. Remove that payment to owner first, make this change, then enter the payment to owner again.",
+};
 const DATE_IN_FUTURE = "The date cannot be in the future. Choose today or an earlier date.";
 const DATE_MISSING = "A date is missing. Choose a date, then try again.";
 const AMOUNT_NOT_VALID = "The amount is not valid. Enter an amount above zero with no more than 2 decimals.";
@@ -53,6 +58,7 @@ export const FINANCE_ERROR_CATALOG: readonly FinanceErrorRule[] = [
 
   // ---------------------------------------------------------------- Owner money (held cash)
   // Checked against details too, so put these before the broad "correction blocked" rules.
+  OWNER_ALREADY_PAID_RULE,
   { codes: ["dependent_owner_cash", "historical_rent_dependent_owner_cash"],
     pattern: /\b(?:historical_rent_)?dependent_owner_cash\b|Linked owner cash has active downstream consumers/i,
     message: MONEY_USED_LATER },

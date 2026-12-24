@@ -140,9 +140,9 @@ BEGIN
  END IF;
  RAISE EXCEPTION 'Unassigned payout was ignored';
 END; $$;
-SELECT throws_ok('SELECT pg_temp.unassigned_payout(false)','23514','payment_correction_funding_review',
+SELECT throws_ok('SELECT pg_temp.unassigned_payout(false)','23514','owner_money_already_paid_out',
  'cannot reduce the receipt below an unassigned payout');
-SELECT throws_ok('SELECT pg_temp.unassigned_payout(true)','23514','payment_correction_funding_review',
+SELECT throws_ok('SELECT pg_temp.unassigned_payout(true)','23514','owner_money_already_paid_out',
  'cannot remove the receipt behind an unassigned payout');
 SET LOCAL ROLE authenticated;
 SELECT ok(NOT has_function_privilege('anon',
@@ -314,10 +314,16 @@ SELECT public.allocate_owner_event(c.org,'tenant_rent_receipt',a.id,'atomic-mixe
  WHERE a.invoice_line_id<>c.utility_line_id;
 SELECT public.flag_finance_entry_not_clear(org,'tenant_invoice_payment',mixed_id,true,'Bank day to verify')
  FROM payment_case WHERE route='through_ips';
-SELECT throws_ok($$SELECT public.correct_rent_payment(org,route,invoice_id,mixed_id,month_start,50,
+SAVEPOINT mixed_date;
+SELECT lives_ok($$SELECT public.correct_rent_payment(org,route,invoice_id,mixed_id,month_start,50,
  'Mixed bank receipt',month_start-2,49,'Updated reference','atomic-mixed-date')
- FROM payment_case WHERE route='through_ips'$$,'23514','tenant_rent_date_unsupported',
- 'an amount change cannot bypass mixed-receipt date restrictions');
+ FROM payment_case WHERE route='through_ips'$$,'a receipt with rent and another charge can change its date and amount');
+SELECT results_eq($$SELECT p.received_date-c.month_start,a.amount FROM payment_case c
+ JOIN public.tenant_invoice_payments p ON p.invoice_id=c.invoice_id AND p.amount=49 AND p.reversal_of_id IS NULL
+ JOIN public.tenant_invoice_payment_allocations a ON a.payment_id=p.id
+ WHERE c.route='through_ips' ORDER BY a.allocation_order$$,$$VALUES (-2,35::numeric),(-2,14::numeric)$$,
+ 'the new receipt keeps the split between the charges');
+ROLLBACK TO mixed_date;
 UPDATE payment_case SET mixed_ref_id=public.correct_rent_payment(org,route,invoice_id,mixed_id,
  month_start,50,'Mixed bank receipt',month_start,50,'Updated reference','atomic-mixed-ref')
  WHERE route='through_ips';

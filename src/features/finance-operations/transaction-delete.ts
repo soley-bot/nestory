@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OWNER_ALREADY_PAID_RULE } from "@/lib/finance/finance-error-catalog";
 import { financeErrorMessage, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
 
 export const transactionDeleteSchema = z.object({
@@ -39,6 +40,7 @@ export const transactionUndoLabels: Record<TransactionDeleteEntry["kind"], strin
 
 /** Messages for the reverse / void buttons. They win over the shared finance catalog. */
 export const transactionCommandRules: readonly FinanceErrorRule[] = [
+  OWNER_ALREADY_PAID_RULE,
   { codes: ["payment_correction_funding_review"],
     message: "A later charge or payout may need this money. Check how it was paid before changing this receipt." },
   { codes: ["payment_correction_source_changed"],

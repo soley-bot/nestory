@@ -367,20 +367,28 @@ async function loadTrustedReport({
     const financeContext = suppliedFinanceContext ?? await loadScopedFinanceContext(supabase, organizationId,
       viewQuery.propertyId === "all" ? undefined : viewQuery.propertyId);
     const gaps = await loadMonthlyRentGaps({ supabase, organizationId, context: financeContext, viewQuery, period: getReportMonthRange(viewQuery.month) });
-    if (gaps.length) {
-      const message = "Monthly rent billing is incomplete. Review the entries below to see which charges need attention.";
-      return {
-        kind: viewQuery.report, title: "Monthly billing needs review", description: message,
-        columns: [{ key: "property", label: "Property" }, { key: "tenant", label: "Tenant" }, { key: "issue", label: "Required action" }],
-        rows: gaps, summary: [], generatedAt: new Date().toISOString(), periodLabel: viewQuery.month,
-        scopeLabel: "Selected scope", exportFilenameBase: viewQuery.report, totalsTraceLabel: "Financial totals are unavailable until monthly billing is complete.",
-        emptyTitle: "Monthly billing needs review", emptyDescription: message,
-        exportValidation: { code: "monthly_rent_incomplete", message, status: 409 },
-      };
-    }
-    suppliedSupabase = supabase;
-    suppliedFinanceContext = financeContext;
+    const report = await loadReportTotals({ organizationId, supabase, financeContext, viewQuery });
+    return gaps.length ? withBillingGaps(report, gaps) : report;
   }
+  return loadReportTotals({ organizationId, supabase: suppliedSupabase, financeContext: suppliedFinanceContext, viewQuery });
+}
+
+// A missing bill must not hide the money that is recorded. Show the totals and
+// say on the page and in the file that they may be incomplete.
+function withBillingGaps(report: TrustedReport, gaps: TrustedReportRow[]): TrustedReport {
+  const duplicates = gaps.filter(gap => gap.id.startsWith("duplicate-rent:")).length;
+  const billingWarning = duplicates === 0 ? "Rent bill missing. Totals may be incomplete."
+    : duplicates === gaps.length ? "More than one rent bill. Totals may be too high."
+      : "Some rent bills are missing or repeated. Totals may be wrong.";
+  return { ...report, billingGaps: gaps, billingWarning, description: `${billingWarning} ${report.description}` };
+}
+
+async function loadReportTotals({
+  financeContext: suppliedFinanceContext,
+  organizationId,
+  supabase: suppliedSupabase,
+  viewQuery,
+}: TrustedReportOptions): Promise<TrustedReport> {
   if (viewQuery.report === "monthly-owner-activity") {
     return getMonthlyOwnerActivityReport({
       financeContext: suppliedFinanceContext,
