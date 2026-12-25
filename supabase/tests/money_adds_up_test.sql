@@ -145,7 +145,7 @@ FROM home,money WHERE route='through_ips';
 INSERT INTO saved SELECT 'direct rent',public.confirm_owner_collected_rent(org,bill,450,m+4,'Rent',pg_temp.lines(bill),'money-direct-rent')
 FROM home,money WHERE route='direct_to_owner';
 SELECT pg_temp.gap('direct_to_owner','property account',450);
-SELECT pg_temp.expect('rent received','through_ips',505.00);
+SELECT pg_temp.expect('rent received','through_ips',530.00);
 SELECT pg_temp.expect('rent received','direct_to_owner',-45.00);
 
 -- The rent can be undone while nothing else has used it.
@@ -159,36 +159,36 @@ INSERT INTO saved SELECT 'cost-'||route,(public.post_expense_transaction(org,NUL
   jsonb_build_array(jsonb_build_object('property_id',property,'unit_id',unit,'category_account_id',cost_category,'description','Cleaning',
     'amount','60.10','internal_markup_amount','0.00','owner_cash_amount','0.00')),'money-cost-'||route)->>'transaction_id')::uuid
 FROM home,money;
-SELECT pg_temp.expect('cost','through_ips',444.90);
+SELECT pg_temp.expect('cost','through_ips',469.90);
 SELECT pg_temp.expect('cost','direct_to_owner',-105.10);
 
 -- Owner adds money.
 INSERT INTO saved SELECT 'top-up-'||route,(public.record_owner_contribution(org,property,owner,'USD',m+11,80,'Top-up','money-top-up-'||route)->>'owner_cash_event_id')::uuid
 FROM home,money;
-SELECT pg_temp.expect('top-up','through_ips',524.90);
+SELECT pg_temp.expect('top-up','through_ips',549.90);
 SELECT pg_temp.expect('top-up','direct_to_owner',-25.10);
 
 -- Paid to the owner.
-SELECT throws_ok($$SELECT public.record_owner_distribution(org,property,owner,'USD',524.91,m+19,'One cent too much','money-too-much')
+SELECT throws_ok($$SELECT public.record_owner_distribution(org,property,owner,'USD',549.91,m+19,'One cent too much','money-too-much')
   FROM home,money WHERE route='through_ips'$$,'23514',NULL,'an owner is never paid one cent more than the balance');
 INSERT INTO saved SELECT 'payout',(public.record_owner_distribution(org,property,owner,'USD',200,m+19,'Payout','money-payout')->>'property_withdrawal_id')::uuid
 FROM home,money WHERE route='through_ips';
 SELECT is(public.record_owner_distribution(org,property,owner,'USD',200,m+19,'Payout','money-payout')->>'status','replayed','saving the same payout twice pays once')
 FROM home,money WHERE route='through_ips';
-SELECT pg_temp.expect('payout','through_ips',324.90);
+SELECT pg_temp.expect('payout','through_ips',349.90);
 
 -- Balance adjustment.
 INSERT INTO saved SELECT 'adjustment-'||route,(public.record_owner_balance_adjustment(org,property,owner,m+21,-7.35,'Match the old file','money-adjust-'||route)->>'adjustment_id')::uuid
 FROM home,money;
 SELECT pg_temp.gap(route,'property account',7.35) FROM home;
-SELECT pg_temp.expect('adjustment','through_ips',317.55);
+SELECT pg_temp.expect('adjustment','through_ips',342.55);
 SELECT pg_temp.expect('adjustment','direct_to_owner',-32.45);
 
 -- Deposit received: the tenant's money, never the owner's.
 INSERT INTO saved SELECT 'deposit',public.record_lease_deposit_event_idempotent(org,deposit,
   (SELECT account_id FROM public.finance_account_roles r WHERE r.organization_id=org AND r.role_code='security_deposits'),
   'received',m,450,'Deposit','money-deposit') FROM home,money WHERE route='through_ips';
-SELECT pg_temp.expect('deposit','through_ips',317.55);
+SELECT pg_temp.expect('deposit','through_ips',342.55);
 SELECT is(pg_temp.deposit_held(),450.00::numeric,'the deposit is kept apart from the owner''s money');
 
 -- The month adds up exactly to what was recorded.
@@ -196,23 +196,22 @@ SELECT is(pg_temp.profit('through_ips','owner_income'),475.00::numeric,'P&L inco
 SELECT is(pg_temp.profit('through_ips','owner_expense'),105.10::numeric,'P&L costs are the fee and the cleaning');
 SELECT is(pg_temp.profit('direct_to_owner','owner_income'),0.00::numeric,'rent paid straight to the owner is not on the P&L');
 SELECT is(pg_temp.profit('direct_to_owner','owner_expense'),105.10::numeric,'its fee and cost still are');
--- Known gap: parking is on the owner's P&L but is not added to the owner's
--- balance. Whether parking belongs to the owner or to IPS is an open question.
+-- Parking is the owner's money, so it is in the balance as well as on the P&L.
 SELECT is(100+pg_temp.profit('through_ips','owner_income')-pg_temp.profit('through_ips','owner_expense')+80-200-7.35
-  -pg_temp.balance('through_ips','owner statement'),25.00::numeric,'start + profit + top-up - payout + adjustment is the statement''s closing balance, except the 25 parking');
+  -pg_temp.balance('through_ips','owner statement'),0.00::numeric,'start + profit + top-up - payout + adjustment is the statement''s closing balance');
 SELECT is(0-pg_temp.profit('direct_to_owner','owner_expense')+80-7.35,pg_temp.balance('direct_to_owner','owner statement'),
   'the same sum holds when the owner collects the rent');
 
 -- Undo every entry, newest first. Each step must give back exactly its amount.
 SELECT public.remove_owner_balance_adjustment(org,id,'Entered by mistake','money-undo-adjust') FROM saved,money WHERE name='adjustment-through_ips';
 SELECT pg_temp.gap('through_ips','property account',-7.35);
-SELECT pg_temp.expect('undo adjustment','through_ips',324.90);
+SELECT pg_temp.expect('undo adjustment','through_ips',349.90);
 SELECT public.reverse_property_withdrawal(org,id,m+19,'Entered by mistake','money-undo-payout') FROM saved,money WHERE name='payout';
-SELECT pg_temp.expect('undo payout','through_ips',524.90);
+SELECT pg_temp.expect('undo payout','through_ips',549.90);
 SELECT public.void_owner_contribution(org,id,'Entered by mistake','money-undo-top-up') FROM saved,money WHERE name='top-up-through_ips';
-SELECT pg_temp.expect('undo top-up','through_ips',444.90);
+SELECT pg_temp.expect('undo top-up','through_ips',469.90);
 SELECT public.reverse_expense_transaction(org,id,m+9,'Entered by mistake','money-undo-cost') FROM saved,money WHERE name='cost-through_ips';
-SELECT pg_temp.expect('undo cost','through_ips',505.00);
+SELECT pg_temp.expect('undo cost','through_ips',530.00);
 SELECT lives_ok($$SELECT public.reverse_rent_payment(org,'through_ips',id,m+4,'Entered by mistake','money-undo-rent-late')
   FROM saved,money WHERE name='rent'$$,'rent used by a removed adjustment can still be undone');
 SELECT is(pg_temp.profit('through_ips','owner_expense'),45.00::numeric,'only the fee is left on the P&L');

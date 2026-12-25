@@ -1183,6 +1183,7 @@ describe("LeaseDetailScreen", () => {
       dialog.querySelector<HTMLInputElement>('input[name="supersedesTermId"]')
         ?.value,
     ).toBe("term-1");
+    expect(within(dialog).getByText(/This lease ends 30 Jun 2027\. Start the renewal on that day or on 01 Jul 2027/)).toBeTruthy();
   });
 
   it.each(["Renew lease", "Change rent"])("preserves edited %s fields on Escape and blocks dismissal while saving", async title => {
