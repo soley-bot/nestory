@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { PAUSE_SCHEDULED_JOBS_SQL, SESSION_TESTS, SINGLE_ADMIN_RUNTIME_BOOTSTRAP_SQL, databaseTestPlan, localDatabaseTestTarget, runSessionTest, syntheticFixtureDiagnostics, verifyPgTapOutput } from './run-database-tests.mjs';
+import { HOLD_SCHEDULED_LAUNCHES_SQL, PAUSE_SCHEDULED_JOBS_SQL, RELEASE_SCHEDULED_LAUNCHES_SQL, SESSION_TESTS, SINGLE_ADMIN_RUNTIME_BOOTSTRAP_SQL, databaseTestPlan, localDatabaseTestTarget, runSessionTest, syntheticFixtureDiagnostics, verifyPgTapOutput, WAIT_FOR_LAUNCHED_JOBS_SQL } from './run-database-tests.mjs';
 
 test('privileged tests stay classified and every other SQL test remains ordinary', () => {
   const root = new URL('../supabase/tests/', import.meta.url);
@@ -224,6 +224,25 @@ test('session fixtures pause only active hourly jobs, wait for in-flight runs an
     assert.ok(sql().at(-1).includes('active := true) FROM cron.job WHERE jobid IN (2,5,9) AND NOT active'));
   }
   assert.match(PAUSE_SCHEDULED_JOBS_SQL, /WHERE j\.active AND j\.jobname LIKE 'nestory-%'/);
+});
+
+test('the ordinary suite stops new hourly launches without changing any job, and allows them again', async () => {
+  for (const stuck of [false, true]) {
+    const f = fixture(); const execute = f.options.execute;
+    f.options.execute = (command, args, input) => {
+      const result = execute(command, args, input);
+      if (stuck && input === WAIT_FOR_LAUNCHED_JOBS_SQL) throw Error('still running');
+      return result;
+    };
+    const target = await localDatabaseTestTarget(f.options);
+    if (stuck) assert.throws(() => target.holdScheduledLaunches(), /still running/);
+    else target.holdScheduledLaunches()();
+    assert.deepEqual(f.calls.map(c => c.input).filter(Boolean).slice(-3),
+      [HOLD_SCHEDULED_LAUNCHES_SQL, WAIT_FOR_LAUNCHED_JOBS_SQL, RELEASE_SCHEDULED_LAUNCHES_SQL]);
+  }
+  assert.doesNotMatch(HOLD_SCHEDULED_LAUNCHES_SQL + RELEASE_SCHEDULED_LAUNCHES_SQL, /alter_job|cron\.job/);
+  const main = readFileSync(new URL('./run-database-tests.mjs', import.meta.url), 'utf8');
+  assert.match(main, /holdScheduledLaunches\(\);\s*try \{[\s\S]*?'test', 'db', '--local'[\s\S]*?finally \{ releaseScheduledLaunches\(\); \}/);
 });
 
 test('CI-only pause refuses to run outside GitHub Actions before touching any database', async () => {

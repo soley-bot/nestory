@@ -211,8 +211,32 @@ export async function localDatabaseTestTarget({ config, execute, env = process.e
         'Every paused scheduled job must be active again after the session fixtures.');
     };
   };
-  return Object.freeze({ run, runSingleAdmin, pauseScheduledJobs });
+  // The ordinary suite checks that the hourly jobs are scheduled and active, so
+  // they cannot be paused there. Stop pg_cron from starting jobs instead. A job
+  // that fires mid-suite (rent generation at :17) changes the demo rows under test.
+  const holdScheduledLaunches = () => {
+    run(HOLD_SCHEDULED_LAUNCHES_SQL);
+    const release = () => { run(RELEASE_SCHEDULED_LAUNCHES_SQL); };
+    try { run(WAIT_FOR_LAUNCHED_JOBS_SQL); } catch (error) { release(); throw error; }
+    return release;
+  };
+  return Object.freeze({ run, runSingleAdmin, pauseScheduledJobs, holdScheduledLaunches });
 }
+
+export const HOLD_SCHEDULED_LAUNCHES_SQL = `ALTER SYSTEM SET cron.launch_active_jobs = off;
+SELECT pg_reload_conf();`;
+export const RELEASE_SCHEDULED_LAUNCHES_SQL = `ALTER SYSTEM RESET cron.launch_active_jobs;
+SELECT pg_reload_conf();`;
+export const WAIT_FOR_LAUNCHED_JOBS_SQL = `DO $wait$
+BEGIN
+  PERFORM pg_sleep(2);
+  FOR attempt IN 1..120 LOOP
+    IF NOT EXISTS (SELECT 1 FROM cron.job_run_details WHERE status IN ('starting','connecting','sending','running')) THEN RETURN; END IF;
+    PERFORM pg_sleep(1);
+  END LOOP;
+  RAISE EXCEPTION 'A scheduled job was still running two minutes after new launches were stopped.';
+END
+$wait$;`;
 
 export const PAUSE_SCHEDULED_JOBS_SQL = `SELECT CASE WHEN to_regclass('cron.job') IS NULL THEN '[]' ELSE (
   SELECT coalesce(json_agg(jobid ORDER BY jobid),'[]')::text FROM (
@@ -271,8 +295,11 @@ export async function main(repository = path.resolve(import.meta.dirname, '..'))
     }).sort((a, b) => a.name.localeCompare(b.name));
   const plan = databaseTestPlan(files);
   const target = await localDatabaseTestTarget({ config: readFileSync(path.join(repository, 'supabase/config.toml'), 'utf8'), execute });
-  execute(process.execPath, [path.join(repository, 'node_modules/supabase/dist/supabase.js'),
-    'test', 'db', '--local', ...plan.ordinary.map(file => path.relative(repository, file.path).replaceAll(path.sep, '/'))], undefined, { stdio: 'inherit' });
+  const releaseScheduledLaunches = target.holdScheduledLaunches();
+  try {
+    execute(process.execPath, [path.join(repository, 'node_modules/supabase/dist/supabase.js'),
+      'test', 'db', '--local', ...plan.ordinary.map(file => path.relative(repository, file.path).replaceAll(path.sep, '/'))], undefined, { stdio: 'inherit' });
+  } finally { releaseScheduledLaunches(); }
   let assertions = 0;
   const resumeScheduledJobs = target.pauseScheduledJobs();
   try {
