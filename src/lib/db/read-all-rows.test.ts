@@ -17,6 +17,20 @@ describe("complete supporting reads", () => {
     expect(fetchPage).toHaveBeenNthCalledWith(2, 200, 699);
   });
 
+  it.each([0, 75, 500, 1201])("stops as soon as all %i counted rows have arrived", async (count) => {
+    const rows = Array.from({ length: count }, (_, id) => ({ id: String(id) }));
+    const fetchPage = vi.fn(async (from: number, to: number) => ({ data: rows.slice(from, to + 1), error: null, count }));
+    expect((await readAllRows(fetchPage)).data).toEqual(rows);
+    expect(fetchPage).toHaveBeenCalledTimes(Math.max(1, Math.ceil(count / 500)));
+  });
+
+  it("keeps reading counted rows past a lower server cap", async () => {
+    const rows = Array.from({ length: 203 }, (_, id) => ({ id: String(id) }));
+    const fetchPage = vi.fn(async (from: number) => ({ data: rows.slice(from, from + 100), error: null, count: 203 }));
+    expect((await readAllRows(fetchPage)).data).toEqual(rows);
+    expect(fetchPage).toHaveBeenCalledTimes(3);
+  });
+
   it("discards partial data on a page error and starts a retry at the beginning", async () => {
     const rows = Array.from({ length: 1001 }, (_, id) => ({ id: String(id) }));
     let fail = true;

@@ -88,6 +88,23 @@ describe("P&L funding source loader", () => {
     expect(result.remainingBalanceCents).toBe(BigInt(expected.opening));
     expect(result.accountPeriod?.closingBalanceCents).toBe(expected.closing === undefined ? undefined : BigInt(expected.closing));
   });
+  it("reads a Pilot property's account once for both balances, with a starting balance on the first day", async () => {
+    const entry = { organization_id: PILOT_ORGANIZATION_ID, property_id: "p1", unit_id: null };
+    const h = createCappedReadHarness({ property_account_entries: [
+      { ...entry, event_date: "2026-10-20", created_at: "1", source_type: "management_fee_occurrence", source_id: "fee", category: "management_fee_expense", balance_effect: "-50.00", running_balance: "-50.00" },
+      { ...entry, event_date: "2026-11-01", created_at: "2", source_type: "owner_opening_balance", source_id: "start", category: "owner_opening_balance", balance_effect: "300.00", running_balance: "250.00" },
+      { ...entry, event_date: "2026-11-01", created_at: "3", source_type: "tenant_invoice_payment", source_id: "rent", category: "rent_income", balance_effect: "500.00", running_balance: "750.00" },
+      { ...entry, event_date: "2026-12-01", created_at: "4", source_type: "tenant_invoice_payment", source_id: "later", category: "rent_income", balance_effect: "500.00", running_balance: "1250.00" },
+    ] });
+    const load = (unitId: string) => loadProfitLossFunding({ ...options, organizationId: PILOT_ORGANIZATION_ID, propertyIds: ["p1"],
+      viewQuery: { unitId } as never, supabase: h.client as never, period: { start: "2026-11-01", end: "2026-11-30" } });
+    expect(await load("u1")).toMatchObject({ remainingBalanceCents: BigInt(25000), accountPeriod: { closingBalanceCents: BigInt(75000) } });
+    expect(h.reads.filter(read => read.table === "property_account_entries")).toHaveLength(1);
+    const all = await load("all");
+    expect(all.remainingBalanceCents).toBe(BigInt(25000));
+    expect(all.accountPeriod).toBeUndefined();
+    expect(h.reads.filter(read => read.table === "property_account_entries")).toHaveLength(2);
+  });
   it("uses both cumulative snapshots for a single-unit property, across the end of the year", async () => {
     const property = { organization_id: PILOT_ORGANIZATION_ID, property_id: "p1", unit_id: null };
     const h = createCappedReadHarness({ property_account_entries: [

@@ -143,6 +143,7 @@ type ExpenseEvidenceRow = {
 type DataPageResult<T> = {
   data: T[] | null;
   error: { message: string } | null;
+  count?: number | null;
 };
 
 type FinanceServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -410,7 +411,7 @@ async function loadFinanceOperationsData(
     () => options.rentInvoiceQuery || expenseList ? emptyRows<OwnerInvoiceBalanceRow>() : getOwnerInvoiceBalanceRows(supabase, organizationId, propertyId),
     () => !includeExpenses || options.accountActivityOnly ? emptyRows<ExpenseSubmissionRow>() : getExpenseSubmissionRows(supabase, organizationId, propertyId, options.expenseMonth),
     () => workList || pagedRentOnly ? emptyRows<PositionRow>() : fetchAllActionableRows(async (from, to) => {
-      let query = supabase.from("property_finance_positions").select(positionColumns).eq("organization_id", organizationId);
+      let query = supabase.from("property_finance_positions").select(positionColumns, { count: "exact" }).eq("organization_id", organizationId);
       // Multi-property expense lines retain their authorized held-cash hints.
       if (propertyId && (!includeExpenses || options.accountActivityOnly || options.rentInvoiceQuery)) query = query.eq("property_id", propertyId);
       return query.order("property_code").order("property_id").range(from, to);
@@ -1566,7 +1567,7 @@ async function getTenantInvoiceBalanceRows(
   history: "open" | "recent" | "complete",
 ): Promise<DataPageResult<TenantInvoiceBalanceRow>> {
   if (history === "complete") return fetchAllActionableRows(async (from, to) => {
-    let query = supabase.from("tenant_invoice_balances").select("*").eq("organization_id", organizationId).order("due_date", {ascending:false}).order("id").range(from,to);
+    let query = supabase.from("tenant_invoice_balances").select("*", { count: "exact" }).eq("organization_id", organizationId).order("due_date", {ascending:false}).order("id").range(from,to);
     if (propertyId) query = query.eq("property_id", propertyId);
     return query;
   });
@@ -1574,7 +1575,7 @@ async function getTenantInvoiceBalanceRows(
     await fetchAllActionableRows<TenantInvoiceBalanceRow>(async (from, to) => {
       let query = supabase
         .from("tenant_invoice_balances")
-        .select("*")
+        .select("*", { count: "exact" })
         .eq("organization_id", organizationId)
         .gt("balance_due", 0)
         .order("due_date", { ascending: false })
@@ -1642,7 +1643,7 @@ async function getOwnerInvoiceBalanceRows(
     await fetchAllActionableRows<OwnerInvoiceBalanceRow>(async (from, to) => {
       let query = supabase
         .from("owner_invoice_balances")
-        .select("*")
+        .select("*", { count: "exact" })
         .eq("organization_id", organizationId)
         .gt("balance_due", 0)
         .order("due_date", { ascending: false })
@@ -1826,7 +1827,7 @@ function buildAccountEntryQuery(
 ) {
   let query = supabase
     .from("property_account_entries")
-    .select("*")
+    .select("*", range ? { count: "exact" } : undefined)
     .eq("organization_id", organizationId);
   if (propertyId) query = query.eq("property_id", propertyId);
   const ordered = query
