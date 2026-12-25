@@ -1872,6 +1872,7 @@ function LeaseTermModal({
           </label>
         </div>}
 
+        {mode === "renewal" && !monthToMonth && term.endDate !== "infinity" ? <p className="text-sm text-muted-foreground">This lease ends {formatCalendarDate(term.endDate)}. Start the renewal on that day or on {formatCalendarDate(defaults.startDate)}. If this month&apos;s rent bill covers only part of the month, it becomes a full month at the current rent.</p> : null}
         {mode === "renewal" && !monthToMonth ? <p className="text-sm text-muted-foreground">{continuationRule ? "The collection route, billing recipient and recurring management fees carry forward. One-time proration amounts stay with the earlier period." : "Review the missing billing rule before renewing this lease."}</p> : null}
         {mode !== "renewal" ? <p className="text-sm text-muted-foreground">Choose the first day of the month to change its rent, including the current or a past month within this active term. For an earlier term, use Correct historical rent. Issued rent and the ongoing schedule update together. Previous amounts remain in history.</p> : null}
 

@@ -98,10 +98,7 @@ BEGIN
   FROM home,money WHERE route=which;
   RETURN NEXT is(prepared->>'status','ready',format('%s, %s: the statement can be prepared',which,step));
   RETURN QUERY SELECT is(pg_temp.balance(which,p),expected,format('%s, %s: %s shows %s',which,step,p,expected))
-    FROM unnest(ARRAY['pay owner','finance page','property account']) p;
-  -- The old owner account does not count parking yet, so it is behind by that amount.
-  RETURN NEXT is(pg_temp.balance(which,'owner statement'),expected-pg_temp.parking(which),
-    format('%s, %s: the old owner account shows the same without parking',which,step));
+    FROM unnest(ARRAY['pay owner','owner statement','finance page','property account']) p;
 END $$;
 
 SET LOCAL ROLE authenticated;
