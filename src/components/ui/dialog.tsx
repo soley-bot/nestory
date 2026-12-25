@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { OverlayPortalContainerProvider } from "@/components/ui/overlay-portal-container"
 import { XIcon } from "lucide-react"
 
 function Dialog({
@@ -66,7 +67,10 @@ function DialogContent({
         )}
         {...props}
       >
-        {children}
+        {/* A list or calendar opened here must sit above this dialog, not in the drawer behind it. */}
+        <OverlayPortalContainerProvider value={null}>
+          {children}
+        </OverlayPortalContainerProvider>
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
