@@ -3584,6 +3584,67 @@
     }
   },
   {
+    "route": "/owner-statements",
+    "source": "src/app/(dashboard)/owner-statements/page.tsx",
+    "phase": 3,
+    "surface": "workspace",
+    "roles": [
+      "super_admin",
+      "finance_manager",
+      "finance_member"
+    ],
+    "states": [
+      "loading",
+      "populated",
+      "empty",
+      "error",
+      "permission-blocked"
+    ],
+    "evidence": {
+      "loading": [
+        "src/app/(dashboard)/owner-statements/page.tsx",
+        "src/components/layout/module-loading.tsx"
+      ],
+      "populated": [
+        "src/app/(dashboard)/owner-statements/page.tsx",
+        "src/features/owner-statements/owner-statements-screen.test.tsx"
+      ],
+      "empty": [
+        "src/app/(dashboard)/owner-statements/page.tsx",
+        "src/components/ui/empty-state.tsx",
+        "src/features/owner-statements/owner-statements-screen.test.tsx"
+      ],
+      "error": [
+        "src/app/(dashboard)/owner-statements/page.tsx",
+        "src/components/ui/error-state.tsx"
+      ],
+      "permission-blocked": [
+        "src/app/(dashboard)/owner-statements/page.tsx",
+        "src/components/ui/status-notice.tsx"
+      ]
+    },
+    "smoke": {
+      "path": "/owner-statements",
+      "expectedAccess": {
+        "super_admin": "accessible",
+        "finance_manager": "accessible",
+        "finance_member": "accessible",
+        "operations_manager": "permission-blocked",
+        "operations_member": "permission-blocked",
+        "anonymous": "login-required"
+      },
+      "queryContract": "not-applicable",
+      "workflowEvidence": [
+        "src/app/(dashboard)/owner-statements/page.tsx",
+        "src/features/owner-statements/owner-statements-screen.test.tsx",
+        "supabase/tests/money_adds_up_test.sql"
+      ],
+      "limitations": [
+        "Publishing and paying open the owner account."
+      ]
+    }
+  },
+  {
     "route": "/properties/[propertyId]/account",
     "source": "src/app/(dashboard)/properties/[propertyId]/account/page.tsx",
     "phase": 5,

@@ -9,7 +9,7 @@
 // Live is only ever read, inside a read-only transaction. Runs from
 // .github/workflows/preview-database.yml; see docs/runbooks/preview-database.md.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +20,7 @@ import {
   exportSql,
   importSql,
   liveConnection,
+  otherDraftVersions,
   planCopy,
   previewConnection,
 } from "./fill-preview-core.mjs";
@@ -81,6 +82,24 @@ function runSupabase(args) {
   if (result.status !== 0) throw new Error(`supabase ${args[0]} ${args[1]} failed.`);
 }
 
+const STAND_IN_SQL = "DO $$ BEGIN RAISE EXCEPTION 'A stand-in file must never run.'; END $$;\n";
+
+// Stand-in files let several drafts share the preview. They are never applied,
+// because the preview already has these versions, and they are removed again.
+export function addBranchChanges({ preview, push, directory = path.join(repositoryRoot, "supabase/migrations") }) {
+  const applied = runPsql(preview, "SELECT version FROM supabase_migrations.schema_migrations ORDER BY version;\n", { quiet: true })
+    .split("\n").filter(Boolean);
+  const versions = otherDraftVersions(applied, readdirSync(directory));
+  const files = versions.map((version) => path.join(directory, `${version}_from_another_draft.sql`));
+  if (versions.length) console.log(`Already in the preview from another draft, left as they are: ${versions.join(", ")}`);
+  try {
+    for (const file of files) writeFileSync(file, STAND_IN_SQL, { flag: "wx" });
+    push();
+  } finally {
+    for (const file of files) rmSync(file, { force: true });
+  }
+}
+
 function previewUrl() {
   const url = process.env.PREVIEW_DATABASE_URL?.trim();
   if (!url) {
@@ -119,7 +138,8 @@ function main(command) {
       return;
     }
     case "migrate":
-      build("push");
+      // --include-all: a draft's changes can be dated before another draft's.
+      addBranchChanges({ preview, push: () => runSupabase(["db", "push", "--db-url", url, "--include-all", "--yes"]) });
       return;
     case "rebuild":
       build("reset");

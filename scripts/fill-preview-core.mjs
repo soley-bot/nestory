@@ -279,3 +279,13 @@ $check$;`,
 }
 
 const oneLine = (sql) => sql.replace(/\s+/g, " ");
+
+// The preview can hold database changes from another draft that this branch does
+// not have. The Supabase command refuses to run until it finds a file for each.
+export function otherDraftVersions(previewVersions, branchFiles) {
+  const known = new Set(branchFiles.map((name) => name.split("_")[0]));
+  return previewVersions.filter((version) => {
+    if (!/^\d{14}$/.test(version)) throw new Error("The preview has a database change with an unknown name.");
+    return !known.has(version);
+  });
+}

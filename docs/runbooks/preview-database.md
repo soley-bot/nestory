@@ -17,7 +17,7 @@ GitHub > Actions > **Preview database** > Run workflow:
 
 - **Copy live data again**: adds any new database changes from `main`, then replaces the preview's data with today's live data.
 - **Wipe, rebuild and copy live data**: use this after trying an unfinished database change that you no longer want.
-- **Only add this branch's database changes**: choose the branch first. This is how a draft change is tried before it is merged.
+- **Only add this branch's database changes**: choose the branch first. This is how a draft change is tried before it is merged. Changes already there from another draft stay in place.
 
 It also runs by itself when the job's own files change on `main`.
 
