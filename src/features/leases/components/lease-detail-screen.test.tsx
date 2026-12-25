@@ -809,7 +809,7 @@ describe("LeaseDetailScreen", () => {
     await user.click(screen.getByRole("button", { name: "Preview correction" }));
     expect(await screen.findByRole("heading", { name: "Review correction" })).not.toBeNull();
     expect(screen.getByText("Management fee change")).not.toBeNull();
-    expect(screen.getByText("Excess collected (unsupported)")).not.toBeNull();
+    expect(screen.getByText("Received above the new rent")).not.toBeNull();
     expect(screen.queryByText(/Any excess becomes|Tenant credit liability|Append-only preview/)).toBeNull();
     if (blocked) {
       expect(screen.getByText(/No refund or tenant credit has been recorded/)).not.toBeNull();
@@ -1183,6 +1183,7 @@ describe("LeaseDetailScreen", () => {
       dialog.querySelector<HTMLInputElement>('input[name="supersedesTermId"]')
         ?.value,
     ).toBe("term-1");
+    expect(within(dialog).getByText(/This lease ends 30 Jun 2027\. Start the renewal on that day or on 01 Jul 2027/)).toBeTruthy();
   });
 
   it.each(["Renew lease", "Change rent"])("preserves edited %s fields on Escape and blocks dismissal while saving", async title => {

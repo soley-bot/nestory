@@ -1283,8 +1283,9 @@ function leaseActionErrorMessage(error: {
 
   const { details, message } = error;
   const errorMessage = `${message} ${details ?? ""}`;
-  if (errorMessage.includes("renewal_dates_must_follow_term")) return "Start the renewal on the previous end date or the following day, then choose a later end date.";
-  if (errorMessage.includes("renewal_billing_has_issued_rent")) return "Review the issued rent before extending these billing rules.";
+  if (errorMessage.includes("renewal_dates_must_follow_term")) return "Start the renewal on the day the lease ends or the day after. Do not leave a day between. Then choose a later end date.";
+  if (errorMessage.includes("renewal_billing_has_issued_rent")) return "A rent bill for a month after this lease ends already exists. Void that bill first, then renew the lease.";
+  if (errorMessage.includes("renewal_month_bill_needs_review")) return "The lease was not renewed because this month's rent bill could not be changed to a full month. The month may be closed, or its fee was already paid by the owner.";
   if (errorMessage.includes("renewal_future_billing_exists")) return "A later billing rule already exists. Review it before carrying forward the earlier rule.";
   if (errorMessage.includes("renewal_billing_changed_or_incomplete")) return "The previous billing rule changed or is incomplete. Refresh the lease and review its billing setup.";
   if (errorMessage.includes("renewal_term_changed") || errorMessage.includes("renewal_active_lease_required")) return "The lease or renewal term changed. Refresh the lease before trying again.";
@@ -1386,7 +1387,7 @@ function leaseActionErrorMessage(error: {
   }
   if (errorMessage.includes("rent_change_requires_linked_review") || errorMessage.includes("historical_rent_correction_blocked")) {
     const detail = error.details ?? "";
-    if (detail.includes("historical_rent_tenant_credit_unsupported")) return "The new rent is below the amount already collected. Resolve the excess payment before reducing this month's rent.";
+    if (detail.includes("historical_rent_tenant_credit_unsupported")) return "The new rent is lower than the money already received. Correct the payment amount first, then change the rent.";
     if (detail.includes("historical_rent_dependent_owner_cash")) return "This rent was already used for an expense or Pay owner. Check those entries before you change the rent.";
     if (detail.includes("owner_close") || detail.includes("financial_month_locked")) return "This month is closed, so the rent was not changed. Ask a finance admin to reopen it.";
     return "A linked payment needs review before this rent can change. Open the issued rent correction preview for details. Nothing was changed.";

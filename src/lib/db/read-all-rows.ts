@@ -1,12 +1,17 @@
 export type CompleteRowsResult<T> = {
   data: T[] | null;
   error: { message: string } | null;
+  /** Total matching rows, when the query was built with count: "exact". */
+  count?: number | null;
 };
 
 /**
  * Read complete supporting data using fresh, identically scoped query builders.
  * Callers must use deterministic ordering with a unique final tie-breaker.
  * Continue until an empty page: a server may cap responses below pageSize.
+ * A page that carries an exact count ends the read as soon as every counted row
+ * has arrived. Use it for calculated views, where asking for one more empty page
+ * repeats the whole calculation.
  * These range reads are not a transaction snapshot; use a database aggregate or
  * snapshot RPC when a calculation requires consistency across concurrent writes.
  */
@@ -40,6 +45,7 @@ export async function readAllRows<T>(
       rows.push(row);
     }
     from += result.data.length;
+    if (typeof result.count === "number" && rows.length >= result.count) return { data: rows, error: null };
   }
 }
 

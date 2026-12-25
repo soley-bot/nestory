@@ -159,9 +159,28 @@ SELECT set_config('request.jwt.claim.sub',(SELECT actor::text FROM timing_case L
 SET LOCAL ROLE authenticated;
 SELECT public.allocate_owner_event(t.org,'tenant_rent_receipt',a.id,'timing-rent-'||a.id)
  FROM timing_case t JOIN public.tenant_invoice_payment_allocations a ON a.invoice_id=t.rent_invoice;
-SELECT throws_ok(format('SELECT public.prepare_pilot_owner_statement_draft(%L,%L,%L,%L,%L)',
- org,property_id,owner_id,month_start,'before-timing-'||scenario),'23514','insufficient_authoritative_held_cash',
- 'the actual draft cannot spend money before the receipt for '||scenario) FROM timing_case;
+-- The draft itself pays a short cost on the next day with enough money, and
+-- leaves it owed when no such day comes. The net owner balance is the same.
+SAVEPOINT short_costs;
+SELECT is(public.prepare_pilot_owner_statement_draft(org,property_id,owner_id,month_start,'before-timing-'||scenario)->>'status',
+ 'ready','the draft does not stop at a short cost for '||scenario) FROM timing_case;
+RESET ROLE;
+SELECT is((SELECT jsonb_agg(jsonb_build_array(d.component,d.total) ORDER BY d.component::text) FROM (
+  SELECT m.component,sum(m.signed_amount) AS total FROM public.owner_component_movements m
+  WHERE m.property_id=t.property_id AND m.component IN ('ips_held_owner_cash','owner_due_to_ips') GROUP BY m.component) d),
+ CASE WHEN scenario='split' THEN '[["ips_held_owner_cash",10.00],["owner_due_to_ips",25.25]]'::jsonb
+   ELSE '[["ips_held_owner_cash",14.75],["owner_due_to_ips",0.00]]'::jsonb END,
+ 'only money that arrived is spent for '||scenario) FROM timing_case t;
+SELECT is((SELECT count(*) FROM public.owner_component_movements m WHERE m.property_id=t.property_id
+ AND m.component='ips_held_owner_cash' AND m.signed_amount<0 AND m.event_date<t.month_start+5),0::bigint,
+ 'nothing is spent before the receipt for '||scenario) FROM timing_case t;
+SELECT ok((SELECT count(*) FROM public.activity_logs l WHERE l.entity_id=t.submission_id
+ AND l.action='corrected_owner_deduction')>0,'the change is recorded for '||scenario) FROM timing_case t;
+ROLLBACK TO short_costs;
+
+SELECT ok(NOT has_function_privilege('authenticated',
+ 'app_private.move_short_owner_deduction(uuid,uuid,uuid,date,uuid)','EXECUTE'),
+ 'the short cost step cannot be called directly');
 
 SELECT ok(NOT has_function_privilege('authenticated',
  'app_private.requeue_dated_owner_deduction(uuid,uuid,uuid,date,uuid)','EXECUTE'),
@@ -262,15 +281,19 @@ SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m W
  FROM timing_case t WHERE scenario='split';
 ROLLBACK TO prior_month_rent;
 
--- No later receipt yet. Moving the reservation would leave the later
--- deduction short. The entire retry must be rolled back.
+-- No later receipt yet. Moving the reservation leaves the later deduction
+-- short, so that one stays owed to IPS and no extra cash is spent.
 SAVEPOINT insufficient_total;
 SELECT pg_temp.change_timing('split',6,'timing-short-later',60);
-SELECT throws_ok(format('SELECT public.prepare_pilot_owner_statement_draft(%L,%L,%L,%L,%L)',
- org,property_id,owner_id,month_start,'timing-short-requeue'),'23514','insufficient_authoritative_held_cash',
- 'a real shortfall is never covered by rematching') FROM timing_case WHERE scenario='split';
-SELECT is((SELECT count(*) FROM public.owner_charge_cash_allocations a WHERE a.property_id=t.property_id),
- 4::bigint,'the original settlement survives a real shortfall') FROM timing_case t WHERE scenario='split';
+SELECT is(public.prepare_pilot_owner_statement_draft(org,property_id,owner_id,month_start,'timing-short-requeue')->>'status',
+ 'ready','a real shortfall does not stop the draft') FROM timing_case WHERE scenario='split';
+RESET ROLE;
+SELECT is((SELECT sum(CASE m.component WHEN 'ips_held_owner_cash' THEN m.signed_amount ELSE -m.signed_amount END)
+ FROM public.owner_component_movements m WHERE m.property_id=t.property_id
+ AND m.component IN ('ips_held_owner_cash','owner_due_to_ips')),-15.25::numeric,
+ 'the net balance is the receipt less the whole bill') FROM timing_case t WHERE scenario='split';
+SELECT is((SELECT sum(m.signed_amount) FROM public.owner_component_movements m WHERE m.property_id=t.property_id
+ AND m.component='ips_held_owner_cash'),44.75::numeric,'only the part the receipt covers is paid') FROM timing_case t WHERE scenario='split';
 ROLLBACK TO insufficient_total;
 RESET ROLE;
 SET LOCAL session_replication_role=replica;

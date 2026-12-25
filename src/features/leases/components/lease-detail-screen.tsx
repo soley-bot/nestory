@@ -1597,7 +1597,7 @@ function HistoricalRentCorrectionPreviewPanel({
           <span className="text-muted-foreground">Rent balance after edit</span>
           <span />
           <span className="tabular-nums">{correctedRentBalance.toFixed(2)}</span>
-          <span className="text-muted-foreground">Excess collected (unsupported)</span>
+          <span className="text-muted-foreground">Received above the new rent</span>
           <span />
           <span className="tabular-nums">
             {preview.projectedTenantCreditAmount.toFixed(2)}
@@ -1609,7 +1609,9 @@ function HistoricalRentCorrectionPreviewPanel({
           <p className="font-semibold">{preview.heldFeeCorrection.ownerBalanceIncrease < 0
             ? `${formatCorrectionMoney(-preview.heldFeeCorrection.ownerBalanceIncrease, currency)} additional deduction from the owner balance.`
             : `${formatCorrectionMoney(preview.heldFeeCorrection.ownerBalanceIncrease, currency)} goes back to the owner balance.`}</p>
-          <p className="text-muted-foreground">This adjusts the deduction from {formatDate(preview.heldFeeCorrection.paymentDate)}. No separate credit is needed.</p>
+          <p className="text-muted-foreground">This adjusts the deduction from {formatDate(preview.heldFeeCorrection.paymentDate)}. {preview.heldFeeCorrection.leftOwed
+              ? "If there is not enough owner money on that day, the fee is taken from the next money received, or the owner owes it."
+              : "No separate credit is needed."}</p>
         </div>
       ) : null}
       {correctedManagementFeeAmount !== undefined ? (
@@ -1708,7 +1710,7 @@ function historicalRentBlockerLabel(code: string, feeOnly = false) {
     return "Owner shares have changed since collection. Resolve the ownership handoff before replaying this period.";
   }
   if (code === "historical_rent_tenant_credit_unsupported") {
-    return "Rent cannot be reduced below money already collected until tenant-credit accounting is available. No refund has been recorded.";
+    return "The new rent is lower than the money already received. Correct the payment amount first, then change the rent.";
   }
   if (code === "historical_rent_payment_account_unavailable") {
     return "Restore the original payment account or resolve its missing account history, then preview again.";
@@ -1870,6 +1872,7 @@ function LeaseTermModal({
           </label>
         </div>}
 
+        {mode === "renewal" && !monthToMonth && term.endDate !== "infinity" ? <p className="text-sm text-muted-foreground">This lease ends {formatCalendarDate(term.endDate)}. Start the renewal on that day or on {formatCalendarDate(defaults.startDate)}. If this month&apos;s rent bill covers only part of the month, it becomes a full month at the current rent.</p> : null}
         {mode === "renewal" && !monthToMonth ? <p className="text-sm text-muted-foreground">{continuationRule ? "The collection route, billing recipient and recurring management fees carry forward. One-time proration amounts stay with the earlier period." : "Review the missing billing rule before renewing this lease."}</p> : null}
         {mode !== "renewal" ? <p className="text-sm text-muted-foreground">Choose the first day of the month to change its rent, including the current or a past month within this active term. For an earlier term, use Correct historical rent. Issued rent and the ongoing schedule update together. Previous amounts remain in history.</p> : null}
 

@@ -187,6 +187,9 @@ export type TrustedReport = {
     message: string;
     status: 400 | 409;
   };
+  /** Leases whose rent bill is missing or duplicated this month. Totals still show, with a warning. */
+  billingGaps?: TrustedReportRow[];
+  billingWarning?: string;
   exportFilenameBase: string;
   generatedAt: string;
   kind: ReportKind;
