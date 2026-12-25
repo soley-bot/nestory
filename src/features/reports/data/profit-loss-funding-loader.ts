@@ -84,22 +84,40 @@ async function loadPropertyBalanceBefore(supabase: ReportClient, organizationId:
   return data as FundingActivityRow[];
 }
 
-// The cumulative balance includes rent the owner collected directly. These
-// opposite entries take that rent back out, because IPS never held it.
-async function loadDirectRentOffsets(supabase: ReportClient, organizationId: string, propertyId: string, before: string) {
-  const rows = await readReportSource("rent collected directly by the owner", (from, to) =>
+type AccountHistoryRow = FundingActivityRow & { running_balance: number | string };
+
+// The account view works out a property's whole history on every read, so read it
+// once and take the opening balance, closing balance and direct rent from it.
+async function loadPropertyAccountPeriod(supabase: ReportClient, organizationId: string, propertyId: string, start: string, before: string) {
+  const history = await readReportSource("complete property account activity", (from, to) =>
     supabase.from("property_account_entries")
-      .select("property_id, unit_id, event_date, category, balance_effect, source_type, source_id", { count: "exact" })
+      .select("property_id, unit_id, event_date, category, balance_effect, running_balance, source_type, source_id", { count: "exact" })
       .eq("organization_id", organizationId).eq("property_id", propertyId).lt("event_date", before)
-      .eq("source_type", DIRECT_RENT_SOURCE).order("source_id").range(from, to),
+      .order("event_date", { ascending: false }).order("created_at", { ascending: false })
+      .order("source_type", { ascending: false }).order("source_id", { ascending: false }).range(from, to),
     row => {
-      if (row.property_id !== propertyId || !row.event_date || row.event_date >= before || row.source_type !== DIRECT_RENT_SOURCE || !row.source_id) {
-        throw new Error("Direct owner rent escaped its report scope.");
+      if (row.property_id !== propertyId || !row.event_date || row.event_date >= before || !row.source_type || !row.source_id) {
+        throw new Error("Property account activity escaped its report scope or has no identity.");
       }
-      return row.source_id;
-    }, (a, b) => compareReportKeys(a.source_id ?? "", b.source_id ?? "")) as FundingActivityRow[];
-  return rows.map(row => ({ ...row, source_type: `${DIRECT_RENT_SOURCE}_offset`,
-    balance_effect: formatExactCents(-parseExactMoneyToCents(row.balance_effect)) }));
+      return `${row.source_type}:${row.source_id}`;
+    }) as AccountHistoryRow[];
+  // Newest first in the view's window order, so the first row up to a date holds
+  // the complete cumulative balance on that date.
+  const balanceOf = (row: AccountHistoryRow | undefined): FundingActivityRow[] =>
+    row ? [{ ...row, balance_effect: row.running_balance }] : [];
+  // The cumulative balance includes rent the owner collected directly. These
+  // opposite entries take that rent back out, because IPS never held it.
+  const directRent: FundingActivityRow[] = history.filter(row => row.source_type === DIRECT_RENT_SOURCE)
+    .map(row => ({ ...row, source_type: `${DIRECT_RENT_SOURCE}_offset`,
+      balance_effect: formatExactCents(-parseExactMoneyToCents(row.balance_effect)) }));
+  return {
+    opening: [
+      ...balanceOf(history.find(row => row.event_date < start)),
+      ...directRent.filter(row => row.event_date < start),
+      ...history.filter(row => row.event_date === start && row.source_type === "owner_opening_balance"),
+    ],
+    closing: [...balanceOf(history[0]), ...directRent],
+  };
 }
 
 export async function loadProfitLossFunding({ supabase, organizationId, financeContext, propertyIds, viewQuery, period }: {
@@ -126,26 +144,14 @@ export async function loadProfitLossFunding({ supabase, organizationId, financeC
   const closingActivity: FundingActivityRow[] = [];
   for (let offset = 0; offset < ids.length; offset += 4) {
     const results = await Promise.all(ids.slice(offset, offset + 4).map(async propertyId => {
-      const [contributions, prior, boundary, closing, directRent] = await Promise.all([
+      const [contributions, account] = await Promise.all([
         loadMonthlyContributions(supabase, organizationId, propertyId, period),
-        loadPropertyBalanceBefore(supabase, organizationId, propertyId, period.start),
-        organizationId === PILOT_ORGANIZATION_ID ? readReportSource("opening balance on the first day", (from, to) =>
-          supabase.from("property_account_entries")
-            .select("property_id, unit_id, event_date, category, balance_effect, source_type, source_id", { count: "exact" })
-            .eq("organization_id", organizationId).eq("property_id", propertyId).eq("event_date", period.start)
-            .eq("source_type", "owner_opening_balance").order("source_id").range(from, to),
-          row => {
-            if (row.property_id !== propertyId || row.event_date !== period.start || row.source_type !== "owner_opening_balance" || !row.source_id) {
-              throw new Error("Opening balance escaped its report scope.");
-            }
-            return row.source_id;
-          }, (a, b) => compareReportKeys(a.source_id ?? "", b.source_id ?? "")) : [],
-        closingCutoff ? loadPropertyBalanceBefore(supabase, organizationId, propertyId, closingCutoff) : [],
-        organizationId === PILOT_ORGANIZATION_ID ? loadDirectRentOffsets(supabase, organizationId, propertyId, closingCutoff ?? period.start) : [],
+        // Pilot starting balances dated the first day belong to the opening balance.
+        organizationId === PILOT_ORGANIZATION_ID
+          ? loadPropertyAccountPeriod(supabase, organizationId, propertyId, period.start, closingCutoff ?? addIsoDays(period.start, 1))
+          : loadPropertyBalanceBefore(supabase, organizationId, propertyId, period.start).then(opening => ({ opening, closing: [] })),
       ]);
-      const priorDirectRent = directRent.filter(row => row.event_date < period.start);
-      return { contributions, opening: [...prior, ...priorDirectRent, ...(boundary as FundingActivityRow[])],
-        closing: closingCutoff ? [...closing, ...directRent] : [] };
+      return { contributions, opening: account.opening, closing: closingCutoff ? account.closing : [] };
     }));
     for (const result of results) {
       assertReportSourceWithinLimit("P&L owner contributions", cash.length + result.contributions.length);

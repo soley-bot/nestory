@@ -252,6 +252,20 @@ describe("finance operations initial reads", () => {
     expect(harness.queries.some(query => query.table === "expense_transactions")).toBe(false);
     expect(harness.queries.some(query => query.table === "tenant_invoice_balances")).toBe(false);
   });
+  // Break caught: a second, empty page made the database work out every balance again.
+  it("asks for the calculated balances and account history only once", async () => {
+    const harness = createFinanceReadHarness({
+      properties: { data: [{ id: "property-1", code: "P", name: "Property", archived_at: null }] },
+      property_finance_positions: { data: [{ property_id: "property-1", property_code: "P", property_name: "Property", owner_person_id: null, running_balance: 100, cash_held_by_ips: 100, owner_owes_ips: 0, available_withdrawal: 100 }] },
+      property_account_entries: { data: [{ source_id: "contribution-1", source_type: "owner_contribution", property_id: "property-1", event_date: "2026-08-01", created_at: "2026-08-01", amount: 100, running_balance: 100, category: "owner_contribution", label: "Owner contribution" }] },
+    });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(harness.client as never);
+    const result = await getFinanceOperationsData("organization-1", "property-1", { completeTransactionHistory: true });
+    expect(result.accountEntries).toHaveLength(1);
+    for (const table of ["property_finance_positions", "property_account_entries"]) {
+      expect(harness.queries.filter(query => query.table === table)).toHaveLength(1);
+    }
+  });
   it("scopes expense reads before pagination on an ordinary property page", async () => {
     const harness = createFinanceReadHarness({
       properties: { data: [{ id: "property-1", code: "P", name: "Property", archived_at: null }] },
@@ -724,6 +738,7 @@ function createFinanceReadHarness(
 
   class Query implements PromiseLike<{ data: unknown; error: unknown }> {
     private singleRow = false;
+    private counted = false;
     private bounds?: [number, number];
     private taskIds?: string[];
 
@@ -770,7 +785,8 @@ function createFinanceReadHarness(
 
     range(from:number,to:number) { this.bounds=[from,to]; return this; }
 
-    select() {
+    select(_columns?: string, options?: { count?: string }) {
+      this.counted = options?.count === "exact";
       return this;
     }
 
@@ -799,6 +815,7 @@ function createFinanceReadHarness(
         error: override?.error ?? null,
       };
       if (this.taskIds && Array.isArray(value.data)) value.data=value.data.filter(row=>this.taskIds!.includes(row.id));
+      const count = this.counted && Array.isArray(value.data) ? value.data.length : null;
       if (Array.isArray(value.data)) value.data=this.bounds ? value.data.slice(this.bounds[0],this.bounds[1]+1) : value.data.slice(0,1000);
       active += 1;
       peak = Math.max(peak, active);
@@ -807,7 +824,7 @@ function createFinanceReadHarness(
       return Promise.resolve(override?.waitFor).then(() => new Promise<typeof value>((resolve) => {
         setTimeout(() => {
           active -= 1;
-          resolve(value);
+          resolve({ ...value, count } as typeof value);
         }, override?.delayMs ?? 5);
       })).then(onfulfilled, onrejected);
     }
