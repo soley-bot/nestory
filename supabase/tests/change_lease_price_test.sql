@@ -6,7 +6,8 @@ SELECT no_plan();
 
 CREATE TEMP TABLE money AS SELECT
   '752a87b8-bd04-4a45-9cb8-00687af66e73'::uuid AS org,
-  gen_random_uuid() AS admin, gen_random_uuid() AS reviewer,
+  gen_random_uuid() AS admin, gen_random_uuid() AS reviewer, gen_random_uuid() AS staff,
+  gen_random_uuid() AS branch, gen_random_uuid() AS staff_role,
   (date_trunc('month',current_date)-interval '1 month')::date AS m,
   (date_trunc('month',current_date)+interval '3 months'-interval '1 day')::date AS m_end,
   NULL::uuid AS bank, NULL::uuid AS cost_category;
@@ -21,7 +22,7 @@ GRANT ALL ON money,home,saved TO authenticated;
 
 INSERT INTO auth.users(id,aud,role,email,raw_app_meta_data,raw_user_meta_data)
 SELECT actor,'authenticated','authenticated',actor||'@test.invalid','{}','{}'
-FROM money CROSS JOIN LATERAL unnest(ARRAY[admin,reviewer]) actor;
+FROM money CROSS JOIN LATERAL unnest(ARRAY[admin,reviewer,staff]) actor;
 INSERT INTO public.organizations(id,name,slug) SELECT org,'Price test','price-test' FROM money;
 INSERT INTO public.organization_members(organization_id,user_id,role)
 SELECT org,actor,'super_admin' FROM money CROSS JOIN LATERAL unnest(ARRAY[admin,reviewer]) actor;
@@ -159,6 +160,30 @@ SELECT pg_temp.price(1,675,25,false,'price-later-first');
 SELECT lives_ok($$SELECT pg_temp.price(0,675,25,false,'price-then-earlier')$$,'an earlier month can be changed after a later one');
 SELECT is(pg_temp.bills(),'1: rent 675.00 paid 675.00, parking 25.00 paid 25.00; 2: rent 675.00 paid 0, parking 25.00 paid 0','both bills agree');
 SELECT pg_temp.expect('earlier after later',632.50,565.00);
+ROLLBACK TO paid;
+
+-- Staff who are not administrators correct the later month first, then the earlier one.
+RESET ROLE;
+INSERT INTO public.organization_branches(id,organization_id,name,code) SELECT branch,org,'Price branch','PRICE' FROM money;
+SELECT set_config('app.property_branch_assignment_context',
+  (SELECT capability_token FROM app_private.property_branch_assignment_context_capability WHERE singleton),true);
+UPDATE public.properties SET branch_id=branch FROM money WHERE id=(SELECT property FROM home);
+SELECT set_config('app.property_branch_assignment_context','off',true);
+INSERT INTO public.organization_roles(id,organization_id,name) SELECT staff_role,org,'Price staff' FROM money;
+INSERT INTO public.organization_role_permissions(organization_id,role_id,permission_key)
+SELECT org,staff_role,k::public.organization_permission_key FROM money,
+  unnest(ARRAY['leases.view','leases.prepare','leases.change_terms','finance.view','finance.record_payments','finance.correct_records']) k;
+INSERT INTO public.organization_members(organization_id,user_id,role,branch_id,custom_role_id)
+SELECT org,staff,'custom',branch,staff_role FROM money;
+INSERT INTO public.organization_authorization_states(organization_id,ordinary_access_enabled) SELECT org,true FROM money
+  ON CONFLICT (organization_id) DO UPDATE SET ordinary_access_enabled=true;
+SELECT set_config('request.jwt.claim.sub',staff::text,true) FROM money;
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($$SELECT pg_temp.price(1,675,25,false,'staff-later-first')$$,'staff can change the later month');
+SELECT lives_ok($$SELECT pg_temp.price(0,675,25,false,'staff-then-earlier')$$,'staff can then change the earlier month');
+SELECT is(pg_temp.bills(),'1: rent 675.00 paid 675.00, parking 25.00 paid 25.00; 2: rent 675.00 paid 0, parking 25.00 paid 0','staff get the same bills as an administrator');
+SELECT set_config('request.jwt.claim.sub',admin::text,true) FROM money;
+SELECT pg_temp.expect('staff earlier after later',632.50,565.00);
 ROLLBACK TO paid;
 
 -- The payment was already used for a cost and a payout.
