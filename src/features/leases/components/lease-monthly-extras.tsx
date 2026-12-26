@@ -96,7 +96,7 @@ function MonthlyExtrasForm({
     >
       <input name="leaseId" type="hidden" value={leaseId} />
       <p className="text-sm text-muted-foreground">
-        These amounts are used on new monthly bills. Bills you already have stay the same. Leave a box empty if it is not used.
+        These amounts are used on new monthly bills. Bills you already have stay the same. To change those too, use Change rent or parking. Leave a box empty if it is not used.
       </p>
       <RecordField label="Parking each month (USD)" name="monthlyParkingAmount">
         <NumberInput min="0" name="monthlyParkingAmount" onChange={(event) => setParking(event.target.value)} step="0.01" value={parking} />

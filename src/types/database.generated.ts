@@ -11688,6 +11688,18 @@ export type Database = {
         }
         Returns: string
       }
+      change_lease_price: {
+        Args: {
+          p_change_renewal: boolean
+          p_from_month: string
+          p_idempotency_key: string
+          p_lease_id: string
+          p_organization_id: string
+          p_parking: number
+          p_rent: number
+        }
+        Returns: Json
+      }
       change_tenant_rent_receipt_date: {
         Args: {
           p_corrected_date: string

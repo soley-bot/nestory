@@ -1,5 +1,6 @@
 "use client";
 
+import { LeasePriceModal } from "@/features/leases/components/lease-price-form";
 import { blockedControl, reportActionFailure, useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialDraftBoundary, FinancialForm, FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 
@@ -126,6 +127,8 @@ type LeaseTransition =
   | "give_notice"
   | "terminate";
 type LeaseTermChange = "renewal" | "rent_change";
+/** "price" is the short form for rent and parking together. */
+type LeaseTermDialog = LeaseTermChange | "price";
 
 type DrawerState =
   | { mode: "archive" }
@@ -207,7 +210,7 @@ export function LeaseDetailScreen({
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   const [depositDialog, setDepositDialog] = useState<"rent" | "custody" | null>(null);
   const [transition, setTransition] = useState<LeaseTransition | null>(null);
-  const [termChange, setTermChange] = useState<LeaseTermChange | null>(null);
+  const [termChange, setTermChange] = useState<LeaseTermDialog | null>(null);
   const [historicalRentCorrectionOpen, setHistoricalRentCorrectionOpen] =
     useState(Boolean(currentRentEditInvoiceId || issuedChargeEdit));
   const [correctionMode, setCorrectionMode] = useState<"rent" | "management_fee">(issuedChargeEdit?.mode ?? "rent");
@@ -261,6 +264,13 @@ export function LeaseDetailScreen({
   const activeTerm =
     lease.terms.find((term) => term.status === "active") ?? lease.terms.filter(term => term.status === "expired").sort((a, b) => b.endDate.localeCompare(a.endDate))[0] ?? null;
 
+  const rentChangeMode = monthlyExtras
+    && lease.statusValue === "active"
+    && activeTerm?.status === "active"
+    && activeTerm.paymentFrequency === "monthly"
+    ? "price" as const
+    : "rent_change" as const;
+
   const setStatusMessage = (message: string | null) => {
     setLocalStatus(
       message ? { hasBeenShown: true, message, scope: statusScope } : null,
@@ -307,6 +317,7 @@ export function LeaseDetailScreen({
             onCorrectFeePaymentDate={() => { setStatusMessage(null); setFeePaymentDateOpen(true); }}
             onRestore={() => openDrawer({ mode: "restore" })}
             onScheduleTerm={setTermChange}
+            rentChangeMode={rentChangeMode}
             permissions={permissions}
             focused={Boolean(paymentResolution)}
             returnHref={returnHref}
@@ -432,6 +443,7 @@ export function LeaseDetailScreen({
           }}
           onManageDeposit={() => openDrawer({ mode: "deposit" })}
           onEditDepositRequirement={() => openDrawer({ mode: "deposit_requirement" })}
+          rentChangeMode={rentChangeMode}
           onScheduleTerm={(mode) => {
             setStatusMessage(null);
             if (!activeTerm) {
@@ -542,7 +554,22 @@ export function LeaseDetailScreen({
         )
       ) : null}
 
-      {termChange && activeTerm ? (
+      {termChange === "price" && monthlyExtras ? (
+        <LeasePriceModal
+          businessDate={rentBusinessDate}
+          closedMonths={closedMonths}
+          extras={monthlyExtras}
+          lease={lease}
+          onClose={() => setTermChange(null)}
+          onOtherChange={() => setTermChange("rent_change")}
+          onSuccess={(message) => {
+            setStatusMessage(message);
+            setTermChange(null);
+          }}
+        />
+      ) : null}
+
+      {termChange && termChange !== "price" && activeTerm ? (
         <LeaseTermModal
           businessDate={billingFormConfig?.rentBusinessDate ?? getCalendarDateInTimeZone(new Date(), billingFormConfig?.operationalTimezone ?? "UTC")}
           lease={lease}
@@ -907,6 +934,7 @@ function LeaseHeaderActions({
   onRestore,
   onScheduleTerm,
   permissions,
+  rentChangeMode,
   returnHref,
 }: {
   focused: boolean;
@@ -918,8 +946,9 @@ function LeaseHeaderActions({
   onEditDraft: () => void;
   onLifecycleChange: (transition: LeaseTransition) => void;
   onRestore: () => void;
-  onScheduleTerm: (mode: LeaseTermChange) => void;
+  onScheduleTerm: (mode: LeaseTermDialog) => void;
   permissions: LeaseActionPermissions;
+  rentChangeMode: "price" | "rent_change";
   returnHref: string;
 }) {
   const canEditIssuedRent =
@@ -952,8 +981,8 @@ function LeaseHeaderActions({
             <DropdownMenuItem onSelect={onEditDraft}>Edit draft</DropdownMenuItem>
           ) : null}
           {permissions.canChangeTerms && lease.statusValue === "active" ? (
-            <DropdownMenuItem onSelect={() => onScheduleTerm("rent_change")}>
-              Change rent
+            <DropdownMenuItem onSelect={() => onScheduleTerm(rentChangeMode)}>
+              {rentChangeMode === "price" ? "Change rent or parking" : "Change rent"}
             </DropdownMenuItem>
           ) : null}
           {canEditIssuedRent ? (
@@ -1044,8 +1073,8 @@ function LeaseHeaderActions({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-48">
             {permissions.canChangeTerms && lease.statusValue === "active" ? (
-              <DropdownMenuItem onSelect={() => onScheduleTerm("rent_change")}>
-                Change rent
+              <DropdownMenuItem onSelect={() => onScheduleTerm(rentChangeMode)}>
+                {rentChangeMode === "price" ? "Change rent or parking" : "Change rent"}
               </DropdownMenuItem>
             ) : null}
             {canEditIssuedRent ? (

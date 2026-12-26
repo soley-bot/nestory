@@ -56,6 +56,7 @@ export function LeaseDetailView({
   onManageDeposit,
   onEditDepositRequirement,
   onScheduleTerm,
+  rentChangeMode = "rent_change",
 }: {
   activeSection: LeaseRecordSection;
   returnTo?: string;
@@ -70,7 +71,8 @@ export function LeaseDetailView({
   ) => void;
   onManageDeposit: () => void;
   onEditDepositRequirement: () => void;
-  onScheduleTerm: (mode: "renewal" | "rent_change") => void;
+  onScheduleTerm: (mode: "price" | "renewal" | "rent_change") => void;
+  rentChangeMode?: "price" | "rent_change";
 }) {
   return (
     <div className="workspace-gutter-x flex flex-col gap-5 pb-12">
@@ -95,6 +97,7 @@ export function LeaseDetailView({
             onManageDeposit={onManageDeposit}
             onEditDepositRequirement={onEditDepositRequirement}
             permissions={permissions}
+            rentChangeMode={rentChangeMode}
             onScheduleTerm={onScheduleTerm}
           />
         ) : null}
@@ -153,7 +156,7 @@ function LeaseOverview({
   onLifecycleChange: (
     transition: "activate" | "cancel" | "end" | "give_notice" | "terminate",
   ) => void;
-  onScheduleTerm: (mode: "renewal" | "rent_change") => void;
+  onScheduleTerm: (mode: "price" | "renewal" | "rent_change") => void;
 }) {
   const primaryParty = lease.parties[0];
 
@@ -239,6 +242,7 @@ function LeaseRentAndDeposit({
   onManageDeposit,
   onEditDepositRequirement,
   onScheduleTerm,
+  rentChangeMode = "rent_change",
   permissions,
 }: {
   rentChargesHref?: string;
@@ -247,7 +251,8 @@ function LeaseRentAndDeposit({
   onChangeBillingRules: () => void;
   onManageDeposit: () => void;
   onEditDepositRequirement: () => void;
-  onScheduleTerm: (mode: "renewal" | "rent_change") => void;
+  rentChangeMode?: "price" | "rent_change";
+  onScheduleTerm: (mode: "price" | "renewal" | "rent_change") => void;
   permissions: LeaseActionPermissions;
 }) {
   const activeTerm = lease.terms.find((term) => term.status === "active");
@@ -310,10 +315,10 @@ function LeaseRentAndDeposit({
           <SectionHeading id="rent-terms-heading" title="Rent schedule" />
           {permissions.canChangeTerms && activeTerm && !lease.isArchived ? (
             <Button
-              onClick={() => onScheduleTerm("rent_change")}
+              onClick={() => onScheduleTerm(rentChangeMode)}
               variant="outline"
             >
-              Change rent
+              {rentChangeMode === "price" ? "Change rent or parking" : "Change rent"}
             </Button>
           ) : null}
         </div>

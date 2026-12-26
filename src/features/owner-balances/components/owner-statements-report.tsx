@@ -18,6 +18,7 @@ import type { OwnerBalanceData } from "../owner-balance.types";
 import { readStatementReport, readStatementReports } from "../statement-report-action";
 import { PrepareStatementDraft } from "@/features/owner-close/components/prepare-statement-draft";
 import { PaymentTimingReview } from "./payment-timing-review";
+import { WaitingCostsNotice } from "./waiting-costs-notice";
 
 // The server reads each group's accounts in parallel and reports failures per
 // account. Server Actions from the client run one at a time, so groups load in
@@ -227,6 +228,10 @@ export function OwnerStatementsReport({ workflow, returnHref, data, month, selec
         return <section key={key} className="overflow-hidden rounded-md border border-border" aria-label={`${account.ownerLabel} statement`}>
           <button type="button" aria-expanded={open} aria-controls={`statement-${key}`} onClick={()=>toggle(account)} className="flex w-full items-center gap-2 bg-muted/40 px-3 py-3 text-left text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{open?<ChevronDown className="size-3"/>:<ChevronRight className="size-3"/>}<span>{account.propertyLabel} | {account.ownerLabel}</span><span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground">{formatLeaseMonth(`${month}-01`, "long")}</span></button>
           <div id={`statement-${key}`} hidden={!open} className="space-y-3 p-3">
+            {loaded && tasks[key]?.waitingCosts ? <WaitingCostsNotice costs={tasks[key].waitingCosts}>
+              {canPrepareDraft && tasks[key].title === "Prepare draft"
+                ? <p>Click Prepare draft below to add {tasks[key].waitingCosts.length === 1 ? "it" : "them"}.</p> : null}
+            </WaitingCostsNotice> : null}
             {showReason && <div><h3 className="font-semibold">This month is not ready yet</h3>
               {periodIsStale ? <p>New transactions were added after this month was calculated.</p>
                 : !workflow && tasks[key]?.description ? <p>{tasks[key].description}</p> : null}</div>}
