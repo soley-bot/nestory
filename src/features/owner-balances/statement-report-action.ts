@@ -1,5 +1,6 @@
 "use server";
 
+import { isWaitingCost, nameWaitingCosts, type WaitingCost } from "./waiting-costs";
 import { requireOwnerBalanceReadContext } from "@/lib/auth/context";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { getFinancialWriteContext, withFinancialReadContext } from "@/lib/finance/financial-write-context.server";
@@ -31,7 +32,7 @@ type StatementReport = {
   frozen?: boolean;
 };
 
-type Task = { title: string; description?: string; changed: boolean; hasPendingDeductions?: boolean; earlierMonthPending?: boolean };
+type Task = { title: string; description?: string; changed: boolean; hasPendingDeductions?: boolean; earlierMonthPending?: boolean; waitingCosts?: WaitingCost[] };
 type AccountReport = { statement: StatementReport | null; task?: Task };
 
 export async function readStatementReports(scopes: StatementScope[]) {
@@ -85,7 +86,11 @@ async function readAccountReport(input: StatementScope, includeTask: boolean): P
       const opening = await getOpeningBalanceAuthorityData({ ...scope, effectiveDate: monthStart });
       step = ownerStatementStep(close, changed, pilot, startingBalancesApproved(opening.groups, monthStart, scope.propertyId, scope.ownerPersonId));
     }
-    return { statement, task: { title: statementStepTitle(step, monthStart), changed,
+    // The names only help staff. A failed read must not hide the statement.
+    const waitingCosts = pilot && balance?.queue.some(isWaitingCost)
+      ? await nameWaitingCosts(await createSupabaseServerClient(), context.organizationId, input.propertyId, balance.queue).catch(() => [])
+      : [];
+    return { statement, task: { ...(waitingCosts.length ? { waitingCosts } : {}), title: statementStepTitle(step, monthStart), changed,
       ...(pilot && balance?.queue.some(row => row.sourceType === "owner_invoice_payment" && row.allocationState !== "allocated")
         ? { hasPendingDeductions: true, earlierMonthPending: close.readiness.blockers.some(item => isEarlierMonthUnsettled(item.code)) } : {}),
       description: step.kind === "check" ? preparationTask(step.blocker.code, monthStart).description : undefined } };

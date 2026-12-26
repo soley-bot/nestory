@@ -2,6 +2,7 @@ import { ReportExportMenu as ExportMenu } from "./report-export-menu";
 import { FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { PageHelp } from "@/components/help/page-help";
 import { WorkspacePage } from "@/components/layout/workspace-page";
@@ -26,6 +27,8 @@ import { ReportAutoRefresh } from "./report-auto-refresh";
 type ReportsScreenProps = ReportsScreenData & {
   organizationName: string;
   viewStorageKey?: string;
+  /** Shown above a unit profit and loss, loaded on its own. */
+  waitingCosts?: ReactNode;
 };
 
 export function ReportBuilderScreen({
@@ -35,6 +38,7 @@ export function ReportBuilderScreen({
   unitOptions,
   viewQuery,
   viewStorageKey,
+  waitingCosts,
 }: ReportsScreenProps) {
   const selectedReport = getReportCatalogItem(viewQuery.report);
   const validation =
@@ -66,7 +70,7 @@ export function ReportBuilderScreen({
         </div> : null}
         {!validation && viewQuery.unitId === "all"
           ? <UnitProfitLossSelector key={queryKey} unitOptions={unitOptions} viewQuery={viewQuery} />
-          : <UnitProfitLossWorkspace returnTo={reportHref} key={queryKey} report={trustedReport} />}
+          : <>{validation ? null : waitingCosts}<UnitProfitLossWorkspace returnTo={reportHref} key={queryKey} report={trustedReport} /></>}
       </div>
     </WorkspacePage></FinancialReportBoundary>;
   }

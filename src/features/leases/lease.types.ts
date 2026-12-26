@@ -70,6 +70,8 @@ export type LeaseCreateContext = {
 
 /** Optional amounts used when a new monthly rent bill is made. */
 export type LeaseMonthlyExtras = {
+  /** Monthly rent bills already made, newest first. Empty without finance access. */
+  bills?: { month: string; total: number }[];
   minimumManagementFee: number | null;
   monthlyParkingAmount: number | null;
 };

@@ -31,12 +31,14 @@ export function ReportRemediation({ label, children }: { label: string; children
 }
 
 /** Submit the existing server command without React resetting a failed form. */
-export function ReportActionForm({ action, blockedAttemptOperation, children, className, newCommandLabel, onReviewDeductions, successMessage = "Saved. Recheck the report for the latest status." }: {
+export function ReportActionForm({ action, blockedAttemptOperation, children, className, newCommandLabel, onReviewDeductions, successHref, successMessage = "Saved. Recheck the report for the latest status." }: {
   action: (data: FormData) => Promise<void | { status?: string; message?: string; fieldErrors?: Record<string, string[]>; nextStep?: "reviewDeductions" }>;
   blockedAttemptOperation?: "owner_statement";
   onReviewDeductions?: () => void;
   children: ReactNode;
   className?: string;
+  /** Opens this page after a save, to show the result there. */
+  successHref?: string;
   successMessage?: string;
   newCommandLabel?: string;
 }) {
@@ -80,7 +82,8 @@ export function ReportActionForm({ action, blockedAttemptOperation, children, cl
         setFailed(false);
         setCompleted(true);
         setMessage(successMessage);
-        router.refresh();
+        if (successHref) router.push(successHref);
+        else router.refresh();
       } catch {
         if (blockedAttemptOperation) reportBlockedAttempt({ operation: blockedAttemptOperation, reason: "save_unconfirmed", stage: "save" });
         setFailed(true);
