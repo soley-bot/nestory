@@ -305,7 +305,16 @@ SELECT is((SELECT status FROM public.finance_entry_flags f,date_case c WHERE f.o
 
 SELECT is((SELECT count(*)::integer FROM public.owner_charge_cash_allocations a,date_case c WHERE a.organization_id=c.org AND a.property_id=c.property_id),0,
  'date-only correction never auto-deducts outstanding fee');
+SELECT is((SELECT jsonb_build_array(v#>>'{invoice,total_amount}',v#>>'{payment,amount_previously_paid}',v#>>'{payment,remaining_balance}')
+ FROM date_case CROSS JOIN LATERAL public.get_tenant_commercial_document_publication_source(org,'receipt',replacement_id) v),
+ '["120.00","0.00","0.00"]'::jsonb,'a payment moved to a later day gets its receipt');
 UPDATE date_case SET second_replacement_id=public.change_tenant_rent_receipt_date(org,invoice_id,replacement_id,month,month-5,'receipt-date-change-back');
+SELECT is((SELECT jsonb_build_array(v#>>'{invoice,total_amount}',v#>>'{payment,amount_previously_paid}',v#>>'{payment,remaining_balance}')
+ FROM date_case CROSS JOIN LATERAL public.get_tenant_commercial_document_publication_source(org,'receipt',second_replacement_id) v),
+ '["120.00","0.00","0.00"]'::jsonb,'a payment moved back to an earlier day gets its receipt');
+SELECT is((SELECT jsonb_build_array(v#>>'{invoice,total_amount}',v#>>'{payment,amount_previously_paid}',v#>>'{payment,remaining_balance}')
+ FROM date_case CROSS JOIN LATERAL public.get_tenant_commercial_document_publication_source(org,'receipt',replacement_id) v),
+ '["120.00","0.00","0.00"]'::jsonb,'the later change does not alter the first corrected receipt');
 SELECT is((SELECT received_date FROM public.tenant_invoice_payments p,date_case c WHERE p.id=c.second_replacement_id),
  (SELECT month-5 FROM date_case),'second date edit can move the corrected receipt back');
 SELECT is((SELECT sum(a.signed_amount) FROM public.tenant_invoice_payment_allocations a,date_case c WHERE a.organization_id=c.org AND a.invoice_id=c.invoice_id),120::numeric,
