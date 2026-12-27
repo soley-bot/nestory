@@ -115,6 +115,13 @@ CREATE FUNCTION pg_temp.bills() RETURNS text LANGUAGE sql AS $$
     FROM public.tenant_invoices i,home WHERE i.lease_id=home.lease AND i.lifecycle='issued') b $$;
 CREATE FUNCTION pg_temp.price(from_offset integer,rent numeric,parking numeric,renew boolean,key text) RETURNS jsonb LANGUAGE sql AS $$
   SELECT public.change_lease_price(org,lease,(m+make_interval(months=>from_offset))::date,rent,parking,renew,key) FROM home,money $$;
+-- Each payment that still counts on the first bill: day, bill total, paid before, left to pay.
+CREATE FUNCTION pg_temp.receipts() RETURNS text LANGUAGE sql AS $$
+  SELECT string_agg(concat_ws(' ','day',p.received_date-m,'total',v#>>'{invoice,total_amount}',
+    'before',v#>>'{payment,amount_previously_paid}','left',v#>>'{payment,remaining_balance}'),'; ' ORDER BY p.received_date,p.amount)
+  FROM home CROSS JOIN money JOIN public.tenant_invoice_payments p ON p.invoice_id=home.bill
+    CROSS JOIN LATERAL public.get_tenant_commercial_document_publication_source(money.org,'receipt',p.id) v
+  WHERE p.reversal_of_id IS NULL AND NOT EXISTS (SELECT FROM public.tenant_invoice_payments r WHERE r.reversal_of_id=p.id) $$;
 SET LOCAL ROLE authenticated;
 
 SELECT is(pg_temp.bills(),'1: rent 800.00 paid 0, parking 25.00 paid 0; 2: rent 800.00 paid 0','the bills before');
@@ -128,6 +135,7 @@ SAVEPOINT paid;
 SELECT is(pg_temp.price(0,675,25,true,'price-change-1')->>'billsChanged','2','both bills change');
 SELECT is(pg_temp.bills(),'1: rent 675.00 paid 675.00, parking 25.00 paid 25.00; 2: rent 675.00 paid 0, parking 25.00 paid 0',
   'both bills are 675 + 25 and the 700 pays the first one in full');
+SELECT is(pg_temp.receipts(),'day 4 total 700.00 before 0.00 left 0.00','the payment gets its receipt after the price change');
 SELECT is((SELECT array_agg(balance_due ORDER BY billing_period_start) FROM public.tenant_invoice_balances b,home WHERE b.lease_id=home.lease),
   ARRAY[0,700]::numeric[],'the tenant owes nothing for the first month');
 SELECT is((SELECT count(*)::text||' '||min(p.amount)||' '||min(p.reference)||' '||(min(p.received_date)=(SELECT m+4 FROM money))
@@ -147,6 +155,19 @@ SELECT throws_ok($$SELECT pg_temp.price(0,700,0,false,'price-change-back')$$,'23
   'parking that was already paid is not removed silently');
 SELECT lives_ok($$SELECT pg_temp.price(1,650,0,false,'price-change-later')$$,'an unpaid later month can lose its parking');
 SELECT is(pg_temp.bills(),'1: rent 675.00 paid 675.00, parking 25.00 paid 25.00; 2: rent 650.00 paid 0, parking 0.00 paid 0','only the later month changed');
+ROLLBACK TO paid;
+
+-- Receipts when the first bill was paid in two parts, and when only a part was paid.
+SELECT public.record_tenant_invoice_payment_with_account(org,bill,100,m+6,bank,'Second part',
+  (SELECT jsonb_build_array(jsonb_build_object('lineId',l.id,'amount',100)) FROM public.tenant_invoice_lines l WHERE l.invoice_id=bill AND l.line_type='rent'),
+  'price-paid-100') FROM home,money;
+SELECT pg_temp.price(0,675,125,false,'price-two-parts');
+SELECT is(pg_temp.bills(),'1: rent 675.00 paid 675.00, parking 125.00 paid 125.00; 2: rent 675.00 paid 0, parking 125.00 paid 0','two payments cover the new price');
+SELECT is(pg_temp.receipts(),'day 4 total 800.00 before 0.00 left 100.00; day 6 total 800.00 before 700.00 left 0.00',
+  'both payments get a receipt, in the order they were paid');
+ROLLBACK TO paid;
+SELECT pg_temp.price(0,750,50,false,'price-part-paid');
+SELECT is(pg_temp.receipts(),'day 4 total 800.00 before 0.00 left 100.00','a part payment gets its receipt when parking is added');
 ROLLBACK TO paid;
 
 -- From the second month only, renewal kept.
