@@ -12979,6 +12979,17 @@ export type Database = {
         Args: { p_organization_id: string; p_requested_property_id?: string }
         Returns: Json
       }
+      get_owner_account_snapshot: {
+        Args: {
+          p_currency: Database["public"]["Enums"]["currency_code"]
+          p_organization_id: string
+          p_owner_person_id: string
+          p_period_end: string
+          p_period_start: string
+          p_property_id: string
+        }
+        Returns: Json
+      }
       get_owner_available_withdrawal: {
         Args: {
           p_as_of_date: string

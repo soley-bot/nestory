@@ -164,40 +164,11 @@ describe("authoritative owner balance loader", () => {
       if (name === "get_owner_account_read_context") {
         return query({ data: { properties: tableResults.properties.data, people: tableResults.people.data, assignments: tableResults.property_owners.data }, error: null });
       }
-      if (name === "get_owner_balance_ledger") {
-        return query({ data: ledgerRows(), error: null });
-      }
-      if (name === "get_owner_event_allocation_queue") {
-        return query({
-          data: [{
-            allocation_set_id: null,
-            allocation_state: "blocked",
-            event_date: "2026-08-15",
-            gross_signed_amount: "-100.01",
-            remediation_code: "owner_roster_missing",
-            remediation_detail: { setup_path: `/properties/${propertyId}` },
-            source_id: sourceId,
-            source_line_id: sourceLineId,
-            source_type: "owner_paid_cost",
-          }],
-          error: null,
-        });
+      if (name === "get_owner_account_snapshot") {
+        return query({ data: accountSnapshot(), error: null });
       }
       if (name === "get_owner_balance_source_ledger") {
         return query({ data: sourceLedgerRows(), error: null });
-      }
-      if (name === "get_owner_available_withdrawal") {
-        return query({
-          data: {
-            as_of_date: "2026-09-30",
-            authoritative_held_cash: "900719925474.09",
-            available_withdrawal: "900719925374.09",
-            committed_reserved: "100.00",
-            period_status: "ready",
-            status: "available",
-          },
-          error: null,
-        });
       }
       throw new Error(`Unexpected RPC ${name}`);
     });
@@ -205,8 +176,8 @@ describe("authoritative owner balance loader", () => {
 
   describe("statement timeout recovery", () => {
     const scope = { currency: "USD" as const, periodStart: "2026-08-01", periodEnd: "2026-08-01", propertyId, ownerPersonId: ownerId };
-    const queueRpc = "get_owner_event_allocation_queue";
-    const capacityRpc = "get_owner_available_withdrawal";
+    const snapshotRpc = "get_owner_account_snapshot";
+    const sourcesRpc = "get_owner_balance_source_ledger";
     const timeout = { code: "57014", message: "canceling statement due to statement timeout" };
     const callsFor = (name: string) => mocks.rpc.mock.calls.filter(call => call[0] === name);
 
@@ -222,68 +193,42 @@ describe("authoritative owner balance loader", () => {
       });
     }
 
-    it("recovers both timed-out reads once without repeating successful work", async () => {
-      failReads([queueRpc, capacityRpc]);
+    it("recovers a timed-out read once without repeating successful work", async () => {
+      failReads([snapshotRpc]);
       const result = await getOwnerBalanceData(scope);
       expect(result.queue).toHaveLength(1);
       expect(result.withdrawalCapacity?.availableWithdrawal).toBe("900719925374.09");
       expect(result.financialGeneration).toBe(2);
-      for (const name of [queueRpc, capacityRpc]) {
-        expect(callsFor(name)).toHaveLength(2);
-        expect(callsFor(name)[1]).toEqual(callsFor(name)[0]);
-      }
-      for (const name of ["get_owner_account_read_context", "get_owner_balance_ledger", "get_owner_balance_source_ledger"]) {
+      expect(callsFor(snapshotRpc)).toHaveLength(2);
+      expect(callsFor(snapshotRpc)[1]).toEqual(callsFor(snapshotRpc)[0]);
+      for (const name of ["get_owner_account_read_context", sourcesRpc]) {
         expect(callsFor(name)).toHaveLength(1);
       }
       expect(mocks.readBoundary).toHaveBeenCalledTimes(1);
       expect(mocks.requireReadContext).toHaveBeenCalledTimes(1);
     });
 
-    it.each([queueRpc, capacityRpc])("retries only the failed %s read", async name => {
-      failReads([name]);
-      await getOwnerBalanceData(scope);
-      expect(callsFor(name)).toHaveLength(2);
-      expect(callsFor(name === queueRpc ? capacityRpc : queueRpc)).toHaveLength(1);
-    });
-
-    it("waits for initial reads and retries sequentially", async () => {
+    it("waits for the other read before retrying", async () => {
       const original = mocks.rpc.getMockImplementation()!;
       let finishSources!: (value: unknown) => void;
-      let finishQueueRetry!: (value: unknown) => void;
       const sourcesPending = new Promise(resolve => { finishSources = resolve; });
-      const queuePending = new Promise(resolve => { finishQueueRetry = resolve; });
       mocks.rpc.mockImplementation((name: string, ...args: unknown[]) => {
-        if (name === "get_owner_balance_source_ledger") return sourcesPending;
-        if ([queueRpc, capacityRpc].includes(name)) {
-          if (callsFor(name).length === 1) return query({ data: null, error: timeout });
-          if (name === queueRpc) return queuePending;
-        }
+        if (name === sourcesRpc) return sourcesPending;
+        if (name === snapshotRpc && callsFor(name).length === 1) return query({ data: null, error: timeout });
         return original(name, ...args);
       });
       const loading = getOwnerBalanceData(scope);
-      await vi.waitFor(() => expect(callsFor(capacityRpc)).toHaveLength(1));
-      expect(callsFor(queueRpc)).toHaveLength(1);
+      await vi.waitFor(() => expect(callsFor(sourcesRpc)).toHaveLength(1));
+      expect(callsFor(snapshotRpc)).toHaveLength(1);
       finishSources({ data: [], error: null });
-      await vi.waitFor(() => expect(callsFor(queueRpc)).toHaveLength(2));
-      expect(callsFor(capacityRpc)).toHaveLength(1);
-      finishQueueRetry({ data: [], error: null });
       await loading;
-      expect(callsFor(capacityRpc)).toHaveLength(2);
+      expect(callsFor(snapshotRpc)).toHaveLength(2);
     });
 
-    it("stops recovery as soon as the first retry fails", async () => {
-      failReads([queueRpc, capacityRpc], timeout, true);
+    it("fails closed when the read times out twice", async () => {
+      failReads([snapshotRpc], timeout, true);
       await expect(getOwnerBalanceData(scope)).rejects.toThrow("Unable to load authoritative owner balances.");
-      expect(callsFor(queueRpc)).toHaveLength(2);
-      expect(callsFor(capacityRpc)).toHaveLength(1);
-      expect(mocks.from).not.toHaveBeenCalled();
-    });
-
-    it("fails closed when the withdrawal read times out twice", async () => {
-      failReads([capacityRpc], timeout, true);
-      await expect(getOwnerBalanceData(scope)).rejects.toThrow("Unable to load authoritative owner balances.");
-      expect(callsFor(queueRpc)).toHaveLength(1);
-      expect(callsFor(capacityRpc)).toHaveLength(2);
+      expect(callsFor(snapshotRpc)).toHaveLength(2);
       expect(mocks.from).not.toHaveBeenCalled();
     });
 
@@ -293,31 +238,38 @@ describe("authoritative owner balance loader", () => {
       { code: "XX000", message: "canceling statement due to statement timeout" },
       { code: "", message: "Failed to fetch" },
     ])("does not retry other errors: $code / $message", async error => {
-      failReads([queueRpc, capacityRpc], error);
+      failReads([snapshotRpc], error);
       await expect(getOwnerBalanceData(scope)).rejects.toThrow("Unable to load authoritative owner balances.");
-      expect(callsFor(queueRpc)).toHaveLength(1);
-      expect(callsFor(capacityRpc)).toHaveLength(1);
+      expect(callsFor(snapshotRpc)).toHaveLength(1);
     });
 
-    it.each(["get_owner_balance_ledger", "get_owner_balance_source_ledger"])("does not retry or mask a timeout in %s", async name => {
-      failReads([queueRpc, name]);
+    it("does not retry or mask a timeout in the source ledger", async () => {
+      failReads([snapshotRpc, sourcesRpc]);
       await expect(getOwnerBalanceData(scope)).rejects.toThrow("Unable to load authoritative owner balances.");
-      expect(callsFor(name)).toHaveLength(1);
-      expect(callsFor(queueRpc)).toHaveLength(1);
+      expect(callsFor(sourcesRpc)).toHaveLength(1);
+      expect(callsFor(snapshotRpc)).toHaveLength(1);
       expect(mocks.from).not.toHaveBeenCalled();
     });
 
     it("still discards recovered data when the financial revision changes", async () => {
-      failReads([queueRpc, capacityRpc]);
+      failReads([snapshotRpc]);
       mocks.readBoundary.mockImplementationOnce(async (_organizationId, read) => {
         await read({ generation: 2 });
         throw new Error("Financial data changed while this report was loading");
       });
       await expect(getOwnerBalanceData(scope)).rejects.toThrow("Financial data changed");
-      expect(callsFor(queueRpc)).toHaveLength(2);
-      expect(callsFor(capacityRpc)).toHaveLength(2);
+      expect(callsFor(snapshotRpc)).toHaveLength(2);
       expect(mocks.readBoundary).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it.each([null, [], { queue: [] }, { ledger: [], queue: null }])("rejects a malformed account snapshot %j", async data => {
+    const existingRpc = mocks.rpc.getMockImplementation()!;
+    mocks.rpc.mockImplementation((name: string, args: unknown) => name === "get_owner_account_snapshot"
+      ? query({ data, error: null }) : existingRpc(name, args));
+    const scope = { currency: "USD" as const, periodStart: "2026-08-01", periodEnd: "2026-08-01" };
+    await expect(getOwnerBalanceData(scope)).rejects.toThrow("Invalid authoritative owner account snapshot");
+    await expect(getOwnerBalanceData({ ...scope, propertyId, ownerPersonId: ownerId })).rejects.toThrow("Invalid authoritative owner account snapshot");
   });
 
   it("returns authorized selectors for a stale property without reading its balances", async () => {
@@ -513,18 +465,11 @@ describe("authoritative owner balance loader", () => {
       propertyId,
     });
 
-    expect(mocks.rpc).toHaveBeenCalledWith("get_owner_balance_ledger", {
+    expect(mocks.rpc).toHaveBeenCalledWith("get_owner_account_snapshot", {
       p_currency: "USD",
       p_organization_id: organizationId,
       p_owner_person_id: ownerId,
       p_period_end: "2026-09-01",
-      p_period_start: "2026-08-01",
-      p_property_id: propertyId,
-    });
-    expect(mocks.rpc).toHaveBeenCalledWith("get_owner_event_allocation_queue", {
-      p_currency: "USD",
-      p_organization_id: organizationId,
-      p_period_end: "2026-09-30",
       p_period_start: "2026-08-01",
       p_property_id: propertyId,
     });
@@ -534,13 +479,6 @@ describe("authoritative owner balance loader", () => {
       p_owner_person_id: ownerId,
       p_period_end: "2026-09-01",
       p_period_start: "2026-08-01",
-      p_property_id: propertyId,
-    });
-    expect(mocks.rpc).toHaveBeenCalledWith("get_owner_available_withdrawal", {
-      p_as_of_date: "2026-09-30",
-      p_currency: "USD",
-      p_organization_id: organizationId,
-      p_owner_person_id: ownerId,
       p_property_id: propertyId,
     });
     expect(result.withdrawalCapacity).toEqual({
@@ -666,8 +604,8 @@ describe("authoritative owner balance loader", () => {
     const capacity = { status: "blocked", period_status: null, as_of_date: "2026-12-31", authoritative_held_cash: "1683.87",
       committed_reserved: "0.00", available_withdrawal: null, posted_owner_due: "0.00", pending_owner_charges: "1731.71",
       pending_charge_count: 12, owner_balance: "-47.84" };
-    mocks.rpc.mockImplementation((name: string, args: unknown) => name === "get_owner_available_withdrawal"
-      ? query({ data: capacity, error: null }) : existingRpc(name, args));
+    mocks.rpc.mockImplementation((name: string, args: unknown) => name === "get_owner_account_snapshot"
+      ? query({ data: { ...accountSnapshot(), capacity }, error: null }) : existingRpc(name, args));
     const scope = { currency: "USD" as const, periodStart: "2026-12-01", periodEnd: "2026-12-01" };
     const result = await getOwnerBalanceData(scope);
     expect(result.accounts[0]?.availableAmount).toBeNull();
@@ -683,26 +621,12 @@ describe("authoritative owner balance loader", () => {
       periodStart: "2026-08-01",
     });
 
-    expect(mocks.rpc).toHaveBeenCalledWith("get_owner_balance_ledger", {
+    expect(mocks.rpc).toHaveBeenCalledWith("get_owner_account_snapshot", {
       p_currency: "USD",
       p_organization_id: organizationId,
       p_owner_person_id: ownerId,
       p_period_end: "2026-08-01",
       p_period_start: "2026-08-01",
-      p_property_id: propertyId,
-    });
-    expect(mocks.rpc).toHaveBeenCalledWith("get_owner_event_allocation_queue", {
-      p_currency: "USD",
-      p_organization_id: organizationId,
-      p_period_end: "2026-08-31",
-      p_period_start: "2026-08-01",
-      p_property_id: propertyId,
-    });
-    expect(mocks.rpc).toHaveBeenCalledWith("get_owner_available_withdrawal", {
-      p_as_of_date: "2026-08-31",
-      p_currency: "USD",
-      p_organization_id: organizationId,
-      p_owner_person_id: ownerId,
       p_property_id: propertyId,
     });
     expect(result.propertyOptions).toEqual([{ id: propertyId, label: "Riverside — RS-01" }]);
@@ -751,6 +675,8 @@ describe("authoritative owner balance loader", () => {
   });
 
   it("bounds default register fan-out to one twelve-account page", async () => {
+    let running = 0;
+    let mostAtOnce = 0;
     const owners = Array.from({ length: 30 }, (_, index) => ({
       archived_at: null,
       display_name: `Owner ${String(index + 1).padStart(2, "0")}`,
@@ -782,23 +708,26 @@ describe("authoritative owner balance loader", () => {
       if (name === "get_owner_account_read_context") {
         return query({ data: { properties, people: owners, assignments }, error: null });
       }
-      if (name === "get_owner_balance_ledger") {
-        return query({ data: [], error: null });
-      }
-      if (name === "get_owner_event_allocation_queue") {
-        return query({ data: [], error: null });
-      }
-      if (name === "get_owner_available_withdrawal") {
-        return query({
-          data: {
-            as_of_date: "2026-08-31",
-            authoritative_held_cash: "0.00",
-            available_withdrawal: "0.00",
-            committed_reserved: "0.00",
-            period_status: null,
-            status: "available",
-          },
-          error: null,
+      if (name === "get_owner_account_snapshot") {
+        running += 1;
+        mostAtOnce = Math.max(mostAtOnce, running);
+        return Promise.resolve().then(() => {
+          running -= 1;
+          return {
+            data: {
+              capacity: {
+                as_of_date: "2026-08-31",
+                authoritative_held_cash: "0.00",
+                available_withdrawal: "0.00",
+                committed_reserved: "0.00",
+                period_status: null,
+                status: "available",
+              },
+              ledger: [],
+              queue: [],
+            },
+            error: null,
+          };
         });
       }
       throw new Error(`Unexpected RPC ${name}`);
@@ -814,7 +743,9 @@ describe("authoritative owner balance loader", () => {
     expect(result.accounts).toHaveLength(12);
     expect(result.accountTotal).toBe(30);
     expect(result.accountPageCount).toBe(3);
-    expect(mocks.rpc).toHaveBeenCalledTimes(37);
+    // One account list read, then one read for each of the twelve accounts.
+    expect(mocks.rpc).toHaveBeenCalledTimes(13);
+    expect(mostAtOnce).toBe(2);
   });
 
   it("fails closed on database errors", async () => {
@@ -849,6 +780,31 @@ describe("authoritative owner balance loader", () => {
     await expect(getOwnerBalanceData({ currency: "USD", periodStart: "2026-08-01", periodEnd: "2026-08-01" })).rejects.toThrow("Invalid account projection");
   });
 });
+
+function accountSnapshot() {
+  return {
+    capacity: {
+      as_of_date: "2026-09-30",
+      authoritative_held_cash: "900719925474.09",
+      available_withdrawal: "900719925374.09",
+      committed_reserved: "100.00",
+      period_status: "ready",
+      status: "available",
+    },
+    ledger: ledgerRows(),
+    queue: [{
+      allocation_set_id: null,
+      allocation_state: "blocked",
+      event_date: "2026-08-15",
+      gross_signed_amount: "-100.01",
+      remediation_code: "owner_roster_missing",
+      remediation_detail: { setup_path: `/properties/${propertyId}` },
+      source_id: sourceId,
+      source_line_id: sourceLineId,
+      source_type: "owner_paid_cost",
+    }],
+  };
+}
 
 function ledgerRows() {
   const base = {
