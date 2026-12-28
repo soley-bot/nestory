@@ -65,7 +65,8 @@ type OwnerBalanceScope = {
 };
 
 const OWNER_ACCOUNT_REGISTER_PAGE_SIZE = 12;
-const OWNER_ACCOUNT_REGISTER_RPC_CONCURRENCY = 4;
+// Each account is one heavy database read. Two at a time leaves room for other staff.
+const OWNER_ACCOUNT_REGISTER_RPC_CONCURRENCY = 2;
 
 type OwnerAccountReadContext = {
   units?: {id: string; property_id: string; unit_number: string; archived_at?: string | null}[];
@@ -217,7 +218,6 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
     throw new Error("Invalid authoritative owner balance scope.");
   }
 
-  const asOfDate = endOfMonth(scope.periodEnd);
   const sourceScope = {
     p_currency: scope.currency,
     p_organization_id: organizationId,
@@ -226,30 +226,11 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
     p_period_start: scope.periodStart,
     p_property_id: propertyId,
   };
-  const readQueue = () => supabase.rpc("get_owner_event_allocation_queue", {
-    p_currency: scope.currency,
-    p_organization_id: context.organizationId,
-    p_period_end: asOfDate,
-    p_period_start: scope.periodStart,
-    p_property_id: propertyId,
-  });
-  const readCapacity = () => supabase.rpc("get_owner_available_withdrawal", {
-    p_as_of_date: asOfDate,
-    p_currency: scope.currency,
-    p_organization_id: context.organizationId,
-    p_owner_person_id: ownerPersonId,
-    p_property_id: propertyId,
-  });
-  const [ledgerResult, initialQueueResult, sourcesResult, initialCapacityResult] = await Promise.all([
-    supabase.rpc("get_owner_balance_ledger", {
-      p_currency: scope.currency,
-      p_organization_id: context.organizationId,
-      p_owner_person_id: ownerPersonId,
-      p_period_end: scope.periodEnd,
-      p_period_start: scope.periodStart,
-      p_property_id: propertyId,
-    }),
-    readQueue(),
+  // The queue, monthly balance and payout limit all need the same allocation work,
+  // so the database does it once and returns the three together.
+  const readSnapshot = () => supabase.rpc("get_owner_account_snapshot", sourceScope);
+  const [initialSnapshotResult, sourcesResult] = await Promise.all([
+    readSnapshot(),
     scope.completeStatementSources
       ? readReportSource("owner statement source ledger", (from, to) =>
           supabase.rpc("get_owner_balance_source_ledger", sourceScope, { count: "exact" })
@@ -257,25 +238,21 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
           row => JSON.stringify([row.allocation_set_id, row.movement_id]))
           .then(data => ({ data, error: null }))
       : supabase.rpc("get_owner_balance_source_ledger", sourceScope),
-    readCapacity(),
   ]);
 
   // Don't add load if any other error already makes this report unusable.
   if (
-    ledgerResult.error ||
     sourcesResult.error ||
-    (initialQueueResult.error && !isStatementTimeout(initialQueueResult.error)) ||
-    (initialCapacityResult.error && !isStatementTimeout(initialCapacityResult.error))
+    (initialSnapshotResult.error && !isStatementTimeout(initialSnapshotResult.error))
   ) {
     throw new Error("Unable to load authoritative owner balances.");
   }
 
-  // Retry only confirmed statement timeouts, once and sequentially after the
-  // initial reads finish. Both attempts remain inside the financial read guard.
-  const queueResult = initialQueueResult.error ? await readQueue() : initialQueueResult;
-  if (queueResult.error) throw new Error("Unable to load authoritative owner balances.");
-  const capacityResult = initialCapacityResult.error ? await readCapacity() : initialCapacityResult;
-  if (capacityResult.error) throw new Error("Unable to load authoritative owner balances.");
+  // Retry only a confirmed statement timeout, once, after the other read finishes.
+  // Both attempts remain inside the financial read guard.
+  const snapshotResult = initialSnapshotResult.error ? await readSnapshot() : initialSnapshotResult;
+  if (snapshotResult.error) throw new Error("Unable to load authoritative owner balances.");
+  const snapshot = readOwnerAccountSnapshot(snapshotResult.data);
 
   const sources = mapSources((sourcesResult.data ?? []) as OwnerBalanceSourceRow[]);
   // This source type also includes legacy invoice cash allocations. Only actual
@@ -365,19 +342,9 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
     accounts: [],
     unitOptions,
     ownerOptions,
-    periods: mapPeriods((ledgerResult.data ?? []) as OwnerBalanceLedgerRow[]),
+    periods: mapPeriods(snapshot.ledger),
     propertyOptions,
-    queue: ((queueResult.data ?? []) as OwnerEventQueueRow[]).map((row) => ({
-      allocationSetId: row.allocation_set_id,
-      allocationState: row.allocation_state,
-      eventDate: row.event_date,
-      grossSignedAmount: canonicalizeSignedOwnerOpeningAmount(row.gross_signed_amount),
-      remediationCode: row.remediation_code,
-      remediationDetail: row.remediation_detail,
-      sourceId: row.source_id,
-      sourceLineId: row.source_line_id,
-      sourceType: row.source_type,
-    })),
+    queue: mapQueue(snapshot.queue),
     sources: sources.map(source => {
       const adjustment = adjustments.get(source.sourceLineId);
       if (source.sourceType === "owner_balance_adjustment" && adjustment) {
@@ -389,7 +356,7 @@ async function loadOwnerBalanceData(scope: OwnerBalanceScope, organizationId: st
       const unitId = contributionUnits.get(source.sourceLineId);
       return unitId ? { ...source, unitId, unitLabel: unitLabels.get(unitId) ?? "Unit contribution" } : source;
     }),
-    withdrawalCapacity: mapWithdrawalCapacity(capacityResult.data),
+    withdrawalCapacity: mapWithdrawalCapacity(snapshot.capacity),
   };
 }
 
@@ -446,64 +413,27 @@ async function loadOwnerAccountRegister({
   propertyLabels: Map<string, string>;
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
 }): Promise<OwnerAccountRegisterRecord[]> {
-  const asOfDate = endOfMonth(periodEnd);
-  const propertyIds = Array.from(
-    new Set(assignments.map((assignment) => assignment.property_id)),
-  );
-  const queueEntries = await mapWithConcurrency(
-    propertyIds,
+  const accounts = await mapWithConcurrency(
+    assignments,
     OWNER_ACCOUNT_REGISTER_RPC_CONCURRENCY,
-    async (propertyId) => {
-      const result = await readTwice(() => supabase.rpc("get_owner_event_allocation_queue", {
-          p_currency: currency,
-          p_organization_id: organizationId,
-          p_period_end: asOfDate,
-          p_period_start: periodStart,
-          p_property_id: propertyId,
-        }));
+    async (assignment) => {
+      const result = await readTwice(() => supabase.rpc("get_owner_account_snapshot", {
+        p_currency: currency,
+        p_organization_id: organizationId,
+        p_owner_person_id: assignment.person_id,
+        p_period_end: periodEnd,
+        p_period_start: periodStart,
+        p_property_id: assignment.property_id,
+      }));
       if (result.error) {
         throw new Error("Unable to load authoritative owner account register.");
       }
-      return [
-        propertyId,
-        mapQueue((result.data ?? []) as OwnerEventQueueRow[]),
-      ] as const;
-    },
-  );
-  const queueByProperty = new Map(queueEntries);
 
-  const accounts = await mapWithConcurrency(
-    assignments,
-    Math.max(1, Math.floor(OWNER_ACCOUNT_REGISTER_RPC_CONCURRENCY / 2)),
-    async (assignment) => {
-      const [ledgerResult, capacityResult] = await Promise.all([
-        readTwice(() => supabase.rpc("get_owner_balance_ledger", {
-          p_currency: currency,
-          p_organization_id: organizationId,
-          p_owner_person_id: assignment.person_id,
-          p_period_end: periodEnd,
-          p_period_start: periodStart,
-          p_property_id: assignment.property_id,
-        })),
-        readTwice(() => supabase.rpc("get_owner_available_withdrawal", {
-          p_as_of_date: asOfDate,
-          p_currency: currency,
-          p_organization_id: organizationId,
-          p_owner_person_id: assignment.person_id,
-          p_property_id: assignment.property_id,
-        })),
-      ]);
-
-      if (ledgerResult.error || capacityResult.error) {
-        throw new Error("Unable to load authoritative owner account register.");
-      }
-
-      const periods = mapPeriods(
-        (ledgerResult.data ?? []) as OwnerBalanceLedgerRow[],
-      );
+      const snapshot = readOwnerAccountSnapshot(result.data);
+      const periods = mapPeriods(snapshot.ledger);
       const period = periods.find((item) => item.monthStart === periodStart) ?? null;
-      const capacity = mapWithdrawalCapacity(capacityResult.data);
-      const queue = (queueByProperty.get(assignment.property_id) ?? []).filter(item => item.allocationState !== "allocated");
+      const capacity = mapWithdrawalCapacity(snapshot.capacity);
+      const queue = mapQueue(snapshot.queue).filter(item => item.allocationState !== "allocated");
       const issueCodes = Array.from(
         new Set(
           queue.map(
@@ -598,6 +528,18 @@ function blockedIssueCount(value: unknown) {
   return typeof count === "number" && Number.isSafeInteger(count) && count > 0
     ? count
     : 1;
+}
+
+function readOwnerAccountSnapshot(value: unknown) {
+  const row = value !== null && typeof value === "object" ? value as Record<string, unknown> : {};
+  if (!Array.isArray(row.queue) || !Array.isArray(row.ledger)) {
+    throw new Error("Invalid authoritative owner account snapshot.");
+  }
+  return {
+    capacity: row.capacity,
+    ledger: row.ledger as OwnerBalanceLedgerRow[],
+    queue: row.queue as OwnerEventQueueRow[],
+  };
 }
 
 function mapQueue(rows: OwnerEventQueueRow[]) {
