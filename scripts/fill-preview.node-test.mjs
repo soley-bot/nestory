@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   LIVE_REF,
   PREVIEW_REF,
+  SAMPLE_COLUMNS,
   exportSql,
   importSql,
   liveConnection,
@@ -96,6 +97,40 @@ test("passwords and session secrets stay in live", () => {
   assert.doesNotMatch(sql, /expense_transaction_capability/);
 });
 
+test("contact details and identity papers become sample values", () => {
+  const columns = [
+    ...authColumns,
+    ...Object.entries(SAMPLE_COLUMNS).flatMap(([table, replaced]) =>
+      ["id", ...Object.keys(replaced)].map((name) => column(table, name)),
+    ),
+  ];
+  const plan = planCopy({ liveColumns: columns, previewColumns: columns });
+  const sql = exportSql({ ...plan, sequences: [], directory: "/tmp/x" });
+  for (const [table, replaced] of Object.entries(SAMPLE_COLUMNS)) {
+    for (const name of Object.keys(replaced)) {
+      assert.match(sql, new RegExp(` AS "${name}"`));
+      assert.doesNotMatch(sql, new RegExp(`(SELECT|,) "${name}"`), `${table}.${name}`);
+    }
+  }
+  // psql reads a \\copy to the end of its line only.
+  for (const line of sql.split("\n").filter((text) => text.startsWith("\\copy"))) {
+    assert.match(line, / TO '[^']+'$/);
+  }
+
+  const renamed = columns.filter((entry) => entry.column !== "primary_phone");
+  assert.throws(
+    () => planCopy({ liveColumns: renamed, previewColumns: renamed }),
+    /no column public\.people\.primary_phone/,
+  );
+});
+
+test("refilling keeps the logins that already work and adds none", () => {
+  const plan = planCopy({ liveColumns: authColumns, previewColumns: authColumns });
+  const sql = importSql({ ...plan, sequences: [], directory: "/tmp/x" });
+  assert.ok(sql.indexOf("CREATE TEMP TABLE kept_logins") < sql.indexOf("DELETE FROM auth.users;"));
+  assert.match(sql, /SET banned_until = '2100-01-01' WHERE id NOT IN \(SELECT id FROM kept_logins\)/);
+});
+
 test("a preview built from different code is refused, newer columns are fine", () => {
   assert.throws(
     () =>
@@ -114,7 +149,7 @@ test("a preview built from different code is refused, newer columns are fine", (
 
 test("the comparison with live runs before the preview is saved", () => {
   const plan = planCopy({ liveColumns: authColumns, previewColumns: [...authColumns, column("public.t", "id")] });
-  const sql = importSql({ ...plan, sequences: [], directory: "/tmp/x", setPassword: true });
+  const sql = importSql({ ...plan, sequences: [], directory: "/tmp/x" });
   assert.ok(sql.indexOf("does not match live") < sql.lastIndexOf("COMMIT;"));
   assert.equal(sql.match(/^COMMIT;$/gm).length, 1);
 });
