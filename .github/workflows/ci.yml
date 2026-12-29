@@ -370,6 +370,11 @@ jobs:
           mkdir -- "$DOCKER_CONFIG"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 
+      # The local Supabase ports sit inside the range Linux uses for outgoing
+      # connections, so an image download can already hold one of them.
+      - name: Reserve the local Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - name: Start local Supabase
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/nestory-database-docker-${{ github.run_id }}-${{ github.run_attempt }}
