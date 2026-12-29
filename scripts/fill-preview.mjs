@@ -54,7 +54,7 @@ function firstErrorLines(stderr) {
     .slice(0, 2000);
 }
 
-export function copyLiveIntoPreview({ live, preview, setPassword }) {
+export function copyLiveIntoPreview({ live, preview }) {
   const directory = mkdtempSync(path.join(os.tmpdir(), "nestory-preview-"));
   try {
     const plan = planCopy({
@@ -64,8 +64,8 @@ export function copyLiveIntoPreview({ live, preview, setPassword }) {
     const sequences = JSON.parse(runPsql(live, SEQUENCES_SQL, { quiet: true }));
     runPsql(live, exportSql({ ...plan, sequences, directory }));
     console.log(`Read ${plan.tables.length} tables from live.`);
-    runPsql(preview, importSql({ ...plan, sequences, directory, setPassword }));
-    console.log("The preview now matches live, table by table.");
+    runPsql(preview, importSql({ ...plan, sequences, directory }));
+    console.log("The preview now matches live, table by table, with sample contact details.");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -128,7 +128,6 @@ function main(command) {
       copyLiveIntoPreview({
         live: liveConnection(process.env.SUPABASE_DB_PASSWORD),
         preview,
-        setPassword: Boolean(process.env.PREVIEW_LOGIN_PASSWORD),
       });
       return;
     default:

@@ -39,6 +39,68 @@ const BLANKED_USER_COLUMNS = new Set([
   "reauthentication_token",
 ]);
 
+// Tests need names, units and money. They do not need how to reach a person or
+// their identity papers, so those columns are swapped for sample values while
+// live is being read. Every value keeps the shape the table's own rules expect.
+const sample = (column, value) =>
+  `CASE WHEN nullif(${column}, '') IS NOT NULL THEN ${value} END`;
+const shortId = (column) => `left(md5(${column}::text), 10)`;
+const hideEmails = (value) =>
+  `regexp_replace(${value}, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+', 'hidden@example.com', 'g')`;
+const personHistory = (column) => `CASE
+  WHEN jsonb_typeof(${column}) <> 'object' OR ${column} IS NULL THEN ${column}
+  WHEN entity_type = 'person' THEN ${hideEmails(
+    `(${column} - ARRAY['legal_name', 'primary_email', 'primary_phone', 'tax_identifier', 'notes'])::text`,
+  )}::jsonb
+  ELSE ${hideEmails(`${column}::text`)}::jsonb END`;
+
+export const SAMPLE_COLUMNS = {
+  "public.people": {
+    display_name: hideEmails("display_name"),
+    legal_name: "NULL::text",
+    primary_email: sample("primary_email", `'person-' || ${shortId("id")} || '@example.com'`),
+    primary_phone: sample("primary_phone", "'000 000 000'"),
+    tax_identifier: sample("tax_identifier", `'SAMPLE-' || ${shortId("id")}`),
+    notes: "NULL::text",
+  },
+  "public.person_contacts": {
+    contact_name: "'Sample contact'::text",
+    email: sample("email", `'contact-' || ${shortId("id")} || '@example.com'`),
+    phone: sample("phone", "'000 000 000'"),
+    notes: "NULL::text",
+  },
+  // A number and its expiry date must both be present or both be empty.
+  "public.person_travel_documents": {
+    passport_number:
+      `CASE WHEN passport_number IS NOT NULL THEN 'SAMPLE-' || ${shortId("person_id")} END`,
+    passport_expiry_date:
+      "CASE WHEN passport_expiry_date IS NOT NULL THEN DATE '2030-01-01' END",
+    visa_expiry_date: "CASE WHEN visa_expiry_date IS NOT NULL THEN DATE '2030-01-01' END",
+  },
+  "public.organization_invitations": {
+    email: `'invite-' || ${shortId("id")} || '@example.com'`,
+    delivery_error: "NULL::text",
+  },
+  "public.public_interest_requests": {
+    full_name: "'Sample person'::text",
+    work_email: `'request-' || ${shortId("id")} || '@example.com'`,
+    company_name: "'Sample company'::text",
+    message: "NULL::text",
+  },
+  "public.activity_logs": {
+    previous_values: personHistory("previous_values"),
+    new_values: personHistory("new_values"),
+  },
+  "app_private.financial_reset_continuation_plans": {
+    before_images: `${hideEmails("before_images::text")}::jsonb`,
+    after_images: `${hideEmails("after_images::text")}::jsonb`,
+  },
+  "app_private.financial_reset_verification_checkpoints": {
+    before_images: `${hideEmails("before_images::text")}::jsonb`,
+    after_images: `${hideEmails("after_images::text")}::jsonb`,
+  },
+};
+
 export function previewConnection(url) {
   let parsed;
   try {
@@ -142,6 +204,14 @@ export function planCopy({ liveColumns, previewColumns }) {
     }
     tables.push({ name, columns: copied });
   }
+  // A renamed column must stop the copy, not slip through unreplaced.
+  for (const [name, columns] of Object.entries(SAMPLE_COLUMNS)) {
+    for (const column of Object.keys(columns)) {
+      if (live.has(name) && !live.get(name).has(column)) {
+        problems.push(`live has no column ${name}.${column}, so its sample value is out of date`);
+      }
+    }
+  }
   for (const name of AUTH_TABLES) {
     if (!live.has(name)) problems.push(`live has no table ${name}`);
   }
@@ -171,9 +241,11 @@ const quoteName = (name) => name.split(".").map(quote).join(".");
 const literal = (value) => `'${value.replaceAll("'", "''")}'`;
 
 function liveExpression(table, column) {
-  return table === "auth.users" && BLANKED_USER_COLUMNS.has(column)
-    ? `''::text AS ${quote(column)}`
-    : quote(column);
+  if (table === "auth.users" && BLANKED_USER_COLUMNS.has(column)) {
+    return `''::text AS ${quote(column)}`;
+  }
+  const replacement = SAMPLE_COLUMNS[table]?.[column];
+  return replacement ? `${replacement} AS ${quote(column)}` : quote(column);
 }
 
 // One fingerprint per table: the row count, and a hash of every copied value.
@@ -203,7 +275,7 @@ export function exportSql({ tables, sequences, directory }) {
     const source = `SELECT ${columns
       .map((column) => liveExpression(name, column))
       .join(", ")} FROM ${quoteName(name)}`;
-    lines.push(`\\copy (${source}) TO '${directory}/${index}.copy'`);
+    lines.push(`\\copy (${oneLine(source)}) TO '${directory}/${index}.copy'`);
     fingerprints.push(fingerprintSql(name, source));
   });
   lines.push(
@@ -224,12 +296,13 @@ export function exportSql({ tables, sequences, directory }) {
 
 // The preview is emptied, loaded and compared in one transaction. If any table
 // differs from live, nothing is kept and the old preview stays as it was.
-export function importSql({ tables, truncated, sequences, directory, setPassword }) {
+export function importSql({ tables, truncated, sequences, directory }) {
   const lines = [
     SESSION_SETTINGS,
     "BEGIN;",
     "SET LOCAL session_replication_role = replica;",
     `TRUNCATE ${truncated.map(quoteName).join(", ")};`,
+    "CREATE TEMP TABLE kept_logins ON COMMIT DROP AS SELECT id, encrypted_password FROM auth.users WHERE encrypted_password <> '';",
     "DELETE FROM auth.sessions;",
     "DELETE FROM auth.refresh_tokens;",
     "DELETE FROM auth.identities;",
@@ -265,12 +338,11 @@ $check$;`,
       "SELECT count(setval(sequence_name::regclass, last_value, is_called)) AS sequences_set FROM live_sequences;",
     );
   }
-  if (setPassword) {
-    lines.push(
-      "\\getenv preview_password PREVIEW_LOGIN_PASSWORD",
-      "UPDATE auth.users SET encrypted_password = extensions.crypt(:'preview_password', extensions.gen_salt('bf'));",
-    );
-  }
+  // Whoever could sign in to the preview before still can. Nobody else gets in.
+  lines.push(
+    "UPDATE auth.users SET encrypted_password = kept.encrypted_password FROM kept_logins kept WHERE kept.id = users.id;",
+    "UPDATE auth.users SET banned_until = '2100-01-01' WHERE id NOT IN (SELECT id FROM kept_logins);",
+  );
   lines.push(
     "SELECT count(*) AS tables_matching_live, sum(row_count) AS rows_matching_live FROM preview_fingerprints;",
     "COMMIT;",
