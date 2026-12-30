@@ -1,6 +1,7 @@
 import { EvidenceFileField, OwnerTransactionPicker, type OwnerTransactionOption } from "./owner-operation-inputs";
 import { FinancialForm, FinancialReportBoundary } from "@/lib/finance/financial-write-provider";
 import { OwnerContributionControl, OwnerDistributionDateControl } from "@/features/owner-balances/components/owner-cash-controls";
+import { OwnerDistributionForm } from "@/features/owner-balances/components/owner-distribution-form";
 import { OwnerBalanceAdjustmentControl, OwnerBalanceAdjustmentRowActions } from "@/features/owner-balances/components/owner-balance-adjustment-controls";
 import { assignReportSourceAction, calculateReportMonthAction } from "@/features/reports/remediation-actions";
 import { reportReturnHref, withReportReturn } from "@/features/reports/report-return";
@@ -28,7 +29,6 @@ import { workflowReturnHref } from "@/features/leases/workflow-return";
 import { ownerSourceTypeLabel } from "@/features/reports/data/owner-statement-cash";
 import {
   recordOwnerCashEventFormAction,
-  recordOwnerDistributionFormAction,
   reverseOwnerInvoicePaymentFormAction,
   reversePropertyWithdrawalFormAction,
   transferOwnerBalanceComponentFormAction,
@@ -528,6 +528,8 @@ export function OwnerBalanceLedger({
                 <div className="space-y-4 border-t border-border py-4">
                   {canCorrect ? (
                     <OwnerCashActions
+                      ownerPersonId={selectedOwnerPersonId!}
+                      propertyId={selectedPropertyId!}
                       ownerInvoicePayments={data.ownerInvoicePayments ?? []}
                       ownerDistributions={data.ownerDistributions ?? []}
                       scopeLabel={`${selectedOwnerOption?.label ?? "Owner"} · ${data.propertyOptions.find(option => option.id === selectedPropertyId)?.label ?? "Property"}`}
@@ -1617,6 +1619,8 @@ function RemediationRow({
 }
 
 function OwnerCashActions({
+  ownerPersonId,
+  propertyId,
   scopedHiddenFields,
   selectedMonth,
   ownerInvoicePayments,
@@ -1625,6 +1629,8 @@ function OwnerCashActions({
 }: {
   ownerInvoicePayments: NonNullable<OwnerBalanceData["ownerInvoicePayments"]>;
   ownerDistributions: NonNullable<OwnerBalanceData["ownerDistributions"]>;
+  ownerPersonId: string;
+  propertyId: string;
   scopeLabel: string;
   scopedHiddenFields: ReactNode;
   selectedMonth: string;
@@ -1676,30 +1682,15 @@ function OwnerCashActions({
             </ReportActionForm>
           ),
         )}
-        <ReportActionForm
-          action={recordOwnerDistributionFormAction}
-          newCommandLabel="Record another distribution"
-          className="grid gap-3 rounded-2xl border border-border/80 bg-card p-4"
+        <OwnerDistributionForm
+          defaultDate={defaultEntryDate(selectedMonth)}
+          idempotencyKey={`owner-distribution-${randomUUID()}`}
+          key={`${propertyId}:${ownerPersonId}:${selectedMonth}`}
+          ownerPersonId={ownerPersonId}
+          propertyId={propertyId}
         >
           {scopedHiddenFields}
-          <input
-            name="idempotencyKey"
-            type="hidden"
-            value={`owner-distribution-${randomUUID()}`}
-          />
-          <h3 className="font-semibold">Owner distribution</h3>
-          <MoneyAndDateFields
-            dateName="distributionDate"
-            selectedMonth={selectedMonth}
-          />
-          <label className="grid gap-1 text-sm">
-            Reference
-            <Input className="h-9" name="reference" required />
-          </label>
-          <Button className="h-9 px-3" type="submit">
-            Record owner distribution
-          </Button>
-        </ReportActionForm>
+        </OwnerDistributionForm>
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         <ReversalForm

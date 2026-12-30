@@ -39,6 +39,12 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => navigation.searchParams,
 }));
 
+const earlierPaymentMocks = vi.hoisted(() => ({
+  answerEarlierOwnerPaymentAction: vi.fn(async () => ({})),
+  loadUnpaidOwnerMonthsAction: vi.fn(async (): Promise<unknown> => ({ months: [] })),
+}));
+vi.mock("@/features/owner-balances/earlier-payment-actions", () => earlierPaymentMocks);
+
 vi.mock("../actions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../actions")>();
   return {
@@ -409,6 +415,30 @@ describe("FinanceOperationsScreen", () => {
     expect(date.value).toBe(selectedDate);
     expect(dialog.querySelector<HTMLInputElement>('input[name="idempotencyKey"]')!.value).toBe(idempotencyKey);
     expect(financeActionMocks.recordWithdrawalAction).toHaveBeenCalledOnce();
+  });
+  it("asks about earlier months first, and records the old payment in the same form", async () => {
+    const user = userEvent.setup();
+    earlierPaymentMocks.loadUnpaidOwnerMonthsAction.mockResolvedValueOnce({ months: [{ month: "2026-05", answer: null }] });
+    financeActionMocks.recordWithdrawalAction.mockResolvedValue({ status: "error", message: "Not saved" });
+    render(<FinanceOperationsScreen {...data()} {...financeCapabilities({ canRecordOwnerCash: true })} organizationName="IPS" view="balances" />);
+    await user.click(screen.getByRole("button", { name: "View balance for Sokha Owner" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Owner balance details" })).getByRole("button", { name: "Pay owner" }));
+    const dialog = screen.getByRole("dialog", { name: "Pay owner" });
+    expect(await within(dialog).findByText("No payment to this owner is recorded for May 2026. Was the owner already paid?")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Pay owner" }).hasAttribute("disabled")).toBe(true);
+    await user.click(within(dialog).getByRole("button", { name: "Yes, already paid" }));
+    expect(await within(dialog).findByText(/You are recording the old payment for May 2026/)).toBeTruthy();
+    // The day is not guessed: staff pick it, or say they do not know it.
+    const save = within(dialog).getByRole("button", { name: "Record old payment" });
+    expect(save.hasAttribute("disabled")).toBe(true);
+    await user.click(within(dialog).getByRole("checkbox", { name: "I don't know the day" }));
+    await user.type(within(dialog).getByLabelText("Amount"), "360.00");
+    await user.type(within(dialog).getByLabelText("Reference"), "Old payment");
+    await user.click(save);
+    await waitFor(() => expect(financeActionMocks.recordWithdrawalAction).toHaveBeenCalledOnce());
+    const sent = financeActionMocks.recordWithdrawalAction.mock.calls[0][1] as FormData;
+    expect(sent.get("withdrawalDate")).toBe("2026-05-01");
+    expect(sent.get("dayUnknown")).toBe("1");
   });
   it("lets staff enter an old payout above today's limit, even when nothing can be paid today", async () => {
     const user = userEvent.setup();

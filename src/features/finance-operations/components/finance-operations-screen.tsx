@@ -2,6 +2,7 @@
 
 import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialFormCancel, FinancialForm, FinancialReportBoundary, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
+import { EarlierPaymentQuestion, useEarlierOwnerPayments } from "@/features/owner-balances/components/earlier-payment-question";
 import { DayOrMonthField, NotClearField } from "./not-clear-fields";
 import { NotClearList } from "./not-clear-list";
 import type { NotClearEntry } from "@/features/finance-operations/data/not-clear-entries";
@@ -3850,6 +3851,8 @@ function WithdrawalForm({
   // Today's limit already takes off later costs and fees. An older payout can be
   // higher; the server checks the owner money on the payment date.
   const isPastPayment = withdrawalDate < today;
+  const earlier = useEarlierOwnerPayments({ date: withdrawalDate, ownerPersonId: position.ownerPersonId, propertyId: position.propertyId });
+  const oldMonth = earlier.recordingMonth;
   const [state, action, pending] = useActionState(
     recordWithdrawalAction,
     actionInitialState,
@@ -3879,6 +3882,7 @@ function WithdrawalForm({
         value={position.ownerPersonId ?? ""}
       />
       <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
+      <EarlierPaymentQuestion earlier={earlier} onRecordMonth={() => setWithdrawalDate("")} onPayNow={() => setWithdrawalDate(today)} />
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Field label="Amount">
@@ -3896,10 +3900,11 @@ function WithdrawalForm({
           </p>
         </div>
         <div>
-          <DayOrMonthField dateName="withdrawalDate" label="Payment date" onValueChange={setWithdrawalDate} value={withdrawalDate}>
+          <DayOrMonthField key={oldMonth ?? "now"} dateName="withdrawalDate" label="Payment date" onValueChange={setWithdrawalDate} value={withdrawalDate || (oldMonth ? `${oldMonth}-01` : "")}>
             <DatePickerField
               ariaLabel="Payment date"
               defaultValue={withdrawalDate}
+              initialMonth={oldMonth ?? undefined}
               name="withdrawalDate"
               onValueChange={setWithdrawalDate}
               aria-describedby="distribution-date-help"
@@ -3928,7 +3933,7 @@ function WithdrawalForm({
         <FinancialFormCancel onClick={onClose} type="button" variant="ghost">
           Cancel
         </FinancialFormCancel>
-        <SubmitButton label="Pay owner" />
+        <SubmitButton disabled={earlier.blocked || !withdrawalDate} label={earlier.oldPaymentMonth ? "Record old payment" : "Pay owner"} />
       </FormFooter>
     </FinancialForm>
   );

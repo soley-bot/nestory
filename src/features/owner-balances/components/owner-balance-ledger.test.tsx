@@ -13,6 +13,11 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/owner-balances", useRou
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+vi.mock("@/features/owner-balances/earlier-payment-actions", () => ({
+  answerEarlierOwnerPaymentAction: vi.fn(async () => ({})),
+  loadUnpaidOwnerMonthsAction: vi.fn(async () => ({ months: [] })),
+}));
+
 vi.mock("@/features/owner-balances/lifecycle-actions", () => ({
   allocateOwnerEventAction: vi.fn(),
   generateOwnerBalancePeriodAction: vi.fn(),
