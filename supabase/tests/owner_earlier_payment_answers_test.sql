@@ -35,6 +35,11 @@ FROM paid_scope, unnest(ARRAY[home_a, home_b]) WITH ORDINALITY AS homes(home, n)
 INSERT INTO public.people(id, organization_id, display_name) SELECT owner, org, 'Synthetic owner' FROM paid_scope
 UNION ALL SELECT other_owner, org, 'Synthetic other owner' FROM paid_scope;
 
+-- Home A has two units and one that was removed; home B has none.
+INSERT INTO public.units(organization_id, property_id, unit_number, archived_at)
+SELECT org, home_a, unit.label, unit.gone FROM paid_scope,
+  (VALUES ('A2', NULL::timestamptz), ('A1', NULL), ('A9', now())) AS unit(label, gone);
+
 -- Money received: home A in two ended months and this month, home B in one month.
 INSERT INTO public.owner_component_movements(id, organization_id, owner_event_owner_allocation_id, property_id, owner_person_id,
   currency, event_date, month_start, component, signed_amount, movement_order, created_by)
@@ -53,20 +58,30 @@ CREATE FUNCTION pg_temp.asked(p_home uuid, p_owner uuid) RETURNS text LANGUAGE s
     || ':' || coalesce(answer, 'ask'), ' ' ORDER BY month_start), 'none')
   FROM paid_scope, public.list_owner_months_without_payment(org, p_home, p_owner) $$;
 
+-- The Balances list, as "property/units month:answer".
+CREATE FUNCTION pg_temp.listed() RETURNS text LANGUAGE sql AS $$
+  SELECT coalesce(string_agg(property_label || '/' || array_to_string(unit_labels, '+') || ' '
+    || CASE month_start WHEN m1 THEN 'm1' WHEN m2 THEN 'm2' ELSE 'other' END || ':' || coalesce(answer, 'ask'),
+    ', ' ORDER BY property_label, month_start), 'none')
+  FROM paid_scope, public.list_unpaid_owner_months(org) $$;
+
 SELECT set_config('request.jwt.claim.sub', admin::text, true) FROM paid_scope;
 SET LOCAL ROLE authenticated;
 SELECT is(pg_temp.asked(home_a, owner), 'm1:ask m2:ask', 'asks about ended months with money, never the current month') FROM paid_scope;
 SELECT is(pg_temp.asked(home_b, owner), 'm1:ask', 'a second unit of the same owner is asked on its own') FROM paid_scope;
 SELECT is(pg_temp.asked(home_a, other_owner), 'none', 'an owner without money is not asked about') FROM paid_scope;
+SELECT is(pg_temp.listed(), 'PAID-1/A1+A2 m1:ask, PAID-1/A1+A2 m2:ask, PAID-2/ m1:ask', 'the Balances list shows every month to check, with its units');
 
 SELECT lives_ok($$SELECT public.answer_owner_earlier_payment(org, home_a, owner, ARRAY[m1, m2], 'not_paid_yet') FROM paid_scope$$, 'one tap answers every month');
 SELECT lives_ok($$SELECT public.answer_owner_earlier_payment(org, home_a, owner, ARRAY[m1, m2], 'not_paid_yet') FROM paid_scope$$, 'saving twice is safe');
 SELECT is(pg_temp.asked(home_a, owner), 'm1:not_paid_yet m2:not_paid_yet', 'the answers are kept') FROM paid_scope;
 SELECT is(pg_temp.asked(home_b, owner), 'm1:ask', 'an answer for one unit does not answer the other') FROM paid_scope;
+SELECT is(pg_temp.listed(), 'PAID-2/ m1:ask', 'months answered "not paid yet" leave the Balances list');
 SELECT is((SELECT count(*)::int FROM public.owner_earlier_payment_answers a, paid_scope s
   WHERE a.organization_id = s.org AND a.answered_by = s.admin AND a.answered_at IS NOT NULL), 2, 'one saved answer per month, with who and when');
 SELECT lives_ok($$SELECT public.answer_owner_earlier_payment(org, home_a, owner, ARRAY[m1], 'already_paid') FROM paid_scope$$, 'staff can change an answer');
 SELECT is(pg_temp.asked(home_a, owner), 'm1:already_paid m2:not_paid_yet', 'a paid answer stays listed until the payment is recorded') FROM paid_scope;
+SELECT is(pg_temp.listed(), 'PAID-1/A1+A2 m1:already_paid, PAID-2/ m1:ask', 'the Balances list keeps a paid month until its payment is recorded');
 SELECT lives_ok($$SELECT public.answer_owner_earlier_payment(org, home_a, owner, ARRAY[now_month], 'not_paid_yet') FROM paid_scope$$, 'the current month needs no answer');
 SELECT is((SELECT count(*)::int FROM public.owner_earlier_payment_answers a, paid_scope s WHERE a.organization_id = s.org), 2, 'nothing is saved for the current month');
 SELECT throws_ok($$SELECT public.answer_owner_earlier_payment(org, home_a, owner, ARRAY[m1], 'maybe') FROM paid_scope$$, '22023', 'Choose an answer', 'only the two answers are accepted');
@@ -80,6 +95,7 @@ SELECT wrong_payment, org, home_a, owner, m1 + 19, 360, 'Old payment', 'paid-bef
 SET LOCAL session_replication_role = origin;
 SET LOCAL ROLE authenticated;
 SELECT is(pg_temp.asked(home_a, owner), 'm2:not_paid_yet', 'a recorded payment settles its month') FROM paid_scope;
+SELECT is(pg_temp.listed(), 'PAID-2/ m1:ask', 'a recorded payment leaves the Balances list');
 RESET ROLE;
 SET LOCAL session_replication_role = replica;
 INSERT INTO public.property_withdrawals(organization_id, property_id, owner_person_id, withdrawal_date, amount, idempotency_key, created_by, reversal_of_id, reversal_reason)
@@ -100,6 +116,7 @@ SELECT is(pg_temp.asked(home_a, owner), 'm2:not_paid_yet', 'months before the fi
 SELECT set_config('request.jwt.claim.sub', viewer::text, true) FROM paid_scope;
 SELECT throws_ok($$SELECT * FROM paid_scope, public.list_owner_months_without_payment(org, home_a, owner)$$, '42501', NULL, 'staff who cannot record payments are not asked');
 SELECT throws_ok($$SELECT public.answer_owner_earlier_payment(org, home_a, owner, ARRAY[m2], 'not_paid_yet') FROM paid_scope$$, '42501', NULL, 'staff who cannot record payments cannot answer');
+SELECT is(pg_temp.listed(), 'none', 'staff who cannot record payments see no list');
 RESET ROLE;
 SELECT is((SELECT count(*)::int FROM pg_trigger WHERE tgrelid = 'public.owner_earlier_payment_answers'::regclass AND tgname LIKE '%financial_reset%'), 0, 'the answers are not part of the financial reset');
 SELECT lives_ok($$SELECT app_private.assert_financial_reset_checkpoint_coverage()$$, 'the old reset check accepts that');

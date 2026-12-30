@@ -13558,6 +13558,18 @@ export type Database = {
           storage_path: string
         }[]
       }
+      list_unpaid_owner_months: {
+        Args: { p_organization_id: string }
+        Returns: {
+          answer: string
+          month_start: string
+          owner_label: string
+          owner_person_id: string
+          property_id: string
+          property_label: string
+          unit_labels: string[]
+        }[]
+      }
       mark_organization_invitation_delivery_failed: {
         Args: { p_error: string; p_invitation_id: string }
         Returns: string

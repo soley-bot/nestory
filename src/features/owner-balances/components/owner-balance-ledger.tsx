@@ -57,6 +57,7 @@ type OwnerBalanceLedgerProps = {
   canViewPropertyRecords?: boolean;
   closingAuthority?: ReactNode;
   data: OwnerBalanceData;
+  oldPaymentsCheck?: ReactNode;
   openingAuthority?: ReactNode;
   openOpeningBalance?: boolean;
   organizationName: string;
@@ -85,6 +86,7 @@ export function OwnerBalanceLedger({
   canViewPropertyRecords = false,
   closingAuthority,
   data,
+  oldPaymentsCheck,
   openingAuthority,
   openOpeningBalance = false,
   organizationName,
@@ -204,6 +206,8 @@ export function OwnerBalanceLedger({
           );
         })}
       </nav>
+
+      {oldPaymentsCheck}
 
       <FinancialReportBoundary expectedGeneration={data.financialGeneration} fallback={!hasExactScope ? (
         <nav aria-label="Owner account records" className="grid gap-2">

@@ -5,6 +5,8 @@ import { startingBalancesApproved } from "@/features/owner-close/owner-close-pre
 import { OwnerBalanceLedger, OwnerSourceResolution } from "@/features/owner-balances/components/owner-balance-ledger";
 import { OwnerStatementsReport } from "@/features/owner-balances/components/owner-statements-report";
 import { isStatementReportEnabled } from "@/features/owner-balances/statement-report-enabled";
+import { OldOwnerPaymentsList } from "@/features/owner-balances/components/old-owner-payments-list";
+import { getUnpaidOwnerMonths } from "@/features/owner-balances/data/unpaid-owner-months";
 import { getOwnerBalanceData } from "@/features/owner-balances/data/owner-balances";
 import { OpeningBalanceScreen } from "@/features/owner-balances/components/opening-balance-screen";
 import { getOpeningBalanceAuthorityData } from "@/features/owner-balances/data/opening-balances";
@@ -196,6 +198,9 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
     </>);
   }
   if (showReport) return renderReport(closingAuthority);
+  // Only on the full list of owners: one owner's page asks inside its own payment form.
+  const showOldPayments = selectedView === "summary" && !selectedOwnerPersonId && !originReportHref && context.capabilities.canOperateFinance;
+  const oldPayments = showOldPayments ? await getUnpaidOwnerMonths(context.organizationId) : [];
   return (
     <>
     <ReportReturnNavigation returnTo={originReportHref} />
@@ -213,6 +218,8 @@ export default async function BalancesPage({ searchParams }: BalancesPageProps) 
       canViewPropertyRecords={context.permissionKeys.has("properties.view")}
       closingAuthority={closingAuthority}
       data={data}
+      oldPaymentsCheck={showOldPayments ? <OldOwnerPaymentsList
+        rows={oldPayments?.filter(row => !selectedPropertyId || row.propertyId === selectedPropertyId) ?? null} /> : undefined}
       openingAuthority={
         openingAuthority
       }
