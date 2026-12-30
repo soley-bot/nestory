@@ -12,7 +12,7 @@ describe("People Reports retirement", () => {
   it("leaves no stale People Reports route or dedicated API references", () => {
     const activeFiles = [
       ...walkSource(sourceRoot),
-      "PROJECT.md",
+      "AGENTS.md",
     ];
     const stale = activeFiles.flatMap((file) => {
       const normalized = file.replaceAll("\\", "/");
