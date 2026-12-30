@@ -9,6 +9,7 @@ import {
   SAMPLE_COLUMNS,
   exportSql,
   importSql,
+  SKIPPED_TABLES,
   liveConnection,
   planCopy,
   previewConnection,
@@ -153,6 +154,20 @@ test("a preview built from different code is refused, newer columns are fine", (
     previewColumns: [...authColumns, column("public.new_table", "id")],
   });
   assert.deepEqual(plan.truncated, ["public.new_table"]);
+});
+
+test("every internal key the preview needs to save money is made again after emptying", () => {
+  const keyTables = [...SKIPPED_TABLES].filter((name) => name.endsWith("_capability"));
+  assert.equal(keyTables.length, 8);
+  const plan = planCopy({
+    liveColumns: authColumns,
+    previewColumns: [...authColumns, ...keyTables.map((name) => column(name, "singleton"))],
+  });
+  const sql = importSql({ ...plan, sequences: [], directory: "/tmp/x" });
+  for (const name of keyTables) {
+    const insert = sql.indexOf(`INSERT INTO "app_private"."${name.split(".")[1]}"`);
+    assert.ok(insert > sql.indexOf("TRUNCATE"), name);
+  }
 });
 
 test("the comparison with live runs before the preview is saved", () => {
