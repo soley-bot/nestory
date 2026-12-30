@@ -7400,6 +7400,65 @@ export type Database = {
           },
         ]
       }
+      owner_earlier_payment_answers: {
+        Row: {
+          answer: string
+          answered_at: string
+          answered_by: string
+          month_start: string
+          organization_id: string
+          owner_person_id: string
+          property_id: string
+        }
+        Insert: {
+          answer: string
+          answered_at?: string
+          answered_by: string
+          month_start: string
+          organization_id: string
+          owner_person_id: string
+          property_id: string
+        }
+        Update: {
+          answer?: string
+          answered_at?: string
+          answered_by?: string
+          month_start?: string
+          organization_id?: string
+          owner_person_id?: string
+          property_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_earlier_payment_answers_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "owner_earlier_payment_answers_organization_id_owner_person_fkey"
+            columns: ["organization_id", "owner_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "owner_earlier_payment_answers_organization_id_property_id_fkey"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "owner_earlier_payment_answers_organization_id_property_id_fkey"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "property_finance_positions"
+            referencedColumns: ["organization_id", "property_id"]
+          },
+        ]
+      }
       owner_event_allocation_sets: {
         Row: {
           allocation_basis: string
@@ -11505,6 +11564,16 @@ export type Database = {
         }
         Returns: Json
       }
+      answer_owner_earlier_payment: {
+        Args: {
+          p_answer: string
+          p_months: string[]
+          p_organization_id: string
+          p_owner_person_id: string
+          p_property_id: string
+        }
+        Returns: undefined
+      }
       apply_deposit_to_rent: {
         Args: {
           p_allocations: Json
@@ -13464,6 +13533,17 @@ export type Database = {
           source_type: string
           unit_id: string
           unit_label: string
+        }[]
+      }
+      list_owner_months_without_payment: {
+        Args: {
+          p_organization_id: string
+          p_owner_person_id: string
+          p_property_id: string
+        }
+        Returns: {
+          answer: string
+          month_start: string
         }[]
       }
       list_paid_cost_evidence_orphans: {

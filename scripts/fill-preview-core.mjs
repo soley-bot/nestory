@@ -26,6 +26,28 @@ export const SKIPPED_TABLES = new Set([
   "app_private.tenant_invoice_settlement_context_capability",
 ]);
 
+// Database functions read one random key from each of these before they save
+// money or property changes. Live's keys are never copied, so the preview gets
+// new ones after it is emptied. Without them every payment and cost fails.
+const INTERNAL_KEYS = {
+  "app_private.expense_transaction_capability": "secret",
+  "app_private.finance_branch_authority_capability": "capability_token",
+  "app_private.finance_settlement_context_capability": "capability_token",
+  "app_private.financial_projection_context_capability": "capability_token",
+  "app_private.financial_scheduler_capability": "token",
+  "app_private.maintenance_branch_authority_capability": "capability_token",
+  "app_private.property_branch_assignment_context_capability": "capability_token",
+  "app_private.tenant_invoice_settlement_context_capability": "capability_token",
+};
+
+export function internalKeysSql(names) {
+  return names.filter((name) => INTERNAL_KEYS[name]).map((name) => {
+    const key = name === "app_private.financial_scheduler_capability"
+      ? "gen_random_uuid()" : "encode(extensions.gen_random_bytes(32), 'hex')";
+    return `INSERT INTO ${quoteName(name)} (singleton, ${quote(INTERNAL_KEYS[name])}) VALUES (true, ${key}) ON CONFLICT (singleton) DO NOTHING;`;
+  });
+}
+
 const AUTH_TABLES = ["auth.users", "auth.identities"];
 
 // Sign-in secrets are never copied. Supabase Auth expects "" and not NULL.
@@ -333,6 +355,7 @@ export function importSql({ tables, truncated, sequences, directory }) {
     "BEGIN;",
     "SET LOCAL session_replication_role = replica;",
     `TRUNCATE ${truncated.map(quoteName).join(", ")};`,
+    ...internalKeysSql(truncated),
     "CREATE TEMP TABLE kept_logins ON COMMIT DROP AS SELECT id, encrypted_password FROM auth.users WHERE encrypted_password <> '';",
     "DELETE FROM auth.sessions;",
     "DELETE FROM auth.refresh_tokens;",
