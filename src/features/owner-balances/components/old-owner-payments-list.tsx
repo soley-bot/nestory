@@ -62,7 +62,7 @@ export function OldOwnerPaymentsList({ rows }: { rows: UnpaidOwnerMonthRow[] | n
       {open.map((row) => {
         const key = rowKey(row);
         const about = `${unitName(row)}, ${row.ownerLabel}, ${monthName(row)}`;
-        return <li key={key} aria-label={about} className="grid gap-2 py-2 text-sm sm:grid-cols-[1fr_1fr_9rem_auto] sm:items-center">
+        return <li key={key} aria-label={about} className="grid gap-2 py-2 text-sm sm:grid-cols-[1fr_1fr_9rem_18rem] sm:items-center">
           <div><span className="block font-semibold">{unitName(row)}</span><span className="block text-xs text-muted-foreground">{row.propertyLabel}</span></div>
           <span>{row.ownerLabel}</span>
           <span>{monthName(row)}</span>
