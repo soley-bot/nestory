@@ -33,6 +33,8 @@ export function WithdrawalForm({
   const [reference, setReference] = useState("");
   const today = getBusinessDateValue();
   const [withdrawalDate, setWithdrawalDate] = useState(recordMonth ? "" : today);
+  // The date picker keeps its own value, so going back to today needs a new one.
+  const [dateReset, setDateReset] = useState(0);
   // Today's limit already takes off later costs and fees. An older payout can be
   // higher; the server checks the owner money on the payment date.
   const isPastPayment = withdrawalDate < today;
@@ -66,7 +68,7 @@ export function WithdrawalForm({
         value={position.ownerPersonId ?? ""}
       />
       <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
-      <EarlierPaymentQuestion earlier={earlier} onRecordMonth={() => setWithdrawalDate("")} onPayNow={recordMonth ? undefined : () => setWithdrawalDate(today)} />
+      <EarlierPaymentQuestion earlier={earlier} onRecordMonth={() => setWithdrawalDate("")} onPayNow={recordMonth ? undefined : () => { setWithdrawalDate(today); setDateReset((count) => count + 1); }} />
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Field label="Amount">
@@ -84,7 +86,7 @@ export function WithdrawalForm({
           </p>
         </div>
         <div>
-          <DayOrMonthField key={oldMonth ?? "now"} dateName="withdrawalDate" label="Payment date" onValueChange={setWithdrawalDate} value={withdrawalDate || (oldMonth ? `${oldMonth}-01` : "")}>
+          <DayOrMonthField key={`${oldMonth ?? "now"}-${dateReset}`} dateName="withdrawalDate" label="Payment date" onValueChange={setWithdrawalDate} value={withdrawalDate || (oldMonth ? `${oldMonth}-01` : "")}>
             <DatePickerField
               ariaLabel="Payment date"
               defaultValue={withdrawalDate}
