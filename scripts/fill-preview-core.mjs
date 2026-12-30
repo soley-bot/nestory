@@ -161,6 +161,37 @@ export function liveConnection(password) {
   };
 }
 
+// `supabase db reset` drops everything in one transaction, and Nestory has more
+// objects than the preview can lock at once. \gexec drops them one at a time first.
+export const EMPTY_SQL = `
+SET search_path = '';
+SET lock_timeout = '30s';
+SET client_min_messages = warning;
+DROP EXTENSION IF EXISTS pg_cron CASCADE;
+
+SELECT pg_catalog.format(
+  'DROP %s IF EXISTS %I.%I CASCADE',
+  CASE c.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW' ELSE 'TABLE' END,
+  n.nspname, c.relname)
+FROM pg_catalog.pg_class c
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname IN ('public', 'app_private')
+  AND c.relkind IN ('v', 'm', 'r', 'p')
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e')
+ORDER BY c.relkind IN ('r', 'p'), c.oid DESC
+\\gexec
+
+SELECT pg_catalog.format('DROP ROUTINE IF EXISTS %s CASCADE', p.oid::pg_catalog.regprocedure)
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname IN ('public', 'app_private')
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+ORDER BY p.oid DESC
+\\gexec
+`;
+
 export const COLUMNS_SQL = `
 SELECT coalesce(json_agg(json_build_object(
   'table', n.nspname || '.' || c.relname,

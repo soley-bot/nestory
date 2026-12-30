@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   COLUMNS_SQL,
+  EMPTY_SQL,
   SEQUENCES_SQL,
   exportSql,
   importSql,
@@ -122,6 +123,7 @@ function main(command) {
       build("push");
       return;
     case "rebuild":
+      runPsql(preview, EMPTY_SQL);
       build("reset");
       return;
     case "copy":

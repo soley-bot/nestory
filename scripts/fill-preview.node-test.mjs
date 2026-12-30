@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  EMPTY_SQL,
   LIVE_REF,
   PREVIEW_REF,
   SAMPLE_COLUMNS,
@@ -62,6 +63,13 @@ test("a wrongly copied preview address says what to fix", () => {
     () => previewConnection(address(user, pooler, 5432, { password: "[YOUR-PASSWORD]" })),
     /real password/,
   );
+});
+
+test("a wipe empties the preview in small steps before the reset", () => {
+  assert.doesNotMatch(EMPTY_SQL, /\bBEGIN\b/i);
+  assert.equal(EMPTY_SQL.match(/^\\gexec$/gm).length, 2);
+  const script = readFileSync(new URL("./fill-preview.mjs", import.meta.url), "utf8");
+  assert.match(script, /case "rebuild":\s+runPsql\(preview, EMPTY_SQL\);\s+build\("reset"\);/);
 });
 
 test("live is read in a read-only snapshot and never written", () => {
