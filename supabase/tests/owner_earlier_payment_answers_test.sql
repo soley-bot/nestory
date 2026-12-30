@@ -102,5 +102,6 @@ SELECT throws_ok($$SELECT * FROM paid_scope, public.list_owner_months_without_pa
 SELECT throws_ok($$SELECT public.answer_owner_earlier_payment(org, home_a, owner, ARRAY[m2], 'not_paid_yet') FROM paid_scope$$, '42501', NULL, 'staff who cannot record payments cannot answer');
 RESET ROLE;
 SELECT is((SELECT count(*)::int FROM pg_trigger WHERE tgrelid = 'public.owner_earlier_payment_answers'::regclass AND tgname LIKE '%financial_reset%'), 0, 'the answers are not part of the financial reset');
+SELECT lives_ok($$SELECT app_private.assert_financial_reset_checkpoint_coverage()$$, 'the old reset check accepts that');
 SELECT * FROM finish();
 ROLLBACK;
