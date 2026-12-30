@@ -491,26 +491,31 @@ describe("ordinary finance operation actions", () => {
     });
   });
 
-  it.each([
-    ["the month still has no payment", [{ month_start: "2026-08-01", answer: "already_paid" }], "2026-08", "success", "Payment to owner recorded."],
-    ["someone already recorded it", [{ month_start: "2026-07-01", answer: null }], "2026-08", "error", "A payment to this owner is already recorded for August 2026. This payment was not saved again."],
-    ["the date is in another month", [{ month_start: "2026-07-01", answer: null }], "2026-07", "error", "Choose a Payment date in July 2026."],
-  ])("checks an old payment again before saving when %s", async (_name, months, oldPaymentMonth, status, message) => {
-    rpc.mockImplementation(async (name: string) => ({ data: name === "list_owner_months_without_payment" ? months : "operation-id", error: null }));
+  it("saves an old payment through the command that checks its month", async () => {
     const formData = withdrawalForm();
-    formData.set("oldPaymentMonth", oldPaymentMonth);
-    await expect(recordWithdrawalAction({}, formData)).resolves.toMatchObject({ message, status });
-    expect(rpc.mock.calls.filter(([name]) => name === "record_owner_distribution")).toHaveLength(status === "success" ? 1 : 0);
+    formData.set("oldPaymentMonth", "2026-08");
+    await expect(recordWithdrawalAction({}, formData)).resolves.toMatchObject({ status: "success" });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("record_old_owner_payment", expect.objectContaining({
+      p_amount: "50.00", p_distribution_date: "2026-08-09", p_idempotency_key: "owner-withdrawal-1", p_old_month: "2026-08-01",
+    }));
   });
 
-  it("does not save an old payment when its month cannot be checked", async () => {
-    rpc.mockResolvedValueOnce({ data: null, error: { message: "private_database_detail" } });
+  it("says when the old payment was already recorded, and never falls back to a normal payment", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "23514", message: "old_owner_payment_already_recorded" } });
     const formData = withdrawalForm();
     formData.set("oldPaymentMonth", "2026-08");
     const result = await recordWithdrawalAction({}, formData);
-    expect(result.status).toBe("error");
-    expect(result.message).not.toContain("private_database_detail");
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("already recorded for this month") });
     expect(rpc).toHaveBeenCalledOnce();
+  });
+
+  it("refuses an old payment dated in another month", async () => {
+    const formData = withdrawalForm();
+    formData.set("oldPaymentMonth", "2026-07");
+    await expect(recordWithdrawalAction({}, formData)).resolves.toMatchObject({
+      status: "error", message: "Choose a Payment date in July 2026.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("records a payment to the owner for a month only and adds it to Not clear", async () => {

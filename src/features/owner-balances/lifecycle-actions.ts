@@ -1,4 +1,5 @@
 "use server";
+import { OLD_OWNER_PAYMENT_RULES, readOldPaymentMonth } from "@/features/owner-balances/old-owner-payment";
 import { closedMonthMessageFor, isOwnerCashOrderError } from "@/lib/finance/closed-month-check";
 import { financialFormValues } from "@/lib/finance/financial-write-context";
 import { financeErrorMessage, matchFinanceErrorRule, normalizeFinanceError, type DatabaseErrorLike, type FinanceErrorRule } from "@/lib/finance/finance-error-message";
@@ -162,6 +163,7 @@ const OWNER_CASH_RULES: readonly FinanceErrorRule[] = [
 
 // "Pay owner" form.
 const OWNER_DISTRIBUTION_RULES: readonly FinanceErrorRule[] = [
+  ...OLD_OWNER_PAYMENT_RULES,
   { pattern: /insufficient|underfund|held_cash/,
     message: "There is not enough owner money to pay this amount on this date. Check the amount and the date." },
 ];
@@ -244,7 +246,7 @@ export async function recordOwnerDistributionAction(formData: FormData): Promise
   const amount = positiveExactAmount(input.amount);
   const context = await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
-  const result = await supabase.rpc("record_owner_distribution", {
+  const payment = {
     p_amount: amount,
     p_currency: input.currency,
     p_distribution_date: input.distributionDate,
@@ -253,7 +255,11 @@ export async function recordOwnerDistributionAction(formData: FormData): Promise
     p_owner_person_id: input.ownerPersonId,
     p_property_id: input.propertyId,
     p_reference: input.reference,
-  });
+  };
+  const oldMonth = readOldPaymentMonth(formData);
+  const result = oldMonth
+    ? await supabase.rpc("record_old_owner_payment", { ...payment, p_old_month: `${oldMonth}-01` })
+    : await supabase.rpc("record_owner_distribution", payment);
   if (result.error && isOwnerCashOrderError(result.error)) {
     const closed = await closedMonthMessageFor(supabase, {
       date: input.distributionDate, organizationId: context.organizationId, propertyId: input.propertyId,

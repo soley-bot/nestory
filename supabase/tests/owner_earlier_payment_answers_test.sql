@@ -8,7 +8,7 @@ CREATE TEMP TABLE paid_scope AS SELECT
   'c0410000-0000-4000-8000-000000000011'::uuid AS admin,
   'c0410000-0000-4000-8000-000000000012'::uuid AS viewer,
   gen_random_uuid() AS viewer_role, gen_random_uuid() AS branch,
-  gen_random_uuid() AS home_a, gen_random_uuid() AS home_b, gen_random_uuid() AS owner, gen_random_uuid() AS other_owner,
+  gen_random_uuid() AS home_a, gen_random_uuid() AS home_b, gen_random_uuid() AS home_c, gen_random_uuid() AS owner, gen_random_uuid() AS other_owner,
   gen_random_uuid() AS wrong_payment,
   (date_trunc('month', current_date) - interval '3 months')::date AS m1,
   (date_trunc('month', current_date) - interval '2 months')::date AS m2,
@@ -96,6 +96,10 @@ SET LOCAL session_replication_role = origin;
 SET LOCAL ROLE authenticated;
 SELECT is(pg_temp.asked(home_a, owner), 'm2:not_paid_yet', 'a recorded payment settles its month') FROM paid_scope;
 SELECT is(pg_temp.listed(), 'PAID-2/ m1:ask', 'a recorded payment leaves the Balances list');
+SELECT throws_ok($$SELECT public.record_old_owner_payment(org, home_a, owner, 'USD', 10, m1 + 19, 'Again', 'paid-before-again', m1) FROM paid_scope$$,
+  '23514', 'old_owner_payment_already_recorded', 'a month that has a payment does not take another old payment');
+SELECT throws_ok($$SELECT public.record_old_owner_payment(org, home_a, owner, 'USD', 10, m2 + 19, 'Again', 'paid-before-again', m1) FROM paid_scope$$,
+  '22023', 'old_owner_payment_month_mismatch', 'an old payment must be dated in its own month');
 RESET ROLE;
 SET LOCAL session_replication_role = replica;
 INSERT INTO public.property_withdrawals(organization_id, property_id, owner_person_id, withdrawal_date, amount, idempotency_key, created_by, reversal_of_id, reversal_reason)
@@ -103,6 +107,35 @@ SELECT org, home_a, owner, m1 + 19, 360, 'paid-before-1-rev', admin, wrong_payme
 SET LOCAL session_replication_role = origin;
 SET LOCAL ROLE authenticated;
 SELECT is(pg_temp.asked(home_a, owner), 'm1:already_paid m2:not_paid_yet', 'a cancelled payment does not count as paid') FROM paid_scope;
+RESET ROLE;
+
+-- A real old payment: money received in the first month, then paid to the owner.
+SET LOCAL session_replication_role = replica;
+INSERT INTO public.properties(id, organization_id, name, code, property_type, branch_id)
+SELECT home_c, org, 'Home 3', 'PAID-3', 'apartment', branch FROM paid_scope;
+INSERT INTO public.person_roles(organization_id, person_id, role, status) SELECT org, owner, 'owner', 'active' FROM paid_scope;
+INSERT INTO public.property_owners(organization_id, property_id, person_id, ownership_percent, is_primary, started_on)
+SELECT org, home_c, owner, 100, true, m1 - 365 FROM paid_scope;
+SET LOCAL session_replication_role = origin;
+CREATE FUNCTION pg_temp.old_payment(p_key text) RETURNS jsonb LANGUAGE sql AS $$
+  SELECT public.record_old_owner_payment(org, home_c, owner, 'USD', 100, m1 + 19, 'Old payment', p_key, m1) FROM paid_scope $$;
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($$SELECT public.record_owner_contribution(org, home_c, owner, 'USD', m1 + 9, 300, 'Money received', 'paid-before-money') FROM paid_scope$$, 'money arrives in the first month');
+SELECT is(pg_temp.asked(home_c, owner), 'm1:ask', 'that month needs checking') FROM paid_scope;
+SELECT is(pg_temp.old_payment('paid-before-real')->>'status', 'recorded', 'the old payment is recorded');
+SELECT is(pg_temp.asked(home_c, owner), 'none', 'and its month is settled') FROM paid_scope;
+SELECT lives_ok($$SELECT pg_temp.old_payment('paid-before-real')$$, 'sending the same request again is safe');
+SELECT throws_ok($$SELECT pg_temp.old_payment('paid-before-second')$$, '23514', 'old_owner_payment_already_recorded', 'a second person cannot record it again');
+SELECT is((SELECT count(*)::int FROM public.property_withdrawals w, paid_scope s WHERE w.property_id = s.home_c), 1, 'only one payment is saved');
+SELECT throws_ok($$SELECT public.record_old_owner_payment(org, home_c, other_owner, 'USD', 10, m1 + 19, 'Old', 'paid-before-wrong-owner', m1) FROM paid_scope$$,
+  '23514', 'old_owner_payment_already_recorded', 'an owner with no money in that month is refused');
+SELECT throws_ok($$SELECT public.record_old_owner_payment(gen_random_uuid(), home_c, owner, 'USD', 10, m1 + 19, 'Old', 'paid-before-wrong-org', m1) FROM paid_scope$$,
+  '42501', NULL, 'another organization is refused');
+SELECT lives_ok($$SELECT public.reverse_property_withdrawal(p_organization_id => s.org, p_withdrawal_id => w.id, p_reversal_date => current_date,
+  p_reason => 'Entered by mistake', p_idempotency_key => 'paid-before-real-undo')
+  FROM paid_scope s JOIN public.property_withdrawals w ON w.property_id = s.home_c$$, 'the old payment is cancelled');
+SELECT is(pg_temp.asked(home_c, owner), 'm1:ask', 'a cancelled old payment opens its month again') FROM paid_scope;
+SELECT is(pg_temp.old_payment('paid-before-second')->>'status', 'recorded', 'and the month takes the right payment');
 RESET ROLE;
 
 -- The books start in Nestory in the second month: the first month cannot be asked.
@@ -117,6 +150,8 @@ SELECT set_config('request.jwt.claim.sub', viewer::text, true) FROM paid_scope;
 SELECT throws_ok($$SELECT * FROM paid_scope, public.list_owner_months_without_payment(org, home_a, owner)$$, '42501', NULL, 'staff who cannot record payments are not asked');
 SELECT throws_ok($$SELECT public.answer_owner_earlier_payment(org, home_a, owner, ARRAY[m2], 'not_paid_yet') FROM paid_scope$$, '42501', NULL, 'staff who cannot record payments cannot answer');
 SELECT is(pg_temp.listed(), 'none', 'staff who cannot record payments see no list');
+SELECT throws_ok($$SELECT public.record_old_owner_payment(org, home_a, owner, 'USD', 10, m2 + 19, 'Old', 'paid-before-viewer', m2) FROM paid_scope$$,
+  '42501', NULL, 'staff who cannot record payments cannot record an old one');
 RESET ROLE;
 SELECT is((SELECT count(*)::int FROM pg_trigger WHERE tgrelid = 'public.owner_earlier_payment_answers'::regclass AND tgname LIKE '%financial_reset%'), 0, 'the answers are not part of the financial reset');
 SELECT lives_ok($$SELECT app_private.assert_financial_reset_checkpoint_coverage()$$, 'the old reset check accepts that');

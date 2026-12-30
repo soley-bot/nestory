@@ -45,6 +45,7 @@ export function OwnerDistributionForm({ children, defaultDate, idempotencyKey, o
   >
     {children}
     <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
+    <input name="oldPaymentMonth" type="hidden" value={earlier.oldPaymentMonth ?? ""} />
     <h3 className="font-semibold">Owner distribution</h3>
     <div ref={sectionRef}><EarlierPaymentQuestion earlier={earlier} onRecordMonth={() => setDate("")} onPayNow={() => { setDate(getBusinessDateValue()); setDateChosen(true); }} /></div>
     <div className="grid grid-cols-2 gap-2">

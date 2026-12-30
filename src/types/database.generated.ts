@@ -13827,6 +13827,20 @@ export type Database = {
         }
         Returns: string
       }
+      record_old_owner_payment: {
+        Args: {
+          p_amount: number
+          p_currency: Database["public"]["Enums"]["currency_code"]
+          p_distribution_date: string
+          p_idempotency_key: string
+          p_old_month: string
+          p_organization_id: string
+          p_owner_person_id: string
+          p_property_id: string
+          p_reference: string
+        }
+        Returns: Json
+      }
       record_owner_balance_adjustment: {
         Args: {
           p_adjustment_date: string

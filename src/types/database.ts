@@ -316,6 +316,20 @@ type RpcFunctionOverrides = {
       p_reference: string;
     }
   >;
+  record_old_owner_payment: WithArgs<
+    "record_old_owner_payment",
+    {
+      p_amount: string;
+      p_currency: CurrencyCode;
+      p_distribution_date: string;
+      p_idempotency_key: string;
+      p_old_month: string;
+      p_organization_id: string;
+      p_owner_person_id: string;
+      p_property_id: string;
+      p_reference: string;
+    }
+  >;
   transfer_owner_balance_component: WithArgs<
     "transfer_owner_balance_component",
     {
