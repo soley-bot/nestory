@@ -7,6 +7,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { recordWithdrawalAction } from "@/features/finance-operations/actions";
 import type { FinanceOperationsActionState, PropertyFinancePosition } from "@/features/finance-operations/finance-operations.types";
 import { EarlierPaymentQuestion, useEarlierOwnerPayments } from "@/features/owner-balances/components/earlier-payment-question";
+import { formatLeaseMonth } from "@/lib/dates/format";
 import { useBusinessDate } from "@/lib/dates/business-date-provider";
 import { FinancialForm, FinancialFormCancel } from "@/lib/finance/financial-write-provider";
 import { formatMoneyDisplay } from "@/lib/money/format";
@@ -38,8 +39,13 @@ export function WithdrawalForm({
   // Today's limit already takes off later costs and fees. An older payout can be
   // higher; the server checks the owner money on the payment date.
   const isPastPayment = withdrawalDate < today;
-  const earlier = useEarlierOwnerPayments({ date: withdrawalDate, initialMonth: recordMonth, ownerPersonId: position.ownerPersonId, propertyId: position.propertyId });
+  const otherMonth = Boolean(recordMonth && withdrawalDate && withdrawalDate.slice(0, 7) !== recordMonth);
+  const earlier = useEarlierOwnerPayments({ date: otherMonth ? "" : withdrawalDate, initialMonth: recordMonth, ownerPersonId: position.ownerPersonId, propertyId: position.propertyId });
   const oldMonth = earlier.recordingMonth;
+  // Someone else recorded this month after the list was loaded.
+  const alreadyRecorded = Boolean(recordMonth && !earlier.checking && !earlier.error
+    && !earlier.months.some((item) => item.month === recordMonth));
+  const recordMonthName = recordMonth ? formatLeaseMonth(`${recordMonth}-01`, "long") : "";
   const [state, action, pending] = useActionState(
     recordWithdrawalAction,
     {} as FinanceOperationsActionState,
@@ -68,7 +74,10 @@ export function WithdrawalForm({
         value={position.ownerPersonId ?? ""}
       />
       <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
-      <EarlierPaymentQuestion earlier={earlier} onRecordMonth={() => setWithdrawalDate("")} onPayNow={recordMonth ? undefined : () => { setWithdrawalDate(today); setDateReset((count) => count + 1); }} />
+      <input name="oldPaymentMonth" type="hidden" value={recordMonth ?? earlier.oldPaymentMonth ?? ""} />
+      {alreadyRecorded ? <p className="text-sm text-destructive" role="alert">
+        A payment to this owner is already recorded for {recordMonthName}. Close this form. There is nothing more to do.
+      </p> : <EarlierPaymentQuestion earlier={earlier} onRecordMonth={() => setWithdrawalDate("")} onPayNow={recordMonth ? undefined : () => { setWithdrawalDate(today); setDateReset((count) => count + 1); }} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Field label="Amount">
@@ -97,6 +106,7 @@ export function WithdrawalForm({
               required
             />
           </DayOrMonthField>
+          {otherMonth ? <p className="mt-1 text-xs text-destructive" role="alert">Choose a Payment date in {recordMonthName}.</p> : null}
           <p id="distribution-date-help" className="mt-1 text-xs text-muted-foreground">
             Use the actual payment date, not the rent month. {recordMonth
               ? "Nestory checks the owner money on this date when you save."
@@ -121,7 +131,7 @@ export function WithdrawalForm({
         <FinancialFormCancel onClick={onClose} type="button" variant="ghost">
           Cancel
         </FinancialFormCancel>
-        <SubmitButton disabled={earlier.blocked || !withdrawalDate} label={earlier.oldPaymentMonth ? "Record old payment" : "Pay owner"} />
+        <SubmitButton disabled={earlier.blocked || alreadyRecorded || otherMonth || !withdrawalDate} label={recordMonth || earlier.oldPaymentMonth ? "Record old payment" : "Pay owner"} />
       </FormFooter>
     </FinancialForm>
   );

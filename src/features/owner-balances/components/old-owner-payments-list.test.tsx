@@ -61,6 +61,40 @@ describe("OldOwnerPaymentsList", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 
+  it("does not record the payment again when someone else already recorded it", async () => {
+    const user = userEvent.setup();
+    mocks.load.mockResolvedValue({ months: [{ month: "2026-11", answer: null }] });
+    render(<OldOwnerPaymentsList rows={[row]} />);
+    await user.click(within(first()).getByRole("button", { name: "Yes, already paid" }));
+    const dialog = await screen.findByRole("dialog", { name: "Record old payment" });
+    expect((await within(dialog).findByRole("alert")).textContent).toContain("already recorded for October 2026");
+    expect(within(dialog).queryByRole("group", { name: "Was the owner already paid?" })).toBeNull();
+    await user.click(within(dialog).getByRole("checkbox", { name: "I don't know the day" }));
+    expect(within(dialog).getByRole("button", { name: "Record old payment" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("only accepts a date in the month of the row", async () => {
+    const user = userEvent.setup();
+    mocks.load.mockResolvedValue({ months: [{ month: "2026-10", answer: "already_paid" }, { month: "2026-11", answer: null }] });
+    render(<OldOwnerPaymentsList rows={[row]} />);
+    await user.click(within(first()).getByRole("button", { name: "Yes, already paid" }));
+    const dialog = await screen.findByRole("dialog", { name: "Record old payment" });
+    await within(dialog).findByText(/recording the old payment for October 2026/);
+    const save = within(dialog).getByRole("button", { name: "Record old payment" });
+    const pick = async (month?: string) => {
+      await user.click(within(dialog).getByRole("combobox", { name: "Payment date" }));
+      if (month) await user.click(screen.getByRole("button", { name: month }));
+      await user.click(screen.getByRole("button", { name: /15th/ }));
+    };
+    await pick("Next month");
+    expect(within(dialog).getByRole("alert").textContent).toBe("Choose a Payment date in October 2026.");
+    expect(save.hasAttribute("disabled")).toBe(true);
+    await pick("Previous month");
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    expect(save.hasAttribute("disabled")).toBe(false);
+    expect(new FormData(dialog.querySelector("form")!).get("oldPaymentMonth")).toBe("2026-10");
+  });
+
   it("keeps the row when the answer was not saved, or the server still lists the month", async () => {
     const user = userEvent.setup();
     mocks.answer.mockResolvedValueOnce({ error: "Not saved" });

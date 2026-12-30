@@ -21,7 +21,7 @@ import { findCostWarning, readMonthCosts } from "./cost-warnings";
 import { flagEntryNotClear, readNotClearRequest, withNotClearMessage } from "./not-clear";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
-import { formatCalendarDate } from "@/lib/dates/format";
+import { formatCalendarDate, formatLeaseMonth } from "@/lib/dates/format";
 import { z } from "zod";
 import { canonicalizeOwnerOpeningAmount } from "@/features/owner-balances/owner-balance.money";
 import {
@@ -1320,6 +1320,22 @@ export async function recordWithdrawalAction(
   const context = await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
   let paymentDate = parsed.data.withdrawalDate;
+  // An old payment settles a month that has none. Look again now: someone else
+  // may have recorded it while this form was open.
+  const oldMonth = formData.get("oldPaymentMonth");
+  if (typeof oldMonth === "string" && oldMonth) {
+    const monthName = formatLeaseMonth(`${oldMonth}-01`, "long");
+    if (paymentDate.slice(0, 7) !== oldMonth) return actionError(`Choose a Payment date in ${monthName}.`);
+    const { data: unpaid, error: checkError } = await supabase.rpc("list_owner_months_without_payment", {
+      p_organization_id: context.organizationId,
+      p_owner_person_id: parsed.data.ownerPersonId,
+      p_property_id: parsed.data.propertyId,
+    });
+    if (checkError) return databaseActionError(checkError, "list_owner_months_without_payment");
+    if (!unpaid.some((row) => row.month_start.slice(0, 7) === oldMonth)) {
+      return actionError(`A payment to this owner is already recorded for ${monthName}. This payment was not saved again.`);
+    }
+  }
   const record = () => supabase.rpc("record_owner_distribution", {
     p_amount: parsed.data.amount,
     p_currency: "USD",

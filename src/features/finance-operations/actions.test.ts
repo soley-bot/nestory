@@ -491,6 +491,28 @@ describe("ordinary finance operation actions", () => {
     });
   });
 
+  it.each([
+    ["the month still has no payment", [{ month_start: "2026-08-01", answer: "already_paid" }], "2026-08", "success", "Payment to owner recorded."],
+    ["someone already recorded it", [{ month_start: "2026-07-01", answer: null }], "2026-08", "error", "A payment to this owner is already recorded for August 2026. This payment was not saved again."],
+    ["the date is in another month", [{ month_start: "2026-07-01", answer: null }], "2026-07", "error", "Choose a Payment date in July 2026."],
+  ])("checks an old payment again before saving when %s", async (_name, months, oldPaymentMonth, status, message) => {
+    rpc.mockImplementation(async (name: string) => ({ data: name === "list_owner_months_without_payment" ? months : "operation-id", error: null }));
+    const formData = withdrawalForm();
+    formData.set("oldPaymentMonth", oldPaymentMonth);
+    await expect(recordWithdrawalAction({}, formData)).resolves.toMatchObject({ message, status });
+    expect(rpc.mock.calls.filter(([name]) => name === "record_owner_distribution")).toHaveLength(status === "success" ? 1 : 0);
+  });
+
+  it("does not save an old payment when its month cannot be checked", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "private_database_detail" } });
+    const formData = withdrawalForm();
+    formData.set("oldPaymentMonth", "2026-08");
+    const result = await recordWithdrawalAction({}, formData);
+    expect(result.status).toBe("error");
+    expect(result.message).not.toContain("private_database_detail");
+    expect(rpc).toHaveBeenCalledOnce();
+  });
+
   it("records a payment to the owner for a month only and adds it to Not clear", async () => {
     const withdrawalId = "11111111-2222-4333-8444-555555555555";
     rpc.mockResolvedValueOnce({ data: { property_withdrawal_id: withdrawalId, status: "recorded" }, error: null });
