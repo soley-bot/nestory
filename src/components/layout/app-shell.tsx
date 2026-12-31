@@ -104,6 +104,7 @@ const FINANCE_CHILDREN = [
   },
   { href: "/bills-expenses", label: "Expenses", routes: ["/bills-expenses"] },
   { href: "/balances", label: "Owner accounts", routes: ["/balances"] },
+  { href: "/owner-statements", label: "Owner statements", routes: ["/owner-statements"] },
   {
     href: "/finance/advanced",
     label: "Petty cash & accounts",

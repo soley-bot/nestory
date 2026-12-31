@@ -70,6 +70,7 @@ describe("AppShell Shadcn dashboard block", () => {
       "Rent & collections",
       "Expenses",
       "Owner accounts",
+      "Owner statements",
       "Petty cash & accounts",
       "Repair jobs",
       "My jobs",
@@ -96,6 +97,7 @@ describe("AppShell Shadcn dashboard block", () => {
       "Rent & collections",
       "Expenses",
       "Owner accounts",
+      "Owner statements",
       "Petty cash & accounts",
     ]);
   });

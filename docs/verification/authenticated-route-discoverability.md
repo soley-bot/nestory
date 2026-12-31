@@ -1,8 +1,8 @@
 # Authenticated route discoverability
 
-<!-- contract-sha256:8e517e3b84980491d01cff225340a3fc531602505bc141914dd3bf20b6c03e8e -->
+<!-- contract-sha256:f33bdd106772c6803dc09580ed72e2cd5505d186807177468aaad3547a8578dc -->
 
-This report is generated from `config/authenticated-route-discoverability.json`. The contract covers all 52 production pages inside the authenticated dashboard layout. `/workspace` is the authenticated arrival router and is verified once per role as the shell entry.
+This report is generated from `config/authenticated-route-discoverability.json`. The contract covers all 53 production pages inside the authenticated dashboard layout. `/workspace` is the authenticated arrival router and is verified once per role as the shell entry.
 
 Classifications are `global`, `context`, `profile`, or `intentionally inaccessible`. An authorized page is incomplete unless its visible entry and browser journey from the current shell or contextual origin both exist.
 
@@ -12,6 +12,8 @@ Classifications are `global`, `context`, `profile`, or `intentionally inaccessib
 | `/account` | `requireWorkspaceContext` / `workspace` | profile via profile-account; pending sa:account | profile via profile-account; pending fm:account | profile via profile-account; pending fmem:account | profile via profile-account; pending om:account | profile via profile-account; pending omem:account | none |
 <!-- authenticated-route:/balances -->
 | `/balances` | `requireFinanceContext` / `canReadFinance` | global via shell-balances; pending sa:balances | global via shell-balances; pending fm:balances | global via shell-balances; pending fmem:balances | Intentionally inaccessible — Requires canReadFinance. | Intentionally inaccessible — Requires canReadFinance. | finance-safe-property-account |
+<!-- authenticated-route:/owner-statements -->
+| `/owner-statements` | `requireFinanceContext` / `canReadFinance` | global via shell-owner-statements; pending sa:owner-statements | global via shell-owner-statements; pending fm:owner-statements | global via shell-owner-statements; pending fmem:owner-statements | Intentionally inaccessible — Requires canReadFinance. | Intentionally inaccessible — Requires canReadFinance. | none |
 <!-- authenticated-route:/bills-expenses -->
 | `/bills-expenses` | `requireFinanceContext` / `canReadFinance` | global via shell-expenses; pending sa:expenses | global via shell-expenses; pending fm:expenses | global via shell-expenses; pending fmem:expenses | Intentionally inaccessible — Requires canReadFinance. | Intentionally inaccessible — Requires canReadFinance. | finance-safe-property-account |
 <!-- authenticated-route:/documents -->

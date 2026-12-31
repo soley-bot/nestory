@@ -150,7 +150,7 @@ describe.sequential("scalability: actual loaders across a synthetic 1000-row API
       organizationId: SCALE_ORGANIZATION_ID, supabase: harness.client, financeContext: fixture.context, viewQuery: reportQuery(),
     });
     expect(report.rows).toHaveLength(1000);
-    expect(report.summary.find(metric => metric.label === "Rent")).toMatchObject({ value: "USD 360.00", sourceCount: 36000 });
+    expect(report.summary.find(metric => metric.label === "Rent and parking")).toMatchObject({ value: "USD 360.00", sourceCount: 36000 });
     expect(report.rows.every(row => row.sourceCount === 36 && row.cells.rent === "USD 0.36" && row.cells.netChange === "USD 0.36")).toBe(true);
     expect(report.rows.reduce((total, row) => total + row.sourceLinks.length, 0)).toBe(36000);
     expect(new Set(report.rows.flatMap(row => row.sourceLinks.map(link => link.id))).size).toBe(36000);
@@ -164,7 +164,7 @@ describe.sequential("scalability: actual loaders across a synthetic 1000-row API
     const report = await getMonthlyOwnerActivityReport({
       organizationId: SCALE_ORGANIZATION_ID, supabase: harness.client, financeContext: fixture.context, viewQuery: reportQuery(),
     });
-    expect(report.summary.find(metric => metric.label === "Rent")).toMatchObject({ value: "USD 12.01", sourceCount: 1201 });
+    expect(report.summary.find(metric => metric.label === "Rent and parking")).toMatchObject({ value: "USD 12.01", sourceCount: 1201 });
     expect(report.rows[0].sourceLinks).toHaveLength(1201);
     expect(harness.reads).toHaveLength(9);
     expect(harness.reads.at(-1)?.range?.[0]).toBe(1096);
