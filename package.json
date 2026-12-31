@@ -154,7 +154,7 @@
   "overrides": {
     "browserslist": "4.28.8",
     "@sentry/nextjs": {
-      "glob": "14.0.6"
+      "glob": "15.0.20"
     },
     "@next/eslint-plugin-next@16.4.6": {
       "fast-glob": "$@nestory/next-eslint-glob"
