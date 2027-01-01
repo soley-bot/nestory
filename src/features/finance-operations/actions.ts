@@ -21,7 +21,8 @@ import { findCostWarning, readMonthCosts } from "./cost-warnings";
 import { flagEntryNotClear, readNotClearRequest, withNotClearMessage } from "./not-clear";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
-import { formatCalendarDate } from "@/lib/dates/format";
+import { formatCalendarDate, formatLeaseMonth } from "@/lib/dates/format";
+import { OLD_OWNER_PAYMENT_RULES, readOldPaymentMonth } from "@/features/owner-balances/old-owner-payment";
 import { z } from "zod";
 import { canonicalizeOwnerOpeningAmount } from "@/features/owner-balances/owner-balance.money";
 import {
@@ -1320,16 +1321,27 @@ export async function recordWithdrawalAction(
   const context = await requireFinanceOperationContext();
   const supabase = await createSupabaseServerClient(formData);
   let paymentDate = parsed.data.withdrawalDate;
-  const record = () => supabase.rpc("record_owner_distribution", {
-    p_amount: parsed.data.amount,
-    p_currency: "USD",
-    p_distribution_date: paymentDate,
-    p_idempotency_key: parsed.data.idempotencyKey,
-    p_organization_id: context.organizationId,
-    p_owner_person_id: parsed.data.ownerPersonId,
-    p_property_id: parsed.data.propertyId,
-    p_reference: parsed.data.reference,
-  });
+  // Set when staff record an old payment for a month that has none.
+  const oldMonth = readOldPaymentMonth(formData);
+  if (oldMonth && paymentDate.slice(0, 7) !== oldMonth) {
+    return actionError(`Choose a Payment date in ${formatLeaseMonth(`${oldMonth}-01`, "long")}.`);
+  }
+  const record = () => {
+    const payment = {
+      p_amount: parsed.data.amount,
+      p_currency: "USD" as const,
+      p_distribution_date: paymentDate,
+      p_idempotency_key: parsed.data.idempotencyKey,
+      p_organization_id: context.organizationId,
+      p_owner_person_id: parsed.data.ownerPersonId,
+      p_property_id: parsed.data.propertyId,
+      p_reference: parsed.data.reference,
+    };
+    // The database checks the month and saves in one step, so it cannot be paid twice.
+    return oldMonth
+      ? supabase.rpc("record_old_owner_payment", { ...payment, p_old_month: `${oldMonth}-01` })
+      : supabase.rpc("record_owner_distribution", payment);
+  };
   let { data: distribution, error } = await record();
   // A month-only payout is dated on the 1st, usually before that month's rent
   // arrived. Use the first day of the month with enough owner money instead.
@@ -1377,6 +1389,7 @@ function isOwnerMoneyShortage(error: Parameters<typeof normalizeFinanceError>[0]
 
 // Messages for the Pay owner form. They win over the shared catalog.
 const ownerDistributionRules: readonly FinanceErrorRule[] = [
+  ...OLD_OWNER_PAYMENT_RULES,
   { codes: ["owner_cash_source_remediation_required"],
     message: "Older owner money records for this property must be fixed first. Ask a finance admin." },
   { codes: ["insufficient_authoritative_held_cash"],

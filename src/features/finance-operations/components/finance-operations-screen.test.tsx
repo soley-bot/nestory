@@ -440,6 +440,24 @@ describe("FinanceOperationsScreen", () => {
     expect(sent.get("withdrawalDate")).toBe("2026-05-01");
     expect(sent.get("dayUnknown")).toBe("1");
   });
+  it("goes back to today's date after staff picked an old date themselves", async () => {
+    const user = userEvent.setup();
+    let answerMonths: (value: unknown) => void = () => {};
+    earlierPaymentMocks.loadUnpaidOwnerMonthsAction.mockReturnValueOnce(new Promise((resolve) => { answerMonths = resolve; }));
+    render(<FinanceOperationsScreen {...data()} {...financeCapabilities({ canRecordOwnerCash: true })} organizationName="IPS" view="balances" />);
+    await user.click(screen.getByRole("button", { name: "View balance for Sokha Owner" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Owner balance details" })).getByRole("button", { name: "Pay owner" }));
+    const dialog = screen.getByRole("dialog", { name: "Pay owner" });
+    const sentDate = () => new FormData(dialog.querySelector("form")!).get("withdrawalDate") as string;
+    const today = sentDate();
+    await user.click(within(dialog).getByRole("combobox", { name: "Payment date" }));
+    await user.click(screen.getByRole("button", { name: "Previous month" }));
+    await user.click(screen.getByRole("button", { name: /15th/ }));
+    expect(sentDate()).not.toBe(today);
+    answerMonths({ months: [{ month: sentDate().slice(0, 7), answer: "not_paid_yet" }] });
+    await user.click(await within(dialog).findByRole("button", { name: "Pay for today instead" }));
+    expect(sentDate()).toBe(today);
+  });
   it("lets staff enter an old payout above today's limit, even when nothing can be paid today", async () => {
     const user = userEvent.setup();
     financeActionMocks.recordWithdrawalAction.mockResolvedValue({ status: "error", message: "Not saved" });

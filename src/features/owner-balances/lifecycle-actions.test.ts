@@ -149,6 +149,16 @@ describe("owner balance lifecycle actions", () => {
     expect(mocks.requireOperation).toHaveBeenCalledTimes(2);
   });
 
+  it("saves an old payment through the command that checks its month", async () => {
+    await recordOwnerDistributionAction(form({
+      amount: "40.01", currency: "USD", distributionDate: "2026-08-20", idempotencyKey: "owner-distribution-0002",
+      oldPaymentMonth: "2026-08", ownerPersonId: ownerId, propertyId, reference: "BANK-40-01",
+    }));
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("record_old_owner_payment", expect.objectContaining({
+      p_distribution_date: "2026-08-20", p_old_month: "2026-08-01",
+    }));
+  });
+
   it("uses canCorrectFinance authority for both safe reversal paths", async () => {
     await reverseOwnerInvoicePaymentAction(form({
       idempotencyKey: "reverse-owner-payment-0001",

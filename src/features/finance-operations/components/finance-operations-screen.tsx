@@ -2,8 +2,7 @@
 
 import { useBlockedAction } from "@/lib/observability/blocked-attempt-client";
 import { FinancialFormCancel, FinancialForm, FinancialReportBoundary, useFinancialWriteContext } from "@/lib/finance/financial-write-provider";
-import { EarlierPaymentQuestion, useEarlierOwnerPayments } from "@/features/owner-balances/components/earlier-payment-question";
-import { DayOrMonthField, NotClearField } from "./not-clear-fields";
+import { WithdrawalForm } from "./withdrawal-form";
 import { NotClearList } from "./not-clear-list";
 import type { NotClearEntry } from "@/features/finance-operations/data/not-clear-entries";
 
@@ -48,7 +47,7 @@ import { financeReturnHref, financeTabHref, propertyFinanceReturnLinks } from "@
 import { workflowReturnHref } from "@/features/leases/workflow-return";
 import { ReportReturnNavigation } from "@/features/reports/components/report-return-navigation";
 
-import { createManualTenantChargeAction, publishTenantInvoicePdfAction, recordOwnerPaymentAction, recordWithdrawalAction, recoverLeaseRentPeriodAction, recoverRentGenerationExceptionAction, reverseExpenseAction, retryTenantReceiptPdfAction, reviewExpenseAction, cancelExpenseAction } from "@/features/finance-operations/actions";
+import { createManualTenantChargeAction, publishTenantInvoicePdfAction, recordOwnerPaymentAction, recoverLeaseRentPeriodAction, recoverRentGenerationExceptionAction, reverseExpenseAction, retryTenantReceiptPdfAction, reviewExpenseAction, cancelExpenseAction } from "@/features/finance-operations/actions";
 import { FinanceCategorySetupEntry } from "@/features/finance-operations/components/finance-category-manager";
 import { TenantInvoiceRouteControl } from "@/features/finance-operations/components/tenant-invoice-route-control";
 import { DuplicateParkingControl } from "@/features/finance-operations/components/duplicate-parking-control";
@@ -3828,112 +3827,6 @@ function OwnerPaymentForm({
       <FormFooter>
         <span />
         <SubmitButton label="Record owner invoice payment" />
-      </FormFooter>
-    </FinancialForm>
-  );
-}
-
-function WithdrawalForm({
-  onClose,
-  onSuccess,
-  position,
-}: {
-  onClose: () => void;
-  onSuccess: (message: string) => void;
-  position: PropertyFinancePosition;
-}) {
-  const { getBusinessDateValue } = useBusinessDate();
-  const idempotencyKey = useStableActionId("withdrawal");
-  const [amount, setAmount] = useState("");
-  const [reference, setReference] = useState("");
-  const today = getBusinessDateValue();
-  const [withdrawalDate, setWithdrawalDate] = useState(today);
-  // Today's limit already takes off later costs and fees. An older payout can be
-  // higher; the server checks the owner money on the payment date.
-  const isPastPayment = withdrawalDate < today;
-  const earlier = useEarlierOwnerPayments({ date: withdrawalDate, ownerPersonId: position.ownerPersonId, propertyId: position.propertyId });
-  const oldMonth = earlier.recordingMonth;
-  const [state, action, pending] = useActionState(
-    recordWithdrawalAction,
-    actionInitialState,
-  );
-  useBlockedAction("owner_cash", state);
-  useSuccess(state, onSuccess);
-  return (
-    <FinancialForm draftGuard={{pending, saved: state.status === "success"}} action={action} className="space-y-4 bg-muted/15 p-4">
-      <DefinitionRows
-        rows={[
-          ["Property", position.propertyLabel],
-          ["Owner", position.ownerLabel],
-          ...(position.ownerOwesIps > 0 ? [
-            ["Money held for the owner", formatMoneyDisplay(position.cashHeldByIps).primary] as [string, string],
-            ["Owner still owes", formatMoneyDisplay(position.ownerOwesIps).primary] as [string, string],
-          ] : []),
-          [
-            "Most you can pay now",
-            formatMoneyDisplay(position.availableWithdrawal).primary,
-          ],
-        ]}
-      />
-      <input name="propertyId" type="hidden" value={position.propertyId} />
-      <input
-        name="ownerPersonId"
-        type="hidden"
-        value={position.ownerPersonId ?? ""}
-      />
-      <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
-      <EarlierPaymentQuestion earlier={earlier} onRecordMonth={() => setWithdrawalDate("")} onPayNow={() => setWithdrawalDate(today)} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Field label="Amount">
-            <NumberInput currencyPaste
-              max={position.availableWithdrawal}
-              name="amount"
-              aria-describedby="distribution-amount-help"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              required
-            />
-          </Field>
-          <p id="distribution-amount-help" className="mt-1 text-xs text-muted-foreground">
-            Partial payouts are allowed. The unpaid balance stays in the owner account.
-          </p>
-        </div>
-        <div>
-          <DayOrMonthField key={oldMonth ?? "now"} dateName="withdrawalDate" label="Payment date" onValueChange={setWithdrawalDate} value={withdrawalDate || (oldMonth ? `${oldMonth}-01` : "")}>
-            <DatePickerField
-              ariaLabel="Payment date"
-              defaultValue={withdrawalDate}
-              initialMonth={oldMonth ?? undefined}
-              name="withdrawalDate"
-              onValueChange={setWithdrawalDate}
-              aria-describedby="distribution-date-help"
-              required
-            />
-          </DayOrMonthField>
-          <p id="distribution-date-help" className="mt-1 text-xs text-muted-foreground">
-            Use the actual payment date, not the rent month. {isPastPayment
-              ? "This is a past date, so the amount can be more than the most you can pay now. Nestory checks the owner money on this date when you save."
-              : "Available cash is checked on this date."}
-          </p>
-        </div>
-        <Field label="Reference">
-          <Input
-            name="reference"
-            value={reference}
-            onChange={(event) => setReference(event.target.value)}
-            placeholder="e.g. August rent payout"
-            required
-          />
-        </Field>
-        <NotClearField />
-      </div>
-      <ActionMessage state={state} />
-      <FormFooter>
-        <FinancialFormCancel onClick={onClose} type="button" variant="ghost">
-          Cancel
-        </FinancialFormCancel>
-        <SubmitButton disabled={earlier.blocked || !withdrawalDate} label={earlier.oldPaymentMonth ? "Record old payment" : "Pay owner"} />
       </FormFooter>
     </FinancialForm>
   );

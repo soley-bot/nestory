@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   openingData: vi.fn(),
   requireFinanceContext: vi.fn(),
   financialContext: vi.fn(),
+  unpaidMonths: vi.fn(async () => []),
 }));
 
 vi.mock("@/lib/auth/context", () => ({
@@ -20,6 +21,10 @@ vi.mock("@/lib/auth/context", () => ({
 }));
 vi.mock("@/lib/finance/financial-write-context.server", () => ({ getFinancialWriteContext: mocks.financialContext }));
 vi.mock("@/features/finance-operations/data/not-clear-entries", () => ({ getNotClearEntries: vi.fn(async () => []) }));
+vi.mock("@/features/owner-balances/data/unpaid-owner-months", () => ({ getUnpaidOwnerMonths: mocks.unpaidMonths }));
+vi.mock("@/features/owner-balances/components/old-owner-payments-list", () => ({
+  OldOwnerPaymentsList: (props: { rows: { propertyId: string }[] | null }) => <div data-testid="old-payments">{props.rows?.map(row => row.propertyId).join(",")}</div>,
+}));
 vi.mock("@/features/owner-balances/data/owner-balances", () => ({
   getOwnerBalanceData: mocks.balanceData,
 }));
@@ -64,6 +69,7 @@ vi.mock("@/features/owner-balances/components/owner-balance-ledger", () => ({
     canResolveOwnership?: boolean;
     canViewPropertyRecords?: boolean;
     closingAuthority?: React.ReactNode;
+    oldPaymentsCheck?: React.ReactNode;
     openingAuthority?: React.ReactNode;
     openOpeningBalance?: boolean;
     selectedView?: string;
@@ -81,6 +87,7 @@ vi.mock("@/features/owner-balances/components/owner-balance-ledger", () => ({
       data-selected-source-line-id={props.selectedSourceLineId}
     >
       <h1>Authoritative owner balance</h1>
+      {props.oldPaymentsCheck}
       {props.openingAuthority}
       {props.closingAuthority}
     </main>
@@ -124,6 +131,18 @@ describe("BalancesPage opening balance integration", () => {
   ] as const)("opens the carry-over shortcut only for its exact property, owner and month", async (property, owner, month, expected) => {
     render(await BalancesPage({ searchParams: Promise.resolve({ view: "summary", action: "opening-balance", propertyId: property, ownerPersonId: owner, month }) }));
     expect(screen.getByTestId("authoritative-ledger").getAttribute("data-open-opening-balance")).toBe(String(expected));
+  });
+  it("lists old payments to check only on the full owner list, and only for staff who can pay", async () => {
+    const context = await mocks.requireFinanceContext();
+    const as = (canOperateFinance: boolean) => mocks.requireFinanceContext.mockResolvedValue({ ...context, capabilities: { ...context.capabilities, canOperateFinance } });
+    const open = async (query: Record<string, string>) => { cleanup(); render(await BalancesPage({ searchParams: Promise.resolve(query) })); return screen.queryByTestId("old-payments"); };
+    mocks.unpaidMonths.mockResolvedValue([{ propertyId }, { propertyId: "another" }] as never);
+    as(true);
+    expect((await open({}))?.textContent).toBe(`${propertyId},another`);
+    expect((await open({ propertyId }))?.textContent).toBe(propertyId);
+    expect(await open({ propertyId, ownerPersonId: ownerId })).toBeNull();
+    as(false);
+    expect(await open({})).toBeNull();
   });
   it("shows the new statement report for Pilot without loading management controls", async () => {
     const context = await mocks.requireFinanceContext();

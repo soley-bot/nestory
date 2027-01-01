@@ -18,13 +18,13 @@ const monthList = (months: string[]) => new Intl.ListFormat("en", { type: "conju
  * `date` is the payment date in the form: a date inside an unpaid month means
  * staff are recording that old payment, so nothing needs asking.
  */
-export function useEarlierOwnerPayments({ date, enabled = true, ownerPersonId, propertyId }: {
-  date: string; enabled?: boolean; ownerPersonId: string | null; propertyId: string;
+export function useEarlierOwnerPayments({ date, enabled = true, initialMonth, ownerPersonId, propertyId }: {
+  date: string; enabled?: boolean; /** An old month staff already said was paid. */ initialMonth?: string; ownerPersonId: string | null; propertyId: string;
 }) {
   const [months, setMonths] = useState<UnpaidOwnerMonth[] | null>(ownerPersonId ? null : []);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [recordingMonth, setRecordingMonth] = useState<string | null>(null);
+  const [recordingMonth, setRecordingMonth] = useState<string | null>(initialMonth ?? null);
 
   const reload = useCallback(async () => {
     if (!ownerPersonId) return;
@@ -83,8 +83,8 @@ export function EarlierPaymentQuestion({ earlier, onRecordMonth, onPayNow }: {
   earlier: ReturnType<typeof useEarlierOwnerPayments>;
   /** Point the form at an old month; staff then enter the amount and the day. */
   onRecordMonth: (month: string) => void;
-  /** Go back to a payment made now. */
-  onPayNow: () => void;
+  /** Go back to a payment made now. Leave out where only the old payment can be recorded. */
+  onPayNow?: () => void;
 }) {
   const { asking, checking, error, months, oldPaymentMonth, save, saving, setRecordingMonth, toAsk } = earlier;
   const notPaidYet = months.filter((item) => item.answer === "not_paid_yet").map((item) => item.month);
@@ -106,7 +106,7 @@ export function EarlierPaymentQuestion({ earlier, onRecordMonth, onPayNow }: {
     </div> : null}
     {oldPaymentMonth ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
       <p>You are recording the old payment for {monthName(oldPaymentMonth)}. Enter the amount and the day it was paid.</p>
-      <Button type="button" size="sm" variant="ghost" onClick={() => { setRecordingMonth(null); onPayNow(); }}>Pay for today instead</Button>
+      {onPayNow ? <Button type="button" size="sm" variant="ghost" onClick={() => { setRecordingMonth(null); onPayNow(); }}>Pay for today instead</Button> : null}
     </div> : null}
     {!asking && !oldPaymentMonth && notPaidYet.length ? <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
       Marked as not paid yet: {monthList(notPaidYet)}.

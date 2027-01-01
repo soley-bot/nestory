@@ -488,6 +488,9 @@ jobs:
       - name: Test historical rent correction concurrency
         run: npm run rent:test-correction-concurrency
 
+      - name: Test that two people cannot record the same old owner payment
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-concurrency=1 scripts/old-owner-payment-concurrency.node-test.mjs
+
       - name: Upload scalability database report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
